@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
