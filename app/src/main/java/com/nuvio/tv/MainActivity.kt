@@ -241,6 +241,7 @@ private const val SIDEBAR_AUTO_COLLAPSE_DELAY_MS = 3_000L
 private const val SIDEBAR_FOCUS_RECOVERY_ATTEMPTS = 15
 
 private const val MAX_SUPPORTED_FONT_SCALE = 1.15f
+private const val JANK_LOG_TAG = "JankStats"
 
 data class DrawerItem(
     val route: String,
@@ -493,9 +494,6 @@ open class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(shouldAutoSelectProfile) {
                 if (shouldAutoSelectProfile) {
-                    if (authManager.authState.value is AuthState.FullAccount) {
-                        startupSyncService.requestSyncNow()
-                    }
                     // Preload profile background catalog so the splash can show it
                     activeProfile?.profileBackgroundId?.let {
                         profileBackgroundRepository.loadSelectedAndPreload(it)
@@ -1353,12 +1351,14 @@ open class MainActivity : ComponentActivity() {
             }
         }
 
-        jankStats = JankStats.createAndTrack(window) { frameData ->
-            if (frameData.isJank) {
-                Log.w(
-                    "JankStats",
-                    "JANK: ${frameData.frameDurationUiNanos / 1_000_000}ms | states: ${frameData.states}"
-                )
+        if (Log.isLoggable(JANK_LOG_TAG, Log.DEBUG)) {
+            jankStats = JankStats.createAndTrack(window) { frameData ->
+                if (frameData.isJank) {
+                    Log.w(
+                        JANK_LOG_TAG,
+                        "JANK: ${frameData.frameDurationUiNanos / 1_000_000}ms | states: ${frameData.states}"
+                    )
+                }
             }
         }
     }

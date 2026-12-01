@@ -1,11 +1,14 @@
 package com.nuvio.tv.data.repository
 
 import android.content.Context
+import android.content.SharedPreferences
+import com.google.gson.Gson
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.sync.AddonSyncService
 import com.nuvio.tv.data.local.AddonPreferences
 import com.nuvio.tv.data.remote.api.AddonApi
 import com.nuvio.tv.data.remote.dto.AddonManifestDto
+import com.nuvio.tv.data.mapper.toDomain
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -18,7 +21,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -225,6 +231,47 @@ class AddonManifestPlaceholderTest {
         )
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a recent manifest restored from disk serves startup without a cache-miss request`() = runTest {
+        val savedAddon = AddonManifestDto(id = "test-addon", name = REAL_NAME, version = REAL_VERSION)
+            .toDomain(addonUrl)
+        val savedManifests = Gson().toJson(mapOf(addonUrl to savedAddon))
+        val storedPreferences = mockk<SharedPreferences>(relaxed = true)
+        every { storedPreferences.getString("manifests_v2", null) } returns savedManifests
+        val context = newContext()
+        every { context.getSharedPreferences("addon_manifest_cache", Context.MODE_PRIVATE) } returns storedPreferences
+        val harness = newRepository(
+            context = context,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            clock = { 100L }
+        )
+
+        val addons = harness.repository.getInstalledAddons().first { it.isNotEmpty() }
+
+        assertEquals(REAL_VERSION, addons.single().version)
+        assertEquals(0, harness.manifestCalls.get())
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `startup limits simultaneous manifest requests and still reports every missing addon`() = runTest {
+        val urls = (1..6).map { "https://addon-$it.example" }
+        val harness = newRepository(
+            urls = urls,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            manifestDelayMs = 100L
+        )
+
+        runCurrent()
+        assertEquals(3, harness.manifestCalls.get())
+        advanceUntilIdle()
+
+        val addons = harness.repository.getInstalledAddons().first { it.isNotEmpty() }
+        assertEquals(urls, addons.map { it.baseUrl })
+        assertEquals(6, harness.manifestCalls.get())
+    }
+
     private fun newContext(): Context = mockk(relaxed = true)
 
     private data class Harness(
@@ -238,13 +285,17 @@ class AddonManifestPlaceholderTest {
         userSetNames: kotlinx.coroutines.flow.Flow<Map<String, String>> = flowOf(emptyMap()),
         reachable: Boolean = false,
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
-        clock: () -> Long = System::currentTimeMillis
+        clock: () -> Long = System::currentTimeMillis,
+        context: Context = newContext(),
+        urls: List<String> = listOf(addonUrl),
+        manifestDelayMs: Long = 0L
     ): Harness {
         val manifestCalls = AtomicInteger()
         val isReachable = AtomicBoolean(reachable)
         val api = mockk<AddonApi>()
         coEvery { api.getManifest(any()) } coAnswers {
             manifestCalls.incrementAndGet()
+            if (manifestDelayMs > 0L) delay(manifestDelayMs)
             if (!isReachable.get()) throw IOException("offline")
             Response.success(
                 AddonManifestDto(id = "test-addon", name = REAL_NAME, version = REAL_VERSION)
@@ -252,7 +303,7 @@ class AddonManifestPlaceholderTest {
         }
 
         val preferences = mockk<AddonPreferences>()
-        every { preferences.installedAddonUrls } returns flowOf(listOf(addonUrl))
+        every { preferences.installedAddonUrls } returns flowOf(urls)
         every { preferences.userSetNames } returns userSetNames
         every { preferences.addonEnabledStates } returns flowOf(emptyMap())
         coEvery { preferences.removeAddon(any()) } returns true
@@ -263,7 +314,7 @@ class AddonManifestPlaceholderTest {
                 preferences = preferences,
                 addonSyncService = mockk<AddonSyncService>(relaxed = true),
                 authManager = mockk<AuthManager>(relaxed = true),
-                context = newContext(),
+                context = context,
                 dispatcher = dispatcher,
                 clock = clock
             ),

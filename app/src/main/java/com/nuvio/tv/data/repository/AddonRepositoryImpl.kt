@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.sync.AddonSyncService
 import javax.inject.Inject
@@ -84,6 +86,7 @@ class AddonRepositoryImpl(
         private const val LEGACY_MANIFEST_CACHE_KEY = "manifests"
         private const val MANIFEST_SUFFIX = "/manifest.json"
         private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L 
+        private const val MAX_AUTOMATIC_MANIFEST_FETCHES = 3
     }
 
     private val syncScope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -133,10 +136,8 @@ class AddonRepositoryImpl(
     private var lastManifestRefreshAttemptTime = 0L
     private var manifestRefreshJob: Job? = null
     private val manifestRefreshLock = Any()
-
-    init {
-        syncScope.launch { loadManifestCacheFromDisk() }
-    }
+    private val automaticManifestFetches = Semaphore(MAX_AUTOMATIC_MANIFEST_FETCHES)
+    private val manifestCacheLoad = syncScope.launch { loadManifestCacheFromDisk() }
 
     private fun isCacheStale(): Boolean =
         clock() - lastManifestRefreshAttemptTime > MANIFEST_CACHE_TTL_MS
@@ -172,7 +173,7 @@ class AddonRepositoryImpl(
             manifestRefreshJob = syncScope.launch {
                 val refreshed = urls.map { url ->
                     async {
-                        fetchAddon(url)
+                        automaticManifestFetches.withPermit { fetchAddon(url) }
                     }
                 }.awaitAll()
                 // isCacheStale() is re-evaluated every time installedAddonsFlow's combine emits -
@@ -238,6 +239,8 @@ class AddonRepositoryImpl(
                     return@flow
                 }
 
+                // A cache still loading from disk should not trigger network misses.
+                manifestCacheLoad.join()
                 val enabledByUrl = enabledStates.mapKeys { (url, _) -> canonicalizeUrl(url) }
                 val cached = urls.mapNotNull { url ->
                     val canonical = canonicalizeUrl(url)
@@ -273,9 +276,11 @@ class AddonRepositoryImpl(
                                 // A placeholder carries no resources or catalogs, so it is not queried
                                 // for streams and contributes no catalog rows until a real manifest
                                 // arrives.
-                                (getCachedManifest(canonical) ?: when (val result = fetchAddon(url)) {
-                                    is NetworkResult.Success -> result.data
-                                    else -> placeholderAddon(canonical, userNames, enabled)
+                                (getCachedManifest(canonical) ?: automaticManifestFetches.withPermit {
+                                    getCachedManifest(canonical) ?: when (val result = fetchAddon(url)) {
+                                        is NetworkResult.Success -> result.data
+                                        else -> placeholderAddon(canonical, userNames, enabled)
+                                    }
                                 }).copy(enabled = enabled)
                             }
                         }.awaitAll()
@@ -296,6 +301,7 @@ class AddonRepositoryImpl(
     override fun getInstalledAddons(): Flow<List<Addon>> = installedAddonsFlow
 
     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
+        manifestCacheLoad.join()
         val cleanBaseUrl = canonicalizeUrl(baseUrl)
         val queryStart = cleanBaseUrl.indexOf('?')
         val basePath = if (queryStart >= 0) cleanBaseUrl.substring(0, queryStart).trimEnd('/') else cleanBaseUrl

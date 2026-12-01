@@ -14,6 +14,20 @@ data class StartupSyncState(
     val lastFullPullIncludedProfileSettings: Boolean
 )
 
+private const val FULL_STARTUP_PULL_TTL_MS = 6 * 60 * 60 * 1000L
+
+internal fun StartupSyncState.canUseStartupDelta(
+    userId: String,
+    nowMs: Long,
+    includeProfileSettings: Boolean,
+    force: Boolean
+): Boolean = !force &&
+    lastFullPullUserId == userId &&
+    lastFullPullAtMs > 0L &&
+    nowMs >= lastFullPullAtMs &&
+    nowMs - lastFullPullAtMs < FULL_STARTUP_PULL_TTL_MS &&
+    (!includeProfileSettings || lastFullPullIncludedProfileSettings)
+
 @Singleton
 class StartupSyncPreferences @Inject constructor(
     private val factory: ProfileDataStoreFactory

@@ -81,7 +81,8 @@ jobs:
             --tests '*NntpProvider*' --tests '*UnplayableReleases*' --tests '*StreamFallbackSession*' \
             --tests '*StreamAutoPlaySelector*' --tests '*StreamRepositoryPluginIsolation*' \
             --tests '*CloudflareDns*' --tests '*SettingsCatalogTest*' \
-            --tests '*ModernHomePosterPrefetchTest*' --tests '*ModernHomeIdentityRelocationTest*' :app:assembleFullDebug --stacktrace
+            --tests '*ModernHomePosterPrefetchTest*' --tests '*ModernHomeIdentityRelocationTest*' \
+            --tests '*StartupDeltaPolicyTest*' --tests '*AddonManifestPlaceholderTest*' :app:assembleFullDebug --stacktrace
 
       - name: Verify FullDebug APK and record the revision
         run: |

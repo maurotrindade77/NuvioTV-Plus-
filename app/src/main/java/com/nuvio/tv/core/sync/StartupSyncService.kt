@@ -6,6 +6,7 @@ import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.plugin.PluginManager
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.StartupSyncPreferences
+import com.nuvio.tv.data.local.canUseStartupDelta
 import com.nuvio.tv.data.local.effectivePluginProfileId
 import com.nuvio.tv.data.local.WatchProgressPreferences
 import com.nuvio.tv.data.repository.AddonRepositoryImpl
@@ -33,7 +34,6 @@ import kotlin.coroutines.coroutineContext
 
 private const val TAG = "StartupSyncService"
 private const val FORCE_RESYNC_MIN_INTERVAL_MS = 30_000L
-private const val FULL_STARTUP_PULL_TTL_MS = 6 * 60 * 60 * 1000L
 private const val FOREGROUND_ACTIVITY_PULL_DELAY_MS = 2_500L
 private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
 private const val FOREGROUND_PANEL_PULL_MIN_INTERVAL_MS = 15 * 60_000L
@@ -117,6 +117,8 @@ class StartupSyncService @Inject constructor(
             authManager.authState.collect { state ->
                 when (state) {
                     is AuthState.FullAccount -> {
+                        profileManager.activeProfileReady.first { it }
+                        if (authManager.authState.value != state) return@collect
                         val force = forceSyncRequested
                         val includeProfileSettings = if (force) forceSyncIncludesProfileSettings else true
                         val started = scheduleStartupPull(
@@ -537,20 +539,8 @@ class StartupSyncService @Inject constructor(
         try {
             val profileId = profileManager.activeProfileId.value
             val syncState = startupSyncPreferences.getState(profileId)
-            val canUseWarmSync = !force &&
-                lastPulledKey == pullKey(userId) &&
-                lastPulledAtMs > 0L &&
-                syncState.lastFullPullUserId == userId &&
-                syncState.lastFullPullAtMs > 0L &&
-                System.currentTimeMillis() - syncState.lastFullPullAtMs < FULL_STARTUP_PULL_TTL_MS &&
-                (!includeProfileSettings || syncState.lastFullPullIncludedProfileSettings)
-
-            if (canUseWarmSync) {
-                return pullWarmRemoteData(
-                    profileId = profileId,
-                    userId = userId,
-                    includeProfileSettings = includeProfileSettings
-                )
+            if (syncState.canUseStartupDelta(userId, System.currentTimeMillis(), includeProfileSettings, force)) {
+                return pullWarmRemoteData(profileId, includeProfileSettings)
             }
 
             Log.d(TAG, "Pulling remote data for profile $profileId")
@@ -593,7 +583,6 @@ class StartupSyncService @Inject constructor(
 
     private suspend fun pullWarmRemoteData(
         profileId: Int,
-        userId: String,
         includeProfileSettings: Boolean
     ): Result<Unit> {
         try {
@@ -619,11 +608,6 @@ class StartupSyncService @Inject constructor(
                     Log.d(TAG, "Skipping warm Supabase watch progress sync for profile $profileId because a tracking provider is active")
                 }
             }
-            startupSyncPreferences.markFullPull(
-                profileId = profileId,
-                userId = userId,
-                includeProfileSettings = includeProfileSettings
-            )
             return Result.success(Unit)
         } catch (e: Exception) {
             watchProgressRepository.isSyncingFromRemote = false
