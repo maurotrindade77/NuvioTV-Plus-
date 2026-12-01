@@ -562,7 +562,7 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
             }
             reinitializeCurrentStream(startPaused = paused)
         } else {
-            if (tryRefreshExpiredLinkAfterError(detailedError)) {
+            if (tryRefreshExpiredLinkAfterError(detailedError, error.findInvalidResponseCodeException()?.responseCode)) {
                 return@launch
             }
             if (tryFallbackToNextSourceAfterError(detailedError)) {

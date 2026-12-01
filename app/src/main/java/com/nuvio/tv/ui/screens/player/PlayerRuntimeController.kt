@@ -271,7 +271,7 @@ class PlayerRuntimeController(
         navigationArgs.fromLinkCache && it.isNotBlank() && !it.startsWith("torrent://")
     }
 
-    /** Last URL refetched after a playback error, so a link is refreshed at most once. */
+    /** Rejected link, or its replacement once tried, to stop repeated automatic refreshes. */
     internal var linkRefreshAttemptedUrl: String? = null
 
     /** URL picked by auto source selection; only this source falls back to the next match on failure. */

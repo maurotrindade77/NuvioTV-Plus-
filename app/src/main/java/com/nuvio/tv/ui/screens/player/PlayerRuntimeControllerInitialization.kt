@@ -1717,7 +1717,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         }
 
                         // A link that has likely expired is fetched again before anything else is tried on it.
-                        if (tryRefreshExpiredLinkAfterError(detailedError)) {
+                        if (tryRefreshExpiredLinkAfterError(detailedError, usenetResponse?.responseCode)) {
                             return
                         }
                         if (tryFallbackToNextSourceAfterError(detailedError)) {

@@ -4,70 +4,79 @@ import android.util.Log
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.domain.model.Stream
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private const val CACHED_LINK_REFRESH_POLL_COUNT = 30
 private const val CACHED_LINK_REFRESH_POLL_INTERVAL_MS = 500L
 
-/** What is known about the source behind a saved link, used to find it again among fresh streams. */
+/** What is known about the selected source, used to find it again among fresh streams. */
 internal data class CachedSourceIdentity(
     val addonName: String?,
     val streamName: String?,
     val infoHash: String?,
     val filename: String?,
-    val bingeGroup: String?
+    val bingeGroup: String?,
+    val fileIdx: Int? = null
 )
 
+internal fun shouldRefreshPlaybackLink(
+    httpStatus: Int?,
+    playbackStarted: Boolean,
+    hasExpiryHint: Boolean
+): Boolean = when (httpStatus) {
+    null -> hasExpiryHint
+    401, 403, 404, 410 -> !playbackStarted || hasExpiryHint
+    else -> false
+}
+
 /**
- * Fetches the playing source again from its add-on (re-resolving debrid) and continues from the
- * saved position when its link has likely expired:
- * - a link reopened from the reuse-last-link cache, which may have expired since it was saved;
- * - a link with expiring credentials in its URL, which may already be stale when picked from
- *   cached results or may expire during playback.
- * Each failed URL is refreshed at most once.
- *
- * Returns `true` when a refresh was started and the error must not be shown yet.
+ * Refreshes a selected link rejected at startup, or a reused or signed link that may have expired.
+ * One replacement link is tried per recovery, without changing the selected release.
  */
-internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(errorMessage: String): Boolean {
+internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(
+    errorMessage: String,
+    httpStatus: Int?
+): Boolean {
     val failedUrl = currentStreamUrl
-    if (failedUrl.isBlank() || failedUrl.startsWith("torrent://")) return false
-    val fromLinkCache = failedUrl == linkCacheSourceUrl
-    if (!fromLinkCache && !failedUrl.hasLikelyExpiringPlaybackCredentials()) return false
+    if (failedUrl.toHttpUrlOrNull() == null || PlayerMediaSourceFactory.isLoopbackUrl(failedUrl)) return false
+    val hasExpiryHint = failedUrl == linkCacheSourceUrl || failedUrl.hasLikelyExpiringPlaybackCredentials()
+    if (!shouldRefreshPlaybackLink(httpStatus, hasRenderedFirstFrame, hasExpiryHint)) return false
     if (failedUrl == linkRefreshAttemptedUrl) return false
-    linkRefreshAttemptedUrl = failedUrl
-    linkCacheSourceUrl = null
+    val request = currentSourceStreamsRequest() ?: return false
+    val addonName = currentAddonName?.takeIf(String::isNotBlank) ?: return false
 
     val state = _uiState.value
     val expected = CachedSourceIdentity(
-        addonName = currentAddonName,
+        addonName = addonName,
         streamName = state.currentStreamName ?: streamName,
         infoHash = state.currentStreamInfoHash ?: navigationArgs.infoHash,
         filename = currentFilename,
-        bingeGroup = currentStreamBingeGroup
+        bingeGroup = currentStreamBingeGroup,
+        fileIdx = state.currentStreamFileIdx
     )
-    val season = currentSeason
-    val episode = currentEpisode
-    Log.i(PlayerRuntimeController.TAG, "Link likely expired, fetching the source again from ${expected.addonName}")
+    linkRefreshAttemptedUrl = failedUrl
+    linkCacheSourceUrl = null
+    Log.i(PlayerRuntimeController.TAG, "Refreshing rejected playback link (HTTP status=$httpStatus)")
 
     errorRetryJob?.cancel()
     errorRetryJob = scope.launch {
         showRecoveryOverlay()
         streamCacheKey?.let { streamLinkCacheDataStore.remove(it) }
+        if (currentStreamUrl != failedUrl || currentSourceStreamsRequest() != request) return@launch
         loadSourceStreams(forceRefresh = true)
 
         var candidate: Stream? = null
-        var polls = 0
-        while (polls < CACHED_LINK_REFRESH_POLL_COUNT) {
+        for (poll in 0 until CACHED_LINK_REFRESH_POLL_COUNT) {
+            if (currentStreamUrl != failedUrl || currentSourceStreamsRequest() != request) return@launch
             val sources = _uiState.value
             candidate = findCachedSourceRefreshCandidate(sources.sourceAllStreams, failedUrl, expected)
-            if (candidate != null || (!sources.isLoadingSourceStreams && sources.sourceAllStreams.isNotEmpty())) break
+            if (candidate != null || sourceStreamsFetchCompleted) break
             delay(CACHED_LINK_REFRESH_POLL_INTERVAL_MS)
-            polls++
         }
 
         val refreshed = candidate?.let { found ->
-            // Debrid links are always requested anew; a prepared or in-memory one may be the expired link.
+            // Prepared debrid results can still hold the rejected URL.
             val unresolved = if (found.debridResolved) {
                 found.copy(url = null, externalUrl = null, debridResolved = false)
             } else {
@@ -75,23 +84,24 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(errorMessag
             }
             val result = directDebridResolver.resolveToPlayableStream(
                 stream = unresolved,
-                season = season,
-                episode = episode,
+                season = request.season,
+                episode = request.episode,
                 forceRefresh = true
             )
             (result as? DirectDebridPlayableResult.Success)?.stream
-        }?.takeIf { stream ->
-            val url = stream.getStreamUrl()
-            !url.isNullOrBlank() && url != failedUrl
         }
+        val refreshedUrl = refreshed?.getStreamUrl()?.let { url ->
+            PlayerMediaSourceFactory.normalizePlaybackRequest(url, emptyMap()).url
+        }
+        if (currentStreamUrl != failedUrl || currentSourceStreamsRequest() != request) return@launch
 
-        if (refreshed == null) {
-            Log.w(PlayerRuntimeController.TAG, "No fresh link was found for the failed source")
+        if (refreshed == null || refreshedUrl.isNullOrBlank() || refreshedUrl == failedUrl) {
+            Log.w(PlayerRuntimeController.TAG, "No fresh link was found for the selected source")
             showErrorUnlessSourceFallback(errorMessage)
             return@launch
         }
         val wasAutoSelected = failedUrl == autoSelectedSourceUrl
-        // Saves the fresh link for reuse and resumes from the saved position.
+        linkRefreshAttemptedUrl = refreshedUrl
         switchToSourceStream(refreshed)
         if (wasAutoSelected) autoSelectedSourceUrl = currentStreamUrl
     }
@@ -103,10 +113,10 @@ internal fun findCachedSourceRefreshCandidate(
     failedUrl: String,
     expected: CachedSourceIdentity
 ): Stream? {
-    val addonName = expected.addonName?.takeIf { it.isNotBlank() } ?: return null
-    return streams
-        .asSequence()
-        .filter { it.addonName == addonName }
+    val addonName = expected.addonName?.takeIf(String::isNotBlank) ?: return null
+    val knownHash = expected.infoHash?.takeIf(String::isNotBlank)
+    val candidates = streams.asSequence()
+        .filter { it.addonName == addonName && !it.isExternal() }
         .mapNotNull { stream ->
             val url = stream.getStreamUrl()
             val hasFreshUrl = !url.isNullOrBlank() && url != failedUrl
@@ -114,21 +124,35 @@ internal fun findCachedSourceRefreshCandidate(
                 (url.isNullOrBlank() && (stream.isDirectDebrid() || stream.needsLocalDebridResolve()))
             if (!hasFreshUrl && !canResolve) return@mapNotNull null
 
-            var score = 100
-            if (!expected.infoHash.isNullOrBlank() &&
-                stream.getEffectiveInfoHash().equals(expected.infoHash, ignoreCase = true)
-            ) {
-                score += 60
+            val hash = stream.getEffectiveInfoHash()?.takeIf(String::isNotBlank)
+            val hashMatches = knownHash != null && knownHash.equals(hash, ignoreCase = true)
+            if (knownHash != null && hash != null && !hashMatches) return@mapNotNull null
+            val fileIdx = stream.getEffectiveFileIdx()
+            if (hashMatches && expected.fileIdx != null && fileIdx != null && fileIdx != expected.fileIdx) {
+                return@mapNotNull null
             }
-            val name = stream.name?.takeIf { it.isNotBlank() } ?: stream.addonName
-            if (!expected.streamName.isNullOrBlank() && name == expected.streamName) score += 40
-            if (!expected.filename.isNullOrBlank() && stream.behaviorHints?.filename == expected.filename) score += 30
+            val nameMatches = !expected.streamName.isNullOrBlank() &&
+                stream.name == expected.streamName && stream.name != addonName
+            val filename = stream.behaviorHints?.filename?.takeIf(String::isNotBlank)
+            val knownFilename = expected.filename?.takeIf(String::isNotBlank)
+            val filenameMatches = knownFilename != null && filename == knownFilename
+            if (knownFilename != null && filename != null && !filenameMatches && !hashMatches) {
+                return@mapNotNull null
+            }
+            if (!hashMatches && !filenameMatches && !nameMatches) return@mapNotNull null
+
+            var score = 0
+            if (hashMatches) score += 60
+            if (hashMatches && expected.fileIdx != null && fileIdx == expected.fileIdx) score += 40
+            if (nameMatches) score += 20
+            if (filenameMatches) score += 30
             if (!expected.bingeGroup.isNullOrBlank() && stream.behaviorHints?.bingeGroup == expected.bingeGroup) {
-                score += 20
+                score += 10
             }
-            if (url?.hasLikelyExpiringPlaybackCredentials() == true) score += 5
             score to stream
         }
-        .maxByOrNull { (score, _) -> score }
-        ?.second
+        .distinct()
+        .toList()
+    val best = candidates.maxOfOrNull { it.first } ?: return null
+    return candidates.singleOrNull { it.first == best }?.second
 }
