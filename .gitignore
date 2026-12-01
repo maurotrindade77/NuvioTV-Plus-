@@ -47,6 +47,7 @@ scripts/*
 !scripts/release_notes/
 !scripts/release_notes/*.py
 !scripts/release-metadata.sh
+!scripts/full-debug-backend.py
 !scripts/release_beta.py
 !scripts/tests/
 !scripts/tests/*.py

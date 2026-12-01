@@ -93,7 +93,7 @@ internal fun DnsSettingsContent(initialFocusRequester: FocusRequester?) {
     }
 
     if (showDiagnostic) {
-        DnsDiagnosticDialog(active = active, requested = requested, onDismiss = {
+        DnsDiagnosticDialog(active = active, onDismiss = {
             showDiagnostic = false
             scope.launch { testFocus.requestFocusAfterFrames() }
         })
@@ -102,7 +102,7 @@ internal fun DnsSettingsContent(initialFocusRequester: FocusRequester?) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun DnsDiagnosticDialog(active: Boolean, requested: Boolean, onDismiss: () -> Unit) {
+private fun DnsDiagnosticDialog(active: Boolean, onDismiss: () -> Unit) {
     val snapshot by AppDns.diagnostic.collectAsStateWithLifecycle()
     val closeFocus = remember { FocusRequester() }
     NuvioDialog(
@@ -118,37 +118,30 @@ private fun DnsDiagnosticDialog(active: Boolean, requested: Boolean, onDismiss: 
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(stringResource(R.string.dns_test_domain, CloudflareDns.PROBE_HOST))
-            if (!active) {
-                Text(
-                    stringResource(if (requested) R.string.dns_test_pending else R.string.dns_test_disabled)
-                )
-            } else {
-                when (snapshot.phase) {
-                    DnsDiagnostic.Phase.IDLE, DnsDiagnostic.Phase.RUNNING -> {
-                        Text(stringResource(R.string.dns_test_running), style = MaterialTheme.typography.titleMedium)
-                        if (snapshot.attempt > 0) Text(stringResource(R.string.dns_test_attempt, snapshot.attempt))
+            if (!active) Text(stringResource(R.string.dns_test_system_mode))
+            when (snapshot.phase) {
+                DnsDiagnostic.Phase.IDLE, DnsDiagnostic.Phase.RUNNING -> {
+                    Text(stringResource(R.string.dns_test_running), style = MaterialTheme.typography.titleMedium)
+                    if (snapshot.attempt > 0) Text(stringResource(R.string.dns_test_attempt, snapshot.attempt))
+                }
+                DnsDiagnostic.Phase.NETWORK_CHANGED -> Text(stringResource(R.string.dns_test_network_changed))
+                DnsDiagnostic.Phase.DONE -> {
+                    val result = snapshot.result
+                    val outcome = when (DnsDiagnostic.outcome(result)) {
+                        DnsDiagnostic.Outcome.WORKING -> R.string.dns_test_working
+                        DnsDiagnostic.Outcome.PARTIAL -> R.string.dns_test_partial
+                        DnsDiagnostic.Outcome.NO_ADDRESSES -> R.string.dns_test_no_addresses
+                        DnsDiagnostic.Outcome.NO_RESPONSE -> R.string.dns_test_no_response
                     }
-                    DnsDiagnostic.Phase.NETWORK_CHANGED -> Text(stringResource(R.string.dns_test_network_changed))
-                    DnsDiagnostic.Phase.DONE -> {
-                        val result = snapshot.result
-                        val outcome = when (DnsDiagnostic.outcome(result)) {
-                            DnsDiagnostic.Outcome.WORKING -> R.string.dns_test_working
-                            DnsDiagnostic.Outcome.PARTIAL -> R.string.dns_test_partial
-                            DnsDiagnostic.Outcome.NO_ADDRESSES -> R.string.dns_test_no_addresses
-                            DnsDiagnostic.Outcome.NO_RESPONSE -> R.string.dns_test_no_response
-                        }
-                        Text(stringResource(outcome), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.dns_test_attempt_duration, snapshot.attempt, result.elapsedMs))
-                        DnsQueryResult(stringResource(R.string.dns_test_ipv4), result.a)
-                        DnsQueryResult(stringResource(R.string.dns_test_ipv6), result.aaaa)
-                    }
+                    Text(stringResource(outcome), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.dns_test_attempt_duration, snapshot.attempt, result.elapsedMs))
+                    DnsQueryResult(stringResource(R.string.dns_test_ipv4), result.a)
+                    DnsQueryResult(stringResource(R.string.dns_test_ipv6), result.aaaa)
                 }
             }
         }
-        if (active) {
-            Button(onClick = AppDns::test, enabled = snapshot.phase != DnsDiagnostic.Phase.RUNNING) {
-                Text(stringResource(R.string.dns_test_retry))
-            }
+        Button(onClick = AppDns::test, enabled = snapshot.phase != DnsDiagnostic.Phase.RUNNING) {
+            Text(stringResource(R.string.dns_test_retry))
         }
         Button(onClick = onDismiss, modifier = Modifier.focusRequester(closeFocus)) {
             Text(stringResource(R.string.dns_test_close))

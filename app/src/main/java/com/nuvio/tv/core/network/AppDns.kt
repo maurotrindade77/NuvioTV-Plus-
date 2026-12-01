@@ -42,9 +42,7 @@ internal object AppDns {
 
         val diagnostic = DnsDiagnostic(probe = { resolver().probe() })
 
-        fun test() {
-            if (cloudflareEnabled) diagnostic.start()
-        }
+        fun test() = diagnostic.start()
 
         @Synchronized
         fun networkChanged() {
@@ -66,8 +64,6 @@ internal object AppDns {
         val enabled = preferences.getBoolean(KEY, false)
         preference.value = enabled
         session = Session(enabled)
-        if (!enabled) return
-
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
         val initialNetwork = connectivity.activeNetwork
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {

@@ -7,6 +7,11 @@ on:
   push:
     branches: [nuviotv-cloudflare-dns]
   workflow_dispatch:
+    inputs:
+      playstore_debug:
+        description: Build and test PlaystoreDebug too
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,8 +22,7 @@ concurrency:
 
 jobs:
   full-debug-build:
-    name: Build Android debug APKs
-    if: github.event_name != 'push' || github.repository == 'maurotrindade77/nuvio-plus'
+    name: Build and test FullDebug APK
     runs-on: ubuntu-latest
 
     steps:
@@ -32,27 +36,18 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Prepare local properties
-        env:
-          LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
-          LOCAL_DEV_PROPERTIES_BASE64: ${{ secrets.LOCAL_DEV_PROPERTIES_BASE64 }}
+      - name: Configure the public NuvioTV login
         run: |
-          if [ -n "$LOCAL_PROPERTIES_BASE64" ]; then
-            printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
-          else
-            touch local.properties
-          fi
-
-          if [ -n "$LOCAL_DEV_PROPERTIES_BASE64" ]; then
-            printf '%s' "$LOCAL_DEV_PROPERTIES_BASE64" | base64 --decode > local.dev.properties
-          else
-            touch local.dev.properties
-          fi
+          upstream="$RUNNER_TEMP/nuvio-official.apk"
+          curl --fail --silent --show-error --location --retry 3 \
+            'https://github.com/NuvioMedia/NuvioTV/releases/download/1.2.0-beta.4/app-full-arm64-v8a-release.apk' \
+            --output "$upstream"
+          printf '%s  %s\n' 33cebcc1ac185d209e8487638d1f7be30363dded013824416a9bd17f4470703e "$upstream" | sha256sum --check -
+          python3 scripts/full-debug-backend.py prepare "$upstream" local.dev.properties
 
       - name: Prepare CI signing config
         run: |
           keytool -genkeypair \
-            -v \
             -keystore "$RUNNER_TEMP/ci-debug.jks" \
             -storepass android \
             -alias androiddebugkey \
@@ -75,10 +70,25 @@ jobs:
           python3 native/usenet/scripts/fetch_prebuilts.py
           python3 native/usenet/scripts/check_prebuilts.py
 
-      - name: Run unit tests and build fullDebug APK
-        run: ./gradlew :app:testFullDebugUnitTest --tests 'com.nuvio.tv.updater.*' --tests '*Usenet*' --tests '*Newznab*' --tests '*NntpProvider*' --tests '*UnplayableReleases*' --tests '*StreamFallbackSession*' --tests '*StreamAutoPlaySelector*' --tests '*StreamRepositoryPluginIsolation*' --tests '*CloudflareDns*' --tests '*SettingsCatalogTest*' :app:assembleFullDebug --stacktrace
+      - name: Run unit tests and build FullDebug APK
+        run: |
+          ./gradlew :app:testFullDebugUnitTest \
+            --tests 'com.nuvio.tv.updater.*' --tests '*Usenet*' --tests '*Newznab*' \
+            --tests '*NntpProvider*' --tests '*UnplayableReleases*' --tests '*StreamFallbackSession*' \
+            --tests '*StreamAutoPlaySelector*' --tests '*StreamRepositoryPluginIsolation*' \
+            --tests '*CloudflareDns*' --tests '*SettingsCatalogTest*' :app:assembleFullDebug --stacktrace
 
-      - name: Upload fullDebug APK
+      - name: Verify FullDebug APK and record the revision
+        run: |
+          apk=app/build/outputs/apk/full/debug/app-full-universal-debug.apk
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          {
+            printf 'Revision: %s\n\n' "$GITHUB_SHA"
+            python3 scripts/full-debug-backend.py verify "$RUNNER_TEMP/nuvio-official.apk" "$apk"
+            sha256sum "$apk"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload FullDebug APK
         uses: actions/upload-artifact@v7
         with:
           path: app/build/outputs/apk/full/debug/app-full-universal-debug.apk
@@ -86,38 +96,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Build and test playstoreDebug APK
-        if: github.event_name != 'pull_request'
-        run: ./gradlew :app:testPlaystoreDebugUnitTest --tests '*CloudflareDns*' --tests '*SettingsCatalogTest*' :app:assemblePlaystoreDebug --stacktrace
+      - name: Build and test PlaystoreDebug APK
+        if: github.event_name == 'workflow_dispatch' && inputs.playstore_debug
+        run: |
+          ./gradlew :app:testPlaystoreDebugUnitTest --tests '*CloudflareDns*' \
+            --tests '*SettingsCatalogTest*' :app:assemblePlaystoreDebug --stacktrace
+          python3 scripts/full-debug-backend.py verify "$RUNNER_TEMP/nuvio-official.apk" \
+            app/build/outputs/apk/playstore/debug/app-playstore-universal-debug.apk
 
-      - name: Upload playstoreDebug APK
-        if: github.event_name != 'pull_request'
+      - name: Upload PlaystoreDebug APK
+        if: github.event_name == 'workflow_dispatch' && inputs.playstore_debug
         uses: actions/upload-artifact@v7
         with:
           path: app/build/outputs/apk/playstore/debug/app-playstore-universal-debug.apk
           archive: false
           if-no-files-found: error
           retention-days: 7
-
-      - name: Verify universal APKs and record the revision
-        if: github.event_name != 'pull_request'
-        run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          {
-            printf 'Revision: %s\n\n' "$GITHUB_SHA"
-            python3 - <<'PYTHON'
-          from pathlib import Path
-          from zipfile import ZipFile
-
-          expected = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
-          for flavor in ("full", "playstore"):
-              apk = Path(f"app/build/outputs/apk/{flavor}/debug/app-{flavor}-universal-debug.apk")
-              with ZipFile(apk) as package:
-                  names = package.namelist()
-              assert "AndroidManifest.xml" in names, f"{apk.name} is missing its Android manifest"
-              actual = {name.split("/")[1] for name in names if name.startswith("lib/") and name.endswith(".so")}
-              assert actual == expected, f"{apk.name} has ABIs {sorted(actual)}"
-              print(f"{apk.name}: {', '.join(sorted(actual))}")
-          PYTHON
-            sha256sum app/build/outputs/apk/{full,playstore}/debug/*-universal-debug.apk
-          } >> "$GITHUB_STEP_SUMMARY"

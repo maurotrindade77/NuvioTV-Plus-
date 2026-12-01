@@ -2,7 +2,7 @@
 
 Em **Ajustes → Rede**, o controle **DNS Cloudflare** fica desligado em uma instalação nova. A escolha é salva no aparelho e é lida uma vez ao iniciar o processo. Se a linha indicar uma alteração pendente, force a parada do NuvioTV nas configurações do Android e abra o app novamente.
 
-**Testar DNS Cloudflare** consulta A e AAAA de `example.com` pelos mesmos clientes DoH usados pelo app. Cada tentativa ignora o cache DNS e o intervalo de espera das rotas de tentativas anteriores. O painel exibe o resultado de cada consulta, o IP do servidor que respondeu, o número da tentativa e o tempo total. Para verificar a reprodução, abra um vídeo.
+**Testar DNS Cloudflare** consulta A e AAAA de `example.com` pelos mesmos clientes DoH usados pelo app. O painel pode ser aberto no modo padrão para testar a Cloudflare sem alterar o DNS em uso. Cada tentativa ignora o cache DNS e o intervalo de espera das rotas de tentativas anteriores. O painel exibe o resultado de cada consulta, o IP do servidor que respondeu, o número da tentativa e o tempo total. Para verificar a reprodução, abra um vídeo.
 
 ## Alcance
 
@@ -18,6 +18,8 @@ Em **Ajustes → Rede**, o controle **DNS Cloudflare** fica desligado em uma ins
 Cada rota tem até 1 segundo, com até 4 segundos para A e 8 segundos no conjunto A/AAAA. Respostas válidas sem endereço encerram a consulta daquela família. NXDOMAIN, respostas vazias e SERVFAIL têm o tratamento da implementação de referência. O cache em memória guarda até 256 nomes e compartilha consultas concorrentes. TTL positivo e CNAME são limitados a 300 s, negativo com SOA a 60 s, e falhas ou resultados com uma família indisponível a 5 s. Falhas HTTP ou de transporte deixam a rota em espera por 15 s.
 
 ## Validação
+
+O workflow **PR Full Debug Build** roda ao publicar a branch de DNS. O PlaystoreDebug é opcional na execução manual. O workflow usa a URL e a chave pública de cliente da distribuição Android oficial e verifica esses valores, a revisão e as ABIs do APK universal antes do upload.
 
 Os testes JVM injetam respostas DNS binárias e falhas de transporte. Eles cobrem as rotas, validação, TTL, endereço literal, DNS padrão, teste repetido, estados do diagnóstico e invalidação por troca de rede.
 

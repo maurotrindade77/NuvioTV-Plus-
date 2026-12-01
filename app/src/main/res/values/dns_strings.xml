@@ -10,8 +10,7 @@
     <string name="dns_test_title">Test Cloudflare DNS</string>
     <string name="dns_test_scope">This checks name resolution. To check playback, open a video.</string>
     <string name="dns_test_domain">Domain: %1$s</string>
-    <string name="dns_test_disabled">Cloudflare DNS is off. Turn it on and fully close and reopen the app to run the test.</string>
-    <string name="dns_test_pending">Restart pending. Fully close and reopen the app to test Cloudflare DNS.</string>
+    <string name="dns_test_system_mode">The app is using Android DNS. This test sends a separate query to Cloudflare.</string>
     <string name="dns_test_running">Testing DNS…</string>
     <string name="dns_test_attempt">Attempt %1$d</string>
     <string name="dns_test_attempt_duration">Attempt %1$d · %2$d ms</string>

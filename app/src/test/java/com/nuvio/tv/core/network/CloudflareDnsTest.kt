@@ -7,6 +7,9 @@ import java.net.ConnectException
 import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -241,9 +244,15 @@ class CloudflareDnsTest {
 
         val disabled = AppDns.Session(false, systemDns, createResolver)
         disabled.test()
-        assertEquals(DnsDiagnostic.Phase.IDLE, disabled.diagnostic.snapshots.value.phase)
+        val diagnostic = runBlocking {
+            withTimeout(5_000) { disabled.diagnostic.snapshots.first { it.phase == DnsDiagnostic.Phase.DONE } }
+        }
+        assertEquals(DnsDiagnostic.Outcome.WORKING, DnsDiagnostic.outcome(diagnostic.result))
+        assertEquals(6, wireCalls)
+        disabled.networkChanged()
+        assertEquals(DnsDiagnostic.Phase.NETWORK_CHANGED, disabled.diagnostic.snapshots.value.phase)
         assertEquals("127.0.0.1", disabled.dns.lookup(host).first().hostAddress)
-        assertEquals(4, wireCalls)
+        assertEquals(6, wireCalls)
         assertEquals(1, systemCalls)
     }
 
