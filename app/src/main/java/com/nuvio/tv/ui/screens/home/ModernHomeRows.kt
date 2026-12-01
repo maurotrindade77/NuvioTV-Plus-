@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalFoundationApi::class, kotlinx.coroutines.FlowPreview::class)
+@file:OptIn(ExperimentalFoundationApi::class)
 
 package com.nuvio.tv.ui.screens.home
 
@@ -686,7 +686,6 @@ internal fun ModernRowSection(
                     lastVisible?.let { currentRowState.value.items.list.getOrNull(it + 1) }
                 }
             }.collectSettledPosterPrefetch(ROW_POSTER_PREFETCH_SETTLE_MS) { item ->
-
                 val payload = item.payload
                 val isCollection = payload is ModernPayload.CollectionFolder
                 val widthPx: Int
@@ -797,7 +796,7 @@ internal fun ModernRowSection(
                 (portraitCatalogCardHeight * (16f / 9f)).roundToPx()
             }
         }
-        LaunchedEffect(row.key, effectiveExpandEnabled, rowItemCount) {
+        LaunchedEffect(row.key, effectiveExpandEnabled, row.items.list.size) {
             if (!effectiveExpandEnabled) return@LaunchedEffect
             snapshotFlow { expandedCatalogFocusKey.value }
                 .collect { expandedKey ->
