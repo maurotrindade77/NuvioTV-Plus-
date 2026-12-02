@@ -4,18 +4,16 @@ package com.nuvio.tv.core.network
 // https://github.com/maurotrindade77/nuvio-plus/tree/8425838a2331fac9e5008087f24946d2f23cd23e/docs/features/dns-cloudflare
 
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.InetAddress
-import java.net.Proxy
 import java.net.UnknownHostException
 import java.util.LinkedHashMap
-import java.util.concurrent.ExecutionException
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.FutureTask
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import okhttp3.Dns
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.xbill.DNS.AAAARecord
 import org.xbill.DNS.ARecord
 import org.xbill.DNS.Address
@@ -32,43 +30,130 @@ import org.xbill.DNS.Section
 import org.xbill.DNS.Type
 
 internal class CloudflareDns(
-    private val send: (Int, ByteArray, Long) -> ByteArray,
-    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val send: (Int, ByteArray, Long, DohCancellation) -> ByteArray,
+    private val now: () -> Long = ::monotonicDnsMs,
     private val closeTransport: () -> Unit = {},
+    private val limits: Limits = Limits(),
+    private val workers: Workers = sharedWorkers,
 ) : Dns {
     internal sealed class LookupFailure(message: String) : UnknownHostException(message)
     internal class Unavailable : LookupFailure("Cloudflare DNS (DoH) unavailable")
+    internal class Busy : LookupFailure("Cloudflare DNS (DoH) is busy")
+    internal class GenerationLost : LookupFailure("Cloudflare DNS (DoH) network changed")
     private class InvalidHost : LookupFailure("Cloudflare DNS: no address for hostname")
     private class InvalidAnswer : IOException()
-    // Positive route: address received. Negative route: valid DNS response
-    // without an address. Zero: no validated response from any route.
-    data class QueryProbe(val route: Int = 0, val elapsedMs: Int = 0)
+
+    internal data class Limits(
+        val activeNames: Int = 4,
+        val waitingNames: Int = 24,
+        val queueWaitMs: Long = 750L,
+        val secondFamilyMs: Long = 300L,
+    ) {
+        init {
+            require(activeNames in 1..24 && waitingNames in 0..24)
+            require(queueWaitMs in 1..750 && secondFamilyMs in 1..300)
+        }
+    }
+
+    internal class Workers(
+        parallelism: Int = 5,
+        queueSize: Int = 10,
+        newThread: (Family, Runnable) -> Thread = { family, task ->
+            Thread(task, "nuvio-doh-${family.name}").apply { isDaemon = true }
+        },
+    ) {
+        private val pools = Family.entries.associateWith { family ->
+            ThreadPoolExecutor(
+                parallelism, parallelism, 30, TimeUnit.SECONDS,
+                ArrayBlockingQueue(queueSize),
+                { task -> newThread(family, task) }
+            ).apply { allowCoreThreadTimeOut(true) }
+        }
+
+        fun execute(family: Family, task: FutureTask<Unit>) = pools.getValue(family).execute(task)
+        fun remove(family: Family, task: FutureTask<Unit>) = pools.getValue(family).remove(task)
+        fun shutdown() = pools.values.forEach { it.shutdownNow() }
+    }
+
+    internal enum class Family(val type: Int) { A(Type.A), AAAA(Type.AAAA) }
+    enum class QueryState { ADDRESSES, NO_ADDRESSES, TIMEOUT, NO_RESPONSE }
+
+    data class QueryProbe(
+        val state: QueryState = QueryState.NO_RESPONSE,
+        val route: String? = null,
+        val elapsedMs: Int = 0,
+    ) {
+        val alternate: Boolean get() = route != null && route != ENDPOINTS.first()
+        val responded: Boolean get() = state == QueryState.ADDRESSES || state == QueryState.NO_ADDRESSES
+    }
+
     data class Probe(
         val a: QueryProbe = QueryProbe(),
         val aaaa: QueryProbe = QueryProbe(),
         val elapsedMs: Int = 0,
     )
+
     private data class Answer(
         val addresses: List<InetAddress>,
         val expires: Long,
         val nxDomain: Boolean = false,
-        val route: Int = 0,
     )
+
+    private data class FamilyResult(val probe: QueryProbe, val answer: Answer? = null)
     private data class Cached(val answer: Answer?, val expires: Long)
-    private val lock = Any()
+
+    private class FamilyWork {
+        val cancellation = DohCancellation()
+        var task: FutureTask<Unit>? = null
+        var result: FamilyResult? = null
+    }
+
+    private class Flight(
+        val name: Name,
+        val deadline: Long,
+        val queueUntil: Long,
+        val diagnostic: Boolean,
+    ) {
+        val families = Family.entries.associateWith { FamilyWork() }
+        var waiters = 0
+        var startedAt: Long? = null
+        var finishedAt: Long? = null
+        var answerBy: Long = deadline
+        var failure: LookupFailure? = null
+        var cached: Cached? = null
+
+        val nextDeadline: Long get() = if (startedAt == null) queueUntil else answerBy
+    }
+
+    private val lock = Object()
     private val cache = LinkedHashMap<Name, Cached>(64, 0.75f, true)
-    private val flights = HashMap<Name, FutureTask<Answer>>()
-    private val cooldown = LongArray(ENDPOINTS.size) { Long.MIN_VALUE }
+    private val flights = HashMap<Name, Flight>()
+    private val waiting = ArrayDeque<Flight>()
+    private var active = 0
+    private var diagnostic: Flight? = null
+    private val cooldown = Family.entries.associateWith { LongArray(ENDPOINTS.size) { Long.MIN_VALUE } }
     @Volatile private var closed = false
 
+    internal data class Load(val active: Int, val waiting: Int, val callers: Int)
+
+    internal fun load(): Load = synchronized(lock) {
+        Load(active, waiting.size, flights.values.sumOf { it.waiters })
+    }
+
     fun close() {
-        closed = true
-        synchronized(lock) { cache.clear() }
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            flights.values.toList().forEach { finish(it, GenerationLost()) }
+            diagnostic?.let { finish(it, GenerationLost()) }
+            cache.clear()
+        }
         closeTransport()
     }
 
-    override fun lookup(hostname: String): List<InetAddress> {
-        if (closed) throw Unavailable()
+    override fun lookup(hostname: String): List<InetAddress> = lookup(hostname, now() + TOTAL_MS)
+
+    fun lookup(hostname: String, deadline: Long): List<InetAddress> {
         val host = hostname.trimEnd('.').removeSurrounding("[", "]")
         val literal = Address.toByteArray(host, Address.IPv4) ?: Address.toByteArray(host, Address.IPv6)
         if (literal != null) return listOf(InetAddress.getByAddress(literal))
@@ -78,111 +163,228 @@ internal class CloudflareDns(
         )
         val name = try { Name.fromString(host, Name.root) }
         catch (_: IOException) { throw InvalidHost() }
-        return resolve(name).addresses.ifEmpty { throw InvalidHost() }
+        return resolve(name, deadline).addresses.ifEmpty { throw InvalidHost() }
     }
 
-    private fun resolve(name: Name): Answer {
-        var owner = false
-        val task = synchronized(lock) {
-            if (closed) throw Unavailable()
-            cache[name]?.let {
-                if (it.expires > now()) return it.answer ?: throw Unavailable()
-                cache.remove(name)
-            }
-            flights[name] ?: run {
-                if (flights.size >= MAX_FLIGHTS) throw Unavailable()
-                owner = true
-                FutureTask {
-                    try {
-                        val answer = queryBoth(name)
-                        remember(name, answer, answer.expires)
-                        answer
-                    } catch (e: Unavailable) {
-                        if (!Thread.currentThread().isInterrupted) remember(name, null, now() + FAILURE_MS)
-                        throw e
-                    }
-                }.also { flights[name] = it }
-            }
+    private fun resolve(name: Name, deadline: Long): Answer = synchronized(lock) {
+        if (Thread.currentThread().isInterrupted || now() >= deadline) throw Unavailable()
+        if (closed) throw GenerationLost()
+        cache[name]?.let {
+            if (it.expires > now()) return@synchronized it.answer ?: throw Unavailable()
+            cache.remove(name)
         }
+        expireAndPromote()
+        val flight = flights[name] ?: enqueue(name, deadline)
+        await(flight, deadline)
+        flight.cached?.answer ?: throw Unavailable()
+    }
+
+    private fun enqueue(name: Name, deadline: Long): Flight {
+        if (active >= limits.activeNames && waiting.size >= limits.waitingNames) throw Busy()
+        val flight = Flight(name, deadline, minOf(deadline, now() + limits.queueWaitMs), diagnostic = false)
+        flights[name] = flight
+        if (active < limits.activeNames) start(flight) else waiting.addLast(flight)
+        return flight
+    }
+
+    fun probe(started: Long = now()): Probe {
+        val deadline = started + TOTAL_MS
+        return synchronized(lock) {
+            if (closed) throw GenerationLost()
+            if (now() >= deadline) {
+                val duration = elapsed(started, now())
+                val timeout = QueryProbe(QueryState.TIMEOUT, elapsedMs = duration)
+                return@synchronized Probe(timeout, timeout, duration)
+            }
+            val flight = diagnostic ?: Flight(
+                Name.fromString(PROBE_HOST, Name.root), deadline, deadline, diagnostic = true
+            ).also {
+                diagnostic = it
+                start(it)
+            }
+            try {
+                await(flight, deadline)
+            } catch (_: Busy) {
+                val duration = elapsed(started, now())
+                val noResponse = QueryProbe(elapsedMs = duration)
+                return@synchronized Probe(noResponse, noResponse, duration)
+            }
+            Probe(
+                flight.families.getValue(Family.A).result!!.probe,
+                flight.families.getValue(Family.AAAA).result!!.probe,
+                elapsed(started, now()),
+            )
+        }
+    }
+
+    // Only lookups and explicit probes wait. Workers publish results, release
+    // admissions and start queued names without waiting for each other.
+    private fun await(flight: Flight, callerDeadline: Long) {
+        flight.waiters++
         try {
-            if (owner) task.run()
-            val answer = task.get()
-            if (closed) throw Unavailable()
-            return answer
+            while (flight.finishedAt == null) {
+                expireAndPromote()
+                if (flight.finishedAt != null) break
+                val remaining = minOf(callerDeadline, flight.nextDeadline) - now()
+                if (remaining <= 0) {
+                    if (flight.startedAt == null) throw Busy()
+                    throw Unavailable()
+                }
+                lock.wait(remaining)
+            }
+            flight.failure?.let { throw it }
+            if (closed) throw GenerationLost()
+            if (flight.finishedAt!! > callerDeadline) throw Unavailable()
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             throw Unavailable()
-        } catch (e: ExecutionException) {
-            throw (e.cause as? UnknownHostException ?: Unavailable())
         } finally {
-            if (owner) synchronized(lock) { flights.remove(name) }
+            flight.waiters--
+            if (flight.waiters == 0 && flight.finishedAt == null) {
+                finish(flight, Unavailable())
+                expireAndPromote()
+            }
         }
     }
 
-    private fun remember(name: Name, answer: Answer?, expires: Long) = synchronized(lock) {
-        if (closed || expires <= now()) return@synchronized
-        cache[name] = Cached(answer, expires)
-        if (cache.size > MAX_CACHE) cache.remove(cache.keys.first())
+    private fun expireAndPromote() {
+        val time = now()
+        waiting.filter { time >= it.queueUntil }.forEach { finish(it, Busy()) }
+        flights.values.filter { it.startedAt != null && time >= it.nextDeadline }
+            .forEach { finish(it) }
+        diagnostic?.let { if (time >= it.deadline) finish(it) }
+        while (!closed && active < limits.activeNames && waiting.isNotEmpty()) {
+            start(waiting.removeFirst())
+        }
     }
 
-    private fun queryBoth(name: Name): Answer {
-        val start = now()
-        val a = query(name, Type.A, start + TOTAL_MS / 2)
-        if (a?.nxDomain == true) return a
-        val aaaa = query(name, Type.AAAA, start + TOTAL_MS)
-        if (a == null && aaaa == null) throw Unavailable()
-        if (aaaa?.nxDomain == true && a?.addresses.isNullOrEmpty()) return aaaa
-        val addresses = (a?.addresses.orEmpty() + aaaa?.addresses.orEmpty()).distinct()
-        if (addresses.isEmpty() && (a == null || aaaa == null)) throw Unavailable()
-        val partialExpiry = now() + PARTIAL_MS
-        return Answer(addresses, minOf(a?.expires ?: partialExpiry, aaaa?.expires ?: partialExpiry))
+    private fun start(flight: Flight) {
+        flight.startedAt = now()
+        if (!flight.diagnostic) active++
+        try {
+            for ((family, work) in flight.families) {
+                val task = FutureTask {
+                    runFamily(flight, family, work)
+                }
+                work.task = task
+                workers.execute(family, task)
+            }
+        } catch (_: RejectedExecutionException) {
+            finish(flight, Busy())
+        }
     }
 
-    fun probe(): Probe {
-        val name = Name.fromString(PROBE_HOST, Name.root)
-        val start = now()
-        // Use the app's DoH clients without cached answers. Test each family
-        // independently, even if every route failed for the previous family.
-        val testCooldown = LongArray(ENDPOINTS.size) { Long.MIN_VALUE }
-        val a = query(name, Type.A, start + TOTAL_MS / 2, testCooldown)
-        val afterA = now()
-        testCooldown.fill(Long.MIN_VALUE)
-        val aaaa = query(name, Type.AAAA, start + TOTAL_MS, testCooldown)
-        val end = now()
-        return Probe(
-            QueryProbe(probeRoute(a), elapsedMs(start, afterA)),
-            QueryProbe(probeRoute(aaaa), elapsedMs(afterA, end)),
-            elapsedMs(start, end),
-        )
+    private fun runFamily(flight: Flight, family: Family, work: FamilyWork) {
+        val result = try {
+            query(flight, family, work.cancellation)
+        } catch (_: RuntimeException) {
+            synchronized(lock) {
+                if (flight.finishedAt == null) finish(flight, Unavailable())
+                expireAndPromote()
+            }
+            return
+        }
+        synchronized(lock) {
+            val finished = now()
+            if (flight.finishedAt != null) return
+            if (finished < flight.nextDeadline) {
+                work.result = result
+                if (!flight.diagnostic && result.probe.state == QueryState.ADDRESSES) {
+                    flight.answerBy = minOf(flight.answerBy, finished + limits.secondFamilyMs)
+                }
+            }
+            if (flight.families.values.all { it.result != null }) finish(flight)
+            expireAndPromote()
+            lock.notifyAll()
+        }
     }
 
-    private fun elapsedMs(start: Long, end: Long): Int =
-        (end - start).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
-
-    private fun probeRoute(answer: Answer?): Int = when {
-        answer == null -> 0
-        answer.addresses.isEmpty() -> -answer.route
-        else -> answer.route
+    private fun finish(flight: Flight, failure: LookupFailure? = null) {
+        val finished = now()
+        flight.finishedAt = if (failure == null) minOf(finished, flight.nextDeadline) else finished
+        flight.failure = failure
+        for ((family, work) in flight.families) {
+            if (work.result == null) {
+                work.cancellation.cancel()
+                work.task?.let {
+                    it.cancel(false)
+                    workers.remove(family, it)
+                }
+                if (failure == null) {
+                    work.result = FamilyResult(QueryProbe(QueryState.TIMEOUT, elapsedMs = elapsed(flight.startedAt!!, finished)))
+                }
+            }
+        }
+        if (flight.diagnostic) {
+            diagnostic = null
+        } else {
+            if (flight.startedAt != null) active-- else waiting.remove(flight)
+            flights.remove(flight.name)
+            if (failure == null) {
+                val cached = combine(flight, finished)
+                flight.cached = cached
+                if (cached.expires > finished) {
+                    cache[flight.name] = cached
+                    if (cache.size > MAX_CACHE) cache.remove(cache.keys.first())
+                }
+            }
+        }
+        lock.notifyAll()
     }
 
-    private fun query(name: Name, type: Int, deadline: Long, routeCooldown: LongArray = cooldown): Answer? {
-        val request = Message.newQuery(Record.newRecord(name, type, DClass.IN))
+    private fun combine(flight: Flight, finished: Long): Cached {
+        val responses = Family.entries.mapNotNull { flight.families.getValue(it).result?.answer }
+        val addresses = responses.flatMap { it.addresses }.distinct()
+        if (addresses.isNotEmpty()) {
+            val expires = if (responses.size < 2 || responses.any { it.nxDomain }) {
+                minOf(finished + PARTIAL_MS, responses.filter { it.addresses.isNotEmpty() }.minOf { it.expires })
+            } else {
+                responses.minOf { it.expires }
+            }
+            return Cached(Answer(addresses, expires), expires)
+        }
+        // A valid NXDOMAIN covers the name. A single NODATA reply only covers
+        // its own family and cannot establish a negative answer for the name.
+        val negative = responses.filter { it.nxDomain }.ifEmpty { responses.takeIf { it.size == 2 }.orEmpty() }
+        if (negative.isEmpty()) return Cached(null, finished + FAILURE_MS)
+        val expires = negative.minOf { it.expires }
+        return Cached(Answer(emptyList(), expires, nxDomain = negative.first().nxDomain), expires)
+    }
+
+    private fun query(flight: Flight, family: Family, cancellation: DohCancellation): FamilyResult {
+        val start = flight.startedAt!!
+        val request = Message.newQuery(Record.newRecord(flight.name, family.type, DClass.IN))
         val wire = request.toWire()
+        var timedOut = false
         for (endpoint in ENDPOINTS.indices) {
-            val remaining = deadline - now()
-            if (closed || remaining <= 0 || Thread.currentThread().isInterrupted) return null
-            if (synchronized(lock) { routeCooldown[endpoint] > now() }) continue
-            val bytes = try { send(endpoint, wire, minOf(remaining, ATTEMPT_MS)) }
-            catch (_: IOException) {
-                if (Thread.currentThread().isInterrupted) return null
-                synchronized(lock) { routeCooldown[endpoint] = now() + COOLDOWN_MS }
+            val remaining = flight.deadline - now()
+            if (remaining <= 0) {
+                timedOut = true
+                break
+            }
+            if (cancellation.cancelled || closed || Thread.currentThread().isInterrupted) break
+            val routeCooldown = cooldown.getValue(family)
+            if (!flight.diagnostic && synchronized(lock) { routeCooldown[endpoint] > now() }) continue
+            val bytes = try {
+                send(endpoint, wire, minOf(remaining, ATTEMPT_MS), cancellation)
+            } catch (error: IOException) {
+                if (cancellation.cancelled || closed || Thread.currentThread().isInterrupted) break
+                if (error is InterruptedIOException) timedOut = true
+                if (!flight.diagnostic) synchronized(lock) {
+                    if (!cancellation.cancelled && !closed) routeCooldown[endpoint] = now() + COOLDOWN_MS
+                }
                 continue
             }
-            try { return decode(request, bytes).copy(route = endpoint + 1) }
-            catch (_: IOException) { /* Try another Cloudflare route. */ }
+            val answer = try { decode(request, bytes) } catch (_: IOException) { continue }
+            val state = if (answer.addresses.isEmpty()) QueryState.NO_ADDRESSES else QueryState.ADDRESSES
+            return FamilyResult(QueryProbe(state, ENDPOINTS[endpoint], elapsed(start, now())), answer)
         }
-        return null
+        val state = if (timedOut) QueryState.TIMEOUT else QueryState.NO_RESPONSE
+        return FamilyResult(QueryProbe(state, elapsedMs = elapsed(start, now())))
     }
+
+    private fun elapsed(start: Long, end: Long): Int =
+        (end - start).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 
     private fun decode(request: Message, wire: ByteArray): Answer {
         val msg = Message(wire)
@@ -222,54 +424,24 @@ internal class CloudflareDns(
     }
 
     companion object {
-        private const val HOST = "cloudflare-dns.com"
         internal const val PROBE_HOST = "example.com"
-        private const val ENDPOINT = "https://cloudflare-dns.com/dns-query"
+        internal const val TOTAL_MS = 8000L
         internal val ENDPOINTS = listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")
         private const val ATTEMPT_MS = 1000L
-        private const val TOTAL_MS = 8000L
         private const val COOLDOWN_MS = 15_000L
         private const val MAX_TTL = 300L
         private const val NEGATIVE_TTL = 60L
         private const val PARTIAL_MS = 5000L
         private const val FAILURE_MS = 5000L
         private const val MAX_CACHE = 256
-        private const val MAX_FLIGHTS = 24
         private const val MAX_ALIASES = 16
-        private const val MAX_WIRE = 65_535L
-        private val DNS_WIRE = "application/dns-message".toMediaType()
+        private val sharedWorkers by lazy { Workers() }
 
         fun create(): CloudflareDns {
-            val clients = ENDPOINTS.map { address ->
-                val bytes = Address.toByteArray(address, if (':' in address) Address.IPv6 else Address.IPv4)
-                val pinned = InetAddress.getByAddress(bytes)
-                OkHttpClient.Builder().proxy(Proxy.NO_PROXY).retryOnConnectionFailure(false)
-                    .followRedirects(false).followSslRedirects(false)
-                    .dns(object : Dns {
-                        override fun lookup(hostname: String): List<InetAddress> =
-                            if (hostname == HOST) listOf(pinned) else throw Unavailable()
-                    })
-                    .build()
-            }
-            return CloudflareDns(send = { endpoint, wire, timeout ->
-                val request = Request.Builder().url(ENDPOINT)
-                    .header("Accept", DNS_WIRE.toString()).post(wire.toRequestBody(DNS_WIRE)).build()
-                val call = clients[endpoint].newCall(request)
-                call.timeout().timeout(timeout, TimeUnit.MILLISECONDS)
-                call.execute().use { response ->
-                    val body = response.body ?: throw IOException("Missing DoH response body")
-                    if (!response.isSuccessful || body.contentType()?.let { it.type == "application" && it.subtype == "dns-message" } != true)
-                        throw IOException("Invalid DoH HTTP response")
-                    val source = body.source()
-                    if (source.request(MAX_WIRE + 1)) throw IOException("DoH response too large")
-                    source.readByteArray()
-                }
-            }, closeTransport = {
-                clients.forEach {
-                    it.dispatcher.cancelAll()
-                    it.connectionPool.evictAll()
-                }
-            })
+            val routes = CloudflareDohTransport()
+            return CloudflareDns(send = routes::send, closeTransport = routes::close)
         }
     }
 }
+
+internal fun monotonicDnsMs(): Long = System.nanoTime() / 1_000_000

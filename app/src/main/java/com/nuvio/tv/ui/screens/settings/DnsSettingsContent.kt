@@ -153,11 +153,13 @@ private fun DnsDiagnosticDialog(active: Boolean, onDismiss: () -> Unit) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun DnsQueryResult(type: String, result: CloudflareDns.QueryProbe) {
-    val route = result.route
-    val label = when {
-        route == 0 -> stringResource(R.string.dns_query_no_response, type)
-        route < 0 -> stringResource(R.string.dns_query_no_addresses, type, CloudflareDns.ENDPOINTS[-route - 1])
-        else -> stringResource(R.string.dns_query_addresses, type, CloudflareDns.ENDPOINTS[route - 1])
+    val server = result.route.orEmpty()
+    val route = if (result.alternate) stringResource(R.string.dns_query_alternate_route, server) else server
+    val label = when (result.state) {
+        CloudflareDns.QueryState.ADDRESSES -> stringResource(R.string.dns_query_addresses, type, route)
+        CloudflareDns.QueryState.NO_ADDRESSES -> stringResource(R.string.dns_query_no_addresses, type, route)
+        CloudflareDns.QueryState.TIMEOUT -> stringResource(R.string.dns_query_timeout, type)
+        CloudflareDns.QueryState.NO_RESPONSE -> stringResource(R.string.dns_query_no_response, type)
     }
     Text(stringResource(R.string.dns_query_duration, label, result.elapsedMs))
 }

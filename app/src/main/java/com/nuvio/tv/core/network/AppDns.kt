@@ -26,10 +26,13 @@ internal object AppDns {
     internal class Session(
         val cloudflareEnabled: Boolean,
         systemDns: Dns = Dns.SYSTEM,
-        private val createResolver: () -> CloudflareDns = { CloudflareDns.create() }
+        private val createResolver: () -> CloudflareDns = { CloudflareDns.create() },
+        private val now: () -> Long = ::monotonicDnsMs,
+        private val lookupMs: Long = CloudflareDns.TOTAL_MS,
     ) {
         private var resolver: CloudflareDns? = null
         private var reconnecting: CountDownLatch? = null
+        private var generation = 0L
 
         @Synchronized
         private fun resolver(): CloudflareDns =
@@ -45,42 +48,57 @@ internal object AppDns {
             }
         )
 
-        val diagnostic = DnsDiagnostic(probe = { resolver().probe() })
+        val diagnostic = DnsDiagnostic()
 
-        fun test() = diagnostic.start()
-
-        private fun lookupCloudflare(hostname: String): List<InetAddress> {
-            val current = resolver()
-            return try {
-                current.lookup(hostname)
-            } catch (failure: CloudflareDns.Unavailable) {
-                if (Thread.currentThread().isInterrupted) throw failure
-                val replacement = replacementFor(current) ?: throw failure
-                replacement.lookup(hostname)
+        @Synchronized
+        fun test() {
+            val started = now()
+            val requestedGeneration = generation
+            diagnostic.start {
+                val current = synchronized(this) {
+                    if (requestedGeneration != generation) throw CloudflareDns.GenerationLost()
+                    resolver()
+                }
+                current.probe(started)
             }
         }
 
-        private fun replacementFor(previous: CloudflareDns): CloudflareDns? {
+        private fun lookupCloudflare(hostname: String): List<InetAddress> {
+            val deadline = now() + lookupMs
+            val current = resolver()
+            return try {
+                current.lookup(hostname, deadline)
+            } catch (failure: CloudflareDns.GenerationLost) {
+                if (Thread.currentThread().isInterrupted) throw failure
+                val replacement = replacementFor(current, deadline) ?: throw failure
+                replacement.lookup(hostname, deadline)
+            }
+        }
+
+        private fun replacementFor(previous: CloudflareDns, deadline: Long): CloudflareDns? {
             val pending = synchronized(this) {
+                if (now() >= deadline) return null
                 reconnecting ?: return if (resolver !== previous) resolver() else null
             }
             // A default network can be lost before Android reports its replacement.
             try {
-                if (!pending.await(RECONNECT_WAIT_MS, TimeUnit.MILLISECONDS)) return null
+                val wait = minOf(RECONNECT_WAIT_MS, deadline - now())
+                if (wait <= 0 || !pending.await(wait, TimeUnit.MILLISECONDS)) return null
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return null
             }
             return synchronized(this) {
-                if (reconnecting == null && resolver !== previous) resolver() else null
+                if (reconnecting == null && resolver !== previous && now() < deadline) resolver() else null
             }
         }
 
         @Synchronized
         fun networkChanged(available: Boolean = true) {
+            diagnostic.networkChanged()
+            generation++
             resolver?.close()
             resolver = null
-            diagnostic.networkChanged()
             if (available) {
                 reconnecting?.countDown()
                 reconnecting = null
@@ -101,33 +119,18 @@ internal object AppDns {
         preferences = context.getSharedPreferences("app_network", Context.MODE_PRIVATE)
         val enabled = preferences.getBoolean(KEY, false)
         preference.value = enabled
-        session = Session(enabled)
+        val activeSession = Session(enabled)
+        session = activeSession
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
         val initialNetwork = connectivity.activeNetwork
+        val monitor = DnsDefaultNetwork(
+            initialNetwork, initialNetwork?.let(connectivity::getLinkProperties), activeSession::networkChanged
+        )
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            private var network = initialNetwork
-            private var link = initialNetwork?.let(connectivity::getLinkProperties)
-
-            override fun onAvailable(network: Network) {
-                if (this.network == network) return
-                this.network = network
-                link = null
-                session.networkChanged()
-            }
-
-            override fun onLost(network: Network) {
-                if (this.network != network) return
-                this.network = null
-                link = null
-                session.networkChanged(available = false)
-            }
-
-            override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-                if (this.network != network) return
-                val previous = link
-                link = linkProperties
-                if (previous != null && previous != linkProperties) session.networkChanged()
-            }
+            override fun onAvailable(network: Network) = monitor.available(network)
+            override fun onLost(network: Network) = monitor.lost(network)
+            override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
+                monitor.linkChanged(network, linkProperties)
         })
     }
 
@@ -145,6 +148,35 @@ internal object AppDns {
             // An HTTP proxy can resolve origin names itself, bypassing OkHttp's DNS.
             if (activeCloudflare) proxy(Proxy.NO_PROXY)
         }
+}
+
+// ConnectivityManager serializes callbacks for a registration. Ignore link
+// updates and loss events for a previously replaced default network.
+internal class DnsDefaultNetwork<N, L>(
+    private var network: N?,
+    private var link: L?,
+    private val changed: (Boolean) -> Unit,
+) {
+    fun available(network: N) {
+        if (this.network == network) return
+        this.network = network
+        link = null
+        changed(true)
+    }
+
+    fun lost(network: N) {
+        if (this.network != network) return
+        this.network = null
+        link = null
+        changed(false)
+    }
+
+    fun linkChanged(network: N, link: L) {
+        if (this.network != network) return
+        val previous = this.link
+        this.link = link
+        if (previous != null && previous != link) changed(true)
+    }
 }
 
 internal fun OkHttpClient.Builder.withAppDns(): OkHttpClient.Builder = AppDns.configure(this)

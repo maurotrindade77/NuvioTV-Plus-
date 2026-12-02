@@ -2,15 +2,14 @@ package com.nuvio.tv.core.network
 
 // Adapted from Nuvio Native Legacy by Mauro Trindade (GPL-3.0), revision 8425838a2.
 
-import kotlin.concurrent.thread
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal class DnsDiagnostic(
-    private val probe: () -> CloudflareDns.Probe,
-    private val launch: (() -> Unit) -> Unit = { task ->
-        thread(name = "nuvio-doh-test", isDaemon = true) { task() }
-    }
+    private val launch: (() -> Unit) -> Unit = { task -> launcher.execute(task) }
 ) {
     enum class Phase { IDLE, RUNNING, DONE, NETWORK_CHANGED }
     enum class Outcome { WORKING, PARTIAL, NO_ADDRESSES, NO_RESPONSE }
@@ -24,7 +23,7 @@ internal class DnsDiagnostic(
     private val state = MutableStateFlow(Snapshot())
     val snapshots = state.asStateFlow()
 
-    fun start() {
+    fun start(probe: () -> CloudflareDns.Probe) {
         val pending = synchronized(this) {
             val previous = state.value
             if (previous.phase == Phase.RUNNING) return
@@ -32,7 +31,8 @@ internal class DnsDiagnostic(
             Snapshot(attempt, Phase.RUNNING).also { state.value = it }
         }
         try {
-            launch {
+            launch run@{
+                if (state.value !== pending) return@run
                 val result = try {
                     probe()
                 } catch (_: Exception) {
@@ -57,13 +57,25 @@ internal class DnsDiagnostic(
     }
 
     companion object {
+        // A network change invalidates any pending probe. Retain at most the
+        // latest queued probe while the previous generation shuts down.
+        private val launcher by lazy {
+            ThreadPoolExecutor(
+                1, 1, 30, TimeUnit.SECONDS, ArrayBlockingQueue(1),
+                { task -> Thread(task, "nuvio-doh-test").apply { isDaemon = true } },
+                ThreadPoolExecutor.DiscardOldestPolicy()
+            ).apply { allowCoreThreadTimeOut(true) }
+        }
+
         fun outcome(result: CloudflareDns.Probe): Outcome {
-            val a = result.a.route
-            val aaaa = result.aaaa.route
+            val a = result.a
+            val aaaa = result.aaaa
             return when {
-                a > 0 && aaaa > 0 -> Outcome.WORKING
-                a < 0 && aaaa < 0 -> Outcome.NO_ADDRESSES
-                a == 0 && aaaa == 0 -> Outcome.NO_RESPONSE
+                a.state == CloudflareDns.QueryState.ADDRESSES &&
+                    aaaa.state == CloudflareDns.QueryState.ADDRESSES -> Outcome.WORKING
+                a.state == CloudflareDns.QueryState.NO_ADDRESSES &&
+                    aaaa.state == CloudflareDns.QueryState.NO_ADDRESSES -> Outcome.NO_ADDRESSES
+                !a.responded && !aaaa.responded -> Outcome.NO_RESPONSE
                 else -> Outcome.PARTIAL
             }
         }

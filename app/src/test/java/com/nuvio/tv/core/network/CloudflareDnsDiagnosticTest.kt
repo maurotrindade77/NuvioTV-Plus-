@@ -4,61 +4,60 @@ package com.nuvio.tv.core.network
 
 import com.nuvio.tv.core.network.CloudflareDns.Probe
 import com.nuvio.tv.core.network.CloudflareDns.QueryProbe
+import com.nuvio.tv.core.network.CloudflareDns.QueryState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class CloudflareDnsDiagnosticTest {
     private val workers = ArrayDeque<() -> Unit>()
-    private var probe = Probe(QueryProbe(1, 12), QueryProbe(2, 16), 28)
-    private val diagnostic = DnsDiagnostic({ probe }, { workers.addLast(it) })
+    private val diagnostic = DnsDiagnostic { workers.addLast(it) }
 
-    private fun assertSnapshot(attempt: Int, phase: DnsDiagnostic.Phase, result: Probe = Probe()) {
-        assertEquals(DnsDiagnostic.Snapshot(attempt, phase, result), diagnostic.snapshots.value)
-    }
-
-    @Test fun outcomesDistinguishMissingAnswersAndValidEmptyReplies() {
-        val cases = mapOf(
-            Probe(QueryProbe(1), QueryProbe(2)) to DnsDiagnostic.Outcome.WORKING,
-            Probe(QueryProbe(), QueryProbe(4)) to DnsDiagnostic.Outcome.PARTIAL,
-            Probe(QueryProbe(1), QueryProbe(-3)) to DnsDiagnostic.Outcome.PARTIAL,
-            Probe(QueryProbe(-2), QueryProbe(-2)) to DnsDiagnostic.Outcome.NO_ADDRESSES,
-            Probe(QueryProbe(), QueryProbe(-2)) to DnsDiagnostic.Outcome.PARTIAL,
-            Probe(QueryProbe(-2), QueryProbe()) to DnsDiagnostic.Outcome.PARTIAL,
-            Probe() to DnsDiagnostic.Outcome.NO_RESPONSE
+    @Test fun summaryCoversAllSixteenOrderedCombinations() {
+        val working = DnsDiagnostic.Outcome.WORKING
+        val partial = DnsDiagnostic.Outcome.PARTIAL
+        val noAddresses = DnsDiagnostic.Outcome.NO_ADDRESSES
+        val noResponse = DnsDiagnostic.Outcome.NO_RESPONSE
+        val expected = listOf(
+            listOf(working, partial, partial, partial),
+            listOf(partial, noAddresses, partial, partial),
+            listOf(partial, partial, noResponse, noResponse),
+            listOf(partial, partial, noResponse, noResponse),
         )
-        cases.forEach { (probe, expected) -> assertEquals(expected, DnsDiagnostic.outcome(probe)) }
+        for ((i, a) in QueryState.entries.withIndex()) {
+            for ((j, aaaa) in QueryState.entries.withIndex()) {
+                assertEquals("$a / $aaaa", expected[i][j], DnsDiagnostic.outcome(Probe(QueryProbe(a), QueryProbe(aaaa))))
+            }
+        }
     }
 
     @Test fun repeatedTestsClearThePreviousResultAndAdvanceTheAttempt() {
-        assertSnapshot(0, DnsDiagnostic.Phase.IDLE)
-        diagnostic.start()
-        diagnostic.start()
-        assertSnapshot(1, DnsDiagnostic.Phase.RUNNING)
+        val probe = Probe(QueryProbe(QueryState.ADDRESSES, "1.1.1.1", 15), QueryProbe(QueryState.TIMEOUT, elapsedMs = 28), 28)
+        diagnostic.start { probe }
+        diagnostic.start { error("Should not run a second probe") }
         assertEquals(1, workers.size)
+        assertEquals(DnsDiagnostic.Snapshot(1, DnsDiagnostic.Phase.RUNNING), diagnostic.snapshots.value)
         workers.removeFirst().invoke()
-        assertSnapshot(1, DnsDiagnostic.Phase.DONE, probe)
+        assertEquals(DnsDiagnostic.Snapshot(1, DnsDiagnostic.Phase.DONE, probe), diagnostic.snapshots.value)
 
-        diagnostic.start()
-        assertSnapshot(2, DnsDiagnostic.Phase.RUNNING)
-        probe = Probe(QueryProbe(0, 1000), QueryProbe(-3, 40), 1040)
+        diagnostic.start { Probe() }
+        assertEquals(DnsDiagnostic.Snapshot(2, DnsDiagnostic.Phase.RUNNING), diagnostic.snapshots.value)
         workers.removeFirst().invoke()
-        assertSnapshot(2, DnsDiagnostic.Phase.DONE, probe)
+        assertEquals(DnsDiagnostic.Snapshot(2, DnsDiagnostic.Phase.DONE), diagnostic.snapshots.value)
     }
 
-    @Test fun aNetworkChangeInvalidatesResultsAndLateCompletions() {
+    @Test fun invalidationDropsQueuedAndLateDiagnosticResults() {
+        var staleStarted = false
+        diagnostic.start { staleStarted = true; Probe() }
         diagnostic.networkChanged()
-        assertSnapshot(0, DnsDiagnostic.Phase.IDLE)
-        diagnostic.start()
-        diagnostic.networkChanged()
-        assertSnapshot(1, DnsDiagnostic.Phase.NETWORK_CHANGED)
-
-        diagnostic.start()
+        assertEquals(DnsDiagnostic.Snapshot(1, DnsDiagnostic.Phase.NETWORK_CHANGED), diagnostic.snapshots.value)
+        diagnostic.start {
+            diagnostic.networkChanged()
+            Probe(QueryProbe(QueryState.ADDRESSES, "1.1.1.1", 5), elapsedMs = 5)
+        }
         workers.removeFirst().invoke()
-        assertSnapshot(2, DnsDiagnostic.Phase.RUNNING)
+        assertFalse(staleStarted)
         workers.removeFirst().invoke()
-        assertSnapshot(2, DnsDiagnostic.Phase.DONE, probe)
-
-        diagnostic.networkChanged()
-        assertSnapshot(2, DnsDiagnostic.Phase.NETWORK_CHANGED)
+        assertEquals(DnsDiagnostic.Snapshot(2, DnsDiagnostic.Phase.NETWORK_CHANGED), diagnostic.snapshots.value)
     }
 }
