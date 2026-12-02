@@ -80,7 +80,7 @@ jobs:
             --tests 'com.nuvio.tv.updater.*' --tests '*Usenet*' --tests '*Newznab*' \
             --tests '*NntpProvider*' --tests '*UnplayableReleases*' --tests '*StreamFallbackSession*' \
             --tests '*StreamAutoPlaySelector*' --tests '*StreamRepositoryPluginIsolation*' \
-            --tests '*CloudflareDns*' --tests '*SettingsCatalogTest*' \
+            --tests '*CloudflareDns*' --tests '*SettingsCatalogTest*' --tests '*FolderCatalogLoadingTest*' \
             --tests '*ModernHomePosterPrefetchTest*' --tests '*ModernHomeIdentityRelocationTest*' \
             --tests '*StartupDeltaPolicyTest*' --tests '*AddonManifestPlaceholderTest*' \
             --tests '*CachedSourceRefreshCandidateTest*' --tests '*MpvPlaybackErrorPolicyTest*' :app:assembleFullDebug --stacktrace

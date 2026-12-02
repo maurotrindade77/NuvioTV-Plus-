@@ -22,11 +22,13 @@ suspend fun <T> safeApiCall(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        val message = if (e.findCause<CloudflareDns.LookupFailure>() != null) {
+        val dnsFailure = e.findCause<CloudflareDns.LookupFailure>()
+        val message = if (dnsFailure != null) {
             context.getString(R.string.dns_resolution_error)
         } else {
             e.message ?: context.getString(R.string.network_error_unknown)
         }
-        NetworkResult.Error(message)
+        val code = if (dnsFailure is CloudflareDns.Busy) NetworkResult.DNS_BUSY_CODE else null
+        NetworkResult.Error(message, code)
     }
 }

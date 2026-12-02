@@ -47,6 +47,7 @@ import com.nuvio.tv.core.poster.withCustomPosterUrls
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +61,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class FolderDetailUiState(
@@ -162,6 +166,8 @@ class FolderDetailViewModel @Inject constructor(
     private val trailerPreviewYoutubeKeys = mutableMapOf<String, String>()
     private var continueTrailerInDetails = false
     private val modernCarouselRowBuildCache = ModernCarouselRowBuildCache()
+    private val followLayoutRebuilds = MutableStateFlow(0L)
+    private val initialCatalogRequests = Semaphore(3)
     private var activeTrailerPreviewItemId: String? = null
     private var trailerPreviewRequestVersion: Long = 0L
     private var trailerPreviewJob: Job? = null
@@ -196,6 +202,9 @@ class FolderDetailViewModel @Inject constructor(
 
     init {
         posterOptions.bind(viewModelScope)
+        viewModelScope.launch {
+            followLayoutRebuilds.collectLatest { revision -> buildFollowLayoutState(revision) }
+        }
         loadFolder()
         observeWatchedStatusCombined()
         viewModelScope.launch {
@@ -414,7 +423,14 @@ class FolderDetailViewModel @Inject constructor(
             tab.catalogRow?.takeIf { !it.isLoading }
         }
 
-        if (loadedRows.isEmpty()) return
+        if (loadedRows.isEmpty()) {
+            _uiState.update { s ->
+                val tabs = s.tabs.toMutableList()
+                tabs[0] = tabs[0].copy(catalogRow = null, isLoading = anyLoading)
+                s.copy(tabs = tabs)
+            }
+            return
+        }
 
         val currentAllRow = state.tabs.getOrNull(0)?.catalogRow
 
@@ -458,6 +474,12 @@ class FolderDetailViewModel @Inject constructor(
     }
 
     private fun rebuildFollowLayoutState() {
+        if (_uiState.value.viewMode == FolderViewMode.FOLLOW_LAYOUT) {
+            followLayoutRebuilds.update { it + 1 }
+        }
+    }
+
+    private suspend fun buildFollowLayoutState(revision: Long) {
         val state = _uiState.value
         if (state.viewMode != FolderViewMode.FOLLOW_LAYOUT) return
         val sourceTabs = state.tabs.filter { !it.isAllTab }
@@ -514,7 +536,12 @@ class FolderDetailViewModel @Inject constructor(
             loadedRows
         }
 
-        if (allRows.isEmpty()) return
+        if (allRows.isEmpty()) {
+            _uiState.update { current ->
+                if (current.tabs === state.tabs) current.copy(followLayoutHomeState = null) else current
+            }
+            return
+        }
 
         val homeRows = allRows.map { HomeRow.Catalog(it) }
         // Only include real (non-placeholder) rows in grid items
@@ -550,13 +577,10 @@ class FolderDetailViewModel @Inject constructor(
         val anyLoading = sourceTabs.any { it.isLoading }
 
         // Build modern presentation off the main thread to avoid jank.
-        val needsModernPresentation = _uiState.value.homeLayout == HomeLayout.MODERN
-        if (needsModernPresentation) {
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        val modern = if (state.homeLayout == HomeLayout.MODERN) {
+            withContext(Dispatchers.Default) {
                 val tmdbSettings = tmdbSettingsDataStore.settings.first()
-                val currentHomeLayout = _uiState.value.homeLayout
-                val tmdbEnabledForModern = tmdbSettings.enabled &&
-                    (currentHomeLayout != HomeLayout.MODERN || tmdbSettings.modernHomeEnabled)
+                val tmdbEnabledForModern = tmdbSettings.enabled && tmdbSettings.modernHomeEnabled
                 val externalMetaEnabled = layoutPreferenceDataStore.preferExternalMetaAddonDetail.first()
                 val computedHeroEnrichmentEnabled = tmdbEnabledForModern || externalMetaEnabled
                 val modernPresentation = buildModernHomePresentation(
@@ -574,81 +598,48 @@ class FolderDetailViewModel @Inject constructor(
                     cache = modernCarouselRowBuildCache,
                     context = appContext
                 )
-                _uiState.update { s ->
-                    val homeState = HomeUiState(
-                        catalogRows = allRows,
-                        homeRows = homeRows,
-                        gridItems = gridItems,
-                        heroItems = emptyList(),
-                        heroSectionEnabled = false,
-                        isLoading = anyLoading,
-                        homeLayout = s.homeLayout,
-                        homeImdbRatingsVisibility = s.homeImdbRatingsVisibility,
-                        posterLabelsEnabled = if (s.homeLayout == HomeLayout.MODERN) s.modernPosterLabelsEnabled else s.posterLabelsEnabled,
-                        modernLandscapePostersEnabled = s.modernLandscapePostersEnabled,
-                        modernHeroFullScreenBackdropEnabled = s.modernHeroFullScreenBackdropEnabled,
-                        alwaysShowLandscapeClearlogo = s.alwaysShowLandscapeClearlogo,
-                        heroDescriptionAutoScrollEnabled = s.heroDescriptionAutoScrollEnabled,
-                        catalogAddonNameEnabled = s.catalogAddonNameEnabled,
-                        catalogTypeSuffixEnabled = s.catalogTypeSuffixEnabled,
-                        focusedPosterBackdropExpandEnabled = s.focusedPosterBackdropExpandEnabled,
-                        focusedPosterBackdropExpandDelaySeconds = s.focusedPosterBackdropExpandDelaySeconds,
-                        focusedPosterBackdropTrailerEnabled = s.focusedPosterBackdropTrailerEnabled,
-                        focusedPosterBackdropTrailerMuted = s.focusedPosterBackdropTrailerMuted,
-                        focusedPosterBackdropTrailerPlaybackTarget = s.focusedPosterBackdropTrailerPlaybackTarget,
-                        posterCardWidthDp = s.posterCardWidthDp,
-                        posterCardHeightDp = s.posterCardHeightDp,
-                        posterCardCornerRadiusDp = s.posterCardCornerRadiusDp,
-                        hideUnreleasedContent = s.hideUnreleasedContent,
-                        showFullReleaseDate = s.showFullReleaseDate,
-                        movieWatchedStatus = s.movieWatchedStatus,
-                        heroEnrichmentEnabled = computedHeroEnrichmentEnabled,
-                        classicFocusGradientEnabled = s.classicFocusGradientEnabled,
-                        mdbListShowOnHero = currentMdbListSettings?.showOnHero ?: false,
-                        mdbListRatingOrder = currentMdbListSettings?.enabledRatingOrder() ?: com.nuvio.tv.domain.model.MDBListSettings.DEFAULT_RATING_ORDER
-                    )
-                    s.copy(followLayoutHomeState = homeState.copy(modernHomePresentation = modernPresentation))
-                }
-                scheduleMdbBatchPrefetch()
+                modernPresentation to computedHeroEnrichmentEnabled
             }
         } else {
-            _uiState.update { s ->
-                val homeState = HomeUiState(
-                    catalogRows = allRows,
-                    homeRows = homeRows,
-                    gridItems = gridItems,
-                    heroItems = emptyList(),
-                    heroSectionEnabled = false,
-                    isLoading = anyLoading,
-                    homeLayout = s.homeLayout,
-                    homeImdbRatingsVisibility = s.homeImdbRatingsVisibility,
-                    posterLabelsEnabled = s.posterLabelsEnabled,
-                    modernLandscapePostersEnabled = s.modernLandscapePostersEnabled,
-                    modernHeroFullScreenBackdropEnabled = s.modernHeroFullScreenBackdropEnabled,
-                    alwaysShowLandscapeClearlogo = s.alwaysShowLandscapeClearlogo,
-                    heroDescriptionAutoScrollEnabled = s.heroDescriptionAutoScrollEnabled,
-                    catalogAddonNameEnabled = s.catalogAddonNameEnabled,
-                    catalogTypeSuffixEnabled = s.catalogTypeSuffixEnabled,
-                    focusedPosterBackdropExpandEnabled = s.focusedPosterBackdropExpandEnabled,
-                    focusedPosterBackdropExpandDelaySeconds = s.focusedPosterBackdropExpandDelaySeconds,
-                    focusedPosterBackdropTrailerEnabled = s.focusedPosterBackdropTrailerEnabled,
-                    focusedPosterBackdropTrailerMuted = s.focusedPosterBackdropTrailerMuted,
-                    focusedPosterBackdropTrailerPlaybackTarget = s.focusedPosterBackdropTrailerPlaybackTarget,
-                    posterCardWidthDp = s.posterCardWidthDp,
-                    posterCardHeightDp = s.posterCardHeightDp,
-                    posterCardCornerRadiusDp = s.posterCardCornerRadiusDp,
-                    hideUnreleasedContent = s.hideUnreleasedContent,
-                    showFullReleaseDate = s.showFullReleaseDate,
-                    movieWatchedStatus = s.movieWatchedStatus,
-                    heroEnrichmentEnabled = false,
-                    classicFocusGradientEnabled = s.classicFocusGradientEnabled,
-                    mdbListShowOnHero = currentMdbListSettings?.showOnHero ?: false,
-                    mdbListRatingOrder = currentMdbListSettings?.enabledRatingOrder() ?: com.nuvio.tv.domain.model.MDBListSettings.DEFAULT_RATING_ORDER
-                )
-                s.copy(followLayoutHomeState = homeState)
-            }
-            scheduleMdbBatchPrefetch()
+            null
         }
+        _uiState.update { s ->
+            if (s.tabs !== state.tabs || followLayoutRebuilds.value != revision) return@update s
+            val homeState = HomeUiState(
+                catalogRows = allRows,
+                homeRows = homeRows,
+                gridItems = gridItems,
+                heroItems = emptyList(),
+                heroSectionEnabled = false,
+                isLoading = anyLoading,
+                homeLayout = s.homeLayout,
+                homeImdbRatingsVisibility = s.homeImdbRatingsVisibility,
+                posterLabelsEnabled = if (s.homeLayout == HomeLayout.MODERN) s.modernPosterLabelsEnabled else s.posterLabelsEnabled,
+                modernLandscapePostersEnabled = s.modernLandscapePostersEnabled,
+                modernHeroFullScreenBackdropEnabled = s.modernHeroFullScreenBackdropEnabled,
+                alwaysShowLandscapeClearlogo = s.alwaysShowLandscapeClearlogo,
+                heroDescriptionAutoScrollEnabled = s.heroDescriptionAutoScrollEnabled,
+                catalogAddonNameEnabled = s.catalogAddonNameEnabled,
+                catalogTypeSuffixEnabled = s.catalogTypeSuffixEnabled,
+                focusedPosterBackdropExpandEnabled = s.focusedPosterBackdropExpandEnabled,
+                focusedPosterBackdropExpandDelaySeconds = s.focusedPosterBackdropExpandDelaySeconds,
+                focusedPosterBackdropTrailerEnabled = s.focusedPosterBackdropTrailerEnabled,
+                focusedPosterBackdropTrailerMuted = s.focusedPosterBackdropTrailerMuted,
+                focusedPosterBackdropTrailerPlaybackTarget = s.focusedPosterBackdropTrailerPlaybackTarget,
+                posterCardWidthDp = s.posterCardWidthDp,
+                posterCardHeightDp = s.posterCardHeightDp,
+                posterCardCornerRadiusDp = s.posterCardCornerRadiusDp,
+                hideUnreleasedContent = s.hideUnreleasedContent,
+                showFullReleaseDate = s.showFullReleaseDate,
+                movieWatchedStatus = s.movieWatchedStatus,
+                heroEnrichmentEnabled = modern?.second ?: false,
+                classicFocusGradientEnabled = s.classicFocusGradientEnabled,
+                mdbListShowOnHero = currentMdbListSettings?.showOnHero ?: false,
+                mdbListRatingOrder = currentMdbListSettings?.enabledRatingOrder() ?: com.nuvio.tv.domain.model.MDBListSettings.DEFAULT_RATING_ORDER
+            )
+            s.copy(followLayoutHomeState = modern?.let { homeState.copy(modernHomePresentation = it.first) } ?: homeState)
+        }
+        scheduleMdbBatchPrefetch()
     }
 
     fun onFocusedRowChanged(rowKey: String?) {
@@ -767,22 +758,43 @@ class FolderDetailViewModel @Inject constructor(
         }
     }
 
+    fun retryFailedSources() {
+        val failed = _uiState.value.tabs.mapIndexedNotNull { index, tab ->
+            tab.source?.takeIf { tab.error != null && !tab.isLoading }?.let { index to it }
+        }
+        if (failed.isEmpty()) return
+        _uiState.update { state ->
+            val tabs = state.tabs.toMutableList()
+            failed.forEach { (index, _) -> tabs[index] = tabs[index].copy(isLoading = true, error = null) }
+            state.copy(tabs = tabs)
+        }
+        rebuildAllTab()
+        rebuildFollowLayoutState()
+        failed.forEach { (index, source) -> loadSourceForTab(index, source) }
+    }
+
+    private fun finishSourceFailure(tabIndex: Int, message: String, append: Boolean = false) {
+        _uiState.update { state ->
+            val tab = state.tabs.getOrNull(tabIndex) ?: return@update state
+            val tabs = state.tabs.toMutableList()
+            tabs[tabIndex] = if (append) {
+                tab.copy(catalogRow = tab.catalogRow?.copy(isLoading = false))
+            } else {
+                tab.failInitialLoad(message)
+            }
+            state.copy(tabs = tabs)
+        }
+        rebuildAllTab()
+        rebuildFollowLayoutState()
+    }
+
     private fun loadAddonCatalogForTab(tabIndex: Int, source: AddonCatalogCollectionSource) {
         viewModelScope.launch {
-            val addons = addonRepository.getInstalledAddons().first().enabledAddons()
+            val addons = addonRepository.getInstalledAddons().awaitCollectionAddons(source.addonId).orEmpty()
             val addon = addons.find { it.id == source.addonId }
 
             if (addon == null) {
-                _uiState.update { state ->
-                    val tabs = state.tabs.toMutableList()
-                    if (tabIndex < tabs.size) {
-                        tabs[tabIndex] = tabs[tabIndex].copy(
-                            isLoading = false,
-                            error = appContext.getString(R.string.addon_error_not_found)
-                        )
-                    }
-                    state.copy(tabs = tabs)
-                }
+                finishSourceFailure(tabIndex, appContext.getString(R.string.addon_error_not_found))
                 return@launch
             }
 
@@ -809,47 +821,40 @@ class FolderDetailViewModel @Inject constructor(
             val skipStep = catalog?.skipStep() ?: 100
             val extraArgs = buildCatalogExtraArgs(source)
 
-            catalogRepository.getCatalog(
-                addonBaseUrl = effectiveAddon.baseUrl,
-                addonId = effectiveAddon.id,
-                addonName = effectiveAddon.displayName,
-                catalogId = source.catalogId,
-                catalogName = catalogName,
-                type = catalog?.apiType ?: source.type,
-                skip = 0,
-                skipStep = skipStep,
-                extraArgs = extraArgs,
-                supportsSkip = supportsSkip,
-                posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS
-            ).collect { result ->
-                when (result) {
-                    is NetworkResult.Success -> {
-                        _uiState.update { state ->
-                            val tabs = state.tabs.toMutableList()
-                            if (tabIndex < tabs.size) {
-                                tabs[tabIndex] = tabs[tabIndex].copy(
-                                    catalogRow = result.data.filteredForRelease(state.hideUnreleasedContent),
-                                    isLoading = false
-                                )
-                            }
-                            state.copy(tabs = tabs)
-                        }
-                        rebuildAllTab()
-                        rebuildFollowLayoutState()
-                    }
-                    is NetworkResult.Error -> {
-                        _uiState.update { state ->
-                            val tabs = state.tabs.toMutableList()
-                            if (tabIndex < tabs.size) {
-                                tabs[tabIndex] = tabs[tabIndex].copy(isLoading = false, error = result.message)
-                            }
-                            state.copy(tabs = tabs)
-                        }
-                        rebuildAllTab()
-                        rebuildFollowLayoutState()
-                    }
-                    NetworkResult.Loading -> {}
+            val result = loadCollectionCatalog {
+                initialCatalogRequests.withPermit {
+                    catalogRepository.getCatalog(
+                        addonBaseUrl = effectiveAddon.baseUrl,
+                        addonId = effectiveAddon.id,
+                        addonName = effectiveAddon.displayName,
+                        catalogId = catalog?.id ?: source.catalogId,
+                        catalogName = catalogName,
+                        type = catalog?.apiType ?: source.type,
+                        skip = 0,
+                        skipStep = skipStep,
+                        extraArgs = extraArgs,
+                        supportsSkip = supportsSkip,
+                        posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS
+                    ).first { it !is NetworkResult.Loading }
                 }
+            }
+            when (result) {
+                is NetworkResult.Success -> {
+                    _uiState.update { state ->
+                        val tab = state.tabs.getOrNull(tabIndex) ?: return@update state
+                        val tabs = state.tabs.toMutableList()
+                        tabs[tabIndex] = tab.copy(
+                            catalogRow = result.data.filteredForRelease(state.hideUnreleasedContent),
+                            isLoading = false,
+                            error = null
+                        )
+                        state.copy(tabs = tabs)
+                    }
+                    rebuildAllTab()
+                    rebuildFollowLayoutState()
+                }
+                is NetworkResult.Error -> finishSourceFailure(tabIndex, result.message)
+                NetworkResult.Loading -> Unit
             }
         }
     }
@@ -935,14 +940,7 @@ class FolderDetailViewModel @Inject constructor(
                         rebuildFollowLayoutState()
                     }
                     is NetworkResult.Error -> {
-                        _uiState.update { s ->
-                            val currentRow = s.tabs.getOrNull(tabIndex)?.catalogRow ?: return@update s
-                            val tabs = s.tabs.toMutableList()
-                            tabs[tabIndex] = tabs[tabIndex].copy(
-                                catalogRow = currentRow.copy(isLoading = false)
-                            )
-                            s.copy(tabs = tabs)
-                        }
+                        finishSourceFailure(tabIndex, result.message, append = true)
                     }
                     NetworkResult.Loading -> {}
                 }
@@ -1083,28 +1081,13 @@ class FolderDetailViewModel @Inject constructor(
                             } else {
                                 filteredData
                             }
-                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.nuvio.tv.core.poster.patternForScreen(posterPattern, com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false)
+                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.nuvio.tv.core.poster.patternForScreen(posterPattern, com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false, error = null)
                             s.copy(tabs = tabs)
                         }
                         rebuildAllTab()
                         rebuildFollowLayoutState()
                     }
-                    is NetworkResult.Error -> {
-                        _uiState.update { s ->
-                            val tabs = s.tabs.toMutableList()
-                            val current = tabs.getOrNull(tabIndex)
-                            if (current != null) {
-                                tabs[tabIndex] = current.copy(
-                                    isLoading = false,
-                                    error = result.message,
-                                    catalogRow = current.catalogRow?.copy(isLoading = false)
-                                )
-                            }
-                            s.copy(tabs = tabs)
-                        }
-                        rebuildAllTab()
-                        rebuildFollowLayoutState()
-                    }
+                    is NetworkResult.Error -> finishSourceFailure(tabIndex, result.message, append)
                     NetworkResult.Loading -> {}
                 }
             }
@@ -1146,28 +1129,13 @@ class FolderDetailViewModel @Inject constructor(
                             } else {
                                 filteredData
                             }
-                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.nuvio.tv.core.poster.patternForScreen(posterPattern, com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false)
+                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.nuvio.tv.core.poster.patternForScreen(posterPattern, com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false, error = null)
                             s.copy(tabs = tabs)
                         }
                         rebuildAllTab()
                         rebuildFollowLayoutState()
                     }
-                    is NetworkResult.Error -> {
-                        _uiState.update { s ->
-                            val tabs = s.tabs.toMutableList()
-                            val current = tabs.getOrNull(tabIndex)
-                            if (current != null) {
-                                tabs[tabIndex] = current.copy(
-                                    isLoading = false,
-                                    error = result.message,
-                                    catalogRow = current.catalogRow?.copy(isLoading = false)
-                                )
-                            }
-                            s.copy(tabs = tabs)
-                        }
-                        rebuildAllTab()
-                        rebuildFollowLayoutState()
-                    }
+                    is NetworkResult.Error -> finishSourceFailure(tabIndex, result.message, append)
                     NetworkResult.Loading -> {}
                 }
             }

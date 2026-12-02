@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.withFrameNanos
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -99,6 +100,7 @@ import com.nuvio.tv.ui.screens.home.HeroBackdropState
 import com.nuvio.tv.ui.screens.home.HomeScreenFocusState
 import com.nuvio.tv.ui.screens.home.key
 import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.home.ModernHomeContent
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -127,6 +129,17 @@ fun FolderDetailScreen(
     if (folder == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.folder_detail_not_found), color = NuvioTheme.colors.TextSecondary)
+        }
+        return
+    }
+
+    if (!uiState.hasPendingOrVisibleSources()) {
+        val error = uiState.tabs.firstNotNullOfOrNull { it.error }
+        Column(
+            modifier = Modifier.fillMaxSize().padding(top = NuvioTheme.spacing.xl)
+        ) {
+            FolderHeader(folder)
+            FolderCatalogStatus(error = error, onRetry = viewModel::retryFailedSources, onBack = onBack)
         }
         return
     }
@@ -241,6 +254,34 @@ fun FolderDetailScreen(
             onNavigateToDetail(id, type, addonBaseUrl)
         }
     )
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun FolderCatalogStatus(error: String?, onRetry: () -> Unit, onBack: () -> Unit) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocusAfterFrames() }
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = NuvioTheme.spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(if (error == null) R.string.folder_detail_empty else R.string.folder_detail_load_failed),
+                style = MaterialTheme.typography.titleMedium
+            )
+            if (!error.isNullOrBlank()) {
+                Text(text = error, color = NuvioTheme.colors.TextSecondary)
+            }
+            Button(
+                modifier = Modifier.focusRequester(focusRequester),
+                onClick = if (error != null) onRetry else onBack
+            ) {
+                Text(stringResource(if (error != null) R.string.action_retry else R.string.action_back))
+            }
+        }
+    }
 }
 
 @Composable

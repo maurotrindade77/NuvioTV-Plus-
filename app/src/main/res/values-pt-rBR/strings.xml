@@ -2868,6 +2868,8 @@
     <string name="collections_editor_tmdb_without_companies_placeholder">420</string>
     <string name="collections_editor_tmdb_networks_placeholder">213 para Netflix</string>
     <string name="folder_detail_not_found">Pasta não encontrada</string>
+    <string name="folder_detail_empty">Esta pasta está sem títulos</string>
+    <string name="folder_detail_load_failed">Não foi possível carregar os títulos desta pasta</string>
     <string name="cast_error_load_details_for">Não foi possível carregar detalhes para %1$s</string>
     <string name="tmdb_entity_error_load_named">Não foi possível carregar %1$s</string>
     <string name="tmdb_entity_error_load">Não foi possível carregar a entidade TMDB</string>

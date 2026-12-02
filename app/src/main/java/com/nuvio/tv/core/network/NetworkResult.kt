@@ -20,5 +20,8 @@ sealed class NetworkResult<out T> {
          * as final and not retry it; a transport failure returns a plain Error instead.
          */
         const val META_NOT_FOUND_CODE = -9998
+
+        /** A Cloudflare DNS lookup was rejected by its bounded admission queue. */
+        internal const val DNS_BUSY_CODE = -9997
     }
 }

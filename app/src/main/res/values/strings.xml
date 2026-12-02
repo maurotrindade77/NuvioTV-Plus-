@@ -3005,6 +3005,8 @@
     <string name="collections_editor_tmdb_without_companies_placeholder">420</string>
     <string name="collections_editor_tmdb_networks_placeholder">213 for Netflix</string>
     <string name="folder_detail_not_found">Folder not found</string>
+    <string name="folder_detail_empty">No titles in this folder</string>
+    <string name="folder_detail_load_failed">Could not load the titles in this folder</string>
     <string name="cast_error_load_details_for">Could not load details for %1$s</string>
     <string name="tmdb_entity_error_load_named">Could not load %1$s</string>
     <string name="tmdb_entity_error_load">Could not load TMDB entity</string>
