@@ -318,7 +318,10 @@ object NetworkModule {
     fun provideTmdbRetrofit(okHttpClient: OkHttpClient, moshi: Moshi): Retrofit =
         Retrofit.Builder()
             .baseUrl("https://api.themoviedb.org/3/")
-            .client(okHttpClient)
+            .client(okHttpClient.newBuilder().apply {
+                // TMDB v3 uses a query parameter for client authentication.
+                interceptors().removeAll { it is HttpLoggingInterceptor }
+            }.build())
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
 

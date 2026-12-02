@@ -20,11 +20,14 @@ import com.nuvio.tv.domain.model.TmdbCollectionMediaType
 import com.nuvio.tv.domain.model.TmdbCollectionSort
 import com.nuvio.tv.domain.model.TmdbCollectionSource
 import com.nuvio.tv.domain.model.TmdbCollectionSourceType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import retrofit2.HttpException
+import retrofit2.Response
 import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
@@ -62,7 +65,19 @@ class TmdbCollectionSourceResolver @Inject constructor(
         }
         result.fold(
             onSuccess = { emit(NetworkResult.Success(it)) },
-            onFailure = { emit(NetworkResult.Error(it.message ?: string(R.string.tmdb_error_load_source))) }
+            onFailure = { error ->
+                when (error) {
+                    is CancellationException -> throw error
+                    is HttpException -> {
+                        val message = when (error.code()) {
+                            401, 403 -> appContext.getString(R.string.tmdb_error_access_denied, error.code())
+                            else -> appContext.getString(R.string.tmdb_error_http, error.code())
+                        }
+                        emit(NetworkResult.Error(message, error.code()))
+                    }
+                    else -> emit(NetworkResult.Error(error.message ?: string(R.string.tmdb_error_load_source)))
+                }
+            }
         )
     }
 
@@ -158,10 +173,15 @@ class TmdbCollectionSourceResolver @Inject constructor(
                 ?.toIntOrNull()
     }
 
+    private fun <T> Response<T>.requireSourceBody(emptyMessage: Int): T {
+        if (!isSuccessful) throw HttpException(this)
+        return body() ?: error(string(emptyMessage))
+    }
+
     private suspend fun resolveList(source: TmdbCollectionSource, language: String, page: Int): CatalogRow {
         val id = source.tmdbId ?: error(string(R.string.tmdb_error_missing_list_id))
-        val body = tmdbApi.getListDetails(id, BuildConfig.TMDB_API_KEY, language, page).body()
-            ?: error(string(R.string.tmdb_error_list_not_found))
+        val body = tmdbApi.getListDetails(id, BuildConfig.TMDB_API_KEY, language, page)
+            .requireSourceBody(R.string.tmdb_error_list_not_found)
         val items = body.items.orEmpty()
             .mapNotNull { it.toPreview() }
             .sortedFor(source.sortBy)
@@ -176,8 +196,8 @@ class TmdbCollectionSourceResolver @Inject constructor(
 
     private suspend fun resolveCollection(source: TmdbCollectionSource, language: String): CatalogRow {
         val id = source.tmdbId ?: error(string(R.string.tmdb_error_missing_collection_id))
-        val body = tmdbApi.getCollectionDetails(id, BuildConfig.TMDB_API_KEY, language).body()
-            ?: error(string(R.string.tmdb_error_collection_not_found))
+        val body = tmdbApi.getCollectionDetails(id, BuildConfig.TMDB_API_KEY, language)
+            .requireSourceBody(R.string.tmdb_error_collection_not_found)
         val items = body.parts.orEmpty()
             .mapNotNull {
                 val title = it.title?.takeIf { value -> value.isNotBlank() } ?: return@mapNotNull null
@@ -209,8 +229,8 @@ class TmdbCollectionSourceResolver @Inject constructor(
 
     private suspend fun resolvePersonCredits(source: TmdbCollectionSource, language: String): CatalogRow {
         val id = source.tmdbId ?: error(string(R.string.tmdb_error_missing_person_id))
-        val body = tmdbApi.getPersonCombinedCredits(id, BuildConfig.TMDB_API_KEY, language).body()
-            ?: error(string(R.string.tmdb_error_person_credits_not_found))
+        val body = tmdbApi.getPersonCombinedCredits(id, BuildConfig.TMDB_API_KEY, language)
+            .requireSourceBody(R.string.tmdb_error_person_credits_not_found)
         val items = when (source.sourceType) {
             TmdbCollectionSourceType.DIRECTOR -> body.crew.orEmpty()
                 .filter { it.job.equals("Director", ignoreCase = true) }
@@ -264,7 +284,7 @@ class TmdbCollectionSourceResolver @Inject constructor(
                 withoutCompanies = filters.withoutCompanies,
                 withoutGenres = filters.withoutGenres,
                 withoutWatchProviders = filters.withoutWatchProviders
-            ).body()
+            )
             TmdbCollectionMediaType.TV -> tmdbApi.discoverTv(
                 apiKey = BuildConfig.TMDB_API_KEY,
                 language = language,
@@ -298,8 +318,8 @@ class TmdbCollectionSourceResolver @Inject constructor(
                 withoutCompanies = filters.withoutCompanies,
                 withoutGenres = filters.withoutGenres,
                 withoutWatchProviders = filters.withoutWatchProviders
-            ).body()
-        } ?: error(string(R.string.tmdb_error_discover_no_data))
+            )
+        }.requireSourceBody(R.string.tmdb_error_discover_no_data)
         val items = response.results.orEmpty().mapNotNull { it.toPreview(mediaType) }.distinctBy { it.id }
         return row(
             source = source.copy(mediaType = mediaType),

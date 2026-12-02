@@ -49,6 +49,16 @@ jobs:
           printf '%s  %s\n' 33cebcc1ac185d209e8487638d1f7be30363dded013824416a9bd17f4470703e "$upstream" | sha256sum --check -
           python3 scripts/full-debug-backend.py prepare "$upstream" local.dev.properties
 
+      - name: Configure the fork's TMDB client for collections
+        env:
+          TMDB_PUBLIC_CLIENT_KEY: ${{ secrets.TMDB_PUBLIC_CLIENT_KEY }}
+        run: |
+          # Only an owner-designated, distributable v3 client key belongs in the APK.
+          if [[ -n "$TMDB_PUBLIC_CLIENT_KEY" ]]; then
+            [[ "$TMDB_PUBLIC_CLIENT_KEY" =~ ^[[:xdigit:]]{32}$ ]] || { echo "Invalid TMDB_PUBLIC_CLIENT_KEY format"; exit 1; }
+            printf 'TMDB_API_KEY=%s\n' "$TMDB_PUBLIC_CLIENT_KEY" >> local.properties
+          fi
+
       - name: Prepare CI signing config
         run: |
           keytool -genkeypair \
@@ -81,6 +91,7 @@ jobs:
             --tests '*NntpProvider*' --tests '*UnplayableReleases*' --tests '*StreamFallbackSession*' \
             --tests '*StreamAutoPlaySelector*' --tests '*StreamRepositoryPluginIsolation*' \
             --tests '*CloudflareDns*' --tests '*SettingsCatalogTest*' --tests '*FolderCatalogLoadingTest*' \
+            --tests '*TmdbCollectionSourceResolverTest*' --tests '*CollectionsDataStoreSourceMigrationTest*' --tests '*PlaybackProfileRouteTest*' \
             --tests '*ModernHomePosterPrefetchTest*' --tests '*ModernHomeIdentityRelocationTest*' \
             --tests '*StartupDeltaPolicyTest*' --tests '*AddonManifestPlaceholderTest*' \
             --tests '*CachedSourceRefreshCandidateTest*' --tests '*MpvPlaybackErrorPolicyTest*' :app:assembleFullDebug --stacktrace
@@ -94,6 +105,11 @@ jobs:
             python3 scripts/full-debug-backend.py verify "$RUNNER_TEMP/nuvio-official.apk" "$apk"
             sha256sum "$apk"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify TMDB collections and title IDs from the built FullDebug APK
+        run: |
+          python3 scripts/verify-tmdb-collections.py "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" \
+            app/build/outputs/apk/full/debug/app-full-universal-debug.apk
 
       - name: Upload FullDebug APK
         uses: actions/upload-artifact@v7

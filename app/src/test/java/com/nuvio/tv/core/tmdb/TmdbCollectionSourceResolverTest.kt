@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.tmdb
 
 import android.content.Context
+import com.squareup.moshi.Moshi
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.local.TmdbSettingsDataStore
 import com.nuvio.tv.data.remote.api.TmdbApi
@@ -21,12 +22,16 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.Response
 import retrofit2.http.Query
 
@@ -34,6 +39,56 @@ class TmdbCollectionSourceResolverTest {
     private val context = mockk<Context>(relaxed = true)
     private val settings = mockk<TmdbSettingsDataStore> {
         every { this@mockk.settings } returns MutableStateFlow(TmdbSettings(language = "en"))
+    }
+
+    @Test
+    fun `discover folders preserve HTTP failures and recover with movie and series cards`() = runTest {
+        MockWebServer().use { server ->
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                val url = request.url.newBuilder().removeAllQueryParameters("api_key").build()
+                chain.proceed(request.newBuilder().url(url).build())
+            }.build()
+            val api = Retrofit.Builder().baseUrl(server.url("/3/"))
+                .client(client)
+                .addConverterFactory(MoshiConverterFactory.create(Moshi.Builder().build()))
+                .build().create(TmdbApi::class.java)
+            val resolver = TmdbCollectionSourceResolver(context, api, settings)
+            val movies = TmdbCollectionSource(
+                title = "Movies", sourceType = TmdbCollectionSourceType.DISCOVER,
+                mediaType = TmdbCollectionMediaType.MOVIE
+            )
+            for (status in listOf(401, 403, 429, 503)) {
+                server.enqueue(MockResponse().setResponseCode(status))
+                val result = resolver.resolve(movies).first { it !is NetworkResult.Loading }
+                assertEquals(status, (result as NetworkResult.Error).code)
+                server.takeRequest()
+            }
+
+            val providers = TmdbCollectionFilters(withWatchProviders = "8", watchRegion = "BR")
+            for ((type, expectedPath) in listOf(
+                TmdbCollectionMediaType.MOVIE to "/3/discover/movie",
+                TmdbCollectionMediaType.TV to "/3/discover/tv"
+            )) {
+                server.enqueue(MockResponse().setBody(
+                    """{"page":1,"total_pages":2,"results":[{"id":42,"name":"Example"}]}"""
+                ))
+                val folder = movies.copy(mediaType = type, filters = providers)
+                val row = (resolver.resolve(folder).first { it !is NetworkResult.Loading } as NetworkResult.Success).data
+                val request = requireNotNull(server.takeRequest().requestUrl)
+                assertEquals(expectedPath, request.encodedPath)
+                assertEquals("8", request.queryParameter("with_watch_providers"))
+                assertEquals("BR", request.queryParameter("watch_region"))
+                assertEquals("tmdb:42", row.items.single().id)
+                assertEquals(if (type == TmdbCollectionMediaType.TV) "series" else "movie", row.items.single().apiType)
+                assertTrue(row.hasMore)
+            }
+
+            server.enqueue(MockResponse().setBody("""{"page":1,"total_pages":1,"results":[]}"""))
+            val empty = resolver.resolve(movies).first { it !is NetworkResult.Loading } as NetworkResult.Success
+            assertTrue(empty.data.items.isEmpty())
+            assertFalse(empty.data.hasMore)
+        }
     }
 
     @Test

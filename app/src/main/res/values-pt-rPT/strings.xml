@@ -284,6 +284,8 @@
     <string name="tmdb_error_missing_collection_id">ID da coleção TMDB em falta</string>
     <string name="tmdb_error_missing_person_id">ID da pessoa TMDB em falta</string>
     <string name="tmdb_error_person_credits_not_found">Créditos da pessoa TMDB não encontrados</string>
+    <string name="tmdb_error_access_denied">O TMDB recusou o acesso (HTTP %1$d). Verifique a configuração do TMDB desta aplicação.</string>
+    <string name="tmdb_error_http">O TMDB respondeu com HTTP %1$d.</string>
     <string name="tmdb_error_discover_no_data">A descoberta do TMDB não devolveu dados</string>
     <string name="tmdb_entity_empty_title">Nenhum título encontrado</string>
     <string name="tmdb_entity_empty_subtitle">O TMDB não tem atualmente títulos disponíveis para explorar nesta seleção.</string>
