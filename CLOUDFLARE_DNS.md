@@ -2,7 +2,7 @@
 
 Em **Ajustes → Rede**, o controle **DNS Cloudflare** fica desligado em uma instalação nova. A escolha é salva no aparelho e é lida uma vez ao iniciar o processo. Se a linha indicar uma alteração pendente, force a parada do NuvioTV nas configurações do Android e abra o app novamente.
 
-**Testar DNS Cloudflare** consulta A e AAAA de `example.com` pelos mesmos clientes DoH usados pelo app. O painel pode ser aberto no modo padrão para testar a Cloudflare sem alterar o DNS em uso. Cada tentativa ignora o cache DNS e o intervalo de espera das rotas de tentativas anteriores. O painel exibe o resultado de cada consulta, o IP do servidor que respondeu, o número da tentativa e o tempo total. Para verificar a reprodução, abra um vídeo.
+**Testar DNS Cloudflare** consulta A e AAAA de `example.com` pelos mesmos clientes DoH usados pelo app. O painel pode ser aberto no modo padrão para testar a Cloudflare sem alterar o DNS em uso. Cada consulta ignora o cache DNS e avalia as rotas de forma independente. O painel exibe o resultado, o servidor que respondeu e a duração de cada consulta, além do número e da duração total da tentativa. A duração por consulta inclui o tempo gasto nas rotas anteriores. **Sem endereços** indica que ambas as consultas tiveram respostas válidas sem endereços. Uma resposta vazia combinada com uma consulta sem resposta aparece como **Resultado parcial**. Para verificar a reprodução, abra um vídeo.
 
 ## Alcance
 
@@ -11,7 +11,7 @@ Em **Ajustes → Rede**, o controle **DNS Cloudflare** fica desligado em uma ins
 - Os clientes OkHttp de add-ons, o backend HTTP/WebSocket do Supabase, a carga de imagens e os clientes HTTP do app que já priorizavam IPv4 usam o resolvedor selecionado. Essa ordenação também vale no modo Cloudflare.
 - A reprodução Media3 herda a seleção nos clientes HTTP, incluindo a alternativa de TLS para mídias locais, a tentativa HTTP/2, o caminho paralelo de Range, as leituras de capítulos MKV, playlists e segmentos HLS e DASH, chaves HLS, sondagens e legendas HTTP internas. O modo selecionado também cobre downloads e sondagens de legendas usados pela sincronização. A política de certificados dos servidores de mídia e add-ons permanece a do respectivo cliente, enquanto as consultas DoH sempre usam validação TLS.
 - MPV, players externos e protocolos ou serviços que resolvem nomes em componentes próprios seguem o DNS desses componentes. Isso inclui o processo nativo do Usenet, conexões abertas por extensões fora dos clientes do app, o navegador de login e o download do modelo ASR. Quando o Media3 informa uma falha do resolvedor Cloudflare, o app não tenta contorná-la trocando automaticamente para MPV.
-- O Android mantém suas próprias configurações de DNS. Uma troca da rede padrão ou de suas propriedades de link invalida o cache DoH e o diagnóstico, cancela as chamadas DoH antigas e força novas consultas nas próximas resoluções. Conexões de conteúdo já estabelecidas continuam sob controle de seus clientes.
+- O Android mantém suas próprias configurações de DNS. Uma troca da rede padrão ou de suas propriedades de link invalida o cache DoH e o diagnóstico, cancela as chamadas DoH antigas e força novas consultas nas próximas resoluções. Uma resolução que falhar durante a transição pode ser repetida uma vez com o resolvedor da nova rede. Se o Android comunicar a perda antes de anunciar o substituto, a resolução aguarda até 1 segundo pelo novo padrão. Conexões de conteúdo já estabelecidas continuam sob controle de seus clientes.
 
 ## Prazos e cache
 
@@ -29,6 +29,13 @@ Os testes JVM injetam respostas DNS binárias e falhas de transporte. Eles cobre
 ```
 
 Em um aparelho, valide o fluxo nas duas condições de DNS após reiniciar o processo. Use um add-on e uma fonte autorizada e, quando possível, gravações de uma rede de teste para conferir pedidos a hostnames inéditos. Verifique autenticação, playlist HLS ou DASH, segmentos, legendas externas e troca entre duas redes enquanto o diagnóstico está aberto. Em Android TV e Google TV, teste navegação por D-pad, ativação, reexecução e retorno de foco. Nas variantes com interface por toque, repita essas ações por toque. Reprodução por hardware, áudio e retomada exigem o aparelho correspondente.
+
+### Rotas alternativas e troca de rede na TV
+
+1. Abra **Ajustes → Rede → Testar DNS Cloudflare**. Registre o IP que respondeu a A e AAAA. Uma resposta AAAA por `1.1.1.1` indica que a consulta de registros IPv6 funcionou por transporte IPv4.
+2. Em uma rede de teste, bloqueie temporariamente TCP/443 da TV para `1.1.1.1`. Force a parada do app e abra-o novamente para iniciar novas conexões. Rode o diagnóstico, confirme `1.0.0.1` nas respostas e abra uma fonte HLS ou DASH com o modo Cloudflare ativo.
+3. Em uma rede com conectividade IPv6, bloqueie também `1.0.0.1` e repita. Confirme `2606:4700:4700::1111` no painel. Bloqueie esse IP para testar `2606:4700:4700::1001`. Com as quatro rotas bloqueadas, o diagnóstico deve mostrar **Sem resposta**. Remova os bloqueios ao concluir.
+4. Mude entre Wi-Fi e Ethernet com o painel aberto. Confirme que o resultado anterior desaparece e que **Testar novamente** consulta pela rede atual. Em seguida, repita a troca ao abrir uma fonte de vídeo e observe se a reprodução começa sem que seja preciso selecionar a fonte outra vez.
 
 ## Atribuição
 

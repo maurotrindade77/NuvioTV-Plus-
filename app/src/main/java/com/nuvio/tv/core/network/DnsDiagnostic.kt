@@ -57,11 +57,15 @@ internal class DnsDiagnostic(
     }
 
     companion object {
-        fun outcome(result: CloudflareDns.Probe): Outcome = when {
-            result.a > 0 && result.aaaa > 0 -> Outcome.WORKING
-            result.a > 0 || result.aaaa > 0 -> Outcome.PARTIAL
-            result.a != 0 || result.aaaa != 0 -> Outcome.NO_ADDRESSES
-            else -> Outcome.NO_RESPONSE
+        fun outcome(result: CloudflareDns.Probe): Outcome {
+            val a = result.a.route
+            val aaaa = result.aaaa.route
+            return when {
+                a > 0 && aaaa > 0 -> Outcome.WORKING
+                a < 0 && aaaa < 0 -> Outcome.NO_ADDRESSES
+                a == 0 && aaaa == 0 -> Outcome.NO_RESPONSE
+                else -> Outcome.PARTIAL
+            }
         }
     }
 }

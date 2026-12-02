@@ -42,7 +42,12 @@ internal class CloudflareDns(
     private class InvalidAnswer : IOException()
     // Positive route: address received. Negative route: valid DNS response
     // without an address. Zero: no validated response from any route.
-    data class Probe(val a: Int = 0, val aaaa: Int = 0, val elapsedMs: Int = 0)
+    data class QueryProbe(val route: Int = 0, val elapsedMs: Int = 0)
+    data class Probe(
+        val a: QueryProbe = QueryProbe(),
+        val aaaa: QueryProbe = QueryProbe(),
+        val elapsedMs: Int = 0,
+    )
     private data class Answer(
         val addresses: List<InetAddress>,
         val expires: Long,
@@ -79,6 +84,7 @@ internal class CloudflareDns(
     private fun resolve(name: Name): Answer {
         var owner = false
         val task = synchronized(lock) {
+            if (closed) throw Unavailable()
             cache[name]?.let {
                 if (it.expires > now()) return it.answer ?: throw Unavailable()
                 cache.remove(name)
@@ -135,13 +141,23 @@ internal class CloudflareDns(
     fun probe(): Probe {
         val name = Name.fromString(PROBE_HOST, Name.root)
         val start = now()
-        // Use the app's live DoH clients and the same wire validation. Each
-        // user-initiated test has its own route cooldown and no cached answer.
+        // Use the app's DoH clients without cached answers. Test each family
+        // independently, even if every route failed for the previous family.
         val testCooldown = LongArray(ENDPOINTS.size) { Long.MIN_VALUE }
         val a = query(name, Type.A, start + TOTAL_MS / 2, testCooldown)
+        val afterA = now()
+        testCooldown.fill(Long.MIN_VALUE)
         val aaaa = query(name, Type.AAAA, start + TOTAL_MS, testCooldown)
-        return Probe(probeRoute(a), probeRoute(aaaa), (now() - start).coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+        val end = now()
+        return Probe(
+            QueryProbe(probeRoute(a), elapsedMs(start, afterA)),
+            QueryProbe(probeRoute(aaaa), elapsedMs(afterA, end)),
+            elapsedMs(start, end),
+        )
     }
+
+    private fun elapsedMs(start: Long, end: Long): Int =
+        (end - start).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 
     private fun probeRoute(answer: Answer?): Int = when {
         answer == null -> 0

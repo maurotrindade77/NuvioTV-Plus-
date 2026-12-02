@@ -5,7 +5,10 @@ import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
+import java.net.InetAddress
 import java.net.Proxy
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.Dns
@@ -17,6 +20,7 @@ import okhttp3.OkHttpClient
  */
 internal object AppDns {
     private const val KEY = "cloudflare_doh"
+    private const val RECONNECT_WAIT_MS = 1000L
     private lateinit var preferences: SharedPreferences
 
     internal class Session(
@@ -25,6 +29,7 @@ internal object AppDns {
         private val createResolver: () -> CloudflareDns = { CloudflareDns.create() }
     ) {
         private var resolver: CloudflareDns? = null
+        private var reconnecting: CountDownLatch? = null
 
         @Synchronized
         private fun resolver(): CloudflareDns =
@@ -33,7 +38,7 @@ internal object AppDns {
         val dns: Dns = IPv4FirstDns(
             if (cloudflareEnabled) {
                 object : Dns {
-                    override fun lookup(hostname: String) = resolver().lookup(hostname)
+                    override fun lookup(hostname: String) = lookupCloudflare(hostname)
                 }
             } else {
                 systemDns
@@ -44,11 +49,44 @@ internal object AppDns {
 
         fun test() = diagnostic.start()
 
+        private fun lookupCloudflare(hostname: String): List<InetAddress> {
+            val current = resolver()
+            return try {
+                current.lookup(hostname)
+            } catch (failure: CloudflareDns.Unavailable) {
+                if (Thread.currentThread().isInterrupted) throw failure
+                val replacement = replacementFor(current) ?: throw failure
+                replacement.lookup(hostname)
+            }
+        }
+
+        private fun replacementFor(previous: CloudflareDns): CloudflareDns? {
+            val pending = synchronized(this) {
+                reconnecting ?: return if (resolver !== previous) resolver() else null
+            }
+            // A default network can be lost before Android reports its replacement.
+            try {
+                if (!pending.await(RECONNECT_WAIT_MS, TimeUnit.MILLISECONDS)) return null
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return null
+            }
+            return synchronized(this) {
+                if (reconnecting == null && resolver !== previous) resolver() else null
+            }
+        }
+
         @Synchronized
-        fun networkChanged() {
+        fun networkChanged(available: Boolean = true) {
             resolver?.close()
             resolver = null
             diagnostic.networkChanged()
+            if (available) {
+                reconnecting?.countDown()
+                reconnecting = null
+            } else if (reconnecting == null) {
+                reconnecting = CountDownLatch(1)
+            }
         }
     }
 
@@ -81,7 +119,7 @@ internal object AppDns {
                 if (this.network != network) return
                 this.network = null
                 link = null
-                session.networkChanged()
+                session.networkChanged(available = false)
             }
 
             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
