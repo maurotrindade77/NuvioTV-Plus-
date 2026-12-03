@@ -92,16 +92,16 @@ internal object PlayerPlaybackNetworking {
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
-            .addInterceptor { chain ->
-                val request = chain.request()
-                try {
-                    chain.proceed(request)
-                } catch (e: SSLException) {
-                    // Fallback to trust-all client if standard system SSL fails (e.g. self-signed local server)
-                    trustAllPlaybackHttpClient.newCall(request).execute()
-                }
-            }
+            .addInterceptor(tlsFallback { trustAllPlaybackHttpClient })
             .build()
+    }
+
+    internal fun tlsFallback(client: () -> okhttp3.Call.Factory) = Interceptor { chain ->
+        try {
+            chain.proceed(chain.request())
+        } catch (failure: SSLException) {
+            PlaybackFallbackCalls.execute(chain.call(), client(), chain.request())
+        }
     }
 
     /**
@@ -120,19 +120,24 @@ internal object PlayerPlaybackNetworking {
      * Cleartext URLs never negotiate HTTP/2 and are left alone. If the retry also fails, the
      * original 403 is returned unchanged.
      */
-    private class Http2On403Interceptor(private val http2Client: OkHttpClient) : Interceptor {
+    internal class Http2On403Interceptor(private val http2Client: OkHttpClient) : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
             val request = chain.request()
             if (!request.url.isHttps) return chain.proceed(request)
             val host = request.url.host
-            if (host in http2Hosts) return http2Client.newCall(request).execute()
+            if (host in http2Hosts) return PlaybackFallbackCalls.execute(chain.call(), http2Client, request)
 
             val response = chain.proceed(request)
             if (response.code != 403) return response
 
             val retry = try {
-                http2Client.newCall(request).execute()
+                PlaybackFallbackCalls.execute(chain.call(), http2Client, request)
             } catch (e: IOException) {
+                if (chain.call().isCanceled() || e is java.io.InterruptedIOException && chain.call().timeout().hasDeadline() &&
+                    chain.call().timeout().deadlineNanoTime() <= System.nanoTime()) {
+                    response.close()
+                    throw e
+                }
                 return response
             }
             return if (retry.isSuccessful) {

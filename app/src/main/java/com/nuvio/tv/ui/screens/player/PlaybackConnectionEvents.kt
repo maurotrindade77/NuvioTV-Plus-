@@ -49,6 +49,7 @@ internal class PlaybackConnectionEventListener(
     private fun now() = SystemClock.elapsedRealtime()
 
     override fun callStart(call: Call) {
+        PlaybackFallbackCalls.started(call)
         callT0 = now()
         val request = call.request()
         range = request.header("Range")
@@ -128,6 +129,7 @@ internal class PlaybackConnectionEventListener(
     }
 
     override fun canceled(call: Call) {
+        PlaybackFallbackCalls.cancel(call)
         emit("canceled")
     }
 

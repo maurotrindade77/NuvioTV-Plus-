@@ -1,6 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
-import okhttp3.Interceptor
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.Request
 import okhttp3.Response
 import org.junit.Assert.assertEquals
@@ -59,47 +59,19 @@ class PlaybackNetworkingSslVerificationTest {
     }
 
     @Test
-    fun `verifySSLExceptionTriggersAutomaticFallbackToTrustAllClient()`() {
-        val primaryClient = PlayerPlaybackNetworking.playbackHttpClient
-
-        var primaryAttempted = false
-        var fallbackAttempted = false
-
-        // Mock interceptor chain that simulates SSLException (e.g. self-signed local WebDAV server)
-        val mockChain = object : Interceptor.Chain {
-            private val req = Request.Builder().url("https://local-webdav.server:8443/movie.mp4").build()
-
-            override fun request(): Request = req
-
-            override fun proceed(request: Request): Response {
-                primaryAttempted = true
-                throw SSLException("CertificateNotTrusted: Local self-signed certificate")
-            }
-
-            override fun connection(): okhttp3.Connection? = null
-            override fun call(): okhttp3.Call = error("Not implemented")
-            override fun connectTimeoutMillis(): Int = 15000
-            override fun readTimeoutMillis(): Int = 15000
-            override fun writeTimeoutMillis(): Int = 15000
-            override fun withConnectTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit): Interceptor.Chain = this
-            override fun withReadTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit): Interceptor.Chain = this
-            override fun withWriteTimeout(timeout: Int, unit: java.util.concurrent.TimeUnit): Interceptor.Chain = this
+    fun sslFailureReturnsControlledFallbackResponse() {
+        var attempts = 0
+        val child = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            attempts++
+            Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .message("fixture").code(200).body("ok".toResponseBody()).build()
+        }.build()
+        val client = okhttp3.OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
+            .addInterceptor(PlayerPlaybackNetworking.tlsFallback { child })
+            .addInterceptor { throw SSLException("fixture") }.build()
+        client.newCall(Request.Builder().url("https://fixture.invalid").build()).execute().use {
+            assertEquals("ok", it.body!!.string())
         }
-
-        // Find the fallback interceptor in primaryClient
-        val fallbackInterceptor = primaryClient.interceptors.firstOrNull()
-        assertNotNull("Primary client must contain the SSLException fallback interceptor", fallbackInterceptor)
-
-        var caughtThrowable: Throwable? = null
-        try {
-            fallbackInterceptor!!.intercept(mockChain)
-        } catch (t: Throwable) {
-            caughtThrowable = t
-            // Interceptor caught SSLException from primary chain and attempted fallback to trustAllClient
-            fallbackAttempted = true
-        }
-
-        assertTrue("Primary chain must have been attempted", primaryAttempted)
-        assertTrue("Fallback mechanism must be triggered upon SSLException", fallbackAttempted)
+        assertEquals(1, attempts)
     }
 }
