@@ -1059,6 +1059,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     resetPostPlayOverlayState(clearEpisode = false)
 
     _exoPlayer?.let { player ->
+        val token = afrPreflightGate.token()
         scope.launch {
             try {
                 val playerSettings = playerSettingsDataStore.playerSettings.first()
@@ -1069,6 +1070,9 @@ internal fun PlayerRuntimeController.switchToSourceStream(
                     resolutionMatchingEnabled = playerSettings.resolutionMatchingEnabled,
                     mimeType = currentStreamMimeType
                 )
+                mediaSourceFactory.prepareVodCache(playbackUrl, currentFilename, currentStreamResponseHeaders,
+                    currentStreamMimeType, currentStreamBluray)
+                if (!afrPreflightGate.isCurrent(token) || _exoPlayer !== player) return@launch
                 player.setMediaSource(
                     mediaSourceFactory.createMediaSource(
                         context = context,
@@ -1090,6 +1094,8 @@ internal fun PlayerRuntimeController.switchToSourceStream(
                     bingeGroup = stream.behaviorHints?.bingeGroup,
                     playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = e.message ?: context.getString(com.nuvio.tv.R.string.player_error_play_stream_failed)) }
             }

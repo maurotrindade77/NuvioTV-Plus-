@@ -97,7 +97,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         val key = cacheKey?.takeIf { it.isNotBlank() }
             ?: url?.takeIf { it.isNotBlank() }
             ?: return -1L
-        val cache = synchronized(vodCacheLock) { sharedSimpleCache } ?: return -1L
+        val cache = sharedSimpleCache ?: return -1L
         return try {
             cache.getCachedSpans(key).sumOf { it.length }
         } catch (e: Exception) {
@@ -176,6 +176,23 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
 
     private fun wrapBdavExtractors(factory: ExtractorsFactory, url: String): ExtractorsFactory =
         bdavExtractorsWrapper?.invoke(factory, url) ?: factory
+
+    suspend fun prepareVodCache(url: String, filename: String?, responseHeaders: Map<String, String>,
+                                mimeTypeOverride: String?, bluray: BlurayPlaylistResolver.RemoteLayout?) {
+        if (!vodCacheEnabled || isVodCacheDisabled || sharedSimpleCache != null ||
+            bluray is BlurayPlaylistResolver.RemoteLayout.Playlist || !shouldUseVodCache(url)) return
+        val mime = mimeTypeOverride ?: inferMimeType(url, filename, responseHeaders)
+        if (mime == MimeTypes.APPLICATION_M3U8 || mime == MimeTypes.APPLICATION_MPD) return
+        val mode = vodCacheSizeMode
+        val sizeMb = vodCacheSizeMb
+        cachePreparation.await {
+            if (sharedSimpleCache == null && !isVodCacheDisabled) {
+                val limit = resolveVodCacheMaxBytes(mode, sizeMb)
+                if (limit > 0) obtainVodCache(context, limit)
+            }
+            Unit
+        }
+    }
 
     fun createMediaSource(
         context: Context,
@@ -316,21 +333,12 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         currentVodCacheUrl = url
         currentVodCacheResolvedUrl = null
         vodCacheEvictor?.resetTrimAnchor()
-        // Size the cache only when used; 0 means off or not enough free space (skip, stream direct).
-        val vodCacheMaxBytes = if (useVodCache && !isVodCacheDisabled) resolveVodCacheMaxBytes() else 0L
-        val vodCacheActive = vodCacheMaxBytes > 0L
-
-        val cachedProgressiveFactory: DataSource.Factory = if (vodCacheActive) {
-            val cache = obtainVodCache(context, vodCacheMaxBytes)
-            if (cache != null) {
-                currentVodCacheActive = true
-                buildVodCacheDataSourceFactory(progressiveUpstreamFactory, cache)
-            } else {
-                currentVodCacheActive = false
-                progressiveUpstreamFactory
-            }
+        // Only the process owner opens the index. Subtitle rebuilds reuse its published instance.
+        val cache = sharedSimpleCache.takeIf { useVodCache }
+        currentVodCacheActive = cache != null
+        val cachedProgressiveFactory = if (cache != null) {
+            buildVodCacheDataSourceFactory(progressiveUpstreamFactory, cache)
         } else {
-            currentVodCacheActive = false
             progressiveUpstreamFactory
         }
         // The buffer only pays off against the cache's per-call cost, so a direct stream keeps its original chain.
@@ -343,7 +351,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         Log.i(
             LOG_TAG,
             "VOD_CACHE: enabled=$vodCacheEnabled active=$currentVodCacheActive " +
-                "requestedCap=${vodCacheMaxBytes / (1024L * 1024L)}MB stats=${vodCacheStatsSnapshot()}"
+                "configuredCap=${configuredVodCacheMaxBytes / (1024L * 1024L)}MB stats=${vodCacheStatsSnapshot()}"
         )
 
         // Blu-ray clips (BDAV) put a 4-byte header before every 188-byte TS packet, which
@@ -472,7 +480,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             // Deleting gigabytes the instant playback ends lands on the exit animation and the
             // first scroll of the screen behind it.
             delay(EVICTION_DELAY_MS)
-            val cache = synchronized(vodCacheLock) { sharedSimpleCache } ?: return@launch
+            val cache = sharedSimpleCache ?: return@launch
             clearAllCachedResources(cache)
         }
     }
@@ -508,18 +516,18 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         return scheme == "https" || scheme == "http"
     }
 
-    private fun resolveVodCacheMaxBytes(): Long {
+    private fun resolveVodCacheMaxBytes(mode: VodCacheSizeMode, sizeMb: Int): Long {
         val minBytes = PlayerSettings.MIN_VOD_CACHE_SIZE_MB.toLong() * 1024L * 1024L
         val maxBytes = PlayerSettings.MAX_VOD_CACHE_SIZE_MB.toLong() * 1024L * 1024L
         val runtimeMaxBytes = resolveRuntimeVodCacheUpperBoundBytes(maxBytes)
         // Not enough free space to host a useful cache: skip it (0 = caller streams direct).
         if (runtimeMaxBytes < minBytes) return 0L
-        val manualBytes = vodCacheSizeMb
+        val manualBytes = sizeMb
             .coerceIn(PlayerSettings.MIN_VOD_CACHE_SIZE_MB, PlayerSettings.MAX_VOD_CACHE_SIZE_MB)
             .toLong() * 1024L * 1024L
         val resolvedManualBytes = manualBytes.coerceAtMost(runtimeMaxBytes)
 
-        if (vodCacheSizeMode == VodCacheSizeMode.MANUAL) return resolvedManualBytes
+        if (mode == VodCacheSizeMode.MANUAL) return resolvedManualBytes
 
         val freeSpaceBytes = reclaimableSpaceBytes()
         if (freeSpaceBytes <= 0L) return resolvedManualBytes
@@ -634,6 +642,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
 
         // Process scoped so cleanup survives the player screen being torn down.
         private val vodCacheMaintenanceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val cachePreparation = VodCachePreparation<Unit>(vodCacheMaintenanceScope)
 
         private suspend fun removeResourceQuietly(cache: SimpleCache, key: String) {
             val spans = try {
@@ -789,8 +798,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 val built = SimpleCache(dir, evictor, provider)
                 vodCacheEvictor = evictor
                 cache = built
-                // SimpleCache stores an index failure instead of throwing, so touch it here to surface one now.
-                built.cacheSpace
+                built.checkInitialization()
                 built
             } catch (_: Throwable) {
                 cache?.let(::releaseVodCacheQuietly)

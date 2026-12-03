@@ -1157,6 +1157,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                         "bufferEngine=${playerSettings.bufferEngineEnabled} parallel=${mediaSourceFactory.useParallelConnections} " +
                         "vodCache=${mediaSourceFactory.vodCacheEnabled} tunneling=$tunnelingActive"
                 )
+                mediaSourceFactory.prepareVodCache(url, currentFilename, currentStreamResponseHeaders,
+                    currentStreamMimeType, currentStreamBluray)
+                if (!afrPreflightGate.isCurrent(afrPreflightToken) || _exoPlayer !== this) return@launch
                 val initialMediaSource = mediaSourceFactory.createMediaSource(
                     context = context,
                     url = url,
@@ -1999,7 +2002,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 fetchAddonSubtitles()
             }
         } catch (e: Exception) {
-            if (streamFallbackSession != null && e is kotlinx.coroutines.CancellationException) throw e
+            if (e is kotlinx.coroutines.CancellationException) throw e
             if (e !is kotlinx.coroutines.CancellationException &&
                 returnToFeatureAfterExtraFailure(e.message ?: e.javaClass.simpleName)
             ) {
