@@ -48,6 +48,34 @@ class PlaybackFallbackCallsTest {
         }
     }
 
+    @Test fun cancellationAfterHeadersInterruptsTheDeliveredFallbackBody() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("x".repeat(8192)).throttleBody(1, 250, TimeUnit.MILLISECONDS))
+            server.start()
+            val stopped = CountDownLatch(1)
+            val child = OkHttpClient.Builder().eventListener(object : okhttp3.EventListener() {
+                override fun canceled(call: Call) { stopped.countDown() }
+            }).addInterceptor { it.proceed(it.request().newBuilder().url(server.url("/body")).build()) }.build()
+            val client = OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
+                .addInterceptor(PlayerPlaybackNetworking.Http2On403Interceptor(child))
+                .addInterceptor { response(it.request(), 403, "original") }.build()
+            val parent = client.newCall(Request.Builder().url("https://slow-body.invalid/item").build())
+            parent.execute().use { reply ->
+                assertEquals(200, reply.code)
+                val source = reply.body!!.source()
+                assertEquals('x'.code.toByte(), source.readByte())
+                parent.cancel()
+                assertTrue(stopped.await(3, TimeUnit.SECONDS))
+                try {
+                    source.readByteArray()
+                    fail("Canceled body unexpectedly completed")
+                } catch (_: IOException) {
+                    assertTrue(parent.isCanceled())
+                }
+            }
+        }
+    }
+
     @Test fun cancelOrDeadlineStopsBlockedChildTransport() {
         for (tls in listOf(false, true)) for (timeout in listOf(false, true)) {
             MockWebServer().use { server ->
