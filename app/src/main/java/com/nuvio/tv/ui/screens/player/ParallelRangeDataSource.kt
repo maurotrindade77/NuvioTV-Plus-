@@ -75,6 +75,14 @@ internal class ParallelRangeDataSource(
             override fun initialValue(): ByteArray = ByteArray(READ_BUFFER_SIZE)
         }
 
+        private val workerQueue = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+
+        private fun traceQueue() {
+            if (android.os.Build.VERSION.SDK_INT >= 29 && android.os.Trace.isEnabled()) {
+                android.os.Trace.setCounter("Nuvio Range queued work", workerQueue.size.toLong())
+            }
+        }
+
         private val sharedExecutor: ExecutorService by lazy {
             val threadFactory = ThreadFactory { runnable ->
                 Thread(runnable, "parallel-ds-worker").apply {
@@ -84,7 +92,7 @@ internal class ParallelRangeDataSource(
             }
             ThreadPoolExecutor(
                 32, 64, 60L, TimeUnit.SECONDS,
-                java.util.concurrent.LinkedBlockingQueue<Runnable>(),
+                workerQueue,
                 threadFactory,
                 ThreadPoolExecutor.DiscardPolicy()
             ).apply {
@@ -1016,7 +1024,9 @@ internal class ParallelRangeDataSource(
         }
         Log.w(TAG, "RS_ESCALATE fired chunk=$chunkIndex waitMs=$waitedMs watermark=$watermark")
         val t0 = SystemClock.elapsedRealtime()
+        traceQueue()
         sharedExecutor.execute {
+            traceQueue()
             try {
                 if (typed.isDone || typed.isCancelled || activeSession.abandoned.get()) return@execute
                 val result = downloadChunkOnce(activeSession, chunkIndex, typed, allowStallRestart = false)
@@ -1144,7 +1154,9 @@ internal class ParallelRangeDataSource(
             val future = CompletableFuture<DownloadedChunk>()
             activeSession.touch(chunkIndex)
             Log.d(TAG, "Scheduling chunk $chunkIndex")
+            traceQueue()
             sharedExecutor.execute {
+                traceQueue()
                 try {
                     if (!future.isCancelled && !activeSession.abandoned.get()) {
                         val result = downloadChunk(activeSession, chunkIndex, future)
@@ -1556,6 +1568,10 @@ internal class ParallelRangeDataSource(
             val active = activeInstances.decrementAndGet()
             if (active <= 0) {
                 clearGlobalPool()
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 29 && android.os.Trace.isEnabled()) {
+                android.os.Trace.setCounter("Nuvio Range idle pooled chunks after close",
+                    globalBufferPool.values.sumOf { it.size.toLong() })
             }
         }
     }

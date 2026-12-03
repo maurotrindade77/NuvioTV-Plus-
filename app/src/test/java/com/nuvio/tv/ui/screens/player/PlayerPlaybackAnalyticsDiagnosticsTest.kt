@@ -8,6 +8,15 @@ import org.junit.Test
 class PlayerPlaybackAnalyticsDiagnosticsTest {
 
     @Test
+    fun `synthetic ready leaves real first frame and count unobserved`() {
+        val diagnostics = PlayerPlaybackAnalyticsDiagnostics()
+        diagnostics.onSyntheticFirstFrame(null)
+        val report = diagnostics.snapshot(null, false, 0, 0L, 0L)
+        assertNull(report.firstFrameElapsedMs)
+        assertEquals(0, report.renderedFirstFrameCount)
+    }
+
+    @Test
     fun `vod buffer below duration reports integer percent`() {
         assertEquals(0, safeBufferedPercentage(bufferedPositionMs = 0L, durationMs = 10_000L))
         assertEquals(25, safeBufferedPercentage(bufferedPositionMs = 2_500L, durationMs = 10_000L))

@@ -326,11 +326,8 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
     }
 
     fun onSyntheticFirstFrame(player: Player?) {
-        renderedFirstFrameCount += 1
-        if (firstFrameElapsedMs == null) {
-            firstFrameElapsedMs = (SystemClock.elapsedRealtime() - sessionStartedAtElapsedMs).coerceAtLeast(0L)
-        }
-        player?.let { recordProgressSnapshot(it, hasRenderedFirstFrame = true) }
+        // READY remains a useful state transition. Only the renderer can confirm a displayed frame.
+        player?.let { recordProgressSnapshot(it, hasRenderedFirstFrame = renderedFirstFrameCount > 0) }
         record(
             name = "first_frame_ready",
             eventTime = null,
