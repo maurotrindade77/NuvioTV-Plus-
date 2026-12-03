@@ -1,0 +1,790 @@
+{
+  "repositorio": "https://github.com/maurotrindade77/NuvioTV-Plus-",
+  "base_auditada": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+  "base_efetiva": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+  "branch": "nuviotv-tv-p755",
+  "head_implementacao": "f1797e8a862f27db847b64e3550e5876aa695d05",
+  "head_antes_do_registro": "b6a829ddb214e8775756683e256dcdc8c34e6244",
+  "convencao_head": "O commit que registra estes arquivos é filho de head_antes_do_registro. Seu hash fica na mensagem de entrega.",
+  "refs_iniciais": {
+    "nuviotv-collection-tmdb": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+    "nuviotv-tv-p755": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+    "nuviotv-tv-multilaser-tl042": "abfb1cfafd500401d94f3c8eb339e630475df6aa"
+  },
+  "status": "validado localmente; físico pendente",
+  "commits_comuns_ordenados": [
+    {
+      "sha": "d2f203e533eeb3ff9c7234633a174a02fc7c90a2",
+      "assunto": "Fix search clearing and isolate Trakt and localized duration test inputs",
+      "achados": [
+        "A11",
+        "A13"
+      ],
+      "dependencias_diretas": [],
+      "testes": [
+        {
+          "classe": "TraktAuthServiceTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "HeroMetadataFormatterTest",
+          "casos_JVM_selecionados": 4,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "HeroRuntimeLocaleTest",
+          "runtime": "pendente em Android",
+          "compilacao": "ver etapa Android e benchmark no relatório"
+        },
+        {
+          "classe": "SearchViewModelSuggestionsTest",
+          "casos_JVM_selecionados": 24,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "d843ceaa99e6818d6cc0c0e86a62d58588610308",
+      "assunto": "Observe telemetry consent asynchronously before initializing the SDK",
+      "achados": [
+        "A01"
+      ],
+      "dependencias_diretas": [],
+      "testes": [
+        {
+          "classe": "SentryPreferenceObserverTest",
+          "casos_JVM_selecionados": 1,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "a31000457d8a1ed66b5b093d27c4954ddec49af3",
+      "assunto": "Serialize durable image preference writes off the UI thread",
+      "achados": [
+        "A12"
+      ],
+      "dependencias_diretas": [],
+      "testes": [
+        {
+          "classe": "ImagePreferenceWriteTest",
+          "casos_JVM_selecionados": 1,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "f037fe6775de7b2469154fc07c71c2f5e1a8e247",
+      "assunto": "Prepare and validate the shared progressive cache off the player looper",
+      "achados": [
+        "A02"
+      ],
+      "dependencias_diretas": [],
+      "testes": [
+        {
+          "classe": "VodCachePreparationTest",
+          "casos_JVM_selecionados": 3,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "c2f8a21364f68793e16d75c2f1a0bae2312b472c",
+      "assunto": "Report playback-thread buffer overrides and verify reflected state before applying",
+      "achados": [
+        "A10"
+      ],
+      "dependencias_diretas": [],
+      "testes": [
+        {
+          "classe": "BitrateAwareLoadControlTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "2512d43229d2d9baf238c119a1f6153046e87423",
+      "assunto": "Separate process heaps, session allocator counters and configured buffer target",
+      "achados": [
+        "A03"
+      ],
+      "dependencias_diretas": [
+        "c2f8a21364f68793e16d75c2f1a0bae2312b472c"
+      ],
+      "testes": [
+        {
+          "classe": "DefaultAllocatorTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "92897678f13cd6876bade77b220f285707ca04ac",
+      "assunto": "Link playback HTTP fallback calls and response bodies to parent cancellation and deadline",
+      "achados": [
+        "A07"
+      ],
+      "dependencias_diretas": [],
+      "testes": [
+        {
+          "classe": "PlaybackFallbackCallsTest",
+          "casos_JVM_selecionados": 3,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "PlaybackNetworkingSslVerificationTest",
+          "casos_JVM_selecionados": 4,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "c84b570362a489a8404bcf1bd3183942a0b0b92c",
+      "assunto": "Skip watched-item projection when a folder update retains the same tabs",
+      "achados": [
+        "A05"
+      ],
+      "dependencias_diretas": [],
+      "testes": [
+        {
+          "classe": "FolderCatalogLoadingTest",
+          "casos_JVM_selecionados": 8,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "61b9482b6f8db2978707062b1cc90f9a67cfed6f",
+      "assunto": "Expose local input, rendered-frame, DNS queue and playback cancellation trace markers",
+      "achados": [
+        "V01",
+        "A07"
+      ],
+      "dependencias_diretas": [
+        "92897678f13cd6876bade77b220f285707ca04ac"
+      ],
+      "testes": [
+        {
+          "classe": "PlaybackFallbackCallsTest",
+          "casos_JVM_selecionados": 3,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "CloudflareDnsTest",
+          "casos_JVM_selecionados": 13,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "60ce07dfde84513dce7970c1de32aff87d9e7ffe",
+      "assunto": "Exercise fallback cancellation, deadlines, learned hosts and original HTTP errors locally",
+      "achados": [
+        "A07"
+      ],
+      "dependencias_diretas": [
+        "92897678f13cd6876bade77b220f285707ca04ac",
+        "61b9482b6f8db2978707062b1cc90f9a67cfed6f"
+      ],
+      "testes": [
+        {
+          "classe": "PlaybackFallbackCallsTest",
+          "casos_JVM_selecionados": 3,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "PlaybackNetworkingSslVerificationTest",
+          "casos_JVM_selecionados": 4,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "eb6adf4ff71a7ed956e9343b241875e7ce10bd3d",
+      "assunto": "Guard cache recovery against a locked directory and retire overrides before release",
+      "achados": [
+        "A02",
+        "A10"
+      ],
+      "dependencias_diretas": [
+        "f037fe6775de7b2469154fc07c71c2f5e1a8e247",
+        "c2f8a21364f68793e16d75c2f1a0bae2312b472c"
+      ],
+      "testes": [
+        {
+          "classe": "VodCachePreparationTest",
+          "casos_JVM_selecionados": 3,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "BitrateAwareLoadControlTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "650c3a985f189d9faeea534bca3e3d11c39fec67",
+      "assunto": "Validate durable image effects and measure unchanged-tab projection with a large fixture",
+      "achados": [
+        "A05",
+        "A12"
+      ],
+      "dependencias_diretas": [
+        "c84b570362a489a8404bcf1bd3183942a0b0b92c",
+        "a31000457d8a1ed66b5b093d27c4954ddec49af3"
+      ],
+      "testes": [
+        {
+          "classe": "FolderCatalogLoadingTest",
+          "casos_JVM_selecionados": 8,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "ImagePreferenceWriteTest",
+          "casos_JVM_selecionados": 1,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "fe085fe43752265c2ef88c06160bd3cb94188f70",
+      "assunto": "Publish load control with its owning player and test partial override failure",
+      "achados": [
+        "A03",
+        "A10"
+      ],
+      "dependencias_diretas": [
+        "2512d43229d2d9baf238c119a1f6153046e87423",
+        "eb6adf4ff71a7ed956e9343b241875e7ce10bd3d"
+      ],
+      "testes": [
+        {
+          "classe": "DefaultAllocatorTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "BitrateAwareLoadControlTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "8737fe053a5b6aed7709ff93eb725175ccbad25a",
+      "assunto": "Require a compiled baseline profile in profile comparison benchmarks",
+      "achados": [
+        "V01",
+        "V02"
+      ],
+      "dependencias_diretas": [],
+      "testes": [
+        {
+          "classe": "NuvioFrameMetricsBenchmark",
+          "runtime": "pendente em Android",
+          "compilacao": "ver etapa Android e benchmark no relatório"
+        },
+        {
+          "classe": "NuvioStartupBenchmark",
+          "runtime": "pendente em Android",
+          "compilacao": "ver etapa Android e benchmark no relatório"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "48a9ee0a30e5a538043ba01506d33675004a53c4",
+      "assunto": "Cover late same-query callbacks and report inaccessible playback loopers",
+      "achados": [
+        "A10",
+        "A11"
+      ],
+      "dependencias_diretas": [
+        "d2f203e533eeb3ff9c7234633a174a02fc7c90a2",
+        "fe085fe43752265c2ef88c06160bd3cb94188f70"
+      ],
+      "testes": [
+        {
+          "classe": "SearchViewModelSuggestionsTest",
+          "casos_JVM_selecionados": 24,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "BitrateAwareLoadControlTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "15d4eaabc2da0c39a04c2a0e3c94df68f9ec777f",
+      "assunto": "Verify disabled and adaptive VOD sources bypass storage preparation",
+      "achados": [
+        "A02"
+      ],
+      "dependencias_diretas": [
+        "eb6adf4ff71a7ed956e9343b241875e7ce10bd3d"
+      ],
+      "testes": [
+        {
+          "classe": "VodCachePreparationTest",
+          "casos_JVM_selecionados": 3,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "70c69bc02e18b81be8e0f569df3beaf8703ae088",
+      "assunto": "Count only rendered first frames and sample Range queue and pooled chunks in local traces",
+      "achados": [
+        "A06",
+        "V01"
+      ],
+      "dependencias_diretas": [
+        "61b9482b6f8db2978707062b1cc90f9a67cfed6f"
+      ],
+      "testes": [
+        {
+          "classe": "PlayerPlaybackAnalyticsDiagnosticsTest",
+          "casos_JVM_selecionados": 5,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "ParallelRangeDataSourceTest",
+          "casos_JVM_selecionados": 4,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "ParallelRangeByteBufferReadTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "ParallelRangeChunkLeaseTest",
+          "casos_JVM_selecionados": 8,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "352dcaf78e894d9444d9b609a40ace854237cb20",
+      "assunto": "Complete queued buffer changes when the owning playback session retires",
+      "achados": [
+        "A10"
+      ],
+      "dependencias_diretas": [
+        "48a9ee0a30e5a538043ba01506d33675004a53c4"
+      ],
+      "testes": [
+        {
+          "classe": "BitrateAwareLoadControlTest",
+          "casos_JVM_selecionados": 2,
+          "fonte": "evidencias-jvm.zip, final/"
+        },
+        {
+          "classe": "OverridePlaybackLooperTest",
+          "runtime": "pendente em Android",
+          "compilacao": "ver etapa Android e benchmark no relatório"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    },
+    {
+      "sha": "f1797e8a862f27db847b64e3550e5876aa695d05",
+      "assunto": "Exercise cancellation after fallback headers and the Android cache index failure contract",
+      "achados": [
+        "A02",
+        "A07"
+      ],
+      "dependencias_diretas": [
+        "15d4eaabc2da0c39a04c2a0e3c94df68f9ec777f",
+        "60ce07dfde84513dce7970c1de32aff87d9e7ffe"
+      ],
+      "testes": [
+        {
+          "classe": "VodCacheIndexContractTest",
+          "runtime": "pendente em Android",
+          "compilacao": "ver etapa Android e benchmark no relatório"
+        },
+        {
+          "classe": "PlaybackFallbackCallsTest",
+          "casos_JVM_selecionados": 3,
+          "fonte": "evidencias-jvm.zip, final/"
+        }
+      ],
+      "status": "validado localmente; físico pendente",
+      "escopo": "comum"
+    }
+  ],
+  "dependencias": "Partir da base efetiva e preservar a sequência completa. Dependências diretas de implementação se encadeiam pela lista, com cobertura complementada por commits de teste posteriores. Todas as revisões no intervalo são comuns.",
+  "commits_exclusivamente_TCL": [],
+  "condicao_distribuicao": "bloqueado",
+  "propostas_nao_ativadas": [
+    {
+      "id": "A08",
+      "sha": "5c29a14f1630b063df0e765046c91444215eb9fc",
+      "assunto": "Document a pending origin and certificate policy with synthetic fixtures",
+      "status": "proposta pendente"
+    },
+    {
+      "id": "A09",
+      "sha": "b6a829ddb214e8775756683e256dcdc8c34e6244",
+      "assunto": "Record the pending signing identity and update channel decision",
+      "status": "proposta pendente"
+    }
+  ],
+  "resultado_testes": {
+    "base-foco": {
+      "casos": 29,
+      "aprovados": 24,
+      "falhas": 5,
+      "ignorados": 0,
+      "classes": 3,
+      "falhas_identificadas": [
+        "TraktAuthServiceTest / refresh token 400 clears credentials and prevents another refresh",
+        "TraktAuthServiceTest / refresh token server error keeps credentials and allows a later retry",
+        "SearchViewModelSuggestionsTest / clearing the field retires the suggestions and the submitted query",
+        "HeroMetadataFormatterTest / formats hours and minutes",
+        "HeroMetadataFormatterTest / drops the minute part when a runtime is whole hours"
+      ],
+      "ignorados_identificados": []
+    },
+    "base-completa": {
+      "casos": 3796,
+      "aprovados": 3790,
+      "falhas": 5,
+      "ignorados": 1,
+      "classes": 507,
+      "falhas_identificadas": [
+        "TraktAuthServiceTest / refresh token 400 clears credentials and prevents another refresh",
+        "TraktAuthServiceTest / refresh token server error keeps credentials and allows a later retry",
+        "SearchViewModelSuggestionsTest / clearing the field retires the suggestions and the submitted query",
+        "HeroMetadataFormatterTest / formats hours and minutes",
+        "HeroMetadataFormatterTest / drops the minute part when a runtime is whole hours"
+      ],
+      "ignorados_identificados": [
+        "FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate"
+      ]
+    },
+    "intermediaria": {
+      "casos": 3803,
+      "aprovados": 3801,
+      "falhas": 1,
+      "ignorados": 1,
+      "classes": 511,
+      "falhas_identificadas": [
+        "BitrateAwareLoadControlTest / back buffer starts at configured value and lowers to 0 on override including internalPlayer"
+      ],
+      "ignorados_identificados": [
+        "FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "fixture": "folder_projection fixture baselineNs=2372043 candidateNs=1325447 visited=500000/5000"
+    },
+    "consolidado-pre-marcador": {
+      "casos": 3805,
+      "aprovados": 3804,
+      "falhas": 0,
+      "ignorados": 1,
+      "classes": 511,
+      "falhas_identificadas": [],
+      "ignorados_identificados": [
+        "FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "fixture": "folder_projection fixture baselineNs=2202898 candidateNs=2273161 visited=500000/5000"
+    },
+    "antes-do-recibo": {
+      "casos": 3806,
+      "aprovados": 3805,
+      "falhas": 0,
+      "ignorados": 1,
+      "classes": 511,
+      "falhas_identificadas": [],
+      "ignorados_identificados": [
+        "FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "fixture": "folder_projection fixture baselineNs=2595864 candidateNs=1360740 visited=500000/5000"
+    },
+    "final": {
+      "casos": 3807,
+      "aprovados": 3806,
+      "falhas": 0,
+      "ignorados": 1,
+      "classes": 511,
+      "falhas_identificadas": [],
+      "ignorados_identificados": [
+        "FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "fixture": "folder_projection fixture baselineNs=2494304 candidateNs=1206722 visited=500000/5000"
+    }
+  },
+  "regressao_cloudflare": {
+    "CloudflareDnsConcurrencyTest": 11,
+    "CloudflareDnsTest": 13,
+    "CloudflareDnsTlsTest": 1,
+    "CloudflareDnsDiagnosticTest": 3,
+    "CloudflareDnsNetworkTest": 7,
+    "CloudflareDnsHttpTest": 2
+  },
+  "gradle": {
+    "base-focused": "BUILD FAILED in 18s",
+    "base-full": "BUILD FAILED in 2m 35s",
+    "candidate-focused": "BUILD FAILED in 1m 26s",
+    "final-full": "BUILD FAILED in 4m 22s",
+    "consolidado": "BUILD SUCCESSFUL in 6m 3s",
+    "entrega": "BUILD SUCCESSFUL in 5m 38s",
+    "minificado": "BUILD FAILED in 2s",
+    "instrumentado": "BUILD FAILED in 2s",
+    "confirmacao": "BUILD SUCCESSFUL in 2m 55s",
+    "minificado-online": "BUILD FAILED in 7m 5s",
+    "instrumentado-online": "BUILD SUCCESSFUL in 24s",
+    "benchmark-modulo": "BUILD FAILED in 1s",
+    "benchmark-modulo-confirmado": "BUILD SUCCESSFUL in 13s",
+    "minificado-ensaio": "BUILD SUCCESSFUL in 19m 44s"
+  },
+  "artefatos": [
+    {
+      "variante": "controle",
+      "minSdk": 24,
+      "targetSdk": 36,
+      "flags_buildconfig": {
+        "IS_DEBUG_BUILD": true
+      },
+      "status": "controle aprovado",
+      "arquivo": "app-full-universal-debug.apk",
+      "sha256": "82eaa98fea4ddc35b1abb2598cd671822aeb09f95250f1419e18c0fbc3147862",
+      "tamanho_bytes": 234695595,
+      "certificado_sha256": "82869b3e7231e61cb9c2257317575280e88d3ab60d0b7b0040d1613d3dd12c73",
+      "pacote": "com.nuviodebug.com",
+      "versionCode": 1083,
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "debuggable": false,
+      "minificado": false,
+      "perfil_ART": [
+        "assets/dexopt/baseline.prof",
+        "assets/dexopt/baseline.profm"
+      ],
+      "profileable_por_shell": true,
+      "perfil_aplicado": "não verificado",
+      "origem": "/workspace/.nuvio-android/tmdb-actions-46895253173/app-full-universal-debug.apk",
+      "sha_no_apk": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+      "tmdb_publico_confere": true,
+      "login_backend_publico_confere": true
+    },
+    {
+      "variante": "FullDebug",
+      "minSdk": 24,
+      "targetSdk": 36,
+      "flags_buildconfig": {
+        "IS_DEBUG_BUILD": true
+      },
+      "status": "ensaio",
+      "arquivo": "app-full-universal-debug.apk",
+      "sha256": "85c083819b5d836a4b885bf4b7d16bf6857afd83dacaed994a5a5ea382c7b89b",
+      "tamanho_bytes": 234722915,
+      "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
+      "pacote": "com.nuviodebug.com",
+      "versionCode": 1083,
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "debuggable": false,
+      "minificado": false,
+      "perfil_ART": [
+        "assets/dexopt/baseline.prof",
+        "assets/dexopt/baseline.profm"
+      ],
+      "profileable_por_shell": true,
+      "perfil_aplicado": "não verificado",
+      "origem": "/workspace/NuvioTV-Plus-/app/build/outputs/apk/full/debug/app-full-universal-debug.apk",
+      "download_local": "/workspace/shared/downloads/TCL-P755/NuvioTV-Plus-TCL-FullDebug-ensaio.apk",
+      "sha_no_apk": "f1797e8a862f27db847b64e3550e5876aa695d05",
+      "tmdb_publico_confere": true,
+      "login_backend_publico_confere": true
+    },
+    {
+      "variante": "FullBenchmark",
+      "minSdk": 24,
+      "targetSdk": 36,
+      "flags_buildconfig": {
+        "IS_DEBUG_BUILD": true
+      },
+      "status": "ensaio",
+      "arquivo": "app-full-universal-benchmark.apk",
+      "sha256": "755dc941f1a0f514608b4b6f2b916874f3e6af1b3c7efc23db4929212f759002",
+      "tamanho_bytes": 212385883,
+      "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233",
+      "pacote": "com.nuvio.tv.debug",
+      "versionCode": 1083,
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "debuggable": false,
+      "minificado": true,
+      "perfil_ART": [
+        "assets/dexopt/baseline.prof",
+        "assets/dexopt/baseline.profm"
+      ],
+      "profileable_por_shell": true,
+      "perfil_aplicado": "não verificado",
+      "origem": "/workspace/NuvioTV-Plus-/app/build/outputs/apk/full/benchmark/app-full-universal-benchmark.apk",
+      "sha_no_apk": "b6a829ddb214e8775756683e256dcdc8c34e6244",
+      "tmdb_publico_confere": true,
+      "login_backend_publico_confere": false,
+      "configuracao_ensaio": "Regras locais estreitas para duas referências do dnsjava ausentes no Android."
+    }
+  ],
+  "nativos": {
+    "aar_sha256": {
+      "app/libs/lib-datasource-okhttp-release.aar": "ba71ce4326b6bab3b06991ef1bbf50dd2205e5f65ae72fed1802858a99b10617",
+      "app/libs/lib-datasource-release.aar": "44c07852a524e43bc978f8e816c9b2680a0e3a999bec09d8049509a3db898d0e",
+      "app/libs/lib-decoder-ffmpeg-release.aar": "cbc9ed9c655a7cf64493de0e6e3ee28cd4b3972de258ae06c61c98db194f9f95",
+      "app/libs/lib-exoplayer-hls-release.aar": "826cbaddd86d9ff5165db4bbf7e0951490533351152bfff34e98e61b9b5f5119",
+      "app/libs/lib-exoplayer-release.aar": "d8c5a4357c4672c289164597d0eb1a5088daffdb1b1bdb94fcf5899fc4ad4a95"
+    },
+    "bibliotecas_em_ensaio": {
+      "FullDebug": {
+        "libs_so": 112,
+        "coincidentes_controle": 112,
+        "novas_ou_diferentes": [],
+        "ausentes": []
+      },
+      "FullBenchmark": {
+        "libs_so": 112,
+        "coincidentes_controle": 112,
+        "novas_ou_diferentes": [],
+        "ausentes": []
+      }
+    }
+  },
+  "contrato_reflexao_R8": {
+    "androidx.media3.exoplayer.DefaultLoadControl.loadingStates": true,
+    "androidx.media3.exoplayer.DefaultLoadControl.updateAllocator": true,
+    "androidx.media3.exoplayer.DefaultLoadControl$PlayerLoadingState.targetBufferBytes": true,
+    "androidx.media3.exoplayer.ExoPlayerImpl.internalPlayer": true,
+    "androidx.media3.exoplayer.ExoPlayerImplInternal.backBufferDurationUs": true
+  },
+  "validades_e_bloqueios": [
+    "FullDebug final passou na suíte completa e no assemble. O APK universal é ensaio local. Seu certificado difere do FullDebug aprovado no GitHub Actions. Android só aceita atualizar a mesma identidade de pacote com assinatura compatível.",
+    "O script verify-tmdb-collections.py leu o campo público a partir do APK FullDebug entregue. As chamadas retornaram títulos de Filmes, Séries e Netflix no Brasil, além dos IDs IMDb dos dois exemplos. O script full-debug-backend.py confirmou a URL e a chave pública do projeto Nuvio no APK.",
+    "As tentativas offline adicionais falharam ao resolver dependências. FullBenchmark citou módulos Android do Supabase e o teste instrumentado citou Compose Test e AndroidX Test. Repeti ambos com resolução pelo registro configurado do projeto.",
+    "O FullBenchmark com a configuração original parou no R8. dnsjava 3.6.3 referencia a anotação lombok.Generated e a SPI antiga sun.net.spi.nameservice.NameServiceDescriptor. A busca de uso no código Android encontrou as classes de parsing/endereços, sem chamadas ao provedor desktop. O R8 gerou duas regras específicas para essas referências.",
+    "FullBenchmark com a adaptação local compilou com R8. Gradle registrou BUILD SUCCESSFUL in 19m 44s. As regras locais servem ao ensaio. A compilação minificada com a configuração do checkout ainda precisa de uma decisão sobre as regras.",
+    "Testes instrumentados compilaram. Registro Gradle: BUILD SUCCESSFUL in 24s. A execução em Android e o contrato de reflexão no player real permanecem pendentes.",
+    "Módulo baselineprofile compilou a variante benchmark. A primeira invocação usou um nome de tarefa ambíguo. A tarefa exata registrou BUILD SUCCESSFUL in 13s. A aplicação de perfil depende de runtime.",
+    "O FullBenchmark local compilado herda o caminho de configuração de release. O BuildConfig gerado continha SUPABASE_URL e SUPABASE_ANON_KEY vazios e o APK ficou sem o backend público de login esperado. O TMDB público foi confirmado. O arquivo serve à inspeção estática minificada e fica no diretório de build. Para uma comparação autenticada futura, alimentar a configuração pública NUVIO_SUPABASE_URL/NUVIO_SUPABASE_ANON_KEY pelos campos aceitos pelo build e repetir a verificação do APK antes de um ensaio na TV.",
+    "Perfis ART foram encontrados nos APKs indicados. FullDebug emitiu alertas de símbolos ausentes no Startup Profile e de distribuição por três dex. Aplicação do perfil, leitura de perfis pelo ART e impacto dependem da execução.",
+    "Login, navegação, retomada, legendas e capacidades audiovisuais não foram exercitados em aparelho. As verificações de APK e API não substituem a sessão autenticada. Distribuição bloqueada até conferir o signer instalado e decidir identidade/canal."
+  ],
+  "pendencias": [
+    {
+      "id": "V01/V02",
+      "status": "físico pendente",
+      "requisito": "TCL acessível e autorizada, variantes pareadas, medir A/A e AB/BA"
+    },
+    {
+      "id": "A04",
+      "status": "físico pendente",
+      "requisito": "Pressão e retenção combinadas observadas antes de parametrizar memória"
+    },
+    {
+      "id": "A06",
+      "status": "físico pendente",
+      "requisito": "Reproduzir custo ou saturação da fila Range antes de mudar política de execução"
+    },
+    {
+      "id": "A08",
+      "status": "proposta pendente",
+      "requisito": "Aprovação explícita por origem, certificado e header, testes reais de redirects e CDN"
+    },
+    {
+      "id": "A09",
+      "status": "bloqueado para distribuição",
+      "requisito": "Certificado instalado, identidade de assinatura compatível autorizada e decisão sobre canal/updater"
+    }
+  ],
+  "decisoes": {
+    "confianca": {
+      "referencia": "Prompt TCL de 03/12/2026, seções 2, 8, 11 e 12; manter a política existente e isolar proposta A08. Sem autorização por origem.",
+      "ativacao": null,
+      "proposta": "5c29a14f1630b063df0e765046c91444215eb9fc"
+    },
+    "identidade": {
+      "referencia": "Prompt TCL, seção 11 A09; conferir certificado instalado e autorizar a identidade/canal. Segredos de release apenas referenciados; consulta de nomes recebeu 403.",
+      "ativacao": null,
+      "proposta": "b6a829ddb214e8775756683e256dcdc8c34e6244"
+    },
+    "atualizador": {
+      "referencia": "Mensagem do proprietário que descarta a remoção do updater, confirma a base funcional anterior e desliga atualizações automáticas na TV. Base aprovada e Actions 46895253173.",
+      "base_com_atualizador": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+      "commit_de_mudanca_nesta_tarefa": null
+    }
+  },
+  "transporte": {
+    "caminho": "/workspace/shared/downloads/TCL-P755/NuvioTV-Plus-comum.bundle",
+    "sha256": "5a972c85c00308137b36c0afc3014cba22eb2f93485a28079d1ae26b597cbd10",
+    "base_requerida": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+    "ultima_revisao": "f1797e8a862f27db847b64e3550e5876aa695d05",
+    "verificacao": "Importado em repositório bare temporário contendo apenas a base (depth 1). git bundle verify, fetch do ref para FETCH_HEAD, igualdade de SHA/árvore e git fsck de conectividade.",
+    "sequencia_futura": [
+      "Confirmar a base e alterações de nuviotv-tv-multilaser-tl042 na tarefa autorizada.",
+      "git bundle verify /caminho/NuvioTV-Plus-comum.bundle",
+      "git fetch --no-tags /caminho/NuvioTV-Plus-comum.bundle refs/heads/nuviotv-tv-p755",
+      "Conferir git rev-parse FETCH_HEAD com ultima_revisao. Se a base do alvo for idêntica, fast-forward local pode preservar os SHAs; se divergiu, revisar/cherry-pick os commits listados em ordem.",
+      "Reexecutar a suíte na branch alvo. Não aplicar automaticamente propostas de política ou materiais TCL."
+    ]
+  },
+  "evidencias": {
+    "caminho": "/workspace/shared/downloads/TCL-P755/evidencias-jvm.zip",
+    "sha256": "5c38649e9497cd5c6e1b186b67c2ec41d4b211ddd7a7b13b4fd6e34a19ef130b",
+    "formato": "XML sanitizado por classe com nomes, status, duração e tipos de falha, resumos de Gradle e contagem JSON."
+  }
+}
