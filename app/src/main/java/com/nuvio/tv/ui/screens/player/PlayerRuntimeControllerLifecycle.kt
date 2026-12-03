@@ -119,7 +119,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     _exoPlayer = null
     activeAssVideoEffect = null
     _loadControl = null
-    currentBitrateAwareLoadControl = null
+    nativeTargetAtBuild = null
     currentParallelChunkOverheadMb = 0
     ffmpegAudioRenderer = null
     updateAudioControlAvailability()

@@ -93,15 +93,29 @@ class BitrateAwareLoadControlTest {
             .getDeclaredMethod("calculateTotalTargetBufferBytes")
             .apply { isAccessible = true }
 
-        assertEquals(initialBudget, calcTotalMethod.invoke(lc) as Int)
+        val other = PlayerId("second")
+        lc.onPrepared(other)
+        val secondParams = LoadControl.Parameters(
+            other, androidx.media3.common.Timeline.EMPTY, MediaSource.MediaPeriodId(Any()),
+            0L, 0L, 1f, true, false, C.TIME_UNSET, C.TIME_UNSET
+        )
+        lc.onTracksSelected(secondParams, TrackGroupArray.EMPTY, emptyArray<ExoTrackSelection?>())
+        assertEquals(initialBudget * 2, calcTotalMethod.invoke(lc) as Int)
+        assertEquals(BitrateAwareLoadControl.OverrideState.APPLIED, lc.setBudgetBytesOverride(shrunkBudget.toLong()).state)
+        assertEquals(shrunkBudget * 2, calcTotalMethod.invoke(lc) as Int)
 
-        lc.setBudgetBytesOverride(shrunkBudget.toLong())
-
-        assertEquals(shrunkBudget, calcTotalMethod.invoke(lc) as Int)
+        // Simulate an incompatible loading-state layout after the first valid entry.
+        val field = DefaultLoadControl::class.java.getDeclaredField("loadingStates").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val states = field.get(lc) as MutableMap<PlayerId, Any>
+        val original = states.put(other, Any())!!
+        assertEquals(BitrateAwareLoadControl.OverrideState.UNAVAILABLE, lc.setBudgetBytesOverride(1).state)
+        states[other] = original
+        assertEquals(shrunkBudget * 2, calcTotalMethod.invoke(lc) as Int)
         lc.setBudgetBytesOverride(-1)
-        assertEquals(initialBudget, calcTotalMethod.invoke(lc) as Int)
+        assertEquals(initialBudget * 2, calcTotalMethod.invoke(lc) as Int)
         lc.retireOverrides()
         assertEquals(BitrateAwareLoadControl.OverrideState.RELEASED, lc.setBudgetBytesOverride(1).state)
-        assertEquals(initialBudget, calcTotalMethod.invoke(lc) as Int)
+        assertEquals(initialBudget * 2, calcTotalMethod.invoke(lc) as Int)
     }
 }

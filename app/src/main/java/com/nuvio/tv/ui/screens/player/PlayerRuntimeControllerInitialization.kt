@@ -237,7 +237,6 @@ internal fun PlayerRuntimeController.initializePlayer(
             playerInitializationStartedAtMs = System.currentTimeMillis()
             // Reset per playback; only the ExoPlayer custom-buffer path sets a real value.
             effectiveBackBufferDurationMs = 0
-            currentBitrateAwareLoadControl = null
             configuredBackBufferMs = 0
 
             val playerSettings = playerSettingsDataStore.playerSettings.first()
@@ -553,15 +552,14 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
             currentParallelChunkOverheadMb = parallelOverheadMb
 
-            nativeTargetAtBuild = null
+            var nativeTarget: Int? = null
             val loadControl = if (playerSettings.nuvioPerformanceModeEnabled) {
                 effectiveBackBufferDurationMs = NuvioExoPlayerPerformanceHelper.backBufferMs
-                currentBitrateAwareLoadControl = null
                 Log.i(
                     PlayerRuntimeController.TAG,
                     "BUFFER_GATE: engine=exo-native-perf master=on parallelOverheadMb=$parallelOverheadMb; NuvioExoPlayerPerformanceHelper.buildLoadControl host=${url.safeHost()}"
                 )
-                nativeTargetAtBuild = NuvioExoPlayerPerformanceHelper.configuredNativeTargetBytes(parallelOverheadMb)
+                nativeTarget = NuvioExoPlayerPerformanceHelper.configuredNativeTargetBytes(parallelOverheadMb)
                 NuvioExoPlayerPerformanceHelper.buildLoadControl(context, parallelOverheadMb)
             } else if (playerSettings.bufferEngineEnabled) {
                 val bufferSettings = playerSettings.bufferSettings
@@ -613,11 +611,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                     retainBackBufferFromKeyframe = true,
                     budgetBytes = budgetBytes,
                     allocator = allocator
-                ).also { currentBitrateAwareLoadControl = it }
+                )
             } else {
                 // Stock LoadControl: DefaultLoadControl configured with 1.5s back buffer so 1s rewind doesn't clear buffer.
                 effectiveBackBufferDurationMs = 1_500
-                currentBitrateAwareLoadControl = null
                 Log.i(
                     PlayerRuntimeController.TAG,
                     "BUFFER_GATE: engine=exo-stock master=off; DefaultLoadControl " +
@@ -627,7 +624,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                     .setBackBuffer(1_500, /* retainBackBufferFromKeyframe = */ true)
                     .build()
             }
-            _loadControl = loadControl
 
             // The cache wraps whichever upstream data source it is given, so it does not depend on
             // either buffer engine. The low-RAM plus confirmed DV7 case is handled dynamically at
@@ -1095,6 +1091,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 buildDefaultPlayer()
             }
             _loadControl = loadControl
+            nativeTargetAtBuild = nativeTarget
             activePlayerUsesLibass = useLibass
             libassPipelineSwitchInFlight = false
 

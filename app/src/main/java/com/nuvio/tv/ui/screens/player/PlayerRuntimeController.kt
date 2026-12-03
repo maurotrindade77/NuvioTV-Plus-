@@ -550,7 +550,7 @@ class PlayerRuntimeController(
     /** Back buffer (ms) currently in force, after the first-frame DV7/low-RAM resolution. */
     internal var effectiveBackBufferDurationMs: Int = 0
     /** Custom LoadControl for this playback (null when using stock); used to resolve the back buffer at first frame. */
-    internal var currentBitrateAwareLoadControl: BitrateAwareLoadControl? = null
+    internal val currentBitrateAwareLoadControl: BitrateAwareLoadControl? get() = _loadControl as? BitrateAwareLoadControl
     /** Parallel chunk buffer overhead (MB) currently deducted from the target buffer size. */
     internal var currentParallelChunkOverheadMb: Int = 0
     /** Back buffer (ms) the user configured, captured at build to restore once DV7 status is known. */
