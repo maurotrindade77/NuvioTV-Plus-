@@ -43,6 +43,45 @@ class BitrateAwareLoadControl(
     retainBackBufferFromKeyframe
 ) {
 
+    enum class OverrideState { REQUESTED, SCHEDULED, APPLIED, UNAVAILABLE, RELEASED }
+    class OverrideRequest internal constructor() {
+        @Volatile var state: OverrideState = OverrideState.REQUESTED
+            internal set
+    }
+
+    @Volatile private var retired = false
+    fun retireOverrides() { retired = true }
+
+    internal val configuredBudgetBytes: Int get() = currentTargetBufferBytes()
+
+    private fun updateOnPlaybackThread(
+        player: ExoPlayer?,
+        operation: () -> Boolean,
+        finished: (OverrideState) -> Unit
+    ): OverrideRequest {
+        val request = OverrideRequest()
+        fun complete(state: OverrideState) {
+            request.state = state
+            finished(state)
+        }
+        fun apply() {
+            if (retired) complete(OverrideState.RELEASED)
+            else complete(if (operation()) OverrideState.APPLIED else OverrideState.UNAVAILABLE)
+        }
+        val looper = player?.playbackLooper
+        when {
+            retired -> complete(OverrideState.RELEASED)
+            player == null -> apply()
+            looper == null || !looper.thread.isAlive -> complete(OverrideState.UNAVAILABLE)
+            Thread.currentThread() === looper.thread -> apply()
+            else -> {
+                request.state = OverrideState.SCHEDULED
+                if (!Handler(looper).post { apply() }) complete(OverrideState.RELEASED)
+            }
+        }
+        return request
+    }
+
     // Effective back buffer (µs) when >= 0, else the constructed value.
     @Volatile
     private var backBufferOverrideUs: Long = -1L
@@ -55,13 +94,15 @@ class BitrateAwareLoadControl(
      * is provided, we also update `ExoPlayerImplInternal.backBufferDurationUs` so the new
      * back-buffer duration takes effect immediately for the active session.
      */
-    fun setBackBufferDurationOverrideMs(ms: Int, player: ExoPlayer? = null) {
-        backBufferOverrideUs = if (ms < 0) -1L else ms.toLong() * 1000L
-        if (player != null) {
-            val effectiveUs = getBackBufferDurationUs(PlayerId.UNSET)
-            applyBackBufferToInternalPlayer(player, effectiveUs)
-        }
-    }
+    fun setBackBufferDurationOverrideMs(
+        ms: Int, player: ExoPlayer? = null, finished: (OverrideState) -> Unit = {}
+    ): OverrideRequest = updateOnPlaybackThread(player, {
+        val override = if (ms < 0) -1L else ms.toLong() * 1000L
+        val effective = if (override >= 0) override else super.getBackBufferDurationUs(PlayerId.UNSET)
+        val ok = player == null || applyBackBufferToInternalPlayer(player, effective)
+        if (ok) backBufferOverrideUs = override
+        ok
+    }, finished)
 
     // Effective byte budget when >= 0, else the constructed budget.
     @Volatile
@@ -74,15 +115,14 @@ class BitrateAwareLoadControl(
      * [DefaultLoadControl] and refreshes the allocator target size so overrides applied at
      * first frame (after `onTracksSelected`) take effect immediately.
      */
-    fun setBudgetBytesOverride(bytes: Long, player: ExoPlayer? = null) {
-        budgetBytesOverride = if (bytes < 0L) -1L else bytes
-        val looper = runCatching { player?.playbackLooper }.getOrNull()
-        if (looper != null && looper.thread.isAlive && Thread.currentThread() !== looper.thread) {
-            Handler(looper).post { applyBudgetToActiveLoadingStates() }
-        } else {
-            applyBudgetToActiveLoadingStates()
-        }
-    }
+    fun setBudgetBytesOverride(
+        bytes: Long, player: ExoPlayer? = null, finished: (OverrideState) -> Unit = {}
+    ): OverrideRequest = updateOnPlaybackThread(player, {
+        val target = (if (bytes < 0) budgetBytes else bytes).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val ok = applyBudgetToActiveLoadingStates(target)
+        if (ok) budgetBytesOverride = bytes
+        ok
+    }, finished)
 
     override fun getBackBufferDurationUs(playerId: PlayerId): Long {
         val override = backBufferOverrideUs
@@ -103,42 +143,42 @@ class BitrateAwareLoadControl(
         return effectiveBudget.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
-    private fun applyBudgetToActiveLoadingStates() {
-        runCatching {
-            val targetBytes = currentTargetBufferBytes()
-            val loadingStatesField = DefaultLoadControl::class.java.getDeclaredField("loadingStates").apply {
-                isAccessible = true
+    private fun applyBudgetToActiveLoadingStates(targetBytes: Int): Boolean {
+        return try {
+            val type = DefaultLoadControl::class.java
+            val states = type.getDeclaredField("loadingStates").apply { isAccessible = true }.get(this) as Map<*, *>
+            val refresh = type.getDeclaredMethod("updateAllocator").apply { isAccessible = true }
+            // Resolve all fields before touching any loading state.
+            val changes = states.values.map { state ->
+                requireNotNull(state)
+                val field = state.javaClass.getDeclaredField("targetBufferBytes").apply { isAccessible = true }
+                Triple(state, field, field.getInt(state))
             }
-            val statesMap = loadingStatesField.get(this) as? Map<*, *> ?: return
-            for (state in statesMap.values) {
-                if (state == null) continue
-                val targetField = state.javaClass.getDeclaredField("targetBufferBytes").apply {
-                    isAccessible = true
-                }
-                targetField.setInt(state, targetBytes)
+            try {
+                changes.forEach { (state, field, _) -> field.setInt(state, targetBytes) }
+                refresh.invoke(this)
+            } catch (failure: Exception) {
+                changes.forEach { (state, field, old) -> field.setInt(state, old) }
+                refresh.invoke(this)
+                throw failure
             }
-            val updateAllocatorMethod = DefaultLoadControl::class.java.getDeclaredMethod("updateAllocator").apply {
-                isAccessible = true
-            }
-            updateAllocatorMethod.invoke(this)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 
-    private fun applyBackBufferToInternalPlayer(player: ExoPlayer, effectiveBackBufferUs: Long) {
-        runCatching {
-            val internalPlayerField = findFieldInHierarchy(player.javaClass, "internalPlayer") ?: return
-            internalPlayerField.isAccessible = true
-            val internalPlayer = internalPlayerField.get(player) ?: return
-            val backBufferField = findFieldInHierarchy(internalPlayer.javaClass, "backBufferDurationUs") ?: return
-            backBufferField.isAccessible = true
-            val looper = runCatching { player.playbackLooper }.getOrNull()
-            if (looper != null && looper.thread.isAlive && Thread.currentThread() !== looper.thread) {
-                Handler(looper).post {
-                    runCatching { backBufferField.setLong(internalPlayer, effectiveBackBufferUs) }
-                }
-            } else {
-                backBufferField.setLong(internalPlayer, effectiveBackBufferUs)
-            }
+    internal fun applyBackBufferToInternalPlayer(player: ExoPlayer, effectiveUs: Long): Boolean {
+        return try {
+            val field = findFieldInHierarchy(player.javaClass, "internalPlayer") ?: return false
+            field.isAccessible = true
+            val internal = field.get(player) ?: return false
+            val backBuffer = findFieldInHierarchy(internal.javaClass, "backBufferDurationUs") ?: return false
+            backBuffer.isAccessible = true
+            backBuffer.setLong(internal, effectiveUs)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

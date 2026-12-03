@@ -45,7 +45,10 @@ class BitrateAwareLoadControlTest {
             private val internalPlayer = fakeInternal
         }
 
-        lc.setBackBufferDurationOverrideMs(0, fakePlayer)
+        assertEquals(BitrateAwareLoadControl.OverrideState.UNAVAILABLE,
+            lc.setBackBufferDurationOverrideMs(0, fakePlayer).state)
+        assertEquals(true, lc.applyBackBufferToInternalPlayer(fakePlayer, 0))
+        assertEquals(BitrateAwareLoadControl.OverrideState.APPLIED, lc.setBackBufferDurationOverrideMs(0).state)
 
         assertEquals(0L, lc.getBackBufferDurationUs(PlayerId.UNSET))
         val updatedInternalUs = FakeInternalPlayer::class.java
@@ -95,5 +98,10 @@ class BitrateAwareLoadControlTest {
         lc.setBudgetBytesOverride(shrunkBudget.toLong())
 
         assertEquals(shrunkBudget, calcTotalMethod.invoke(lc) as Int)
+        lc.setBudgetBytesOverride(-1)
+        assertEquals(initialBudget, calcTotalMethod.invoke(lc) as Int)
+        lc.retireOverrides()
+        assertEquals(BitrateAwareLoadControl.OverrideState.RELEASED, lc.setBudgetBytesOverride(1).state)
+        assertEquals(initialBudget, calcTotalMethod.invoke(lc) as Int)
     }
 }

@@ -117,6 +117,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     }
     _exoPlayer = null
     activeAssVideoEffect = null
+    currentBitrateAwareLoadControl?.retireOverrides()
     _loadControl = null
     currentBitrateAwareLoadControl = null
     currentParallelChunkOverheadMb = 0

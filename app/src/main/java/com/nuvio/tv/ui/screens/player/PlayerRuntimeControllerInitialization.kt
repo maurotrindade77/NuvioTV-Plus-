@@ -2879,8 +2879,13 @@ private fun PlayerRuntimeController.recordFirstFrameDiagnostics(
         val keepZeroForDv7 = conversionSucceeded > 0L && MemoryBudget.isLowRamTier
         val resolvedBackBufferMs = if (keepZeroForDv7) 0 else configuredBackBufferMs
         if (resolvedBackBufferMs != effectiveBackBufferDurationMs) {
-            lc.setBackBufferDurationOverrideMs(resolvedBackBufferMs, player)
-            effectiveBackBufferDurationMs = resolvedBackBufferMs
+            lc.setBackBufferDurationOverrideMs(resolvedBackBufferMs, player) { state ->
+                scope.launch {
+                    if (currentBitrateAwareLoadControl === lc && _exoPlayer === player &&
+                        state == BitrateAwareLoadControl.OverrideState.APPLIED) effectiveBackBufferDurationMs = resolvedBackBufferMs
+                    Log.i(PlayerRuntimeController.TAG, "Back buffer override: $state")
+                }
+            }
         }
         // Shrinking the byte budget starves the forward buffer, so it stays tied to the budget
         // setting rather than to the back buffer guard.
@@ -2891,11 +2896,11 @@ private fun PlayerRuntimeController.recordFirstFrameDiagnostics(
             lc.setBudgetBytesOverride(
                 effectiveConversionMb.toLong() * 1024L * 1024L,
                 player
-            )
+            ) { state -> Log.i(PlayerRuntimeController.TAG, "Byte budget override: $state") }
         }
         Log.i(
             PlayerRuntimeController.TAG,
-            "BACK_BUFFER_RESOLVED: dvConversion=$dvConversionOccurred " +
+            "BACK_BUFFER_REQUESTED: dvConversion=$dvConversionOccurred " +
                     "lowRam=${MemoryBudget.isLowRamTier} " +
                     "resolvedBackBufferMs=$resolvedBackBufferMs " +
                     "managed=$budgetManaged " +
