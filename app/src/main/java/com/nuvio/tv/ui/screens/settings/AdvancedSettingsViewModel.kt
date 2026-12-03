@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 data class AdvancedSettingsUiState(
@@ -100,6 +104,8 @@ class AdvancedSettingsViewModel @Inject constructor(
         }
     }
 
+    private val imageWrite = Mutex()
+
     fun onEvent(event: AdvancedSettingsEvent) {
         when (event) {
             is AdvancedSettingsEvent.SetUsenet -> usenetSettings.update(event.configuration)
@@ -129,15 +135,31 @@ class AdvancedSettingsViewModel @Inject constructor(
                 }
             }
             is AdvancedSettingsEvent.SetRgb565Enabled -> {
-                if (imagePerformancePreferences.setRgb565Enabled(event.enabled)) {
-                    _uiState.update { it.copy(rgb565Enabled = event.enabled) }
-                    appRestarter.restart()
+                viewModelScope.launch {
+                    imageWrite.withLock {
+                        if (_uiState.value.rgb565Enabled == event.enabled) return@withLock
+                        val saved = withContext(Dispatchers.IO) {
+                            imagePerformancePreferences.setRgb565Enabled(event.enabled)
+                        }
+                        if (saved) {
+                            _uiState.update { it.copy(rgb565Enabled = event.enabled) }
+                            appRestarter.restart()
+                        }
+                    }
                 }
             }
             is AdvancedSettingsEvent.SetHardwareBitmapsEnabled -> {
-                if (imagePerformancePreferences.setHardwareBitmapsEnabled(event.enabled)) {
-                    _uiState.update { it.copy(hardwareBitmapsEnabled = event.enabled) }
-                    SingletonImageLoader.get(appContext).memoryCache?.clear()
+                viewModelScope.launch {
+                    imageWrite.withLock {
+                        if (_uiState.value.hardwareBitmapsEnabled == event.enabled) return@withLock
+                        val saved = withContext(Dispatchers.IO) {
+                            imagePerformancePreferences.setHardwareBitmapsEnabled(event.enabled)
+                        }
+                        if (saved) {
+                            _uiState.update { it.copy(hardwareBitmapsEnabled = event.enabled) }
+                            SingletonImageLoader.get(appContext).memoryCache?.clear()
+                        }
+                    }
                 }
             }
             is AdvancedSettingsEvent.SetSentryEnabled -> {
