@@ -757,15 +757,12 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 }
 
                 val dir = File(context.applicationContext.cacheDir, VOD_CACHE_DIR_NAME)
-                // Clearing the last run in place raced the first title's writes, and a resumed title shares its key.
+                if (SimpleCache.isCacheFolderLocked(dir)) return null
                 val movedAside = moveStaleVodCacheAside(dir)
-                var created = createVodCache(context, dir, maxBytes)
-                if (created == null) {
-                    // A crash mid-write can leave an index the cache cannot read, so drop it and rebuild once.
-                    Log.w(LOG_TAG, "VOD_CACHE: index unusable, rebuilding at ${dir.absolutePath}")
-                    dir.deleteRecursively()
-                    created = createVodCache(context, dir, maxBytes)
-                }
+                val created = openVodCacheWithRecovery(
+                    open = { createVodCache(context, dir, maxBytes) },
+                    resetDirectory = { !SimpleCache.isCacheFolderLocked(dir) && dir.deleteRecursively() }
+                )
 
                 if (created == null) {
                     isVodCacheDisabled = true
@@ -796,11 +793,11 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 val provider = vodDatabaseProvider(context)
                 val evictor = CountingCacheEvictor(maxBytes)
                 val built = SimpleCache(dir, evictor, provider)
-                vodCacheEvictor = evictor
                 cache = built
                 built.checkInitialization()
+                vodCacheEvictor = evictor
                 built
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
                 cache?.let(::releaseVodCacheQuietly)
                 null
             }

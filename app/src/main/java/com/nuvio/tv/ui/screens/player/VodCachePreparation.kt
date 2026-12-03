@@ -20,3 +20,9 @@ internal class VodCachePreparation<T>(private val scope: CoroutineScope) {
         return task.await()
     }
 }
+
+internal fun <T> openVodCacheWithRecovery(open: () -> T?, resetDirectory: () -> Boolean): T? {
+    val initial = open()
+    if (initial != null || !resetDirectory()) return initial
+    return open()
+}

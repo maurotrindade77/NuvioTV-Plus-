@@ -15,4 +15,14 @@ class VodCachePreparationTest {
         assertEquals(1, second.await())
         assertEquals(1, opens)
     }
+    @Test fun failedIndexGetsAtMostOneRebuildAndLockedDirectoryIsPreserved() {
+        var opens = 0
+        assertEquals(null, openVodCacheWithRecovery<String>({ opens++; null }, { false }))
+        assertEquals(1, opens)
+        opens = 0
+        assertEquals(null, openVodCacheWithRecovery<String>({ opens++; null }, { true }))
+        assertEquals(2, opens)
+        opens = 0
+        assertEquals("rebuilt", openVodCacheWithRecovery({ if (++opens == 2) "rebuilt" else null }, { true }))
+    }
 }
