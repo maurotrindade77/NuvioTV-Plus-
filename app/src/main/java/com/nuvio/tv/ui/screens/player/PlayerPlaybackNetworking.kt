@@ -133,8 +133,7 @@ internal object PlayerPlaybackNetworking {
             val retry = try {
                 PlaybackFallbackCalls.execute(chain.call(), http2Client, request)
             } catch (e: IOException) {
-                if (chain.call().isCanceled() || e is java.io.InterruptedIOException && chain.call().timeout().hasDeadline() &&
-                    chain.call().timeout().deadlineNanoTime() <= System.nanoTime()) {
+                if (chain.call().isCanceled() || PlaybackFallbackCalls.expired(chain.call())) {
                     response.close()
                     throw e
                 }

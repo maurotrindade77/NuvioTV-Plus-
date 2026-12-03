@@ -21,7 +21,7 @@ internal object PlaybackFallbackCalls {
     }
 
     fun cancel(parent: Call) {
-        val active = synchronized(this) { children[parent]?.toList().orEmpty() }
+        val active = synchronized(this) { children.remove(parent)?.toList().orEmpty() }
         active.forEach(Call::cancel)
     }
 
@@ -32,13 +32,19 @@ internal object PlaybackFallbackCalls {
         }
     }
 
+    @Synchronized private fun deadline(parent: Call): Long? {
+        val timeout = parent.timeout()
+        val explicit = if (timeout.hasDeadline()) timeout.deadlineNanoTime() else null
+        return listOfNotNull(deadlines[parent], explicit).minOrNull()
+    }
+
+    fun expired(parent: Call): Boolean = deadline(parent)?.let { it - System.nanoTime() <= 0 } == true
+
     fun execute(parent: Call, factory: Call.Factory, request: Request): Response {
         val child = factory.newCall(request)
         synchronized(this) {
             if (parent.isCanceled()) throw IOException("Playback call canceled")
-            val timeout = parent.timeout()
-            val explicit = if (timeout.hasDeadline()) timeout.deadlineNanoTime() else null
-            val deadline = listOfNotNull(deadlines[parent], explicit).minOrNull()
+            val deadline = deadline(parent)
             if (deadline != null) {
                 if (deadline - System.nanoTime() <= 0) throw InterruptedIOException("Playback call timed out")
                 child.timeout().deadlineNanoTime(deadline)
