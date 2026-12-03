@@ -136,30 +136,26 @@ class AdvancedSettingsViewModel @Inject constructor(
             }
             is AdvancedSettingsEvent.SetRgb565Enabled -> {
                 viewModelScope.launch {
-                    imageWrite.withLock {
-                        if (_uiState.value.rgb565Enabled == event.enabled) return@withLock
-                        val saved = withContext(Dispatchers.IO) {
-                            imagePerformancePreferences.setRgb565Enabled(event.enabled)
-                        }
-                        if (saved) {
+                    imageWrite.persistImageChoice(
+                        changed = { _uiState.value.rgb565Enabled != event.enabled },
+                        write = { imagePerformancePreferences.setRgb565Enabled(event.enabled) },
+                        onSaved = {
                             _uiState.update { it.copy(rgb565Enabled = event.enabled) }
                             appRestarter.restart()
                         }
-                    }
+                    )
                 }
             }
             is AdvancedSettingsEvent.SetHardwareBitmapsEnabled -> {
                 viewModelScope.launch {
-                    imageWrite.withLock {
-                        if (_uiState.value.hardwareBitmapsEnabled == event.enabled) return@withLock
-                        val saved = withContext(Dispatchers.IO) {
-                            imagePerformancePreferences.setHardwareBitmapsEnabled(event.enabled)
-                        }
-                        if (saved) {
+                    imageWrite.persistImageChoice(
+                        changed = { _uiState.value.hardwareBitmapsEnabled != event.enabled },
+                        write = { imagePerformancePreferences.setHardwareBitmapsEnabled(event.enabled) },
+                        onSaved = {
                             _uiState.update { it.copy(hardwareBitmapsEnabled = event.enabled) }
                             SingletonImageLoader.get(appContext).memoryCache?.clear()
                         }
-                    }
+                    )
                 }
             }
             is AdvancedSettingsEvent.SetSentryEnabled -> {
@@ -169,4 +165,13 @@ class AdvancedSettingsViewModel @Inject constructor(
             }
         }
     }
+}
+
+internal suspend fun Mutex.persistImageChoice(
+    changed: () -> Boolean,
+    write: () -> Boolean,
+    onSaved: () -> Unit,
+    dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
+) = withLock {
+    if (changed() && withContext(dispatcher) { write() }) onSaved()
 }

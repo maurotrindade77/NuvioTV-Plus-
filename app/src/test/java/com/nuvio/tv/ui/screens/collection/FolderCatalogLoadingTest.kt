@@ -15,6 +15,9 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -28,6 +31,24 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FolderCatalogLoadingTest {
+    @Test fun selectingTabsDoesNotProjectAllLoadedItemsAgain() = runTest {
+        val sample = row()
+        val tabs = List(20) { FolderTab("tab $it", catalogRow = sample.copy(items = List(250) { sample.items.first() })) }
+        val states = List(100) { FolderDetailUiState(tabs = tabs, selectedTabIndex = it % tabs.size) }
+        fun project(tabs: List<FolderTab>) = tabs.flatMap { it.catalogRow?.items.orEmpty() }.size
+        var baseline = 0
+        val before = kotlin.system.measureNanoTime {
+            states.asFlow().map { it.tabs }.collect { baseline += project(it) }
+        }
+        var candidate = 0
+        val after = kotlin.system.measureNanoTime {
+            states.asFlow().changedFolderTabs().collect { candidate += project(it) }
+        }
+        assertEquals(500_000, baseline)
+        assertEquals(5_000, candidate)
+        println("folder_projection fixture baselineNs=$before candidateNs=$after visited=$baseline/$candidate")
+    }
+
     @Test
     fun waitsForTheFolderAddonInsteadOfUsingTheFirstStartupSnapshot() = runTest {
         val target = addon("target")

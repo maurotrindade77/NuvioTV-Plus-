@@ -222,8 +222,7 @@ class FolderDetailViewModel @Inject constructor(
             combine(
                 watchProgressRepository.observeWatchedMovieIds(),
                 watchedSeriesStateHolder.fullyWatchedSeriesIds,
-                _uiState.map { it.tabs }
-                    .distinctUntilChanged { previous, current -> previous === current }
+                _uiState.changedFolderTabs()
                     .map { tabs -> tabs.flatMap { it.catalogRow?.items.orEmpty() } }
                     .distinctUntilChanged()
             ) { movieWatchedIds, seriesWatchedIds, allItems ->
@@ -1748,3 +1747,7 @@ private fun CatalogRow.filteredForRelease(
     }
     return if (filtered.size == items.size) this else copy(items = filtered)
 }
+
+
+internal fun kotlinx.coroutines.flow.Flow<FolderDetailUiState>.changedFolderTabs() =
+    map { it.tabs }.distinctUntilChanged { previous, current -> previous === current }
