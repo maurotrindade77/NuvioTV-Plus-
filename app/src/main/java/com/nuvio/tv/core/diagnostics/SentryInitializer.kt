@@ -11,9 +11,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import java.io.IOException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 object SentryInitializer {
     private val droppedIssueText = listOf(
@@ -21,20 +25,13 @@ object SentryInitializer {
         "File IO on Main Thread"
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var started = false
+    private val observer = SentryPreferenceObserver(scope)
     @Volatile private var active = false
 
     fun start(application: Application, settings: SentrySettingsDataStore) {
-        if (started) return
-        started = true
-        val initialEnabled = runBlocking(Dispatchers.IO) {
-            settings.enabled.first()
-        }
-        applyEnabled(application, initialEnabled)
-        scope.launch {
-            settings.enabled.distinctUntilChanged().collect { enabled ->
-                applyEnabled(application, enabled)
-            }
+        observer.start(BuildConfig.SENTRY_DSN.isNotBlank(), settings.enabled) { enabled ->
+            // Preserve the application thread for SDK integration registration and teardown.
+            withContext(Dispatchers.Main) { applyEnabled(application, enabled) }
         }
     }
 
@@ -106,5 +103,21 @@ object SentryInitializer {
             exception.value?.let(values::add)
         }
         return values
+    }
+}
+
+internal class SentryPreferenceObserver(private val scope: CoroutineScope) {
+    private var job: Job? = null
+
+    @Synchronized
+    fun start(configured: Boolean, preference: Flow<Boolean>, apply: suspend (Boolean) -> Unit) {
+        if (!configured || job?.isActive == true) return
+        job = scope.launch {
+            preference.retryWhen { error, _ ->
+                if (error !is IOException) return@retryWhen false
+                delay(1_000)
+                true
+            }.distinctUntilChanged().collect { apply(it) }
+        }
     }
 }
