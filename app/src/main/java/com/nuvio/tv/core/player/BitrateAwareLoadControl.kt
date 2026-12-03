@@ -49,8 +49,17 @@ class BitrateAwareLoadControl(
             internal set
     }
 
-    @Volatile private var retired = false
-    fun retireOverrides() { retired = true }
+    private val pending = mutableMapOf<OverrideRequest, (OverrideState) -> Unit>()
+    private var retired = false
+
+    fun retireOverrides() {
+        val callbacks = synchronized(pending) {
+            retired = true
+            pending.keys.forEach { it.state = OverrideState.RELEASED }
+            pending.values.toList().also { pending.clear() }
+        }
+        callbacks.forEach { it(OverrideState.RELEASED) }
+    }
 
     internal val configuredBudgetBytes: Int get() = currentTargetBufferBytes()
 
@@ -60,23 +69,37 @@ class BitrateAwareLoadControl(
         finished: (OverrideState) -> Unit
     ): OverrideRequest {
         val request = OverrideRequest()
-        fun complete(state: OverrideState) {
-            request.state = state
-            finished(state)
+        val accepted = synchronized(pending) {
+            if (retired) false else {
+                pending[request] = finished
+                true
+            }
         }
-        fun apply() {
-            if (retired) complete(OverrideState.RELEASED)
-            else complete(if (operation()) OverrideState.APPLIED else OverrideState.UNAVAILABLE)
+        if (!accepted) {
+            request.state = OverrideState.RELEASED
+            finished(request.state)
+            return request
         }
+        fun finish(result: () -> OverrideState) {
+            val callback = synchronized(pending) {
+                val callback = pending.remove(request) ?: return
+                request.state = result()
+                callback
+            }
+            callback(request.state)
+        }
+        fun apply() = finish { if (operation()) OverrideState.APPLIED else OverrideState.UNAVAILABLE }
         val looper = try { player?.playbackLooper } catch (_: RuntimeException) { null }
         when {
-            retired -> complete(OverrideState.RELEASED)
             player == null -> apply()
-            looper == null || !looper.thread.isAlive -> complete(OverrideState.UNAVAILABLE)
+            looper == null || !looper.thread.isAlive -> finish { OverrideState.UNAVAILABLE }
             Thread.currentThread() === looper.thread -> apply()
             else -> {
-                request.state = OverrideState.SCHEDULED
-                if (!Handler(looper).post { apply() }) complete(OverrideState.RELEASED)
+                synchronized(pending) {
+                    if (request !in pending) return request
+                    request.state = OverrideState.SCHEDULED
+                }
+                if (!Handler(looper).post { apply() }) finish { OverrideState.RELEASED }
             }
         }
         return request
