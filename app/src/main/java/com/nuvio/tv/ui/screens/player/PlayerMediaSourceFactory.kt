@@ -180,9 +180,9 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     suspend fun prepareVodCache(url: String, filename: String?, responseHeaders: Map<String, String>,
                                 mimeTypeOverride: String?, bluray: BlurayPlaylistResolver.RemoteLayout?) {
         if (!vodCacheEnabled || isVodCacheDisabled || sharedSimpleCache != null ||
-            bluray is BlurayPlaylistResolver.RemoteLayout.Playlist || !shouldUseVodCache(url)) return
+            bluray is BlurayPlaylistResolver.RemoteLayout.Playlist) return
         val mime = mimeTypeOverride ?: inferMimeType(url, filename, responseHeaders)
-        if (mime == MimeTypes.APPLICATION_M3U8 || mime == MimeTypes.APPLICATION_MPD) return
+        if (mime == MimeTypes.APPLICATION_M3U8 || mime == MimeTypes.APPLICATION_MPD || !shouldUseVodCache(url)) return
         val mode = vodCacheSizeMode
         val sizeMb = vodCacheSizeMb
         cachePreparation.await {

@@ -6,6 +6,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VodCachePreparationTest {
+    @Test fun disabledAndAdaptiveSourcesDoNotTouchStorage() = runTest {
+        val context = io.mockk.mockk<android.content.Context>()
+        val factory = PlayerMediaSourceFactory(context)
+        factory.vodCacheEnabled = false
+        factory.prepareVodCache("https://fixture.invalid/v.mp4", null, emptyMap(), "video/mp4", null)
+        factory.vodCacheEnabled = true
+        for (mime in listOf(androidx.media3.common.MimeTypes.APPLICATION_M3U8, androidx.media3.common.MimeTypes.APPLICATION_MPD)) {
+            factory.prepareVodCache("https://fixture.invalid/media", null, emptyMap(), mime, null)
+        }
+        io.mockk.confirmVerified(context)
+    }
+
     @Test fun twoWaitersShareOneOpenAndOneCanLeave() = runTest {
         val owner = VodCachePreparation<Int>(backgroundScope)
         var opens = 0
