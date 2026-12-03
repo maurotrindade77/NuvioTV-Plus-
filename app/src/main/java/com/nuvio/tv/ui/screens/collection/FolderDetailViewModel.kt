@@ -222,7 +222,9 @@ class FolderDetailViewModel @Inject constructor(
             combine(
                 watchProgressRepository.observeWatchedMovieIds(),
                 watchedSeriesStateHolder.fullyWatchedSeriesIds,
-                _uiState.map { state -> state.tabs.flatMap { it.catalogRow?.items.orEmpty() } }
+                _uiState.map { it.tabs }
+                    .distinctUntilChanged { previous, current -> previous === current }
+                    .map { tabs -> tabs.flatMap { it.catalogRow?.items.orEmpty() } }
                     .distinctUntilChanged()
             ) { movieWatchedIds, seriesWatchedIds, allItems ->
                 Triple(movieWatchedIds, seriesWatchedIds, allItems)
