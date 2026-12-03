@@ -7,15 +7,12 @@ import org.junit.Test
 class HeroMetadataFormatterTest {
 
     @Test
-    fun `formats hours and minutes`() {
-        assertEquals("2h 5m", formatHeroRuntime("125"))
-        assertEquals("1h 30m", formatHeroRuntime("90 min"))
-        assertEquals("45m", formatHeroRuntime("45"))
-    }
-
-    @Test
-    fun `drops the minute part when a runtime is whole hours`() {
-        assertEquals("2h", formatHeroRuntime("120"))
+    fun `numeric inputs are forwarded to localized duration formatting`() {
+        val minutes = mutableListOf<Int>()
+        for (value in listOf("125", "90 min", "45", "120")) {
+            assertEquals("localized", formatHeroRuntime(value) { minutes.add(it); "localized" })
+        }
+        assertEquals(listOf(125, 90, 45, 120), minutes)
     }
 
     /**

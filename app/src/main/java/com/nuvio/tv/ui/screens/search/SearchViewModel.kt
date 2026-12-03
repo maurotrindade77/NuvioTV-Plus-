@@ -97,7 +97,7 @@ class SearchViewModel @Inject constructor(
     private var lastCompletedRequestKey: String? = null
     private var hasRenderedFirstCatalog = false
     private var pendingCatalogResponses = 0
-    private var lastNonEmptyQuery: String = ""
+    private var suggestionGeneration = 0L
     private var revealBatchAfterNextDiscoverFetch = false
     private var hideUnreleasedContent = false
 
@@ -264,15 +264,6 @@ class SearchViewModel @Inject constructor(
             return
         }
         
-        // Detect if this is a recomposition artifact: transitioning to empty from the current
-        // non-empty query. This happens when focus changes and Compose recomposes the text field.
-        val isRecompositionArtifact = query.isEmpty() && query != _uiState.value.query && _uiState.value.query == lastNonEmptyQuery
-        
-        // Track non-empty queries for recomposition detection
-        if (query.isNotEmpty()) {
-            lastNonEmptyQuery = query
-        }
-
         _uiState.update {
             val trimmedInput = query.trim()
             // Narrow the strip to what still matches before anything is fetched, so a letter
@@ -288,18 +279,8 @@ class SearchViewModel @Inject constructor(
                 // Keep whatever is on screen while a keystroke waits to run. Clearing here flashed
                 // the no-results state on every letter, because on a remote each letter outlasts the
                 // debounce. The screen renders skeleton rows for this window instead.
-                // For recomposition artifacts (empty query during focus change), preserve catalogRows.
-                catalogRows = when {
-                    isRecompositionArtifact -> it.catalogRows
-                    trimmedInput.length < MIN_SEARCH_QUERY_LENGTH -> emptyList()
-                    else -> it.catalogRows
-                }
+                catalogRows = if (trimmedInput.length < MIN_SEARCH_QUERY_LENGTH) emptyList() else it.catalogRows
             )
-        }
-
-        // Skip fetches for recomposition artifacts to avoid unnecessary network calls
-        if (isRecompositionArtifact) {
-            return
         }
 
         // Drop in-flight requests for the previous keystroke before scheduling the next run.
@@ -373,6 +354,7 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun fetchSuggestions(query: String) {
+        val generation = ++suggestionGeneration
         suggestionJob?.cancel()
 
         if (query.length < MIN_SEARCH_QUERY_LENGTH) {
@@ -396,6 +378,7 @@ class SearchViewModel @Inject constructor(
                 return@launch
             }
 
+            if (generation != suggestionGeneration) return@launch
             val allTargets = buildSearchTargets(addons)
             val firstAddonId = allTargets.firstOrNull()?.first?.id
             val searchTargets = if (firstAddonId != null) allTargets.filter { it.first.id == firstAddonId } else emptyList()
@@ -423,7 +406,7 @@ class SearchViewModel @Inject constructor(
                             supportsSkip = false,
                             posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
                         ).collect { result ->
-                            if (result is NetworkResult.Success && _uiState.value.query.trim() == query) {
+                            if (result is NetworkResult.Success && generation == suggestionGeneration && _uiState.value.query.trim() == query) {
                                 val names = result.data.items.map { it.name }
                                 val previous = namesByCatalog.put(catalogIndex, names)
                                 // Catalog results arrive independently and are merged, so a batch
@@ -458,7 +441,7 @@ class SearchViewModel @Inject constructor(
             // to have no suggestions. Until here the strip keeps the previous query's titles
             // rather than blinking on every keystroke. It must be cleared here or it would go
             // on captioning text the field no longer contains.
-            if (_uiState.value.query.trim() == query) {
+            if (generation == suggestionGeneration && _uiState.value.query.trim() == query) {
                 val ranked = rankedSuggestions(mergedCatalogNames(namesByCatalog, searchTargets.size), queryLower)
                 _uiState.update { it.copy(suggestions = ranked) }
             }
@@ -555,6 +538,7 @@ class SearchViewModel @Inject constructor(
     ) {
         val query = rawQuery.trim()
         if (!keepSuggestions) {
+            suggestionGeneration++
             suggestionJob?.cancel()
         }
         _uiState.update {

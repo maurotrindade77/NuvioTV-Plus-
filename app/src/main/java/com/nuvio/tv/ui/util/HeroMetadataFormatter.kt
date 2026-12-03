@@ -3,7 +3,10 @@ package com.nuvio.tv.ui.util
 import com.nuvio.tv.core.util.formatRuntimeMinutes
 import com.nuvio.tv.core.util.parseRuntimeMinutes
 
-fun formatHeroRuntime(runtime: String?): String? {
+fun formatHeroRuntime(runtime: String?): String? =
+    formatHeroRuntime(runtime) { formatRuntimeMinutes(it) }
+
+internal fun formatHeroRuntime(runtime: String?, formatMinutes: (Int) -> String?): String? {
     val normalized = runtime?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
     val totalMinutes = parseRuntimeMinutes(normalized) ?: return runtime
     // TMDB answers with runtime 0, not null, for a title whose length it does not know yet --
@@ -11,5 +14,5 @@ fun formatHeroRuntime(runtime: String?): String? {
     // genre. No runtime is the honest reading of zero, and callers already drop a null.
     if (totalMinutes <= 0) return null
 
-    return formatRuntimeMinutes(totalMinutes)
+    return formatMinutes(totalMinutes)
 }

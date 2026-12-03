@@ -173,6 +173,20 @@ class SearchViewModelSuggestionsTest {
     }
 
     @Test
+    fun `blank edit cancels pending work and the same query can start again`() = runTest {
+        val vm = newViewModel()
+        vm.onEvent(SearchEvent.QueryChanged("wolf"))
+        vm.onEvent(SearchEvent.QueryChanged("   "))
+        advanceUntilIdle()
+        assertEquals("", vm.uiState.value.submittedQuery)
+        assertTrue(vm.uiState.value.suggestions.isEmpty())
+        assertTrue(vm.uiState.value.catalogRows.isEmpty())
+        vm.onEvent(SearchEvent.QueryChanged("wolf"))
+        advanceUntilIdle()
+        assertEquals(listOf(TITLE), vm.uiState.value.suggestions)
+    }
+
+    @Test
     fun `a query that matches nothing retires the previous strip`() = runTest {
         val viewModel = newViewModel()
 
