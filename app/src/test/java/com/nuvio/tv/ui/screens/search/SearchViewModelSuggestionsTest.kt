@@ -187,6 +187,47 @@ class SearchViewModelSuggestionsTest {
     }
 
     @Test
+    fun `old suggestion response for the same retyped query cannot replace new titles`() = runTest {
+        lateinit var delayedReply: suspend () -> Unit
+        var requests = 0
+        val vm = newViewModel(repository = { addon ->
+            val delegate = TitleCatalogRepository(addon)
+            object : CatalogRepository by delegate {
+                override fun getCatalog(
+                    addonBaseUrl: String, addonId: String, addonName: String, catalogId: String,
+                    catalogName: String, type: String, skip: Int, skipStep: Int,
+                    extraArgs: Map<String, String>, supportsSkip: Boolean,
+                    posterScreen: com.nuvio.tv.core.poster.CustomPosterScreen
+                ): Flow<NetworkResult<CatalogRow>> {
+                    val source = delegate.getCatalog(addonBaseUrl, addonId, addonName, catalogId, catalogName,
+                        type, skip, skipStep, extraArgs, supportsSkip, posterScreen)
+                    if (++requests != 1) return source
+                    // Simulate a provider callback that was already queued before cancellation.
+                    return object : Flow<NetworkResult<CatalogRow>> {
+                        override suspend fun collect(collector: kotlinx.coroutines.flow.FlowCollector<NetworkResult<CatalogRow>>) {
+                            source.collect { result ->
+                                if (result is NetworkResult.Success) {
+                                    val late = result.data.copy(items = result.data.items.map { it.copy(name = "Wolf stale") })
+                                    delayedReply = { collector.emit(NetworkResult.Success(late)) }
+                                }
+                            }
+                            kotlinx.coroutines.awaitCancellation()
+                        }
+                    }
+                }
+            }
+        })
+        vm.onEvent(SearchEvent.QueryChanged("wolf"))
+        advanceTimeBy(200)
+        runCurrent()
+        vm.onEvent(SearchEvent.QueryChanged(""))
+        vm.onEvent(SearchEvent.QueryChanged("wolf"))
+        advanceUntilIdle()
+        delayedReply()
+        assertEquals(listOf(TITLE), vm.uiState.value.suggestions)
+    }
+
+    @Test
     fun `a query that matches nothing retires the previous strip`() = runTest {
         val viewModel = newViewModel()
 
@@ -425,7 +466,8 @@ class SearchViewModelSuggestionsTest {
         /** Catalog id to the titles it answers with, both in the addon's order. */
         catalogTitles: Map<String, List<String>>? = null,
         /** Catalogs of [catalogTitles] that answer after a pause. */
-        slowCatalogs: Set<String> = emptySet()
+        slowCatalogs: Set<String> = emptySet(),
+        repository: ((Addon) -> CatalogRepository)? = null
     ): SearchViewModel {
         val addon = when {
             catalogTitles != null -> searchableAddon(catalogTitles.keys.toList())
@@ -454,7 +496,7 @@ class SearchViewModelSuggestionsTest {
 
         return SearchViewModel(
             addonRepository = SingleAddonRepository(addon),
-            catalogRepository = when {
+            catalogRepository = repository?.invoke(addon) ?: when {
                 catalogTitles != null -> OrderedCatalogRepository(addon, catalogTitles, slowCatalogs)
                 staged -> StagedCatalogRepository(addon)
                 else -> TitleCatalogRepository(addon, catalogIgnoresQuery)

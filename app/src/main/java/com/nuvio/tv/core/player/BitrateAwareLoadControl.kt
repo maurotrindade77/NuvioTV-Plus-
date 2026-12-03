@@ -68,7 +68,7 @@ class BitrateAwareLoadControl(
             if (retired) complete(OverrideState.RELEASED)
             else complete(if (operation()) OverrideState.APPLIED else OverrideState.UNAVAILABLE)
         }
-        val looper = player?.playbackLooper
+        val looper = try { player?.playbackLooper } catch (_: RuntimeException) { null }
         when {
             retired -> complete(OverrideState.RELEASED)
             player == null -> apply()
