@@ -74,6 +74,11 @@ internal data class DebugStat(
     )
 }
 
+internal data class BufferDiagnostics(
+    val allocator: androidx.media3.exoplayer.upstream.DefaultAllocator,
+    val configuredTargetBytes: Int?
+)
+
 internal data class PlayerSnapshot(
     val aheadMs: Long,
     val videoBitrate: Int,
@@ -81,7 +86,7 @@ internal data class PlayerSnapshot(
     val durationMs: Long,
     val droppedFrames: Int,
     val fileSizeBytes: Long?,
-    val nativeMemoryBytes: Long? = null,
+    val bufferDiagnostics: BufferDiagnostics? = null,
     val playWhenReady: Boolean = false,
     val buffering: Boolean = false,
     val ready: Boolean = false,
@@ -133,7 +138,7 @@ internal fun PlayerDebugStatsOverlay(
                     durationMs = runCatching { it.duration }.getOrNull() ?: -1L,
                     droppedFrames = runCatching { it.videoDecoderCounters?.droppedBufferCount }.getOrNull() ?: 0,
                     fileSizeBytes = viewModel.getCurrentFileSizeBytes() ?: probedFileSize,
-                    nativeMemoryBytes = viewModel.getPlayerNativeMemoryBytes(),
+                    bufferDiagnostics = viewModel.bufferDiagnostics(),
                     playWhenReady = it.playWhenReady,
                     buffering = it.playbackState == Player.STATE_BUFFERING,
                     ready = it.playbackState == Player.STATE_READY,
@@ -142,7 +147,8 @@ internal fun PlayerDebugStatsOverlay(
             }
             val streamUrl = viewModel.getCurrentStreamUrl()
             val type = DebugStat("type", viewModel.getStreamTypeLabel())
-            stats = listOf(type) + withContext(Dispatchers.IO) { sampler.sample(snapshot, streamUrl) }
+            val sampled = withContext(Dispatchers.IO) { sampler.sample(snapshot, streamUrl) }
+            stats = if (viewModel.exoPlayer === player && viewModel.getCurrentStreamUrl() == streamUrl) listOf(type) + sampled else emptyList()
             delay(1000L)
         }
     }
@@ -261,7 +267,7 @@ private class DebugStatsSampler(context: Context) {
             lastProcAtMs = now
         }
 
-        add(memoryStat(snapshot))
+        addAll(memoryStats(snapshot?.bufferDiagnostics))
         add(bufferStat(snapshot))
         stalledStat(snapshot, live)?.let(::add)
         add(bitrateStat(snapshot))
@@ -314,38 +320,19 @@ private class DebugStatsSampler(context: Context) {
         )
     }.getOrNull()
 
-    // Performance mode puts the player buffers in native memory, so the java heap alone hides them.
-    private fun memoryStat(snapshot: PlayerSnapshot?): DebugStat {
+    private fun memoryStats(buffer: BufferDiagnostics?): List<DebugStat> {
         val runtime = Runtime.getRuntime()
-        val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / MB
-        val maxMb = runtime.maxMemory() / MB
-        val playerNativeBytes = snapshot?.nativeMemoryBytes
-        val nativeMb = if (playerNativeBytes != null && playerNativeBytes >= 0L) {
-            playerNativeBytes / MB
-        } else {
-            runCatching { Debug.getNativeHeapAllocatedSize() / MB }.getOrDefault(-1L)
+        val used = runtime.totalMemory() - runtime.freeMemory()
+        fun mib(bytes: Long?) = bytes?.takeIf { it >= 0 }?.let { "${it / MB} MiB" } ?: "—"
+        val allocator = buffer?.allocator
+        val allocatorText = if (allocator == null) "—" else synchronized(allocator) {
+            "active ${mib(allocator.totalBytesAllocated.toLong())} · pool ${mib(allocator.availableBytes.toLong())} · total ${mib(allocator.memoryFootprint.toLong())}"
         }
-        val targetBufferMb = NuvioExoPlayerPerformanceHelper.calculatedMemoryUsageMb
-        val nativeText = when {
-            nativeMb < 0L -> ""
-            targetBufferMb > 0 -> "   native $nativeMb / $targetBufferMb MB"
-            else -> "   native $nativeMb MB"
-        }
-        val safeLimitMb = NuvioExoPlayerPerformanceHelper.getSafeNativeMemoryLimitMb(appContext)
-        val warningLimitMb = NuvioExoPlayerPerformanceHelper.getWarningNativeMemoryLimitMb(appContext)
-
-        val severity = when {
-            nativeMb > 0L && nativeMb > warningLimitMb -> DebugStatSeverity.DANGER
-            nativeMb > 0L && nativeMb > safeLimitMb -> DebugStatSeverity.WARNING
-            maxMb > 0L && usedMb.toDouble() / maxMb >= 0.90 -> DebugStatSeverity.DANGER
-            maxMb > 0L && usedMb.toDouble() / maxMb >= 0.80 -> DebugStatSeverity.WARNING
-            else -> DebugStatSeverity.NORMAL
-        }
-
-        return DebugStat(
-            label = "memory",
-            value = "$usedMb / $maxMb MB$nativeText",
-            severity = severity
+        return listOf(
+            DebugStat("ART", "${mib(used)} / ${mib(runtime.maxMemory())}"),
+            DebugStat("native heap", mib(Debug.getNativeHeapAllocatedSize())),
+            DebugStat("allocator", allocatorText),
+            DebugStat("buffer target", mib(buffer?.configuredTargetBytes?.toLong()))
         )
     }
 

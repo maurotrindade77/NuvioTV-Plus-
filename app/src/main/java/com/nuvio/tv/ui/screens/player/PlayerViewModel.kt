@@ -234,9 +234,12 @@ class PlayerViewModel @Inject constructor(
     fun getCurrentFileSizeBytes(): Long? = controller.currentVideoSize
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    fun getPlayerNativeMemoryBytes(): Long? {
-        val allocator = controller._loadControl?.allocator as? androidx.media3.exoplayer.upstream.DefaultAllocator ?: return null
-        return allocator.totalBytesAllocated.toLong().coerceAtLeast(0L)
+    internal fun bufferDiagnostics(): BufferDiagnostics? {
+        val control = controller._loadControl ?: return null
+        val allocator = control.allocator as? androidx.media3.exoplayer.upstream.DefaultAllocator ?: return null
+        val configured = (control as? com.nuvio.tv.core.player.BitrateAwareLoadControl)?.configuredBudgetBytes
+            ?: controller.nativeTargetAtBuild
+        return BufferDiagnostics(allocator, configured)
     }
 
     fun stopAndRelease() {

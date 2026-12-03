@@ -270,13 +270,14 @@ object NuvioExoPlayerPerformanceHelper {
      * Builds a [DefaultLoadControl] tuned for Nuvio performance when enabled,
      * or a standard ExoPlayer [DefaultLoadControl] when disabled.
      */
+    internal fun configuredNativeTargetBytes(chunkOverheadMb: Int): Int =
+        ((targetBufferSizeMb - chunkOverheadMb).coerceAtLeast(MemoryBudget.MIN_BUFFER_MB).toLong() * 1024 * 1024)
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
     fun buildLoadControl(context: Context? = null, chunkOverheadMb: Int = 0): DefaultLoadControl {
         return if (enabled) {
-            val effectiveTargetBufferMb = (targetBufferSizeMb - chunkOverheadMb)
-                .coerceAtLeast(MemoryBudget.MIN_BUFFER_MB)
-            val targetBufferBytes = (effectiveTargetBufferMb.toLong() * 1024L * 1024L)
-                .coerceAtMost(Int.MAX_VALUE.toLong())
-                .toInt()
+            val targetBufferBytes = configuredNativeTargetBytes(chunkOverheadMb)
+            val effectiveTargetBufferMb = targetBufferBytes / (1024 * 1024)
             // A segment size other than the arena chunk size drops every allocation to a JNI path
             // with no other symptom, so say so rather than failing playback over it.
             if (DEFAULT_NUVIO_ALLOCATOR_SEGMENT_SIZE != NATIVE_ARENA_CHUNK_SIZE) {
