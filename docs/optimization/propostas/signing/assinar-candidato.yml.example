@@ -1,0 +1,25 @@
+# Fragmento de job manual em environment protegido; só ativar após decisão sobre a identidade.
+- name: Assinar e verificar candidato previamente revisado
+  shell: bash
+  env:
+    STORE_B64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+    STORE_PASS: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
+    KEY_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
+    KEY_PASS: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
+    EXPECTED_CERT_SHA256: ${{ vars.NUVIO_APPROVED_CERT_SHA256 }}
+    EXPECTED_APK_SHA256: ${{ vars.NUVIO_REVIEWED_INPUT_SHA256 }}
+  run: |
+    set -euo pipefail
+    umask 077
+    : "${STORE_B64:?}" "${STORE_PASS:?}" "${KEY_ALIAS:?}" "${KEY_PASS:?}"
+    [[ "$EXPECTED_CERT_SHA256" =~ ^[0-9a-f]{64}$ && "$EXPECTED_APK_SHA256" =~ ^[0-9a-f]{64}$ ]]
+    apk="$RUNNER_TEMP/reviewed.apk"
+    printf '%s  %s\n' "$EXPECTED_APK_SHA256" "$apk" | sha256sum --check --status
+    keyfile=$(mktemp "$RUNNER_TEMP/candidate-key.XXXXXX")
+    trap 'rm -f "$keyfile"' EXIT
+    printf '%s' "$STORE_B64" | base64 --decode > "$keyfile"
+    signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+    "$signer" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS \
+      --key-pass env:KEY_PASS --out "$RUNNER_TEMP/candidate.apk" "$apk"
+    digest=$("$signer" verify --print-certs "$RUNNER_TEMP/candidate.apk" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')
+    test "$digest" = "$EXPECTED_CERT_SHA256"
