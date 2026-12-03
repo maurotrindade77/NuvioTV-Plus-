@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
  * Startup guard rail for the TV UI.
  *
  * The launch is measured with the baseline profile applied
- * (`CompilationMode.Partial(BaselineProfileMode.UseIfAvailable)`) and the metric is the time
+ * (`CompilationMode.Partial(BaselineProfileMode.Require)`) and the metric is the time
  * the app needs until it shows its first frame.
  *
  * This is a setup-only measurement: no journey is walked inside the measured block, so the
@@ -37,7 +37,7 @@ class NuvioStartupBenchmark {
             benchmarkRule.measureRepeated(
                 packageName = packageName,
                 metrics = listOf(StartupTimingMetric()),
-                compilationMode = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable),
+                compilationMode = CompilationMode.Partial(BaselineProfileMode.Require),
                 // A cold start: the library kills the app process after the setup block and the
                 // launch inside the measured block is therefore a real cold start.
                 startupMode = StartupMode.COLD,

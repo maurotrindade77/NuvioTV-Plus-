@@ -123,7 +123,7 @@ class NuvioFrameMetricsBenchmark {
         const val ITERATIONS = 5
 
         /** Baseline profile applied, falling back to no compilation when none is installed. */
-        val WITH_PROFILE = CompilationMode.Partial(BaselineProfileMode.UseIfAvailable)
+        val WITH_PROFILE = CompilationMode.Partial(BaselineProfileMode.Require)
 
         /** No compilation at all, the cold guard rail. */
         val WITHOUT_COMPILATION = CompilationMode.None()
