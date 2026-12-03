@@ -1423,6 +1423,8 @@ open class MainActivity : ComponentActivity() {
         ambientIdleController.onInteraction()
     }
 
+    private var firstDpadTraced = false
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (ambientIdleController.consumeKeyEvent(event)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -1440,7 +1442,20 @@ open class MainActivity : ComponentActivity() {
             }
             return true
         }
-        return super.dispatchKeyEvent(event)
+        val traceDpad = !firstDpadTraced && android.os.Build.VERSION.SDK_INT >= 29 &&
+            android.os.Trace.isEnabled() && event.action == KeyEvent.ACTION_DOWN &&
+            event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER
+        if (!traceDpad) return super.dispatchKeyEvent(event)
+        android.os.Trace.beginSection("Nuvio D-pad dispatch")
+        val handled = try { super.dispatchKeyEvent(event) } finally { android.os.Trace.endSection() }
+        if (handled && android.os.Build.VERSION.SDK_INT >= 29) {
+            firstDpadTraced = true
+            window.decorView.viewTreeObserver.registerFrameCommitCallback {
+                android.os.Trace.beginSection("Nuvio frame after first handled D-pad")
+                android.os.Trace.endSection()
+            }
+        }
+        return handled
     }
 
     override fun onStart() {

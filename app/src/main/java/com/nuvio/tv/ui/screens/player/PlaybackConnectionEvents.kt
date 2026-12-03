@@ -129,7 +129,8 @@ internal class PlaybackConnectionEventListener(
     }
 
     override fun canceled(call: Call) {
-        PlaybackFallbackCalls.cancel(call)
+        android.os.Trace.beginSection("Nuvio playback HTTP cancel")
+        try { PlaybackFallbackCalls.cancel(call) } finally { android.os.Trace.endSection() }
         emit("canceled")
     }
 

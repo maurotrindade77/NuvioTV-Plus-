@@ -179,11 +179,19 @@ internal class CloudflareDns(
         flight.cached?.answer ?: throw Unavailable()
     }
 
+    private fun traceLoad() {
+        if (android.os.Build.VERSION.SDK_INT >= 29 && android.os.Trace.isEnabled()) {
+            android.os.Trace.setCounter("Nuvio DoH queued names", waiting.size.toLong())
+            android.os.Trace.setCounter("Nuvio DoH active names", active.toLong())
+        }
+    }
+
     private fun enqueue(name: Name, deadline: Long): Flight {
         if (active >= limits.activeNames && waiting.size >= limits.waitingNames) throw Busy()
         val flight = Flight(name, deadline, minOf(deadline, now() + limits.queueWaitMs), diagnostic = false)
         flights[name] = flight
         if (active < limits.activeNames) start(flight) else waiting.addLast(flight)
+        traceLoad()
         return flight
     }
 
@@ -260,7 +268,10 @@ internal class CloudflareDns(
 
     private fun start(flight: Flight) {
         flight.startedAt = now()
-        if (!flight.diagnostic) active++
+        if (!flight.diagnostic) {
+            active++
+            traceLoad()
+        }
         try {
             for ((family, work) in flight.families) {
                 val task = FutureTask {
@@ -320,6 +331,7 @@ internal class CloudflareDns(
         } else {
             if (flight.startedAt != null) active-- else waiting.remove(flight)
             flights.remove(flight.name)
+            traceLoad()
             if (failure == null) {
                 val cached = combine(flight, finished)
                 flight.cached = cached

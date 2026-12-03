@@ -316,6 +316,8 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
     }
 
     fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime) {
+        android.os.Trace.beginSection("Nuvio Media3 rendered first frame")
+        android.os.Trace.endSection()
         renderedFirstFrameCount += 1
         if (firstFrameElapsedMs == null) {
             firstFrameElapsedMs = (SystemClock.elapsedRealtime() - sessionStartedAtElapsedMs).coerceAtLeast(0L)
