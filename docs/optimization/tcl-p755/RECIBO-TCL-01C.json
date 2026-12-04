@@ -1,0 +1,437 @@
+{
+  "repositorio": "maurotrindade77/NuvioTV-Plus-",
+  "branch": "nuviotv-tv-p755",
+  "estado": "em preparação, com ensaio físico pendente",
+  "base_historica": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+  "head_comum_01b": "a7ccc2b2bd0a6ed4caf129e809353aa8fb450e09",
+  "head_compilado": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+  "arvore_compilada": "5c359a52b8838d00f7ea69e13b75431c335294ac",
+  "head_bundle": "3a8dfc3bf269316a6226a3a804bac1e92e1b72dd",
+  "arvores_compiladas_e_iguais_no_bundle": {
+    "app": "dbc7c170e90a31d3f963cc91d0f90fad88484394",
+    "scripts": "7d3591e95e4fd6e36a199682b6f04276c37dca56",
+    "gradle": "a805c172e6b003d46f47d02a26fbdf6d957043cf",
+    "gradle.properties": "ae61614c749b4fe4103daf1c6ee81b16e3f439e6",
+    "settings.gradle.kts": "43d568cd79d953ee81f3ebb0aa4ee0a5c290e677",
+    "build.gradle.kts": "19fc5857419eb7c85c2a16e43f54173788108310",
+    "baselineprofile": "c24dc721f1b35733ae79874e8d0d285084bb8675",
+    ".github": "687d83195540442e79916ac1d1d167cca1a6ad1f"
+  },
+  "apk_candidato_tecnico": {
+    "variante": "FullRelease",
+    "status": "candidato técnico isolado",
+    "revisao_no_apk": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+    "pacote": "com.nuvio.tv",
+    "versionCode": 1083,
+    "versionName": "1.2.0-beta.4",
+    "minSdk": 24,
+    "targetSdk": 36,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "sha256": "4a221417c55f19658490d00d7a818350d74cfd1186b7552aa528fb3592ecbe45",
+    "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
+    "bytes": 212696699,
+    "debuggable": false,
+    "minificado": true,
+    "profileable_por_shell": true,
+    "baseline_profile": [
+      "assets/dexopt/baseline.prof",
+      "assets/dexopt/baseline.profm"
+    ],
+    "backend_publico_confere": true,
+    "smoke_tmdb": true,
+    "manifesto": {
+      "permissoes_instalador_ausentes": [
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+      ],
+      "componentes_legados_ausentes": [
+        "com.nuvio.tv.updater.UpdateJobService",
+        "com.nuvio.tv.updater.UpdateInstallResultReceiver",
+        "com.nuvio.tv.updater.UpdateRelaunchReceiver"
+      ],
+      "boot_sync_preservado": true,
+      "fileprovider_preservado": true
+    },
+    "dex_sem_grafo_de_autoupdate": true,
+    "apis_de_fronteira_encontradas": [
+      "abandonSession",
+      "getBroadcast",
+      "getMySessions"
+    ],
+    "paths_provider_xml_preservados": true,
+    "asset_updater_dm_ausente": true,
+    "local_de_build": "/workspace/NuvioTV-Plus-/app/build/outputs/apk/full/release/app-full-universal-release.apk",
+    "nativos": {
+      "total": 112,
+      "iguais_controle": 112,
+      "diferentes": []
+    },
+    "caminho": "/workspace/shared/downloads/TCL-P755-Finalizacao/NuvioTV-Plus-TCL-FullRelease-01C-tecnico.apk",
+    "minificacao_e_recursos": {
+      "mapping_sha256": "8a76b6f12693e2f93f403a26a3dd35d08cfa51a902f2431aa80c34503b644b08",
+      "resources_report_sha256": "c543e03dae7fbddd598f3c2c3ea015222a5befaef9c61f0cb0ab4cadbb11adf7"
+    },
+    "configuracao": {
+      "SUPABASE_URL": "presente",
+      "SUPABASE_ANON_KEY": "presente",
+      "SUPABASE_FALLBACK_URL": "vazio conforme entrada",
+      "TV_LOGIN_WEB_BASE_URL": "presente",
+      "DEVICE_LOGIN_WEB_BASE_URL": "presente",
+      "TMDB_API_KEY": "presente",
+      "INTRODB_API_URL": "vazio conforme entrada",
+      "AVATAR_PUBLIC_BASE_URL": "vazio conforme entrada",
+      "PARENTAL_GUIDE_API_URL": "vazio conforme entrada",
+      "TRAILER_API_URL": "vazio conforme entrada",
+      "PLAYBACK_REPORTS_BASE_URL": "vazio conforme entrada",
+      "UNIQUE_CONTRIBUTIONS_BASE_URL": "vazio conforme entrada",
+      "SUPPORTERS_API_BASE_URL": "presente",
+      "SUPPORT_URL": "presente",
+      "IMDB_RATINGS_API_BASE_URL": "vazio conforme entrada",
+      "IMDB_TAPFRAME_API_BASE_URL": "vazio conforme entrada",
+      "PREMIUMIZE_CLIENT_ID": "vazio conforme entrada"
+    },
+    "IS_DEBUG_BUILD": false,
+    "SENTRY_ENVIRONMENT": "production"
+  },
+  "apoio_tecnico": [
+    {
+      "variante": "FullDebug",
+      "status": "apoio técnico",
+      "revisao_no_apk": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+      "pacote": "com.nuviodebug.com",
+      "versionCode": 1083,
+      "versionName": "1.2.0-beta.4",
+      "minSdk": 24,
+      "targetSdk": 36,
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "sha256": "9cccd1b9c336bf747bed37327bf7d6c401af78ff8022ce6532fe5f8a3e6e8b3d",
+      "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
+      "bytes": 234383968,
+      "debuggable": false,
+      "minificado": false,
+      "profileable_por_shell": true,
+      "baseline_profile": [
+        "assets/dexopt/baseline.prof",
+        "assets/dexopt/baseline.profm"
+      ],
+      "backend_publico_confere": true,
+      "smoke_tmdb": true,
+      "manifesto": {
+        "permissoes_instalador_ausentes": [
+          "android.permission.REQUEST_INSTALL_PACKAGES",
+          "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+        ],
+        "componentes_legados_ausentes": [
+          "com.nuvio.tv.updater.UpdateJobService",
+          "com.nuvio.tv.updater.UpdateInstallResultReceiver",
+          "com.nuvio.tv.updater.UpdateRelaunchReceiver"
+        ],
+        "boot_sync_preservado": true,
+        "fileprovider_preservado": true
+      },
+      "dex_sem_grafo_de_autoupdate": true,
+      "apis_de_fronteira_encontradas": [
+        "abandonSession",
+        "getBroadcast",
+        "getMySessions"
+      ],
+      "paths_provider_xml_preservados": true,
+      "asset_updater_dm_ausente": true,
+      "local_de_build": "/workspace/NuvioTV-Plus-/app/build/outputs/apk/full/debug/app-full-universal-debug.apk",
+      "nativos": {
+        "total": 112,
+        "iguais_controle": 112,
+        "diferentes": []
+      },
+      "caminho": "/workspace/shared/downloads/TCL-P755-Finalizacao/NuvioTV-Plus-TCL-FullDebug-01C-tecnico.apk",
+      "configuracao": {
+        "SUPABASE_URL": "presente",
+        "SUPABASE_ANON_KEY": "presente",
+        "SUPABASE_FALLBACK_URL": "vazio conforme entrada",
+        "TV_LOGIN_WEB_BASE_URL": "presente",
+        "DEVICE_LOGIN_WEB_BASE_URL": "presente",
+        "TMDB_API_KEY": "presente",
+        "INTRODB_API_URL": "vazio conforme entrada",
+        "AVATAR_PUBLIC_BASE_URL": "vazio conforme entrada",
+        "PARENTAL_GUIDE_API_URL": "vazio conforme entrada",
+        "TRAILER_API_URL": "vazio conforme entrada",
+        "PLAYBACK_REPORTS_BASE_URL": "vazio conforme entrada",
+        "UNIQUE_CONTRIBUTIONS_BASE_URL": "vazio conforme entrada",
+        "SUPPORTERS_API_BASE_URL": "presente",
+        "SUPPORT_URL": "presente",
+        "IMDB_RATINGS_API_BASE_URL": "vazio conforme entrada",
+        "IMDB_TAPFRAME_API_BASE_URL": "vazio conforme entrada",
+        "PREMIUMIZE_CLIENT_ID": "vazio conforme entrada"
+      },
+      "IS_DEBUG_BUILD": true,
+      "SENTRY_ENVIRONMENT": "debug"
+    },
+    {
+      "variante": "FullBenchmark",
+      "status": "apoio técnico",
+      "revisao_no_apk": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+      "pacote": "com.nuvio.tv.debug",
+      "versionCode": 1083,
+      "versionName": "1.2.0-beta.4",
+      "minSdk": 24,
+      "targetSdk": 36,
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "sha256": "795472d20efd74d54050a2acf665116aac71a5489262c250481ad5288f771c7a",
+      "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233",
+      "bytes": 212045195,
+      "debuggable": false,
+      "minificado": true,
+      "profileable_por_shell": true,
+      "baseline_profile": [
+        "assets/dexopt/baseline.prof",
+        "assets/dexopt/baseline.profm"
+      ],
+      "backend_publico_confere": true,
+      "smoke_tmdb": true,
+      "manifesto": {
+        "permissoes_instalador_ausentes": [
+          "android.permission.REQUEST_INSTALL_PACKAGES",
+          "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+        ],
+        "componentes_legados_ausentes": [
+          "com.nuvio.tv.updater.UpdateJobService",
+          "com.nuvio.tv.updater.UpdateInstallResultReceiver",
+          "com.nuvio.tv.updater.UpdateRelaunchReceiver"
+        ],
+        "boot_sync_preservado": true,
+        "fileprovider_preservado": true
+      },
+      "dex_sem_grafo_de_autoupdate": true,
+      "apis_de_fronteira_encontradas": [
+        "abandonSession",
+        "getBroadcast",
+        "getMySessions"
+      ],
+      "paths_provider_xml_preservados": true,
+      "asset_updater_dm_ausente": true,
+      "local_de_build": "/workspace/NuvioTV-Plus-/app/build/outputs/apk/full/benchmark/app-full-universal-benchmark.apk",
+      "nativos": {
+        "total": 112,
+        "iguais_controle": 112,
+        "diferentes": []
+      },
+      "caminho": "/workspace/shared/downloads/TCL-P755-Finalizacao/NuvioTV-Plus-TCL-FullBenchmark-01C-tecnico.apk",
+      "minificacao_e_recursos": {
+        "mapping_sha256": "3ccb1aa3b1a8dea8329934fef530834e8e36e98b208349ce2377b94033d598d6",
+        "resources_report_sha256": "37c69518bb10141af62233e37e0108b678251ab7c01b93eabb25c45fb09c4082"
+      },
+      "configuracao": {
+        "SUPABASE_URL": "presente",
+        "SUPABASE_ANON_KEY": "presente",
+        "SUPABASE_FALLBACK_URL": "vazio conforme entrada",
+        "TV_LOGIN_WEB_BASE_URL": "presente",
+        "DEVICE_LOGIN_WEB_BASE_URL": "presente",
+        "TMDB_API_KEY": "presente",
+        "INTRODB_API_URL": "vazio conforme entrada",
+        "AVATAR_PUBLIC_BASE_URL": "vazio conforme entrada",
+        "PARENTAL_GUIDE_API_URL": "vazio conforme entrada",
+        "TRAILER_API_URL": "vazio conforme entrada",
+        "PLAYBACK_REPORTS_BASE_URL": "vazio conforme entrada",
+        "UNIQUE_CONTRIBUTIONS_BASE_URL": "vazio conforme entrada",
+        "SUPPORTERS_API_BASE_URL": "presente",
+        "SUPPORT_URL": "presente",
+        "IMDB_RATINGS_API_BASE_URL": "vazio conforme entrada",
+        "IMDB_TAPFRAME_API_BASE_URL": "vazio conforme entrada",
+        "PREMIUMIZE_CLIENT_ID": "vazio conforme entrada"
+      },
+      "IS_DEBUG_BUILD": true,
+      "SENTRY_ENVIRONMENT": "benchmark"
+    }
+  ],
+  "instrumentados": [
+    {
+      "referencia": "testes empacotados; execução pendente",
+      "pacote": "com.nuviodebug.com.test",
+      "versionCode": null,
+      "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
+      "sha256": "ad2c62722759868e92b1b32fb7fa180f606012b9089cd528648e1ff14bd9fc15",
+      "caminho": "/workspace/shared/downloads/TCL-P755-Finalizacao/NuvioTV-Plus-TCL-Testes-FullDebug-01C.apk",
+      "revisao_checkout": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+      "runner": {
+        "{http://schemas.android.com/apk/res/android}label": "Tests for com.nuviodebug.com",
+        "{http://schemas.android.com/apk/res/android}name": "androidx.test.runner.AndroidJUnitRunner",
+        "{http://schemas.android.com/apk/res/android}targetPackage": "com.nuviodebug.com",
+        "{http://schemas.android.com/apk/res/android}handleProfiling": "false",
+        "{http://schemas.android.com/apk/res/android}functionalTest": "false"
+      },
+      "classes": [
+        "HeroRuntimeLocaleTest",
+        "OverridePlaybackLooperTest",
+        "VodCacheIndexContractTest",
+        "AboutWithoutAppUpdaterTest"
+      ],
+      "alvo_ensaio_recomendado": "com.nuviodebug.com",
+      "assinatura_igual_ao_fullDebug": true,
+      "assinatura_igual_ao_fullBenchmark": false
+    },
+    {
+      "referencia": "testes empacotados; execução pendente",
+      "pacote": "com.nuvio.tv.baselineprofile",
+      "versionCode": null,
+      "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233",
+      "sha256": "3323c99136c38d3061107fd28f6b5777b1004ddbc77a1bc72f4938bc1d1971a7",
+      "caminho": "/workspace/shared/downloads/TCL-P755-Finalizacao/NuvioTV-Plus-TCL-Testes-Macrobenchmark-01C.apk",
+      "revisao_checkout": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+      "runner": {
+        "{http://schemas.android.com/apk/res/android}label": "Tests for com.nuvio.tv.baselineprofile",
+        "{http://schemas.android.com/apk/res/android}name": "androidx.test.runner.AndroidJUnitRunner",
+        "{http://schemas.android.com/apk/res/android}targetPackage": "com.nuvio.tv.baselineprofile",
+        "{http://schemas.android.com/apk/res/android}handleProfiling": "false",
+        "{http://schemas.android.com/apk/res/android}functionalTest": "false"
+      },
+      "classes": [
+        "NuvioStartupBenchmark",
+        "NuvioFrameMetricsBenchmark",
+        "BaselineProfileGenerator"
+      ],
+      "alvo_ensaio_recomendado": "com.nuvio.tv.debug",
+      "assinatura_igual_ao_fullDebug": false,
+      "assinatura_igual_ao_fullBenchmark": true
+    }
+  ],
+  "identidades_de_controle": [
+    {
+      "referencia": "01B local FullDebug",
+      "pacote": "com.nuviodebug.com",
+      "versionCode": 1083,
+      "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
+      "sha256": "5e5a317c1f1cc8871b9ba7105c632a83a72875eea70bd1a14e9228f594f72550"
+    },
+    {
+      "referencia": "01B local FullBenchmark",
+      "pacote": "com.nuvio.tv.debug",
+      "versionCode": 1083,
+      "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233",
+      "sha256": "e088d809e0d697919e1d93da743316384906831c4af10c676d7b06da82e63a73"
+    },
+    {
+      "referencia": "GitHub Actions 46895253173, FullDebug abfb1cfaf",
+      "pacote": "com.nuviodebug.com",
+      "versionCode": 1083,
+      "certificado_sha256": "82869b3e7231e61cb9c2257317575280e88d3ab60d0b7b0040d1613d3dd12c73",
+      "sha256": "82eaa98fea4ddc35b1abb2598cd671822aeb09f95250f1419e18c0fbc3147862"
+    }
+  ],
+  "comparacao_fullrelease": [
+    {
+      "referencia": "01B local FullDebug",
+      "mesmo_pacote_que_fullrelease": false,
+      "mesmo_certificado_que_fullrelease": true,
+      "mesmo_versionCode": true
+    },
+    {
+      "referencia": "01B local FullBenchmark",
+      "mesmo_pacote_que_fullrelease": false,
+      "mesmo_certificado_que_fullrelease": false,
+      "mesmo_versionCode": true
+    },
+    {
+      "referencia": "GitHub Actions 46895253173, FullDebug abfb1cfaf",
+      "mesmo_pacote_que_fullrelease": false,
+      "mesmo_certificado_que_fullrelease": false,
+      "mesmo_versionCode": true
+    }
+  ],
+  "instalacao_real": null,
+  "assinatura": {
+    "tipo": "técnica local existente, configurada com fallback de CI desativado",
+    "final": null,
+    "versionamento_final": "depende da instalação confirmada e da estratégia autorizada"
+  },
+  "smoke_backend_publico": {
+    "status": 200,
+    "json_auth_settings": true,
+    "autenticacao_de_usuario_executada": false
+  },
+  "testes_jvm": {
+    "FullDebug": {
+      "casos": 3798,
+      "aprovados": 3797,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "dns": 37
+    },
+    "FullRelease dirigido": {
+      "casos": 73,
+      "aprovados": 73,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [],
+      "dns": 37
+    },
+    "A08 isolado": {
+      "casos": 62,
+      "aprovados": 62,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [],
+      "dns": 37
+    }
+  },
+  "igualdade_01b_por_nome_e_resultado": true,
+  "tarefas": {
+    "debug": ":app:testFullDebugUnitTest --rerun :app:assembleFullDebug :app:assembleFullDebugAndroidTest :baselineprofile:compileBenchmarkBenchmarkKotlin",
+    "release-tests": ":app:testFullReleaseUnitTest --tests *CloudflareDns* --tests *ServerDiscoveryPolicyTest --tests *MemberAccessRepositoryTest --tests *LegacyAppUpdateCleanupTest --tests *PlaybackFallbackCallsTest --tests *ImagePreferenceWriteTest --tests *BitrateAwareLoadControlTest --tests *GitHubContributorsRepositoryTest",
+    "release": ":app:assembleFullRelease",
+    "benchmark": ":app:assembleFullBenchmark",
+    "benchmark-module": ":baselineprofile:assembleBenchmarkBenchmark",
+    "a08": ":app:testFullDebugUnitTest --tests *MediaOriginPolicyTest --tests *SubtitleCredentialScopeTest --tests *PlaybackFallbackCallsTest --tests *PlaybackNetworkingSslVerificationTest --tests *CloudflareDns* --tests *Http1OnlyTest --tests *NoDelaySocketFactoryTest"
+  },
+  "metodos_android_empacotados": 6,
+  "execucao_android_e_macrobenchmark": "pendente",
+  "a08": {
+    "estado": "patch isolado, não ativado no APK",
+    "commit": "049bfb5b81282cc620b414107e2c7a230b0dfec5",
+    "delta": ".../java/com/nuvio/tv/core/plugin/PluginRuntime.kt |   3 +-\n .../nuvio/tv/core/runtime/PluginRuntimeHooks.kt    |   3 +-\n app/src/main/java/com/nuvio/tv/NuvioApplication.kt |  14 ++-\n .../java/com/nuvio/tv/core/di/NetworkModule.kt     |  40 ++----\n .../com/nuvio/tv/core/network/MediaOriginPolicy.kt |  78 ++++++++++++\n .../com/nuvio/tv/core/player/FrameRateUtils.kt     |   2 +-\n .../nuvio/tv/core/player/OpenSubtitlesHasher.kt    |   2 +-\n .../com/nuvio/tv/core/player/SubtitleFileCache.kt  |   2 +-\n .../tv/ui/screens/player/MatroskaChapterLoader.kt  |   3 +-\n .../tv/ui/screens/player/NuvioMpvSurfaceView.kt    |   3 +-\n .../ui/screens/player/PlayerMediaSourceFactory.kt  |  23 ++--\n .../ui/screens/player/PlayerPlaybackNetworking.kt  |  99 +++------------\n .../PlayerRuntimeControllerInitialization.kt       |   4 +-\n .../PlayerRuntimeControllerSubtitleTiming.kt       | 136 ++++-----------------\n .../screens/player/audiosync/AudioSyncFallback.kt  |   2 +-\n .../autosync/EmbeddedSubtitleTimelineLoader.kt     |   2 +-\n .../nuvio/tv/core/network/MediaOriginPolicyTest.kt | 118 ++++++++++++++++++\n .../tv/core/network/NoDelaySocketFactoryTest.kt    |   1 -\n .../nuvio/tv/ui/screens/player/Http1OnlyTest.kt    |   1 -\n .../ui/screens/player/PlaybackFallbackCallsTest.kt |  16 ++-\n .../PlaybackNetworkingSslVerificationTest.kt       |  45 +------\n .../screens/player/SubtitleCredentialScopeTest.kt  |  79 +++---------\n 22 files changed, 315 insertions(+), 361 deletions(-)",
+    "patch": "A08-TCL-Politica-de-Origens.patch",
+    "sha256": "4e99c221d210a23c9b0b84d0cc6bc04ea860e69f26140d56b7ca68fd32cc35fc",
+    "bundle_no_zip": "a08/A08-TCL-Proposta.bundle",
+    "decisao": "adotar validação estrita ou registrar a compatibilidade com risco residual"
+  },
+  "validacao_tcl": {
+    "status": "sem runtime autorizado acessível",
+    "identidade": "pendente de JSON de leitura",
+    "login": "pendente",
+    "migracao_real": "pendente",
+    "playback_decoder_av": "pendente",
+    "a04_a06": "pendente de medição física, com orçamento e fila atuais preservados",
+    "ipv6": "pendente de conectividade e endereço remoto observável"
+  },
+  "transporte": {
+    "path": "NuvioTV-Plus-TCL-01C.bundle",
+    "sha256": "cd12daee944afa786b503e9d5c16e5392caf7eb5e9d3b44fdd29569e0437ab5c",
+    "base": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+    "ref": "refs/heads/nuviotv-tv-p755",
+    "revisao": "3a8dfc3bf269316a6226a3a804bac1e92e1b72dd",
+    "prova": "bundle-verify.txt no ZIP"
+  },
+  "zip_evidencias": {
+    "path": "Evidencias-TCL-P755-01C.zip",
+    "sha256": "443598bbdd1f371ca8570febbdbbbc90413c45ba4992fc7f23594dc8d774e1b7"
+  },
+  "rotina_atualizacao": "manual por APK externo",
+  "multilaser": "aguardando conclusão da TCL"
+}
