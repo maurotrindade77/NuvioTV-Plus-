@@ -12,6 +12,10 @@ on:
         description: Build and test PlaystoreDebug too
         type: boolean
         default: false
+      tcl_candidate_manifest:
+        description: Git blob SHA of a signed TCL candidate to attach to its draft release
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -21,12 +25,30 @@ defaults:
     shell: bash
 
 concurrency:
-  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}
+  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_candidate_manifest && '-tcl-candidate' || '' }}
   cancel-in-progress: true
 
 jobs:
+  upload-tcl-candidate:
+    name: Verify and upload the signed TCL candidate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-p755' && inputs.tcl_candidate_manifest != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Attach the verified APK to its draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TCL_CANDIDATE_MANIFEST: ${{ inputs.tcl_candidate_manifest }}
+        run: python3 scripts/upload-tcl-candidate.py
+
   full-debug-build:
     name: Build and test FullDebug APK
+    if: github.event_name != 'workflow_dispatch' || inputs.tcl_candidate_manifest == ''
     runs-on: ubuntu-latest
 
     steps:

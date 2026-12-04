@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Attach an already signed, byte-verified TCL APK to its GitHub release draft."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+
+def git_blob(repository, object_id, output=None):
+    if not re.fullmatch(r"[0-9a-f]{40}", object_id):
+        raise ValueError("Invalid Git blob SHA")
+    command = ["gh", "api", "-H", "Accept: application/vnd.github.raw+json",
+               f"repos/{repository}/git/blobs/{object_id}"]
+    if output is None:
+        return subprocess.check_output(command)
+    subprocess.run(command, check=True, stdout=output)
+
+
+def release_metadata(repository, release_id):
+    return json.loads(subprocess.check_output(["gh", "api", f"repos/{repository}/releases/{release_id}"]))
+
+
+def main():
+    repository = os.environ["GITHUB_REPOSITORY"]
+    manifest = json.loads(git_blob(repository, os.environ["TCL_CANDIDATE_MANIFEST"]))
+    tag, build_sha = manifest["tag"], manifest["build_sha"]
+    candidate = re.fullmatch(r"tcl-p755-candidato-(\d{2})", tag)
+    if candidate is None or not re.fullmatch(r"[0-9a-f]{40}", build_sha):
+        raise ValueError("Invalid TCL candidate tag or build revision")
+    filename = f"NuvioTV-Plus-TCL-P755-Candidato-{candidate[1]}.apk"
+    if manifest["asset"] != filename or not re.fullmatch(r"[0-9a-f]{64}", manifest["sha256"]):
+        raise ValueError("Invalid TCL APK name or SHA-256")
+    subprocess.run(["git", "merge-base", "--is-ancestor", build_sha, "HEAD"], check=True)
+
+    release_id = int(manifest["release_id"])
+    release = release_metadata(repository, release_id)
+    if (not release["draft"] or not release["prerelease"] or release["tag_name"] != tag
+            or release["target_commitish"] != build_sha):
+        raise ValueError("The TCL release draft does not match the APK revision")
+
+    expected_digest = f"sha256:{manifest['sha256']}"
+    for asset in release["assets"]:
+        if asset["name"] == filename:
+            if asset["state"] == "uploaded" and asset["digest"] == expected_digest and asset["size"] == manifest["size"]:
+                print(f"The verified APK is already attached to {tag}.")
+                return
+            raise ValueError("The draft already contains a different asset with this name")
+
+    with TemporaryDirectory() as directory:
+        apk = Path(directory) / filename
+        # Retrieve the transfer chunks as unreferenced Git blobs. They never enter branch history.
+        with apk.open("wb") as output:
+            for object_id in manifest["pieces"]:
+                git_blob(repository, object_id, output)
+        with apk.open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
+        if digest != manifest["sha256"] or apk.stat().st_size != manifest["size"]:
+            raise ValueError("The reconstructed APK differs from the signed candidate")
+        with ZipFile(apk) as package:
+            vcs, = [name for name in package.namelist() if name.endswith("version-control-info.textproto")]
+            if build_sha.encode() not in package.read(vcs):
+                raise ValueError("The APK build revision differs from the release target")
+        subprocess.run(["gh", "release", "upload", tag, str(apk), "--repo", repository], check=True)
+
+    release = release_metadata(repository, release_id)
+    asset, = [asset for asset in release["assets"] if asset["name"] == filename]
+    if asset["state"] != "uploaded" or asset["digest"] != expected_digest or asset["size"] != manifest["size"]:
+        raise ValueError("GitHub reports a different size or digest for the uploaded APK")
+    print(f"Uploaded {filename} for {build_sha}: {expected_digest}")
+
+
+if __name__ == "__main__":
+    main()
