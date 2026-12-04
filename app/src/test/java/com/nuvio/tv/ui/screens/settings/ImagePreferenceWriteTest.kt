@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.settings
 import androidx.lifecycle.ViewModelStore
 import com.nuvio.tv.core.image.ImagePerformanceSettings
 import com.nuvio.tv.core.usenet.UsenetConfiguration
+import com.nuvio.tv.core.usenet.UsenetSettings
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.ImagePerformancePreferences
 import io.mockk.every
@@ -86,7 +87,9 @@ class ImagePreferenceWriteTest {
         deviceLocalPlayerPreferences = mockk { every { playerStatsHudEnabled } returns flowOf(false) },
         sentrySettingsDataStore = mockk { every { enabled } returns flowOf(true) },
         imagePerformanceSettings = settings,
-        usenetSettings = mockk { every { this.settings } returns MutableStateFlow(UsenetConfiguration()) }
+        usenetSettings = mockk<UsenetSettings>().also { usenet ->
+            every { usenet.settings } returns MutableStateFlow(UsenetConfiguration())
+        }
     )
 
     @Test fun closingSessionDuringHardwareCommitStillInvalidatesTheCacheOnce() = runTest {
