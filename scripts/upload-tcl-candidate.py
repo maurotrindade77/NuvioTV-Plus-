@@ -35,7 +35,12 @@ def main():
     filename = f"NuvioTV-Plus-TCL-P755-Candidato-{candidate[1]}.apk"
     if manifest["asset"] != filename or not re.fullmatch(r"[0-9a-f]{64}", manifest["sha256"]):
         raise ValueError("Invalid TCL APK name or SHA-256")
-    subprocess.run(["git", "merge-base", "--is-ancestor", build_sha, "HEAD"], check=True)
+    workflow_sha = os.environ["GITHUB_SHA"]
+    comparison = subprocess.check_output([
+        "gh", "api", f"repos/{repository}/compare/{build_sha}...{workflow_sha}", "--jq", ".status",
+    ], text=True).strip()
+    if comparison not in {"ahead", "identical"}:
+        raise ValueError("The APK build revision is outside the workflow branch history")
 
     release_id = int(manifest["release_id"])
     release = release_metadata(repository, release_id)
