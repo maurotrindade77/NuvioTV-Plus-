@@ -627,6 +627,7 @@
     <string name="advanced_nuvio_focus_scroll_subtitle">Usa animação de foco personalizada do Nuvio</string>
     <string name="advanced_rgb565">Decodificação de imagem RGB565</string>
     <string name="advanced_rgb565_subtitle">Usa cores de 16 bits que ocupam menos memória em imagens opacas compatíveis. Ao mudar essa opção, o app será reiniciado.</string>
+    <string name="advanced_rgb565_restart_pending">A opção salva entra em vigor na próxima vez que o app iniciar.</string>
     <string name="advanced_memory_only_vertical_scroll">Rolagem vertical via memória</string>
     <string name="advanced_memory_only_vertical_scroll_subtitle">Não carrega imagens ao rolar as fileiras</string>
     <string name="advanced_compose_highlighter">Destacador de interface</string>

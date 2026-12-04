@@ -16,9 +16,7 @@ class ImagePerformancePreferences @Inject constructor(
         get() = preferences.getBoolean(KEY_RGB565_ENABLED, true)
 
     fun setRgb565Enabled(enabled: Boolean): Boolean {
-        return preferences.edit()
-            .putBoolean(KEY_RGB565_ENABLED, enabled)
-            .commit()
+        return commitBoolean(KEY_RGB565_ENABLED, enabled, rgb565Enabled)
     }
 
     val hardwareBitmapsEnabled: Boolean
@@ -28,9 +26,15 @@ class ImagePerformancePreferences @Inject constructor(
         )
 
     fun setHardwareBitmapsEnabled(enabled: Boolean): Boolean {
-        return preferences.edit()
-            .putBoolean(KEY_HARDWARE_BITMAPS_ENABLED, enabled)
-            .commit()
+        return commitBoolean(KEY_HARDWARE_BITMAPS_ENABLED, enabled, hardwareBitmapsEnabled)
+    }
+
+    private fun commitBoolean(key: String, enabled: Boolean, previous: Boolean): Boolean {
+        if (preferences.edit().putBoolean(key, enabled).commit()) return true
+        // SharedPreferences changes its in-memory map even if the disk commit fails.
+        // Restore it so the next write to the same file cannot persist a rejected choice.
+        preferences.edit().putBoolean(key, previous).commit()
+        return false
     }
 
     private companion object {
