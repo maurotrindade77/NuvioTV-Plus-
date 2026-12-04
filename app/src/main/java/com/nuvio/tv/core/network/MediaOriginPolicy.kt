@@ -39,17 +39,30 @@ internal fun OkHttpClient.Builder.validatedMediaRedirects(): OkHttpClient.Builde
 internal fun OkHttpClient.Builder.bindMediaOrigin(
     origin: HttpUrl?,
     headers: Map<String, String>,
-    cookies: CookieJar = CookieJar.NO_COOKIES
+    cookies: CookieJar = CookieJar.NO_COOKIES,
+    httpPermit: MediaHttpPermit? = null,
 ): OkHttpClient.Builder = apply {
     val supplied = headers.filterKeys { it.lowercase() !in requestControlHeaders }
     if (origin != null) {
         addInterceptor { chain ->
-            if (origin.isHttps && !chain.request().url.isHttps) {
-                val target = chain.request().url
-                throw MediaRedirectFailure(MediaRedirectStop.INSECURE_RESOURCE, null, false,
-                    origin.scheme, target.scheme, true, 0)
+            val request = chain.request()
+            val target = request.url
+            if (origin.isHttps && !target.isHttps) {
+                val stop = when {
+                    httpPermit?.active != true -> MediaRedirectStop.INSECURE_RESOURCE
+                    request.method != "GET" && request.method != "HEAD" -> MediaRedirectStop.UNSAFE_METHOD
+                    else -> null
+                }
+                if (stop != null) throw MediaRedirectFailure(stop, null, false, origin.scheme, target.scheme, true, 0)
             }
-            chain.proceed(chain.request())
+            if (origin.sameOrigin(target)) {
+                chain.proceed(request)
+            } else {
+                val scoped = request.newBuilder()
+                request.headers.names().filterNot { it.lowercase() in crossOriginMediaHeaders }
+                    .forEach(scoped::removeHeader)
+                chain.proceed(scoped.build())
+            }
         }
         if (cookies !== CookieJar.NO_COOKIES) {
             cookieJar(object : CookieJar {

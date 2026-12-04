@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import android.os.SystemClock
 import okhttp3.Call
+import com.nuvio.tv.core.network.MediaHttpPermit
 import okhttp3.Connection
 import okhttp3.EventListener
 import okhttp3.Handshake
@@ -18,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 
 internal class PlaybackConnectionEventListener(
-    private val id: Long
+    private val id: Long,
+    private val httpPermit: MediaHttpPermit? = null,
 ) : EventListener() {
 
     private val emitted = AtomicBoolean(false)
@@ -58,6 +60,7 @@ internal class PlaybackConnectionEventListener(
         val before = PlaybackConnectionEvents.enter(reqHost)
         inflightAtStart = before[0]
         hostInflightAtStart = before[1]
+        httpPermit?.start(call)
     }
 
     override fun dnsStart(call: Call, domainName: String) {
@@ -121,10 +124,12 @@ internal class PlaybackConnectionEventListener(
     }
 
     override fun callEnd(call: Call) {
+        httpPermit?.finish(call)
         emit("ok")
     }
 
     override fun callFailed(call: Call, ioe: IOException) {
+        httpPermit?.finish(call)
         emit("failed")
     }
 
@@ -201,4 +206,7 @@ internal object PlaybackConnectionEvents : EventListener.Factory {
 
     override fun create(call: Call): EventListener =
         PlaybackConnectionEventListener(seq.incrementAndGet())
+
+    fun scopedTo(permit: MediaHttpPermit): EventListener.Factory =
+        EventListener.Factory { PlaybackConnectionEventListener(seq.incrementAndGet(), permit) }
 }

@@ -1657,6 +1657,7 @@ fun PlayerRuntimeController.onEvent(
         onUserInteraction()
     }
     when (event) {
+        is PlayerEvent.OnAllowHttpPlayback -> allowHttpForCurrentPlayback(event.offer)
         PlayerEvent.OnPlayPause -> {
             if (isPartyControlLocked) {
                 toggleOwnPlayback()
@@ -1711,10 +1712,7 @@ fun PlayerRuntimeController.onEvent(
             if (_playbackTimeline.value.isLive) return
             pendingPreviewSeekPosition = null
             val current = currentPlaybackPositionMs() ?: 0L
-            val maxDuration = currentPlaybackDurationMs().takeIf { it >= 0 } ?: Long.MAX_VALUE
-            val requested = (current + event.deltaMs)
-                .coerceAtLeast(0L)
-                .coerceAtMost(maxDuration)
+            val requested = relativeSeekTarget(current, event.deltaMs, currentPlaybackDurationMs())
             val target = if (isPartyControlLocked) ownSeekTarget(requested) ?: return else requested
             val seekParameters = if (event.deltaMs < 0L) {
                 SeekParameters.PREVIOUS_SYNC
@@ -1733,11 +1731,8 @@ fun PlayerRuntimeController.onEvent(
         }
         is PlayerEvent.OnPreviewSeekBy -> {
             if (_playbackTimeline.value.isLive) return
-            val maxDuration = currentPlaybackDurationMs().takeIf { it >= 0 } ?: Long.MAX_VALUE
             val basePosition = pendingPreviewSeekPosition ?: currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
-            val target = (basePosition + event.deltaMs)
-                .coerceAtLeast(0L)
-                .coerceAtMost(maxDuration)
+            val target = relativeSeekTarget(basePosition, event.deltaMs, currentPlaybackDurationMs())
             pendingPreviewSeekPosition = target
             updatePlaybackTimeline(currentPosition = target)
             if (_uiState.value.showControls) {
@@ -2222,7 +2217,7 @@ fun PlayerRuntimeController.onEvent(
                     loadSavedProgress = true
                 )
             } else {
-                releasePlayer()
+                releasePlayer(flushPlaybackState = true)
                 reinitializeCurrentStream()
             }
         }

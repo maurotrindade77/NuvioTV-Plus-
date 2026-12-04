@@ -244,11 +244,16 @@ private fun MediaRedirectFailure.toDisplayMessage(context: android.content.Conte
     return "${context.getString(reasonResource)}\n$details"
 }
 
-internal fun PlayerRuntimeController.presentTerminalPlaybackError(message: String, offerMpv: Boolean = false) {
+internal fun PlayerRuntimeController.presentTerminalPlaybackError(
+    message: String,
+    offerMpv: Boolean = false,
+    httpPlaybackOffer: Long? = null,
+) {
     cancelNextEpisodeAutoPlayOnFatalError()
     _uiState.update {
         it.copy(
             error = message,
+            httpPlaybackOffer = httpPlaybackOffer,
             isBuffering = false,
             showSwitchToMpvErrorAction = offerMpv,
             showLoadingOverlay = false,
@@ -552,6 +557,7 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
     if (!isSourceOrParsingError) return false
     if (parsingErrorProbeAttempted) return false
     parsingErrorProbeAttempted = true
+    val httpAttempt = playbackHttpConsent.generation
 
     val previousMimeType = currentStreamMimeType
     Log.w(
@@ -567,6 +573,7 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
         // so streams that play never pay for it.
         if (currentStreamBluray == null && !BlurayPlaylistResolver.isLikelyBdavM2tsUrl(currentStreamUrl)) {
             val bluray = PlayerMediaSourceFactory.probeBlurayLayout(url = currentStreamUrl, headers = currentHeaders)
+            if (httpAttempt != playbackHttpConsent.generation) return@launch
             if (bluray != null) {
                 Log.i(PlayerRuntimeController.TAG, "Stream probe found Blu-ray ${bluray::class.simpleName}. Retrying playback...")
                 currentStreamBluray = bluray
@@ -585,8 +592,10 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
         }
         val probedMime = PlayerMediaSourceFactory.probeNetworkMimeType(
             url = currentStreamUrl,
-            headers = currentHeaders
+            headers = currentHeaders,
+            httpPermit = playbackHttpConsent.permit,
         )
+        if (httpAttempt != playbackHttpConsent.generation) return@launch
 
         if (probedMime != null && probedMime != previousMimeType) {
             Log.i(

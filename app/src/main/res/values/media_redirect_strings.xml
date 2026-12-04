@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="player_http_playback_allow">Allow for this playback</string>
+    <string name="player_http_playback_warning">This source uses unencrypted HTTP. Its address may contain access information visible to others on the network.</string>
     <string name="player_redirect_missing_location">The source redirected playback without providing a destination.</string>
     <string name="player_redirect_invalid_location">The source returned an invalid redirect destination.</string>
     <string name="player_redirect_insecure">Playback stopped because the source tried to switch from HTTPS to an insecure connection.</string>

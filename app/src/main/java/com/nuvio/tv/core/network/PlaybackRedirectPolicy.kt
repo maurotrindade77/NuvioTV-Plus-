@@ -26,11 +26,11 @@ internal class MediaRedirectFailure(
     val followedHops: Int,
 ) : ProtocolException("Media request stopped: ${reason.name} (status=$status, hops=$followedHops)")
 
-internal fun OkHttpClient.Builder.followPlaybackRedirects(): OkHttpClient.Builder =
-    followRedirects(false).addInterceptor(PlaybackRedirectPolicy)
+internal fun OkHttpClient.Builder.followPlaybackRedirects(httpPermit: MediaHttpPermit? = null): OkHttpClient.Builder =
+    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(httpPermit))
 
-private object PlaybackRedirectPolicy : Interceptor {
-    private const val MAX_HOPS = 8
+private class PlaybackRedirectPolicy(private val httpPermit: MediaHttpPermit?) : Interceptor {
+    private companion object { const val MAX_HOPS = 8 }
 
     override fun intercept(chain: Interceptor.Chain): Response {
         var response = chain.proceed(chain.request())
@@ -52,7 +52,9 @@ private object PlaybackRedirectPolicy : Interceptor {
                 if (destination == null || destination.encodedUsername.isNotEmpty() || destination.encodedPassword.isNotEmpty()) {
                     throw stop(MediaRedirectStop.INVALID_LOCATION)
                 }
-                if (source.isHttps && !destination.isHttps) throw stop(MediaRedirectStop.DOWNGRADE)
+                if (source.isHttps && !destination.isHttps && httpPermit?.active != true) {
+                    throw stop(MediaRedirectStop.DOWNGRADE)
+                }
                 val request = redirectedRequest(reply.request, reply.code, destination)
                     ?: throw stop(MediaRedirectStop.UNSAFE_METHOD)
                 if (!visited.add(request.redirectKey())) throw stop(MediaRedirectStop.LOOP)

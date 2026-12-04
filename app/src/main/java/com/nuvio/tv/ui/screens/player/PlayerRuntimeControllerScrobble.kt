@@ -16,6 +16,7 @@ internal fun PlayerRuntimeController.preparePlaybackBeforeStart(
     val playbackUrl = playbackRequest.url
     val playbackHeaders = playbackRequest.headers
     if (playbackUrl != currentStreamUrl || playbackHeaders != currentHeaders) {
+        endHttpPlaybackSource()
         currentStreamUrl = playbackUrl
         currentHeaders = playbackHeaders
         _uiState.update { it.copy(currentStreamUrl = playbackUrl) }
@@ -36,6 +37,7 @@ internal fun PlayerRuntimeController.preparePlaybackBeforeStart(
     )
     clearPendingEngineSwitchTrackPreference()
     playbackPreparationJob?.cancel()
+    val httpGeneration = playbackHttpConsent.generation
 
     // Fire-and-forget: warm the Trakt episode mapping in the background.
     traktMappingJob?.cancel()
@@ -122,6 +124,7 @@ internal fun PlayerRuntimeController.preparePlaybackBeforeStart(
             phase = "initializing_player",
             message = context.getString(com.nuvio.tv.R.string.player_loading_building)
         )
+        if (httpGeneration != playbackHttpConsent.generation) return@launch
         initializePlayer(playbackUrl, playbackHeaders, startPaused = streamFallbackResumePosition != null && streamFallbackStartPaused)
     }
 }

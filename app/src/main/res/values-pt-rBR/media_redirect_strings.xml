@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="player_http_playback_allow">Permitir nesta reprodução</string>
+    <string name="player_http_playback_warning">Esta fonte usa HTTP sem criptografia. O endereço pode conter dados de acesso visíveis na rede.</string>
     <string name="player_redirect_missing_location">A fonte redirecionou a reprodução sem informar o destino.</string>
     <string name="player_redirect_invalid_location">A fonte informou um destino de redirecionamento inválido.</string>
     <string name="player_redirect_insecure">A reprodução foi interrompida porque a fonte tentou sair do HTTPS para uma conexão insegura.</string>

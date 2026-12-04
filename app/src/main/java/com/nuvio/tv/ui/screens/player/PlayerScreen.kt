@@ -1482,12 +1482,14 @@ fun PlayerScreen(
 
         // Error state
         if (uiState.error != null) {
+            val httpOffer = uiState.httpPlaybackOffer
             ErrorOverlay(
                 message = uiState.error!!,
                 showSwitchToMpvAction = uiState.showSwitchToMpvErrorAction &&
                     uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER,
                 onSwitchToMpv = { viewModel.onEvent(PlayerEvent.OnSwitchToMpvPlayer) },
-                showReportAction = uiState.playbackIssueReportsEnabled,
+                onAllowHttp = httpOffer?.let { offer -> { viewModel.onEvent(PlayerEvent.OnAllowHttpPlayback(offer)) } },
+                showReportAction = uiState.playbackIssueReportsEnabled && httpOffer == null,
                 reportStatus = uiState.playbackIssueReportStatus,
                 reportId = uiState.playbackIssueReportId,
                 reportError = uiState.playbackIssueReportError,
@@ -4143,6 +4145,7 @@ private fun ErrorOverlay(
     message: String,
     showSwitchToMpvAction: Boolean = false,
     onSwitchToMpv: (() -> Unit)? = null,
+    onAllowHttp: (() -> Unit)? = null,
     showReportAction: Boolean,
     reportStatus: PlaybackIssueReportStatus,
     reportId: String?,
@@ -4152,17 +4155,18 @@ private fun ErrorOverlay(
 ) {
     val exitFocusRequester = remember { FocusRequester() }
     val reportFocusRequester = remember { FocusRequester() }
-    val mpvFocusRequester = remember { FocusRequester() }
-    val onSwitchMpvAction = onSwitchToMpv.takeIf { showSwitchToMpvAction }
-    val targetFocusRequester = if (onSwitchMpvAction != null) mpvFocusRequester else exitFocusRequester
+    val alternativeFocusRequester = remember { FocusRequester() }
+    val alternative = onAllowHttp ?: onSwitchToMpv.takeIf { showSwitchToMpvAction }
+    val focusAlternativeOnOpen = onAllowHttp == null && alternative != null
+    val targetFocusRequester = if (focusAlternativeOnOpen) alternativeFocusRequester else exitFocusRequester
 
-    var targetButtonPlaced by remember(onSwitchMpvAction != null) { mutableStateOf(false) }
-    var mpvFocused by remember(onSwitchMpvAction != null) { mutableStateOf(false) }
-    var reportFocused by remember(onSwitchMpvAction != null) { mutableStateOf(false) }
-    var exitFocused by remember(onSwitchMpvAction != null) { mutableStateOf(false) }
-    val hasOverlayFocus = mpvFocused || reportFocused || exitFocused
+    var targetButtonPlaced by remember(focusAlternativeOnOpen, onAllowHttp != null) { mutableStateOf(false) }
+    var alternativeFocused by remember(alternative != null) { mutableStateOf(false) }
+    var reportFocused by remember(showReportAction) { mutableStateOf(false) }
+    var exitFocused by remember(focusAlternativeOnOpen) { mutableStateOf(false) }
+    val hasOverlayFocus = alternativeFocused || reportFocused || exitFocused
 
-    LaunchedEffect(targetButtonPlaced, onSwitchMpvAction != null) {
+    LaunchedEffect(targetButtonPlaced, targetFocusRequester) {
         if (!targetButtonPlaced) return@LaunchedEffect
         val focused = targetFocusRequester.requestFocusAfterFrames(frames = 0)
         if (!focused) {
@@ -4210,6 +4214,16 @@ private fun ErrorOverlay(
                     .semantics { liveRegion = LiveRegionMode.Polite }
             )
 
+            if (onAllowHttp != null) {
+                Text(
+                    text = stringResource(R.string.player_http_playback_warning),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxl),
+                )
+            }
+
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
 
             val reportMessage = when (reportStatus) {
@@ -4238,15 +4252,15 @@ private fun ErrorOverlay(
                 horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (onSwitchMpvAction != null) {
+                if (alternative != null) {
                     PlayerOverlayButton(
-                        text = stringResource(R.string.player_switch_to_mpv),
-                        onClick = onSwitchMpvAction,
-                        primary = true,
+                        text = stringResource(if (onAllowHttp != null) R.string.player_http_playback_allow else R.string.player_switch_to_mpv),
+                        onClick = alternative,
+                        primary = focusAlternativeOnOpen,
                         modifier = Modifier
-                            .focusRequester(mpvFocusRequester)
-                            .onPlaced { targetButtonPlaced = true }
-                            .onFocusChanged { mpvFocused = it.isFocused }
+                            .focusRequester(alternativeFocusRequester)
+                            .onPlaced { if (focusAlternativeOnOpen) targetButtonPlaced = true }
+                            .onFocusChanged { alternativeFocused = it.isFocused }
                             .focusProperties {
                                 end = if (showReportAction) reportFocusRequester else exitFocusRequester
                             }
@@ -4267,7 +4281,7 @@ private fun ErrorOverlay(
                             .focusRequester(reportFocusRequester)
                             .onFocusChanged { reportFocused = it.isFocused }
                             .focusProperties {
-                                if (onSwitchMpvAction != null) start = mpvFocusRequester
+                                if (alternative != null) start = alternativeFocusRequester
                                 end = exitFocusRequester
                             }
                     )
@@ -4275,18 +4289,18 @@ private fun ErrorOverlay(
                 PlayerOverlayButton(
                     text = stringResource(R.string.player_go_back),
                     onClick = onBack,
-                    primary = onSwitchMpvAction == null,
+                    primary = !focusAlternativeOnOpen,
                     modifier = Modifier
                         .focusRequester(exitFocusRequester)
                         .onPlaced {
-                            if (onSwitchMpvAction == null) targetButtonPlaced = true
+                            if (!focusAlternativeOnOpen) targetButtonPlaced = true
                         }
                         .onFocusChanged { exitFocused = it.isFocused }
                         .focusProperties {
                             start = if (showReportAction) {
                                 reportFocusRequester
-                            } else if (onSwitchMpvAction != null) {
-                                mpvFocusRequester
+                            } else if (alternative != null) {
+                                alternativeFocusRequester
                             } else {
                                 FocusRequester.Default
                             }

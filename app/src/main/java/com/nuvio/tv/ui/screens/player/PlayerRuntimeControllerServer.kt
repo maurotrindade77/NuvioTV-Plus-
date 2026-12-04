@@ -177,6 +177,7 @@ private fun PlayerRuntimeController.restartServerStream(
 }
 
 private fun PlayerRuntimeController.restartServerSession(session: ServerPlaybackSession, positionMs: Long) {
+    endHttpPlaybackSource()
     currentStreamUrl = session.url
     currentHeaders = session.headers
     currentClearKeys = null

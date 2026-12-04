@@ -38,3 +38,6 @@ object PlayerScrubRates {
         return if (forward) step else -step
     }
 }
+
+internal fun relativeSeekTarget(baseMs: Long, deltaMs: Long, durationMs: Long): Long =
+    (baseMs + deltaMs).coerceIn(0L, durationMs.takeIf { it >= 0L } ?: Long.MAX_VALUE)

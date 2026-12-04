@@ -5,6 +5,7 @@ import android.media.audiofx.AudioEffect
 import kotlinx.coroutines.flow.update
 
 internal fun PlayerRuntimeController.releasePlayer() {
+    endHttpPlaybackSource()
     releasePlayer(flushPlaybackState = true)
 }
 
@@ -14,6 +15,8 @@ internal fun PlayerRuntimeController.releasePlayer(
     flushPlaybackState: Boolean,
     keepTorrentStream: Boolean = false
 ) {
+    playbackHttpConsent.beginAttempt()
+    _uiState.update { it.copy(httpPlaybackOffer = null) }
     if (flushPlaybackState) cancelStreamFallback()
     logScrobbleDiagnostic("release_player", "flushPlaybackState=$flushPlaybackState")
 

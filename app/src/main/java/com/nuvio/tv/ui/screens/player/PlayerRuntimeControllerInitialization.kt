@@ -203,6 +203,9 @@ internal fun PlayerRuntimeController.initializePlayer(
     mpvMediaLoadPrepared = false
     styledSubtitles.clear()
     val afrPreflightToken = afrPreflightGate.token()
+    val httpAttempt = playbackHttpConsent.beginAttempt()
+    val httpPermit = playbackHttpConsent.permit.takeIf { url == currentStreamUrl && headers == currentHeaders }
+    _uiState.update { it.copy(httpPlaybackOffer = null) }
 
     scope.launch {
         try {
@@ -1045,7 +1048,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     extractorsFactory = effectiveExtractorsFactory,
                     subtitleParserFactory = null
                 )
-                val playerDataSourceFactory = PlayerPlaybackNetworking.createDataSourceFactory(context, headers, sourceUrl = url)
+                val playerDataSourceFactory = PlayerPlaybackNetworking.createDataSourceFactory(context, headers, sourceUrl = url,
+                    httpPermit = httpPermit)
                 ExoPlayer.Builder(context)
                     .setBandwidthMeter(bandwidthMeter)
                     .setTrackSelector(trackSelector!!)
@@ -1057,9 +1061,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                     .build()
             }
 
+            if (httpAttempt != playbackHttpConsent.generation) return@launch
             disposeExoPlayerBeforeRebuild()
             delay(PLAYER_REBUILD_SETTLE_DELAY_MS)
-            if (!afrPreflightGate.isCurrent(afrPreflightToken)) return@launch
+            if (!afrPreflightGate.isCurrent(afrPreflightToken) || httpAttempt != playbackHttpConsent.generation) return@launch
             // Left the foreground while preparing: build on return instead of claiming a decoder
             // the foreground app may need. The resume rebuild uses currentStreamUrl.
             if (releaseDecoderOnBackground && isInBackground && url == currentStreamUrl) {
@@ -1073,7 +1078,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                 com.nuvio.tv.libass.media.AssHandler.setRenderScale(
                     playerSettings.libassRenderScale.scale
                 )
-                val playerDataSourceFactory = PlayerPlaybackNetworking.createDataSourceFactory(context, headers, sourceUrl = url)
+                val playerDataSourceFactory = PlayerPlaybackNetworking.createDataSourceFactory(context, headers, sourceUrl = url,
+                    httpPermit = httpPermit)
                 ExoPlayer.Builder(context)
                     .setBandwidthMeter(bandwidthMeter)
                     .setLoadControl(loadControl)
@@ -1160,7 +1166,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                 )
                 mediaSourceFactory.prepareVodCache(url, currentFilename, currentStreamResponseHeaders,
                     currentStreamMimeType, currentStreamBluray)
-                if (!afrPreflightGate.isCurrent(afrPreflightToken) || _exoPlayer !== this) return@launch
+                if (!afrPreflightGate.isCurrent(afrPreflightToken) || _exoPlayer !== this ||
+                    httpAttempt != playbackHttpConsent.generation) return@launch
                 val initialMediaSource = mediaSourceFactory.createMediaSource(
                     context = context,
                     url = url,
@@ -1174,7 +1181,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     mediaMetadata = buildMediaSessionMetadata(),
                     cacheKey = currentStreamCacheKey,
                     bluray = currentStreamBluray,
-                    clearKeys = currentClearKeys
+                    clearKeys = currentClearKeys,
+                    httpPermit = httpPermit,
                 )
 
                 if (initialResumePosition > 0L) {
@@ -1207,13 +1215,19 @@ internal fun PlayerRuntimeController.initializePlayer(
                         newPosition: Player.PositionInfo,
                         reason: Int
                     ) {
-                        if (isReleasingPlayer || reason != Player.DISCONTINUITY_REASON_SEEK) return
+                        if (isReleasingPlayer || _exoPlayer !== this@apply ||
+                            httpAttempt != playbackHttpConsent.generation || reason != Player.DISCONTINUITY_REASON_SEEK
+                        ) return
                         // Holding the seek button emits a discontinuity per step, and reading the
                         // span set on each one is real work on a cache holding thousands of spans.
                         val seekedToMs = newPosition.positionMs
+                        playbackAnalyticsDiagnostics.recordRawEventLine(
+                            "SEEK_DISCONTINUITY: fromMs=${oldPosition.positionMs} toMs=$seekedToMs"
+                        )
                         seekSourceLogJob?.cancel()
                         seekSourceLogJob = scope.launch {
                             delay(SEEK_SOURCE_SETTLE_MS)
+                            if (_exoPlayer !== this@apply || httpAttempt != playbackHttpConsent.generation) return@launch
                             val heldForTitle = mediaSourceFactory.vodCacheBytesForKey(
                                 currentStreamCacheKey,
                                 currentStreamUrl
@@ -1538,16 +1552,20 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
+                        val redirect = error.findCause<MediaRedirectFailure>()
+                        if (redirect != null && (httpAttempt != playbackHttpConsent.generation ||
+                            _exoPlayer !== this@apply || isReleasingPlayer)) return
                         if (streamFallbackSession != null &&
                             (_exoPlayer !== this@apply || streamFallbackJob?.isActive == true)) return
                         if (isReleasingPlayer && error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT) return
                         cancelFirstFrameWatchdog()
                         val detailedError = error.toDisplayMessage(context)
                         if (returnToFeatureAfterExtraFailure(detailedError)) return
-                        if (error.findCause<MediaRedirectFailure>() != null) {
+                        if (redirect != null) {
                             cancelStableProgressReset()
                             errorRetryJob?.cancel()
-                            presentTerminalPlaybackError(detailedError)
+                            presentTerminalPlaybackError(detailedError,
+                                httpPlaybackOffer = playbackHttpConsent.offer(httpAttempt, redirect.reason))
                             return
                         }
                         val usenetResponse = error.findInvalidResponseCodeException()

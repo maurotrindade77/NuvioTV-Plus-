@@ -658,6 +658,11 @@ internal fun PlayerRuntimeController.seekPlaybackTo(
         refreshMpvMediaSession()
     } else {
         _exoPlayer?.let { player ->
+            playbackAnalyticsDiagnostics.recordRawEventLine(
+                "SEEK_REQUEST: fromMs=${player.currentPosition} targetMs=$positionMs " +
+                    "bufferedMs=${player.bufferedPosition} state=${player.playbackState} " +
+                    "playWhenReady=${player.playWhenReady} seekable=${player.isCurrentMediaItemSeekable}"
+            )
             if (NuvioExoPlayerPerformanceHelper.enabled) {
                 val currentPos = player.currentPosition
                 val isForwardSeek = positionMs >= currentPos
