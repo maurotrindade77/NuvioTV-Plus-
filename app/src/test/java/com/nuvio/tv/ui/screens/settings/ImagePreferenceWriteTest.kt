@@ -1,18 +1,26 @@
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.lifecycle.ViewModelStore
 import com.nuvio.tv.core.image.ImagePerformanceSettings
+import com.nuvio.tv.core.usenet.UsenetConfiguration
+import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.ImagePerformancePreferences
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,7 +31,6 @@ import java.util.concurrent.TimeUnit
 
 class ImagePreferenceWriteTest {
     @Test fun closingSessionDuringRgb565CommitLeavesAnExplicitPendingRestart() = runTest {
-        val session = Job()
         val writing = CountDownLatch(1)
         val finishWrite = CountDownLatch(1)
         val fixture = Fixture()
@@ -33,32 +40,54 @@ class ImagePreferenceWriteTest {
             fixture.savedRgb565 = true
             true
         }
-        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { io ->
-            val settings = fixture.settings(backgroundScope, io)
-            val save = settings.setRgb565Enabled(true) { session.isActive }
-            runCurrent()
-            try {
-                assertTrue(writing.await(5, TimeUnit.SECONDS))
-                session.cancel()
-                assertFalse(settings.state.value.savedRgb565Enabled)
-            } finally {
-                finishWrite.countDown()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val originalStore = ViewModelStore()
+        val reopenedStore = ViewModelStore()
+        try {
+            Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { io ->
+                val settings = fixture.settings(backgroundScope, io)
+                val original = settingsViewModel(settings).also { originalStore.put("advanced", it) }
+                original.onEvent(AdvancedSettingsEvent.SetRgb565Enabled(true) { true })
+                runCurrent()
+                try {
+                    assertTrue(writing.await(5, TimeUnit.SECONDS))
+                    originalStore.clear()
+                    assertFalse(settings.state.value.savedRgb565Enabled)
+                } finally {
+                    finishWrite.countDown()
+                }
+
+                val saved = settings.state.first { it.savedRgb565Enabled }
+                val reopened = settingsViewModel(settings).also { reopenedStore.put("advanced", it) }
+                assertTrue(reopened.uiState.value.rgb565Enabled)
+                assertTrue(reopened.uiState.value.rgb565RestartPending)
+                assertFalse(saved.appliedRgb565Enabled)
+                assertEquals(0, fixture.restarts)
+                assertEquals(0, fixture.clears)
+
+                val nextProcess = fixture.settings(backgroundScope, io).state.value
+                assertTrue(nextProcess.appliedRgb565Enabled)
+                assertFalse(nextProcess.rgb565RestartPending)
             }
-            save.join()
-
-            // Reopened settings observe the same process state as a newly created ViewModel.
-            val reopened = settings.state.first()
-            assertTrue(reopened.savedRgb565Enabled)
-            assertFalse(reopened.appliedRgb565Enabled)
-            assertTrue(reopened.rgb565RestartPending)
-            assertEquals(0, fixture.restarts)
-            assertEquals(0, fixture.clears)
-
-            val nextProcess = fixture.settings(backgroundScope, io).state.value
-            assertTrue(nextProcess.appliedRgb565Enabled)
-            assertFalse(nextProcess.rgb565RestartPending)
+        } finally {
+            originalStore.clear()
+            reopenedStore.clear()
+            Dispatchers.resetMain()
         }
     }
+
+    private fun settingsViewModel(settings: ImagePerformanceSettings) = AdvancedSettingsViewModel(
+        layoutPreferenceDataStore = mockk {
+            every { fastHorizontalNavigationEnabled } returns flowOf(false)
+            every { smoothBringIntoViewEnabled } returns flowOf(true)
+            every { composeHighlighterEnabled } returns flowOf(false)
+        },
+        playerSettingsDataStore = mockk { every { playerSettings } returns flowOf(PlayerSettings()) },
+        deviceLocalPlayerPreferences = mockk { every { playerStatsHudEnabled } returns flowOf(false) },
+        sentrySettingsDataStore = mockk { every { enabled } returns flowOf(true) },
+        imagePerformanceSettings = settings,
+        usenetSettings = mockk { every { this.settings } returns MutableStateFlow(UsenetConfiguration()) }
+    )
 
     @Test fun closingSessionDuringHardwareCommitStillInvalidatesTheCacheOnce() = runTest {
         val writing = CountDownLatch(1)

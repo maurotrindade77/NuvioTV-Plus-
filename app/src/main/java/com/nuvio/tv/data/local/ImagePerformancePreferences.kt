@@ -30,10 +30,13 @@ class ImagePerformancePreferences @Inject constructor(
     }
 
     private fun commitBoolean(key: String, enabled: Boolean, previous: Boolean): Boolean {
+        val wasStored = preferences.contains(key)
         if (preferences.edit().putBoolean(key, enabled).commit()) return true
         // SharedPreferences changes its in-memory map even if the disk commit fails.
         // Restore it so the next write to the same file cannot persist a rejected choice.
-        preferences.edit().putBoolean(key, previous).commit()
+        val rollback = preferences.edit()
+        if (wasStored) rollback.putBoolean(key, previous) else rollback.remove(key)
+        rollback.commit()
         return false
     }
 
