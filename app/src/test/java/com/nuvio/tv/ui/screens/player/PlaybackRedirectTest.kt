@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.net.Uri
+import android.text.TextUtils
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.DataSource
@@ -223,9 +224,15 @@ class PlaybackRedirectTest {
                 sourceUrl = entry, baseClient = tls.client(), httpPermit = permit)
             val (manifest, servedUri) = read(factory, entry)
             assertEquals(playlist.toString(), servedUri)
-            val parsed = HlsPlaylistParser().parse(Uri.parse(servedUri), manifest.inputStream())
-                as androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
-            val audio = parsed.audios.single().url.toString()
+            mockkStatic(TextUtils::class)
+            val audio = try {
+                every { TextUtils.isEmpty(any()) } answers { firstArg<CharSequence?>().isNullOrEmpty() }
+                val parsed = HlsPlaylistParser().parse(Uri.parse(servedUri), manifest.inputStream())
+                    as androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
+                parsed.audios.single().url.toString()
+            } finally {
+                unmockkStatic(TextUtils::class)
+            }
             assertEquals(playlist.resolve("audio.m3u8").toString(), audio)
             repeat(2) { load ->
                 val (audioBytes, audioUri) = read(factory, audio)
