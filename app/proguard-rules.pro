@@ -68,6 +68,11 @@
 -keep class com.nuvio.tv.core.plugin.** { *; }
 -keepclassmembers class com.nuvio.tv.core.plugin.** { *; }
 
+# dnsjava ships a build-time annotation and a legacy desktop JVM name-service
+# provider. Android playback uses DNS messages and addresses, never that SPI.
+-dontwarn lombok.Generated
+-dontwarn sun.net.spi.nameservice.NameServiceDescriptor
+
 # ── ExoPlayer / Media3 ────────────────────────────────────────────────────────
 -dontwarn androidx.media3.**
 -keep class androidx.media3.** { *; }
