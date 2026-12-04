@@ -1,4 +1,72 @@
-# NuvioTV Plus · Correções comuns e validação para TCL P755
+# NuvioTV Plus · Relatório da TCL P755
+
+## Complemento 01A
+
+**Resultado local.** A revisão comum `eb8c329ffd1bf78c583589d17a792b3ea6cbcfad` reúne 27 commits elegíveis. Os APKs foram compilados a partir da integração local `537f5359a8a1eebbe1ebfef9257107ddfcb6bcb6`, com o mesmo código do app e configuração da revisão comum. O ajuste posterior renomeia somente dois métodos de AndroidTest para o D8. A base continua `abfb1cfafd500401d94f3c8eb339e630475df6aa`. O registro da entrega anterior e as propostas A08/A09 foram preservados no histórico da branch `nuviotv-tv-p755`. A referência de transporte exclui as propostas. Nesta etapa, a validação na TCL física permaneceu pendente.
+
+### A12 e contratos do player
+
+O `withContext(IO)` podia terminar com uma escrita durável e descartar o retorno ao ViewModel cancelado. O serviço de imagem do processo agora serializa gravação e efeito. Hardware bitmaps invalida o cache após sucesso e o interceptor continua lendo a escolha a cada request. RGB565 preserva a diferença entre a configuração salva e a usada pelo loader do processo. Se a tela de origem segue ativa, pede o reinício. Ao sair da tela ou encerrar a sessão durante a escrita, a opção salva aparece como pendente no ViewModel reaberto e se aplica no próximo início. Cliques duplicados são idempotentes e uma falha de commit restaura o estado anterior do armazenamento.
+
+O teste JVM usa uma barreira de gravação, limpa o `ViewModelStore`, libera a escrita e confere o estado da interface reaberta e do próximo processo simulado. O teste de rede força 403, HTTP/2 e falha TLS, mede o mesmo deadline nas tentativas aninhadas e confere cancelamento do body e descarte das respostas. A fixture valida coordenação por loopback. Negociação TLS/ALPN permanece no roteiro de transporte apropriado. No allocator, o teste observa os dois campos já alterados antes de o refresh falhar, confere a restauração dos dois estados e a conclusão única como `UNAVAILABLE`.
+
+### Build minificado e configuração pública
+
+O diagnóstico anterior do R8 identificou `lombok.Generated` como anotação com retenção em classe e `sun.net.spi.nameservice.NameServiceDescriptor` no provedor SPI de desktop empacotado pelo dnsjava 3.6.3. Os caminhos Android aqui usam a API de mensagens e endereços do dnsjava. A configuração versionada acrescenta duas regras específicas às variantes minificadas. As regras de preservação do Media3 continuam aplicáveis. Antes dos novos commits, os arquivos de configuração pertinentes eram idênticos aos da base auditada.
+
+O serviço preserva a leitura tardia das preferências, evitando deslocá-la para a injeção do aplicativo. A suíte JVM já havia passado antes desse ajuste de arranque e foi executada novamente sobre o código entregue.
+
+FullBenchmark aceita a configuração pública pelos mesmos arquivos locais do FullDebug, em ordem `local.dev.properties` e `local.properties`. O login público usado foi conferido com o controle autorizado. A verificação de TMDB confere a entrada autorizada no DEX do APK minificado e consulta a API. A receita está em `docs/optimization/BUILD-FULLBENCHMARK.md`. Os checks locais verificam configuração e respostas públicas. A sessão autenticada aguarda ensaio em aparelho.
+
+A inspeção do DEX minificado confirmou estes membros:
+
+- `androidx.media3.exoplayer.DefaultLoadControl.loadingStates` · `.field private final loadingStates:Ljava/util/HashMap;`.
+- `androidx.media3.exoplayer.DefaultLoadControl.updateAllocator` · `.method private updateAllocator()V`.
+- `androidx.media3.exoplayer.DefaultLoadControl$PlayerLoadingState.targetBufferBytes` · `.field public targetBufferBytes:I`.
+- `androidx.media3.exoplayer.ExoPlayerImpl.internalPlayer` · `.field private final internalPlayer:Landroidx/media3/exoplayer/ExoPlayerImplInternal;`.
+- `androidx.media3.exoplayer.ExoPlayerImplInternal.backBufferDurationUs` · `.field private final backBufferDurationUs:J`.
+
+A evidência inclui as regras efetivas emitidas pelo R8 e o extrato do mapping. A mutação do Exo real minificado ainda depende da execução em Android.
+
+### Resultados do complemento
+
+| Rodada | Casos | Aprovados | Falhas | Ignorados |
+|---|---:|---:|---:|---:|
+| Controle 01 | 3807 | 3806 | 0 | 1 |
+| Dirigida inicial | 13 | 13 | 0 | 0 |
+| Dirigida final | 13 | 13 | 0 | 0 |
+| Suíte completa 01A | 3814 | 3813 | 0 | 1 |
+
+A primeira compilação da fixture de reabertura falhou na inferência do mock de Usenet. A correção tipou o mock e vinculou seu fluxo explicitamente. A execução final da fixture está na rodada dirigida final e na suíte completa. As mudanças de contagem foram registradas pelos nomes dos casos no XML.
+
+- Incluído `com.nuvio.tv.core.player.BitrateAwareLoadControlTest / allocator failure after mutation restores all active states and reports unavailable once`.
+- Incluído `com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / cancelingHttp1ReachesHttp2AndItsActiveTlsBodyWithTheSameDeadline`.
+- Incluído `com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / composedRejectionClosesTheLastBodyAndReturnsTheOriginal403`.
+- Incluído `com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / productionPlaybackClientsKeepFallbackCancellationEvents`.
+- Incluído `com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / activeRgb565ChangesRequestOneRestartAndRevertingMatchesTheCurrentLoader`.
+- Incluído `com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / closingSessionDuringHardwareCommitStillInvalidatesTheCacheOnce`.
+- Incluído `com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / closingSessionDuringRgb565CommitLeavesAnExplicitPendingRestart`.
+- Incluído `com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / failedWritesCanBeRetriedAndFastChangesAreAppliedInOrder`.
+- Substituído `com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / failedCommitCanBeRetriedAndDuplicateClicksHaveOnlyOneEffect`.
+
+A regressão DNS selecionou 37 casos. O único ignorado da suíte final é `FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate`.
+
+Os quatro métodos instrumentados compilaram. A primeira tentativa de empacotamento atingiu o D8 e falhou por dois nomes com espaços, incompatíveis com DEX anterior a 040. A revisão usa nomes DEX compatíveis. O empacotamento final do teste foi concluído. A execução ficou pendente por falta de runtime autorizado. O arquivo `evidencia-android.txt` registra as classes, o comando de instrumentação e o bloqueio local.
+
+### APKs de ensaio e distribuição
+
+- **FullDebug** · `com.nuviodebug.com`, v1083, minSdk 24, targetSdk 36, 234725403 bytes, ABIs arm64-v8a, armeabi-v7a, x86, x86_64, debuggable=False, minificado=False, profileable=True. SHA-256 `1fc62b1200a4c6c5b4e141f186a9c4b9027680ee49f0ebe0d762c7429f7c6c96`. Certificado SHA-256 `57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8`. Backend público conferido. Smoke TMDB aprovado. Arquivo `/workspace/shared/downloads/TCL-P755-Complemento/NuvioTV-Plus-TCL-FullDebug-01A-ensaio.apk`.
+- **FullBenchmark** · `com.nuvio.tv.debug`, v1083, minSdk 24, targetSdk 36, 212390891 bytes, ABIs arm64-v8a, armeabi-v7a, x86, x86_64, debuggable=False, minificado=True, profileable=True. SHA-256 `c2b42501e06c7d196b73b5baeb7e4d4f93a423c95f7436a7644fc21a2747879b`. Certificado SHA-256 `3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233`. Backend público conferido. Smoke TMDB aprovado. Arquivo `/workspace/shared/downloads/TCL-P755-Complemento/NuvioTV-Plus-TCL-FullBenchmark-01A-ensaio.apk`.
+
+Os perfis ART foram inspecionados no APK. O D8 do FullDebug voltou a sinalizar símbolos ausentes no perfil de arranque e classes de startup distribuídas em três DEX. A aplicação em runtime, a fluidez, o comportamento no Exo real, a estabilidade e a paridade audiovisual ficam no roteiro físico. A instalação atual e seu certificado continuam por verificar antes de uma atualização compatível. A identidade de assinatura e o canal de distribuição permanecem pendentes.
+
+### Transporte para a Multilaser
+
+O bundle 01A contém 27 commits comuns, incluindo os 19 anteriores na mesma ordem. Foi importado em repositório bare com a base indicada, com verificação de SHA, árvore, ordem e conectividade. O SHA-256 é `75c7920a2222d1266cc0715ae73a709b0575a2360e6573cb8d3e496b94e31b16`. O bundle anterior ficou superado para a próxima integração e continua disponível como evidência histórica. A branch Multilaser permanece na base de referência.
+
+## Registro histórico da entrega TCL anterior
+
+As seções seguintes reproduzem o relatório da primeira entrega. Versões de APK, contagens e pendências históricas descrevem aquela etapa. Os dados atuais do complemento constam acima.
 
 **Resultado.** A suíte JVM FullDebug da base reproduziu cinco falhas. No código entregue, 3.806 casos passaram, 1 permaneceu ignorado e nenhum falhou. Os dois testes de localização por ICU foram transferidos para Android. A implementação corrige busca, espera no arranque, cache progressivo, cancelamento de reprodução, coleta do HUD, confirmação de overrides, persistência e trabalho redundante de coleções. Ganho de fluidez, compatibilidade do firmware e estabilidade de reprodução na TCL continuam sem medição física.
 
