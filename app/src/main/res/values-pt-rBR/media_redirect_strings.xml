@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_redirect_missing_location">A fonte redirecionou a reprodução sem informar o destino.</string>
+    <string name="player_redirect_invalid_location">A fonte informou um destino de redirecionamento inválido.</string>
+    <string name="player_redirect_insecure">A reprodução foi interrompida porque a fonte tentou sair do HTTPS para uma conexão insegura.</string>
+    <string name="player_redirect_loop">A fonte está redirecionando repetidamente para o mesmo endereço de mídia.</string>
+    <string name="player_redirect_limit">A fonte redirecionou a reprodução vezes demais.</string>
+    <string name="player_redirect_unsafe_method">A fonte tentou reenviar dados protegidos da requisição para outro destino.</string>
+    <string name="player_redirect_tls">Não foi possível validar com segurança o destino do redirecionamento.</string>
+    <string name="player_redirect_no_response">Sem resposta HTTP</string>
+    <string name="player_redirect_location_present">Location presente</string>
+    <string name="player_redirect_location_absent">Location ausente</string>
+    <string name="player_redirect_origin_changed">Origem mudou</string>
+    <string name="player_redirect_same_origin">Mesma origem</string>
+    <string name="player_redirect_origin_unknown">Mudança de origem desconhecida</string>
+    <string name="player_redirect_details">Requisição de mídia · %1$s · %2$s\n%3$s · %4$s · saltos seguidos %5$d</string>
+</resources>

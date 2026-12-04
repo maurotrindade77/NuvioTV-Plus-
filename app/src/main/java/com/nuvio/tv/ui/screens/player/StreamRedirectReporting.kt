@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import com.nuvio.tv.core.network.sameOrigin
 import com.nuvio.tv.domain.model.Stream
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.atomic.AtomicReference
@@ -92,3 +93,10 @@ internal fun findRedirectTargetStream(
 
 // OkHttp re-encodes the url it reports after a redirect, so both sides are compared in its form.
 private fun canonicalStreamUrl(url: String): String = url.toHttpUrlOrNull()?.toString() ?: url
+
+/** Keep the entry URL when a resume would otherwise rebind its credentials to another origin. */
+internal fun redirectResumeUrl(entry: String, target: String): String {
+    val origin = entry.toHttpUrlOrNull() ?: return entry
+    val destination = target.toHttpUrlOrNull() ?: return entry
+    return if (origin.sameOrigin(destination)) target else entry
+}

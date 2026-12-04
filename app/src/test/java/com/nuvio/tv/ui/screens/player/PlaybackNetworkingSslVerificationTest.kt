@@ -12,7 +12,6 @@ class PlaybackNetworkingSslVerificationTest {
         val primaryClient = PlayerPlaybackNetworking.playbackHttpClient
 
         assertEquals(okhttp3.OkHttpClient().hostnameVerifier, primaryClient.hostnameVerifier)
-        assertEquals(false, primaryClient.followSslRedirects)
 
         // Connection timeouts and retry policies are properly configured
         assertEquals(15_000, primaryClient.connectTimeoutMillis.toLong())

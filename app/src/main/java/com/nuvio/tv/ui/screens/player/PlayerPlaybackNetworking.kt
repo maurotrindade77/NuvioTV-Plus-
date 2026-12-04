@@ -6,6 +6,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nuvio.tv.core.network.withAppDns
 import com.nuvio.tv.core.network.bindMediaOrigin
+import com.nuvio.tv.core.network.followPlaybackRedirects
 import com.nuvio.tv.core.network.validatedMediaRedirects
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.nuvio.tv.core.network.PlaybackSocketFactory
@@ -97,24 +98,26 @@ internal object PlayerPlaybackNetworking {
         val http2Client = http1Client.newBuilder()
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .build()
-        return http1Client.newBuilder()
-            .addInterceptor(Http2On403Interceptor(http2Client))
-            .build()
+        return http1Client.newBuilder().apply {
+            // The fallback observes the result of the whole request, including redirects.
+            interceptors().add(0, Http2On403Interceptor(http2Client))
+        }.build()
     }
 
     fun createHttpClient(
         defaultHeaders: Map<String, String> = emptyMap(),
         useLongReadTimeout: Boolean = false,
-        sourceUrl: String? = null
+        sourceUrl: String? = null,
+        baseClient: OkHttpClient = playbackHttpClient,
     ): OkHttpClient {
-        val builder = playbackHttpClient.newBuilder()
+        val builder = baseClient.newBuilder()
         if (useLongReadTimeout) {
             builder.readTimeout(LOOPBACK_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         }
         val proxyHeaders = defaultHeaders.filterKeys { key ->
             !key.equals("Range", ignoreCase = true)
         }
-        builder.bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders)
+        builder.bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders).followPlaybackRedirects()
         val http1Client = builder
             .let { NuvioExoPlayerPerformanceHelper.applyNetworkOptimizations(it) }
             .build()
@@ -127,7 +130,8 @@ internal object PlayerPlaybackNetworking {
     fun createHttpDataSourceFactory(
         defaultHeaders: Map<String, String> = emptyMap(),
         useLongReadTimeout: Boolean = false,
-        sourceUrl: String? = null
+        sourceUrl: String? = null,
+        baseClient: OkHttpClient = playbackHttpClient,
     ): DataSource.Factory {
         val requestHeaders = defaultHeaders.mapNotNull { (rawKey, rawValue) ->
             val key = rawKey.trim()
@@ -138,7 +142,7 @@ internal object PlayerPlaybackNetworking {
                 key to value
             }
         }.toMap()
-        val client = createHttpClient(requestHeaders, useLongReadTimeout, sourceUrl)
+        val client = createHttpClient(requestHeaders, useLongReadTimeout, sourceUrl, baseClient)
         val httpFactory = OkHttpDataSource.Factory(client).apply {
             setUserAgent(PlayerMediaSourceFactory.DEFAULT_USER_AGENT)
         }

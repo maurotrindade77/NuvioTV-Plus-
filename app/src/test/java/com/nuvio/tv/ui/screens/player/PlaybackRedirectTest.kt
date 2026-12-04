@@ -1,0 +1,305 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
+import com.nuvio.tv.core.network.MediaRedirectFailure
+import com.nuvio.tv.core.network.MediaRedirectStop
+import com.nuvio.tv.core.util.findCause
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import java.io.IOException
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.SocketTimeoutException
+import java.security.KeyStore
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit.SECONDS
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class PlaybackRedirectTest {
+    @Before fun installUriFixture() {
+        mockkStatic(Uri::class)
+        every { Uri.parse(any()) } answers {
+            val url = firstArg<String>()
+            mockk<Uri>(relaxed = true) { every { this@mockk.toString() } returns url }
+        }
+    }
+
+    @After fun removeUriFixture() = unmockkStatic(Uri::class)
+
+    @Test(timeout = 15_000)
+    fun `production data source reads byte range after a 307 upgrade`() {
+        val tls = TlsFixture()
+        server().use { origin -> tls.server().use { cdn ->
+            val source = origin.url("/entry?ticket=local").toString()
+            val target = cdn.url("/media?sig=a%2Fb%2Bq%3D&part=4").newBuilder().host("127.0.0.1").build()
+            origin.enqueue(MockResponse().setResponseCode(307).setHeader("Location", target))
+            cdn.enqueue(MockResponse().setResponseCode(206)
+                .setHeader("Content-Range", "bytes 4-7/10").setBody("4567"))
+            val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(
+                defaultHeaders = mapOf("Authorization" to "Bearer fixture", "Cookie" to "session=fixture",
+                    "Referer" to "http://fixture.invalid/private", "X-Media-Key" to "fixture",
+                    "User-Agent" to "fixture-player"),
+                sourceUrl = source,
+                baseClient = tls.client(),
+            )
+            val result = read(factory, source, position = 4, length = 4)
+            assertEquals("4567", result.first.toString(Charsets.UTF_8))
+            assertEquals(target.toString(), result.second)
+            assertEquals("Bearer fixture", origin.takeRequest(2, SECONDS)!!.getHeader("Authorization"))
+            val request = cdn.takeRequest(2, SECONDS)!!
+            assertEquals("GET", request.method)
+            assertEquals("/media?sig=a%2Fb%2Bq%3D&part=4", request.path)
+            assertEquals("bytes=4-7", request.getHeader("Range"))
+            assertEquals("identity", request.getHeader("Accept-Encoding"))
+            assertEquals("fixture-player", request.getHeader("User-Agent"))
+            for (name in listOf("Authorization", "Cookie", "Referer", "X-Media-Key")) {
+                assertEquals(null, request.getHeader(name))
+            }
+        } }
+    }
+
+    @Test(timeout = 15_000)
+    fun `live HLS playlist uses its redirected URI and its segment follows HTTPS 308`() {
+        val tls = TlsFixture()
+        val fixture = requireNotNull(javaClass.getResourceAsStream("/playback-redirect-segment.ts")).use { it.readBytes() }
+        server().use { http -> tls.server().use { https -> tls.server().use { cdn ->
+            val entry = http.url("/open").toString()
+            val master = https.url("/live/index.m3u8").newBuilder().host("127.0.0.1").build()
+            val target = cdn.url("/segment.ts?sig=fixture%2B2").newBuilder().host("127.0.0.1").build()
+            http.enqueue(redirect(307, master.toString()))
+            https.enqueue(MockResponse().setHeader("Content-Type", "application/vnd.apple.mpegurl")
+                .setBody("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:12\n#EXTINF:0.35,\npart.ts\n"))
+            https.enqueue(redirect(308, target.toString()))
+            cdn.enqueue(MockResponse().setHeader("Content-Type", "video/mp2t").setBody(Buffer().write(fixture)))
+            val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(
+                mapOf("Cookie" to "session=origin"), sourceUrl = entry, baseClient = tls.client(),
+            )
+            val (manifest, uri) = read(factory, entry)
+            assertEquals(master.toString(), uri)
+            val playlist = HlsPlaylistParser().parse(Uri.parse(uri), manifest.inputStream()) as HlsMediaPlaylist
+            assertFalse(playlist.hasEndTag)
+            assertEquals(12L, playlist.mediaSequence)
+            val (segment, servedUri) = read(factory, master.resolve(playlist.segments.single().url).toString())
+            assertArrayEquals(fixture, segment)
+            assertEquals(target.toString(), servedUri)
+            assertEquals("session=origin", http.takeRequest(2, SECONDS)!!.getHeader("Cookie"))
+            val manifestRequest = https.takeRequest(2, SECONDS)!!
+            val segmentRequest = https.takeRequest(2, SECONDS)!!
+            assertEquals("/live/part.ts", segmentRequest.path)
+            assertNull(manifestRequest.getHeader("Cookie"))
+            assertNull(segmentRequest.getHeader("Cookie"))
+            assertNull(cdn.takeRequest(2, SECONDS)!!.getHeader("Cookie"))
+        } } }
+    }
+
+    @Test(timeout = 15_000)
+    fun `308 retains method and private headers at the same TLS origin`() {
+        val tls = TlsFixture()
+        tls.server().use { server ->
+            val entry = server.url("/first").newBuilder().host("127.0.0.1").build()
+            server.enqueue(redirect(308, "/next"))
+            server.enqueue(MockResponse().setBody("ok"))
+            val client = PlayerPlaybackNetworking.createHttpClient(sourceUrl = entry.toString(), baseClient = tls.client())
+            val request = Request.Builder().url(entry).header("Cookie", "session=same")
+                .post("synthetic body".toRequestBody()).build()
+            client.newCall(request).execute().use { assertEquals("ok", it.body!!.string()) }
+            repeat(2) {
+                val received = server.takeRequest(2, SECONDS)!!
+                assertEquals("POST", received.method)
+                assertEquals("synthetic body", received.body.readUtf8())
+                assertEquals("session=same", received.getHeader("Cookie"))
+            }
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun `upgrade then TLS hop never sends a final downgrade request`() {
+        val tls = TlsFixture()
+        server().use { http -> tls.server().use { https -> server().use { blocked ->
+            val entry = http.url("/entry").toString()
+            http.enqueue(redirect(307, https.url("/first").newBuilder().host("127.0.0.1").toString()))
+            https.enqueue(redirect(308, "/second"))
+            https.enqueue(redirect(307, blocked.url("/private?secret=fixture-only").toString()))
+            val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry, baseClient = tls.client())
+            val fault = failure(factory, entry, MediaRedirectStop.DOWNGRADE)
+            assertEquals(2, fault.followedHops)
+            assertEquals("https", fault.fromScheme)
+            assertEquals("http", fault.toScheme)
+            assertEquals(true, fault.changedOrigin)
+            assertEquals(0, blocked.requestCount)
+            assertFalse(fault.toString().contains("fixture-only"))
+            assertFalse(LoggingDataSource.recentEvents().any { it.contains("fixture-only") })
+        } } }
+    }
+
+    @Test(timeout = 15_000)
+    fun `redirected bad certificate and bad hostname are both refused`() {
+        val tls = TlsFixture()
+        server().use { http -> tls.server().use { https ->
+            val entry = http.url("/entry").toString()
+            val validHost = https.url("/destination").newBuilder().host("127.0.0.1").build()
+            http.enqueue(redirect(307, validHost.toString()))
+            val stock = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry)
+            failure(stock, entry, MediaRedirectStop.TLS)
+            http.enqueue(redirect(307, validHost.newBuilder().host("wrong.fixture.invalid").toString()))
+            val wrongHostname = tls.client().newBuilder()
+                .dns { listOf(InetAddress.getByName("127.0.0.1")) }.proxy(Proxy.NO_PROXY).build()
+            val fixtureTrust = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry, baseClient = wrongHostname)
+            failure(fixtureTrust, entry, MediaRedirectStop.TLS)
+            assertEquals(0, https.requestCount)
+        } }
+    }
+
+    @Test(timeout = 15_000)
+    fun `missing invalid and cyclic redirects stop without a load retry`() {
+        server().use { server ->
+            val entry = server.url("/entry").toString()
+            val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry)
+            server.enqueue(MockResponse().setResponseCode(307))
+            assertFalse(failure(factory, entry, MediaRedirectStop.MISSING_LOCATION).hasLocation)
+            server.enqueue(redirect(307, "http://[invalid"))
+            assertTrue(failure(factory, entry, MediaRedirectStop.INVALID_LOCATION).hasLocation)
+            server.enqueue(redirect(307, "/next"))
+            server.enqueue(redirect(308, "/entry"))
+            assertEquals(1, failure(factory, entry, MediaRedirectStop.LOOP).followedHops)
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun `redirect limit is independent of the server choosing a new URL at each step`() {
+        server().use { server ->
+            val entry = server.url("/entry").toString()
+            repeat(9) { server.enqueue(redirect(307, "/next-$it")) }
+            val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry)
+            assertEquals(8, failure(factory, entry, MediaRedirectStop.LIMIT).followedHops)
+            assertEquals(9, server.requestCount)
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun `cancel interrupts a request waiting at the redirected destination`() {
+        val tls = TlsFixture()
+        server().use { http -> tls.server().use { https ->
+            val entry = http.url("/entry").toString()
+            http.enqueue(redirect(307, https.url("/waiting").newBuilder().host("127.0.0.1").toString()))
+            https.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+            val client = PlayerPlaybackNetworking.createHttpClient(sourceUrl = entry, baseClient = tls.client())
+            val call = client.newCall(Request.Builder().url(entry).build())
+            val executor = Executors.newSingleThreadExecutor()
+            try {
+                val task = executor.submit<IOException?> { runCatching { call.execute().close() }.exceptionOrNull() as? IOException }
+                assertNotNull(https.takeRequest(4, SECONDS))
+                call.cancel()
+                assertNotNull(task.get(3, SECONDS))
+                assertEquals(1, https.requestCount)
+            } finally {
+                call.cancel()
+                executor.shutdownNow()
+            }
+        } }
+    }
+
+    @Test fun `transient network errors are still retryable`() {
+        val ex = SocketTimeoutException("fixture timeout")
+        val url = "http://fixture.invalid/media"
+        assertEquals(750L, PlayerLoadErrorHandlingPolicy().getRetryDelayMsFor(loadError(url, ex)))
+        assertTrue(isRetryablePlaybackError(PlaybackException("fixture", ex, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)))
+    }
+
+    @Test fun `a remembered link never gives its entry credentials to a redirected origin`() {
+        val entry = "http://fixture.invalid/video"
+        assertEquals(entry, redirectResumeUrl(entry, "https://fixture.invalid/video"))
+        assertEquals(entry, redirectResumeUrl(entry, "http://fixture.invalid:81/video"))
+        assertEquals("http://fixture.invalid/alternate", redirectResumeUrl(entry, "http://fixture.invalid/alternate"))
+    }
+
+    private fun failure(factory: DataSource.Factory, url: String, reason: MediaRedirectStop): MediaRedirectFailure {
+        val error = assertThrows(IOException::class.java) { read(factory, url) }
+        val redirect = requireNotNull(error.findCause<MediaRedirectFailure>()) {
+            generateSequence<Throwable>(error) { it.cause }.joinToString(" → ") { it.javaClass.simpleName }
+        }
+        assertEquals(reason, redirect.reason)
+        assertEquals(C.TIME_UNSET, PlayerLoadErrorHandlingPolicy().getRetryDelayMsFor(loadError(url, error)))
+        assertFalse(isRetryablePlaybackError(PlaybackException("fixture", error, PlaybackException.ERROR_CODE_IO_UNSPECIFIED)))
+        return redirect
+    }
+
+    private fun loadError(url: String, cause: IOException): LoadErrorInfo = LoadErrorInfo(
+        LoadEventInfo(0L, DataSpec.Builder().setUri(Uri.parse(url)).build(), 0L), MediaLoadData(C.DATA_TYPE_MEDIA), cause, 1,
+    )
+
+    private fun redirect(status: Int, location: String) = MockResponse().setResponseCode(status).setHeader("Location", location)
+
+    private fun read(factory: DataSource.Factory, url: String, position: Long = 0, length: Long = -1): Pair<ByteArray, String> {
+        val source = factory.createDataSource()
+        val spec = DataSpec.Builder().setUri(Uri.parse(url)).setPosition(position).setLength(length).build()
+        return try {
+            source.open(spec)
+            val bytes = object : java.io.InputStream() {
+                override fun read(): Int = error("Use the buffered read")
+                override fun read(b: ByteArray, off: Int, len: Int): Int = source.read(b, off, len)
+            }.readBytes()
+            bytes to source.uri.toString()
+        } finally {
+            source.close()
+        }
+    }
+
+    private fun server() = MockWebServer().apply { start(InetAddress.getByName("127.0.0.1"), 0) }
+
+    private class TlsFixture {
+        private val password = "changeit".toCharArray()
+        private val keys = KeyStore.getInstance("PKCS12").apply {
+            requireNotNull(TlsFixture::class.java.getResourceAsStream("/subtitle-redirect-test.p12"))
+                .use { load(it, password) }
+        }
+        private val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(keys) }
+            .trustManagers.filterIsInstance<X509TrustManager>().single()
+        private val serverSsl = SSLContext.getInstance("TLS").apply {
+            val manager = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keys, password) }
+            init(manager.keyManagers, null, null)
+        }
+
+        fun server() = MockWebServer().apply {
+            useHttps(serverSsl.socketFactory, false)
+            start(InetAddress.getByName("127.0.0.1"), 0)
+        }
+
+        fun client(): OkHttpClient {
+            val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
+            return PlayerPlaybackNetworking.playbackHttpClient.newBuilder().sslSocketFactory(ssl.socketFactory, trust).build()
+        }
+    }
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_redirect_missing_location">The source redirected playback without providing a destination.</string>
+    <string name="player_redirect_invalid_location">The source returned an invalid redirect destination.</string>
+    <string name="player_redirect_insecure">Playback stopped because the source tried to switch from HTTPS to an insecure connection.</string>
+    <string name="player_redirect_loop">The source keeps redirecting to the same media address.</string>
+    <string name="player_redirect_limit">The source redirected playback too many times.</string>
+    <string name="player_redirect_unsafe_method">The source tried to resend protected request data to another destination.</string>
+    <string name="player_redirect_tls">The redirected destination could not be verified securely.</string>
+    <string name="player_redirect_no_response">No HTTP response</string>
+    <string name="player_redirect_location_present">Location present</string>
+    <string name="player_redirect_location_absent">Location absent</string>
+    <string name="player_redirect_origin_changed">Origin changed</string>
+    <string name="player_redirect_same_origin">Same origin</string>
+    <string name="player_redirect_origin_unknown">Unknown origin change</string>
+    <string name="player_redirect_details">Media request · %1$s · %2$s\n%3$s · %4$s · redirects followed %5$d</string>
+</resources>

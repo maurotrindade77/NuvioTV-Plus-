@@ -1,6 +1,8 @@
 package com.nuvio.tv.ui.screens.player
 
 import com.nuvio.tv.core.network.bindMediaOrigin
+import com.nuvio.tv.core.network.followPlaybackRedirects
+import com.nuvio.tv.core.network.MediaRedirectFailure
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -293,6 +295,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             val sessionConnections = parallelConnectionCount
             val rangeClient = playbackHttpClient.newBuilder()
                 .bindMediaOrigin(url.toHttpUrlOrNull(), sanitizedHeaders, NuvioApplication.extensionCookieJar)
+                .followPlaybackRedirects()
                 .build()
             val okHttpFactory = OkHttpDataSource.Factory(rangeClient).setUserAgent(DEFAULT_USER_AGENT)
             val sessionChunkBytes = parallelChunkSizeKb
@@ -1121,6 +1124,9 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
 
                         inferMimeTypeFromPath(finalUrl)?.let { return@withContext it }
                     }
+                }.onFailure { failure ->
+                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                    if (failure.findCause<MediaRedirectFailure>() != null) return@withContext null
                 }.getOrNull()?.let { return@withContext it }
             }
             null
@@ -1327,7 +1333,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     }
 }
 
-private class PlayerLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(6) {
+internal class PlayerLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(6) {
     override fun getFallbackSelectionFor(
         fallbackOptions: LoadErrorHandlingPolicy.FallbackOptions,
         loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo
@@ -1355,10 +1361,10 @@ private class PlayerLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(6) 
     }
 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        if (loadErrorInfo.exception.findCause<MediaRedirectFailure>() != null) return C.TIME_UNSET
         val httpException = loadErrorInfo.exception.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
         if (httpException != null) {
-            val code = httpException.responseCode
-            if (code == 400 || code == 401 || code == 403 || code == 404 || code == 410) {
+            if (isPermanentHttpStatus(httpException.responseCode)) {
                 return androidx.media3.common.C.TIME_UNSET
             }
         }

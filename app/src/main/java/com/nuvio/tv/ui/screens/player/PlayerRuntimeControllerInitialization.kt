@@ -71,6 +71,7 @@ import com.nuvio.tv.core.player.DoviBridge
 import com.nuvio.tv.core.player.LastPlaybackDiagnostics
 import com.nuvio.tv.core.tracking.TrackingScrobbleAction
 import com.nuvio.tv.core.network.CloudflareDns
+import com.nuvio.tv.core.network.MediaRedirectFailure
 import com.nuvio.tv.core.util.findCause
 import com.nuvio.tv.ui.screens.settings.MemoryBudget
 import com.nuvio.tv.data.local.AudioLanguageOption
@@ -1543,6 +1544,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                         cancelFirstFrameWatchdog()
                         val detailedError = error.toDisplayMessage(context)
                         if (returnToFeatureAfterExtraFailure(detailedError)) return
+                        if (error.findCause<MediaRedirectFailure>() != null) {
+                            cancelStableProgressReset()
+                            errorRetryJob?.cancel()
+                            presentTerminalPlaybackError(detailedError)
+                            return
+                        }
                         val usenetResponse = error.findInvalidResponseCodeException()
                         val permanentUsenetFailure = com.nuvio.tv.core.player.isPermanentUsenetHttpFailure(
                             com.nuvio.tv.core.usenet.UsenetSidecar.isSessionUrl(currentStreamUrl),
@@ -1771,7 +1778,6 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                         // Fatal error: stop any next-episode auto-play that may have been
                         // armed by a short placeholder ENDED or residual post-play state.
-                        cancelNextEpisodeAutoPlayOnFatalError()
                         val canSwitchToMpvOnFatal = !clearKeysNeedExoPlayer &&
                             currentInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER &&
                             (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
@@ -1780,18 +1786,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                              error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
                              error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                              error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED)
-                        _uiState.update {
-                            it.copy(
-                                error = detailedError,
-                                showSwitchToMpvErrorAction = canSwitchToMpvOnFatal,
-                                showLoadingOverlay = false,
-                                showPauseOverlay = false,
-                                loadingIssueReportVisible = false,
-                                loadingIssueElapsedMs = 0L,
-                                playbackEnded = false,
-                                postPlayMode = null
-                            )
-                        }
+                        presentTerminalPlaybackError(detailedError, offerMpv = canSwitchToMpvOnFatal)
                     }
                 })
 

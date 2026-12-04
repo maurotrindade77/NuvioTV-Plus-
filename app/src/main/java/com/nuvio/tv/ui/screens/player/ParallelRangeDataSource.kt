@@ -21,6 +21,8 @@ import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 import com.nuvio.tv.data.local.PlayerSettings
+import com.nuvio.tv.core.network.MediaRedirectFailure
+import com.nuvio.tv.core.util.findCause
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import android.os.SystemClock
@@ -1192,6 +1194,7 @@ internal class ParallelRangeDataSource(
             } catch (e: Exception) {
 
                 if (activeSession.abandoned.get() || future.isCancelled) throw IOException("Session abandoned or cancelled")
+                if (e.findCause<MediaRedirectFailure>() != null) throw e
                 lastException = e
 
                 if (e is StalledChunkException) {

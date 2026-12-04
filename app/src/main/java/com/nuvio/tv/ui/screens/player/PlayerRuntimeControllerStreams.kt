@@ -757,9 +757,9 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
                 currentStreamDescription = target.description
             )
         }
-        // The saved link points at the release that played, so a resume goes straight to it.
+        // The cached headers belong to the entry origin, even after stream metadata changes.
         val targetRequest = PlayerMediaSourceFactory.normalizePlaybackRequest(
-            target.getStreamUrl() ?: resolvedUrl,
+            redirectResumeUrl(requestedUrl, target.getStreamUrl() ?: resolvedUrl),
             currentHeaders
         )
         persistSelectedStreamForReuse(stream = target, url = targetRequest.url, headers = targetRequest.headers)

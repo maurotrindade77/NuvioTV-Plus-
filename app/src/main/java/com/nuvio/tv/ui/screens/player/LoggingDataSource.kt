@@ -6,6 +6,8 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import com.nuvio.tv.core.network.MediaRedirectFailure
+import com.nuvio.tv.core.util.findCause
 import java.util.concurrent.ConcurrentLinkedDeque
 
 @OptIn(UnstableApi::class)
@@ -24,17 +26,17 @@ class LoggingDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         val t0 = SystemClock.elapsedRealtime()
-        val uriName = dataSpec.uri.path?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "stream"
         return try {
             val len = upstream.open(dataSpec)
             val elapsed = (SystemClock.elapsedRealtime() - t0).coerceAtLeast(0L)
-            val line = "[$site] file=$uriName pos=${dataSpec.position} reqLen=${dataSpec.length} -> len=$len ms=$elapsed"
+            val line = "[$site] pos=${dataSpec.position} reqLen=${dataSpec.length} -> len=$len ms=$elapsed"
             Log.i("DS_OPEN", line)
             recordEvent(line)
             len
         } catch (e: Exception) {
             val elapsed = (SystemClock.elapsedRealtime() - t0).coerceAtLeast(0L)
-            val line = "[$site] file=$uriName pos=${dataSpec.position} FAILED ${e.javaClass.simpleName}: ${e.message} ms=$elapsed"
+            val fault = e.findCause<MediaRedirectFailure>()?.message ?: e.javaClass.simpleName
+            val line = "[$site] pos=${dataSpec.position} FAILED $fault ms=$elapsed"
             Log.w("DS_OPEN", line)
             recordEvent(line)
             throw e

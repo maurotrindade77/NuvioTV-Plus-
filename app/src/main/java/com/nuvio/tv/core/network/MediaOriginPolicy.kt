@@ -1,6 +1,5 @@
 package com.nuvio.tv.core.network
 
-import java.net.ProtocolException
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -13,6 +12,7 @@ internal fun HttpUrl.sameOrigin(other: HttpUrl): Boolean =
 // These negotiation headers may go to a CDN. Credentials and provider-specific headers are
 // origin-scoped by default, even when the provider uses an unfamiliar header name.
 internal val publicMediaHeaders = setOf("accept", "accept-language", "user-agent")
+internal val crossOriginMediaHeaders = publicMediaHeaders + setOf("range", "accept-encoding", "icy-metadata")
 
 private val requestControlHeaders = setOf(
     "range", "host", "connection", "content-length", "transfer-encoding", "proxy-authorization"
@@ -26,7 +26,7 @@ private val redirectOriginGuard = Interceptor { chain ->
         chain.proceed(request)
     } else {
         val scoped = request.newBuilder()
-        initial.headers.names().filterNot { it.lowercase() in publicMediaHeaders || it.equals("Range", true) }
+        initial.headers.names().filterNot { it.lowercase() in crossOriginMediaHeaders }
             .forEach { scoped.removeHeader(it) }
         chain.proceed(scoped.build())
     }
@@ -45,7 +45,9 @@ internal fun OkHttpClient.Builder.bindMediaOrigin(
     if (origin != null) {
         addInterceptor { chain ->
             if (origin.isHttps && !chain.request().url.isHttps) {
-                throw ProtocolException("A secure media source cannot load cleartext media")
+                val target = chain.request().url
+                throw MediaRedirectFailure(MediaRedirectStop.INSECURE_RESOURCE, null, false,
+                    origin.scheme, target.scheme, true, 0)
             }
             chain.proceed(chain.request())
         }

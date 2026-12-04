@@ -13,6 +13,8 @@ import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
+import com.nuvio.tv.core.network.MediaRedirectFailure
+import com.nuvio.tv.core.util.findCause
 import com.nuvio.tv.data.repository.PlaybackIssuePlaybackAnalyticsInput
 import com.nuvio.tv.data.repository.PlaybackIssuePlaybackEventInput
 import com.nuvio.tv.data.repository.PlaybackIssuePlaybackFormatInput
@@ -614,12 +616,14 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
         loadErrorCount += 1
         val load = loadEventInfo.toPlaybackLoad(mediaLoadData)
         lastLoad = load
+        val fault = error.findCause<MediaRedirectFailure>()
+        val description = fault?.message ?: error.message
         lastLoadError = PlaybackIssuePlaybackLoadErrorInput(
             host = load.host,
             dataType = load.dataType,
             trackType = load.trackType,
             exceptionClass = error.javaClass.name,
-            message = error.message,
+            message = description,
             httpStatus = error.findHttpStatus(),
             wasCanceled = wasCanceled,
             bytesLoaded = load.bytesLoaded,
@@ -630,7 +634,7 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
             eventTime = eventTime,
             details = loadDetails(load) + details(
                 "exception" to error.javaClass.name,
-                "message" to error.message,
+                "message" to description,
                 "httpStatus" to error.findHttpStatus()?.toString(),
                 "wasCanceled" to wasCanceled.toString()
             )
@@ -976,6 +980,7 @@ private fun loadDetails(load: PlaybackIssuePlaybackLoadInput?): Map<String, Stri
     )
 
 private fun Throwable.findHttpStatus(): Int? {
+    findCause<MediaRedirectFailure>()?.let { return it.status }
     var current: Throwable? = this
     while (current != null) {
         if (current is HttpDataSource.InvalidResponseCodeException) {

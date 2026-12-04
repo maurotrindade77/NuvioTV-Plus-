@@ -10,6 +10,8 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.player.usenetFailureExplanation
 import com.nuvio.tv.core.player.usenetFailureKind
 import com.nuvio.tv.core.network.CloudflareDns
+import com.nuvio.tv.core.network.MediaRedirectFailure
+import com.nuvio.tv.core.network.MediaRedirectStop
 import com.nuvio.tv.core.util.findCause
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -82,6 +84,7 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
  * Decoder-init and DRM errors are considered fatal.
  */
 internal fun isRetryablePlaybackError(error: PlaybackException): Boolean {
+    if (error.findCause<MediaRedirectFailure>() != null) return false
     return when (error.errorCode) {
         // --- Source / IO errors (the 2xxx range) ---
         PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
@@ -171,6 +174,7 @@ internal fun PlaybackException.findInvalidResponseCodeException(): HttpDataSourc
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun PlaybackException.toDisplayMessage(context: android.content.Context): String {
+    findCause<MediaRedirectFailure>()?.let { return it.toDisplayMessage(context) }
     if (findCause<CloudflareDns.LookupFailure>() != null) {
         return context.getString(com.nuvio.tv.R.string.dns_resolution_error)
     }
@@ -211,6 +215,49 @@ internal fun PlaybackException.toDisplayMessage(context: android.content.Context
         "$meaningfulMessage [$errorCodeName]"
     } else {
         errorCodeName
+    }
+}
+
+private fun MediaRedirectFailure.toDisplayMessage(context: android.content.Context): String {
+    val reasonResource = when (reason) {
+        MediaRedirectStop.MISSING_LOCATION -> R.string.player_redirect_missing_location
+        MediaRedirectStop.INVALID_LOCATION -> R.string.player_redirect_invalid_location
+        MediaRedirectStop.DOWNGRADE, MediaRedirectStop.INSECURE_RESOURCE -> R.string.player_redirect_insecure
+        MediaRedirectStop.LOOP -> R.string.player_redirect_loop
+        MediaRedirectStop.LIMIT -> R.string.player_redirect_limit
+        MediaRedirectStop.UNSAFE_METHOD -> R.string.player_redirect_unsafe_method
+        MediaRedirectStop.TLS -> R.string.player_redirect_tls
+    }
+    val originResource = when (changedOrigin) {
+        true -> R.string.player_redirect_origin_changed
+        false -> R.string.player_redirect_same_origin
+        null -> R.string.player_redirect_origin_unknown
+    }
+    val details = context.getString(
+        R.string.player_redirect_details,
+        status?.let { "HTTP $it" } ?: context.getString(R.string.player_redirect_no_response),
+        context.getString(if (hasLocation) R.string.player_redirect_location_present else R.string.player_redirect_location_absent),
+        "${fromScheme.uppercase()} → ${toScheme?.uppercase() ?: "?"}",
+        context.getString(originResource),
+        followedHops,
+    )
+    return "${context.getString(reasonResource)}\n$details"
+}
+
+internal fun PlayerRuntimeController.presentTerminalPlaybackError(message: String, offerMpv: Boolean = false) {
+    cancelNextEpisodeAutoPlayOnFatalError()
+    _uiState.update {
+        it.copy(
+            error = message,
+            isBuffering = false,
+            showSwitchToMpvErrorAction = offerMpv,
+            showLoadingOverlay = false,
+            showPauseOverlay = false,
+            loadingIssueReportVisible = false,
+            loadingIssueElapsedMs = 0L,
+            playbackEnded = false,
+            postPlayMode = null,
+        )
     }
 }
 
