@@ -36,9 +36,9 @@
     <application
         android:name=".NuvioApplication"
         android:allowBackup="false"
-        android:banner="@mipmap/banner"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:banner="${nuvioDefaultBanner}"
+        android:icon="${nuvioDefaultIcon}"
+        android:label="${nuvioLauncherLabel}"
         android:largeHeap="true"
         android:extractNativeLibs="true"
         android:usesCleartextTraffic="true"
@@ -108,12 +108,12 @@
 
         <activity
             android:name=".launcher.AppIconDefault"
-            android:banner="@mipmap/banner"
+            android:banner="${nuvioDefaultBanner}"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|fontScale|locale"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
+            android:icon="${nuvioDefaultIcon}"
+            android:label="${nuvioLauncherLabel}"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
             <intent-filter>
@@ -130,7 +130,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_arctic_blue"
-            android:label="@string/app_name"
+            android:label="${nuvioLauncherLabel}"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
             <intent-filter>
@@ -147,7 +147,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_emerald"
-            android:label="@string/app_name"
+            android:label="${nuvioLauncherLabel}"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
             <intent-filter>
@@ -164,7 +164,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_rose_gold"
-            android:label="@string/app_name"
+            android:label="${nuvioLauncherLabel}"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
             <intent-filter>
@@ -181,7 +181,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_copper"
-            android:label="@string/app_name"
+            android:label="${nuvioLauncherLabel}"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
             <intent-filter>
@@ -198,7 +198,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_graphite"
-            android:label="@string/app_name"
+            android:label="${nuvioLauncherLabel}"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
             <intent-filter>

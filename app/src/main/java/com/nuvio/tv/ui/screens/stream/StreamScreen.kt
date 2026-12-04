@@ -4,8 +4,7 @@ package com.nuvio.tv.ui.screens.stream
 
 import com.nuvio.tv.ui.util.towardEnd
 import com.nuvio.tv.ui.util.isRtlLayout
-import android.content.Intent
-import android.net.Uri
+import com.nuvio.tv.core.deeplink.browsableStreamIntent
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import android.widget.Toast
@@ -210,8 +209,7 @@ fun StreamScreen(
     fun openExternalInBrowser(playbackInfo: StreamPlaybackInfo): Boolean {
         if (!playbackInfo.isExternal) return false
         val url = playbackInfo.url?.takeIf { it.isNotBlank() } ?: return false
-        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            .addCategory(Intent.CATEGORY_BROWSABLE)
+        val browserIntent = browsableStreamIntent(url, context.packageName)
         val openedInBrowser = runCatching {
             context.startActivity(browserIntent)
         }.isSuccess

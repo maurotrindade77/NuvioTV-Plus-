@@ -14,6 +14,7 @@ import java.io.File
 import java.util.Properties
 import java.net.URI
 import java.security.MessageDigest
+import java.security.KeyStore
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -99,6 +100,27 @@ val releaseKeyPasswordValue = env("NUVIO_RELEASE_KEY_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_KEY_PASSWORD", "815787")
 val releaseStorePasswordValue = env("NUVIO_RELEASE_STORE_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_STORE_PASSWORD", "815787")
+val tclCertificateSha256 = "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209"
+
+val verifyTclReleaseSigning = tasks.register("verifyTclReleaseSigning") {
+    doLast {
+        check(!truthy(env("CI_USE_DEBUG_SIGNING"))) { "The TCL FullRelease requires its distribution signing key." }
+        val storePath = checkNotNull(env("NUVIO_RELEASE_STORE_FILE")) { "Set NUVIO_RELEASE_STORE_FILE for TCL FullRelease." }
+        val alias = checkNotNull(env("NUVIO_RELEASE_KEY_ALIAS")) { "Set NUVIO_RELEASE_KEY_ALIAS for TCL FullRelease." }
+        val password = checkNotNull(env("NUVIO_RELEASE_STORE_PASSWORD")) { "Set NUVIO_RELEASE_STORE_PASSWORD for TCL FullRelease." }
+        val keyPassword = checkNotNull(env("NUVIO_RELEASE_KEY_PASSWORD")) { "Set NUVIO_RELEASE_KEY_PASSWORD for TCL FullRelease." }
+        val matches = runCatching {
+            val store = KeyStore.getInstance(file(storePath), password.toCharArray())
+            val encoded = store.getCertificate(alias).encoded
+            val digest = MessageDigest.getInstance("SHA-256").digest(encoded)
+                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+            digest == tclCertificateSha256 && store.getKey(alias, keyPassword.toCharArray()) is java.security.PrivateKey
+        }.getOrDefault(false)
+        check(matches) { "The configured key does not match the published TCL P755 signing certificate." }
+    }
+}
+tasks.matching { it.name in setOf("validateSigningFullRelease", "packageFullRelease", "signFullReleaseBundle") }
+    .configureEach { dependsOn(verifyTclReleaseSigning) }
 
 android {
     namespace = "com.nuvio.tv"
@@ -112,6 +134,9 @@ android {
         targetSdk = 36
         versionCode = 1083
         versionName = "1.2.0-beta.4"
+        manifestPlaceholders["nuvioLauncherLabel"] = "@string/app_name"
+        manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher"
+        manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner"
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "")}\"")
@@ -158,6 +183,12 @@ android {
     productFlavors {
         create("full") {
             dimension = "distribution"
+            applicationId = "com.nuvioplus.tv.tclp755"
+            versionCode = 1084
+            versionNameSuffix = "-tcl-c01"
+            manifestPlaceholders["nuvioLauncherLabel"] = "@string/tcl_app_name"
+            manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher_tcl"
+            manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner_tcl"
             buildConfigField("boolean", "FEATURE_PLUGINS_ENABLED", "true")
             buildConfigField("boolean", "FEATURE_IN_APP_TRAILERS_ENABLED", "true")
             buildConfigField("boolean", "FEATURE_EXTERNAL_TRAILERS_ENABLED", "true")

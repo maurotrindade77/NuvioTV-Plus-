@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import android.content.Intent
 import android.net.Uri
+import com.nuvio.tv.core.deeplink.browsableStreamIntent
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
@@ -853,8 +854,7 @@ private fun PlayerRuntimeController.openExternalStreamInBrowser(
         return true
     }
 
-    val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl))
-        .addCategory(Intent.CATEGORY_BROWSABLE)
+    val browserIntent = browsableStreamIntent(externalUrl, context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     runCatching {
