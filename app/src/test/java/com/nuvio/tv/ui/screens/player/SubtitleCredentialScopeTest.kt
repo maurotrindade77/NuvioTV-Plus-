@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
+import javax.net.ssl.SSLPeerUnverifiedException
 import org.junit.Test
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -31,14 +33,12 @@ class SubtitleCredentialScopeTest {
     )
 
     private val crossHostHeaders = mapOf(
-        "Referer" to "https://addon.example/",
-        "Origin" to "https://addon.example",
         "User-Agent" to "Player",
         "Accept-Language" to "en"
     )
 
     @Test
-    fun `the scope is the stream's own host, without a downgrade to http`() {
+    fun `the scope is the stream's scheme host and effective port`() {
         val stream = "https://video.example.com/v.mkv".toHttpUrl()
 
         assertTrue(isInHeaderScope("https://video.example.com/a.srt".toHttpUrl(), stream))
@@ -50,6 +50,8 @@ class SubtitleCredentialScopeTest {
                 "http://video.example.com/v.mkv".toHttpUrl()
             )
         )
+        assertFalse(isInHeaderScope("https://video.example.com:9443/a.srt".toHttpUrl(), stream))
+        assertTrue(isInHeaderScope("https://video.example.com:443/a.srt".toHttpUrl(), stream))
         // A sibling host under the same domain is outside.
         assertFalse(isInHeaderScope("https://subs.example.com/a.srt".toHttpUrl(), stream))
         assertFalse(isInHeaderScope("https://example.com/a.srt".toHttpUrl(), stream))
@@ -130,15 +132,9 @@ class SubtitleCredentialScopeTest {
         )
         // Subtitle header wins, even with different casing, and is tracked as the subtitle's.
         assertEquals("subtitle-own", request.header("X-Api-Key"))
-        assertEquals(setOf("x-api-key"), request.tag(SubtitleOwnHeaders::class.java)?.names)
+        assertEquals(setOf("x-api-key", "Referer"), request.tag(SubtitleOwnHeaders::class.java)?.names)
         assertTrue(request.tag(ForwardedStreamHeaders::class.java)?.names.orEmpty().none { it.lowercase() == "x-api-key" })
 
-        // The TLS retry drops both sets, but keeps cross-host headers.
-        val retry = request.withoutCredentialHeaders()
-        assertNull(retry.header("X-Api-Key"))
-        assertNull(retry.header("Authorization"))
-        assertEquals("https://subs.example/", retry.header("Referer"))
-        assertEquals("Player", retry.header("User-Agent"))
     }
 
     @Test
@@ -166,14 +162,14 @@ class SubtitleCredentialScopeTest {
                 assertNull(it["cookie"])
                 assertNull(it["authorization"])
                 assertNull(it["x-subtitle-key"])
-                assertEquals("https://addon.example/", it["referer"])
-                assertEquals("https://addon.example", it["origin"])
+                assertNull(it["referer"])
+                assertNull(it["origin"])
             }
         }
     }
 
     @Test
-    fun `a redirect chain through http on the stream's host drops the headers only on the http hop`() {
+    fun `a secure subtitle redirect is never sent over http`() {
         val tls = testTls()
         HeaderRecordingServer(tls).use { httpsServer ->
             HeaderRecordingServer().use { httpServer ->
@@ -191,32 +187,12 @@ class SubtitleCredentialScopeTest {
                     .sslSocketFactory(tls.socketFactory, tls.trustManager)
                     .build()
 
-                client.newCall(request).execute().use { assertEquals(200, it.code) }
-
+                client.newCall(request).execute().use { assertEquals(302, it.code) }
+                assertTrue(httpServer.requestsTo("/middle.srt").isEmpty())
+                assertTrue(httpsServer.requestsTo("/landed.srt").isEmpty())
                 httpsServer.assertEvery("/redirect.srt") {
                     assertEquals("secret", it["x-api-key"])
-                    assertEquals("session=1", it["cookie"])
                     assertEquals("own", it["x-subtitle-key"])
-                    assertEquals("https://subs.example/", it["referer"])
-                }
-                httpServer.assertEvery("/middle.srt") {
-                    assertNull(it["x-api-key"])
-                    assertNull(it["cookie"])
-                    // Downgraded hop drops Referer and Origin too, the subtitle's own included.
-                    assertNull(it["x-subtitle-key"])
-                    assertNull(it["referer"])
-                    assertNull(it["origin"])
-                    assertEquals("Player", it["user-agent"])
-                    assertEquals("en", it["accept-language"])
-                }
-                // Back on the stream's HTTPS host, so they are allowed again. Authorization isn't: OkHttp
-                // drops it after a scheme change.
-                httpsServer.assertEvery("/landed.srt") {
-                    assertEquals("secret", it["x-api-key"])
-                    assertEquals("session=1", it["cookie"])
-                    assertEquals("own", it["x-subtitle-key"])
-                    assertEquals("https://subs.example/", it["referer"])
-                    assertNull(it["authorization"])
                 }
             }
         }
@@ -252,7 +228,7 @@ class SubtitleCredentialScopeTest {
     }
 
     @Test
-    fun `a redirect to a host failing hostname verification is retried without credentials`() {
+    fun `a redirect failing hostname verification never retries without TLS validation`() {
         val tls = testTls()
         // Cert only covers 127.0.0.1, so localhost fails verification. DNS is pinned to IPv4, otherwise
         // OkHttp reports the refused ::1 route instead.
@@ -274,28 +250,13 @@ class SubtitleCredentialScopeTest {
                 .retryOnConnectionFailure(false)
                 .sslSocketFactory(tls.socketFactory, tls.trustManager)
                 .build()
-            val permissive = subtitleUnvalidatedTlsHttpClient.newBuilder()
-                .dns(loopbackOnly)
-                .retryOnConnectionFailure(false)
-                .build()
-
-            executeSubtitleRequest(request, validated, permissive).use { assertEquals(200, it.code) }
-
-            // Validated attempt, with credentials.
-            val redirectHops = server.requestsTo("/redirect.srt")
-            assertEquals(2, redirectHops.size)
-            assertEquals("secret", redirectHops[0]["x-api-key"])
-            assertEquals("own", redirectHops[0]["x-subtitle-key"])
-            // Retry, without them.
-            assertNull(redirectHops[1]["x-api-key"])
-            assertNull(redirectHops[1]["cookie"])
-            assertNull(redirectHops[1]["x-subtitle-key"])
-            val landed = server.requestsTo("/landed.srt").single()
-            assertNull(landed["x-api-key"])
-            assertNull(landed["cookie"])
-            assertNull(landed["authorization"])
-            assertNull(landed["x-subtitle-key"])
-            assertEquals("https://addon.example/", landed["referer"])
+            assertThrows(SSLPeerUnverifiedException::class.java) {
+                executeSubtitleRequest(request, validated).close()
+            }
+            val redirect = server.requestsTo("/redirect.srt").single()
+            assertEquals("secret", redirect["x-api-key"])
+            assertEquals("own", redirect["x-subtitle-key"])
+            assertTrue(server.requestsTo("/landed.srt").isEmpty())
         }
     }
 

@@ -42,17 +42,13 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import com.nuvio.tv.core.network.withAppDns
+import com.nuvio.tv.core.network.validatedMediaRedirects
 import com.nuvio.tv.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import java.io.File
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Named
 import javax.inject.Singleton
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 private object TraktHttpTrace {
     private val requestCounter = AtomicLong(0L)
@@ -97,7 +93,7 @@ object NetworkModule {
         .add(KotlinJsonAdapterFactory())
         .build()
 
-    /** Validating client for fixed first-party endpoints. Addon URLs use `addonPermissive`. */
+    /** Validating client for fixed first-party endpoints. Addon URLs use `addonValidated`. */
     @Provides
     @Singleton
     fun provideOkHttpClient(@ApplicationContext context: Context): OkHttpClient {
@@ -135,33 +131,17 @@ object NetworkModule {
             .build()
     }
 
-    /**
-     * Permissive client for addon-provided URLs, including self-hosted servers with self-signed
-     * certificates. Uses a separate cache from first-party traffic.
-     *
-     * Do not use for first-party endpoints.
-     */
+    /** Validated add-on traffic uses a fresh cache after the transition from permissive TLS. */
     @Provides
     @Singleton
-    @Named("addonPermissive")
-    fun provideAddonPermissiveOkHttpClient(
+    @Named("addonValidated")
+    fun provideAddonValidatedOkHttpClient(
         @ApplicationContext context: Context,
         okHttpClient: OkHttpClient
-    ): OkHttpClient {
-        val trustAllManager = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-        }
-        val sslContext = SSLContext.getInstance("TLS").apply {
-            init(null, arrayOf<TrustManager>(trustAllManager), SecureRandom())
-        }
-        return okHttpClient.newBuilder()
-            .cache(Cache(File(context.cacheDir, "addon_http_cache"), 50L * 1024 * 1024))
-            .sslSocketFactory(sslContext.socketFactory, trustAllManager)
-            .hostnameVerifier { _, _ -> true }
-            .build()
-    }
+    ): OkHttpClient = okHttpClient.newBuilder()
+        .cache(Cache(File(context.cacheDir, "addon_https_cache_v2"), 50L * 1024 * 1024))
+        .validatedMediaRedirects()
+        .build()
 
     @Provides
     @Singleton
@@ -302,7 +282,7 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideRetrofit(
-        @Named("addonPermissive") okHttpClient: OkHttpClient,
+        @Named("addonValidated") okHttpClient: OkHttpClient,
         moshi: Moshi
     ): Retrofit =
         Retrofit.Builder()

@@ -130,14 +130,22 @@ class PlaybackFallbackCallsTest {
 
     @Test fun productionPlaybackClientsKeepFallbackCancellationEvents() {
         val primary = PlayerPlaybackNetworking.playbackHttpClient
-        val tls = PlayerPlaybackNetworking.trustAllPlaybackHttpClient
         val withHeaders = PlayerPlaybackNetworking.createHttpClient(mapOf("X-Fixture" to "test"))
         val retry = withHeaders.interceptors.filterIsInstance<PlayerPlaybackNetworking.Http2On403Interceptor>().single()
         val http2 = retry.javaClass.getDeclaredField("http2Client").apply { isAccessible = true }
             .get(retry) as OkHttpClient
 
-        for (client in listOf(primary, tls, withHeaders, http2)) {
+        for (client in listOf(primary, withHeaders, http2)) {
             assertSame(PlaybackConnectionEvents, client.eventListenerFactory)
+        }
+    }
+
+    // Independent nested-call fixture for A07: the A08 clients have no permissive SSL transport.
+    private fun syntheticSslChild(factory: () -> Call.Factory) = okhttp3.Interceptor { chain ->
+        try {
+            chain.proceed(chain.request())
+        } catch (_: SSLException) {
+            PlaybackFallbackCalls.execute(chain.call(), factory(), chain.request())
         }
     }
 
@@ -150,7 +158,7 @@ class PlaybackFallbackCallsTest {
         private val tlsFactory = Call.Factory { request -> tls.newCall(request).also { tlsCall = it } }
         private val http2 = OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
-            .addInterceptor(PlayerPlaybackNetworking.tlsFallback { tlsFactory })
+            .addInterceptor(syntheticSslChild { tlsFactory })
             .addInterceptor {
                 http2Call = it.call()
                 throw SSLException("fixture TLS failure")
@@ -192,7 +200,7 @@ class PlaybackFallbackCallsTest {
                 }).addInterceptor { it.proceed(it.request().newBuilder().url(server.url("/fixture")).build()) }.build()
                 val builder = OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
                 if (timeout) builder.callTimeout(2, TimeUnit.SECONDS)
-                if (tls) builder.addInterceptor(PlayerPlaybackNetworking.tlsFallback { child })
+                if (tls) builder.addInterceptor(syntheticSslChild { child })
                     .addInterceptor { throw SSLException("fixture") }
                 else builder.addInterceptor(PlayerPlaybackNetworking.Http2On403Interceptor(child))
                     .addInterceptor { response(it.request(), 403, "original") }

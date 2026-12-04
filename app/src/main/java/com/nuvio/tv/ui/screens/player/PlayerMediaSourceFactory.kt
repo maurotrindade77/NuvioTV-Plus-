@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.core.network.bindMediaOrigin
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -64,9 +65,6 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 internal class PlayerMediaSourceFactory(private val context: Context) {
     private var customExtractorsFactory: ExtractorsFactory? = null
@@ -144,7 +142,6 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     private val playbackHttpClient by lazy {
         PlayerPlaybackNetworking.playbackHttpClient.newBuilder()
             .socketFactory(NoDelaySocketFactory)
-            .cookieJar(NuvioApplication.extensionCookieJar)
             .let { NuvioExoPlayerPerformanceHelper.applyNetworkOptimizations(it) }
             .build()
     }
@@ -224,6 +221,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                         context,
                         PlayerPlaybackNetworking.createHttpDataSourceFactory(
                             sanitizedHeaders,
+                            sourceUrl = url,
                             useLongReadTimeout = isLoopbackUrl(url)
                         )
                     ),
@@ -247,11 +245,12 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 PlayerPlaybackNetworking.createHttpDataSourceFactory(
                     sanitizedHeaders,
                     useLongReadTimeout = isLoopbackUrl(url),
+                    sourceUrl = url,
                 ),
             )
             if (isHls) HlsParameterSetInitDataSource.Factory(adaptiveFactory) else adaptiveFactory
         } else {
-            PlayerPlaybackNetworking.createDataSourceFactory(context, sanitizedHeaders)
+            PlayerPlaybackNetworking.createDataSourceFactory(context, sanitizedHeaders, sourceUrl = url)
         }
 
         val mediaItemBuilder = MediaItem.Builder().setUri(url)
@@ -292,12 +291,10 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         parallelStartupPrefetchUnlocked.set(!useChunkSessionSource)
         val networkProgressiveFactory: DataSource.Factory = if (useChunkSessionSource) {
             val sessionConnections = parallelConnectionCount
-            val okHttpFactory = OkHttpDataSource.Factory(playbackHttpClient).apply {
-                setDefaultRequestProperties(sanitizedHeaders)
-                if (sanitizedHeaders.none { it.key.equals("User-Agent", ignoreCase = true) }) {
-                    setUserAgent(DEFAULT_USER_AGENT)
-                }
-            }
+            val rangeClient = playbackHttpClient.newBuilder()
+                .bindMediaOrigin(url.toHttpUrlOrNull(), sanitizedHeaders, NuvioApplication.extensionCookieJar)
+                .build()
+            val okHttpFactory = OkHttpDataSource.Factory(rangeClient).setUserAgent(DEFAULT_USER_AGENT)
             val sessionChunkBytes = parallelChunkSizeKb
                 .coerceAtMost(com.nuvio.tv.ui.screens.settings.MemoryBudget.tierMaxChunkMb * 1024)
                 .toLong() * 1024L
@@ -316,7 +313,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 onResolvedUri = { resolved -> currentVodCacheResolvedUrl = resolved?.toString() }
             )
         } else if (directLoopback) {
-            PlayerPlaybackNetworking.createHttpDataSourceFactory(sanitizedHeaders, useLongReadTimeout = true)
+            PlayerPlaybackNetworking.createHttpDataSourceFactory(sanitizedHeaders, useLongReadTimeout = true, sourceUrl = url)
         } else {
             httpDataSourceFactory
         }
@@ -1082,7 +1079,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 return@withContext null
             }
             val sanitizedHeaders = sanitizeHeaders(headers)
-            val probeClient = PlayerPlaybackNetworking.createHttpClient(defaultHeaders = sanitizedHeaders)
+            val probeClient = PlayerPlaybackNetworking.createHttpClient(defaultHeaders = sanitizedHeaders, sourceUrl = url)
             val methods = listOf("HEAD", "GET")
             for (method in methods) {
                 runCatching {

@@ -128,7 +128,7 @@ internal object EmbeddedSubtitleTimelineLoader {
             .readTimeout(4, TimeUnit.SECONDS)
             .callTimeout(5, TimeUnit.SECONDS)
             .followRedirects(true)
-            .followSslRedirects(true)
+            .followSslRedirects(false)
             .build()
         PlayerPlaybackNetworking.withHttp2On403Fallback(http1Client)
     }

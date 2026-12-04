@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.core.network.validatedMediaRedirects
 import android.util.Log
 import com.nuvio.tv.core.network.withAppDns
 import com.nuvio.tv.core.player.MatroskaAfrProbe
@@ -60,7 +61,7 @@ internal object MatroskaChapterLoader {
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .followRedirects(true)
-        .followSslRedirects(true)
+        .validatedMediaRedirects()
         .retryOnConnectionFailure(true)
         .build()
 

@@ -1,15 +1,9 @@
 package com.nuvio.tv.ui.screens.player
 
-import okhttp3.ResponseBody.Companion.toResponseBody
-import okhttp3.Request
-import okhttp3.Response
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLException
 
 class PlaybackNetworkingSslVerificationTest {
 
@@ -17,13 +11,8 @@ class PlaybackNetworkingSslVerificationTest {
     fun `verifyPrimaryClientUsesSystemSslAndPreservesSni()`() {
         val primaryClient = PlayerPlaybackNetworking.playbackHttpClient
 
-        // Standard OkHttpClient uses system default SSLSocketFactory
-        // rather than an overridden custom SSLContext that breaks SNI and TLS 1.3 on public CDNs.
-        assertNotEquals(
-            "Primary client must not use custom trust-all HostnameVerifier as default",
-            PlayerPlaybackNetworking.trustAllPlaybackHttpClient.hostnameVerifier,
-            primaryClient.hostnameVerifier
-        )
+        assertEquals(okhttp3.OkHttpClient().hostnameVerifier, primaryClient.hostnameVerifier)
+        assertEquals(false, primaryClient.followSslRedirects)
 
         // Connection timeouts and retry policies are properly configured
         assertEquals(15_000, primaryClient.connectTimeoutMillis.toLong())
@@ -44,34 +33,4 @@ class PlaybackNetworkingSslVerificationTest {
         assertTrue("SSL context must support TLSv1.2 protocol", supportedProtocols.contains("TLSv1.2"))
     }
 
-    @Test
-    fun `verifyTrustAllClientIsConfiguredForUntrustedLocalFallback()`() {
-        val trustAllClient = PlayerPlaybackNetworking.trustAllPlaybackHttpClient
-
-        assertNotNull("Trust-all fallback client must be initialized", trustAllClient)
-        assertNotNull("Trust-all client must have custom SSLSocketFactory", trustAllClient.sslSocketFactory)
-        assertNotNull("Trust-all client must have custom HostnameVerifier", trustAllClient.hostnameVerifier)
-
-        // Timeouts and retry policies match primary client
-        assertEquals(15_000, trustAllClient.connectTimeoutMillis.toLong())
-        assertEquals(15_000, trustAllClient.readTimeoutMillis.toLong())
-        assertTrue(trustAllClient.retryOnConnectionFailure)
-    }
-
-    @Test
-    fun sslFailureReturnsControlledFallbackResponse() {
-        var attempts = 0
-        val child = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
-            attempts++
-            Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
-                .message("fixture").code(200).body("ok".toResponseBody()).build()
-        }.build()
-        val client = okhttp3.OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
-            .addInterceptor(PlayerPlaybackNetworking.tlsFallback { child })
-            .addInterceptor { throw SSLException("fixture") }.build()
-        client.newCall(Request.Builder().url("https://fixture.invalid").build()).execute().use {
-            assertEquals("ok", it.body!!.string())
-        }
-        assertEquals(1, attempts)
-    }
 }

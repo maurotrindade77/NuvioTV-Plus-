@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.plugin
 
+import com.nuvio.tv.core.network.validatedMediaRedirects
 import com.nuvio.tv.core.network.withAppDns
 import android.util.Log
 import com.dokar.quickjs.binding.define
@@ -56,7 +57,7 @@ class PluginRuntime @Inject constructor() {
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
-        .followSslRedirects(true)
+        .validatedMediaRedirects()
         .proxy(java.net.Proxy.NO_PROXY)
         .dispatcher(okhttp3.Dispatcher(
             java.util.concurrent.Executors.newCachedThreadPool { runnable ->

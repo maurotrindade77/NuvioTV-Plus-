@@ -525,7 +525,7 @@ object FrameRateUtils {
             .writeTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
             .callTimeout(14, java.util.concurrent.TimeUnit.SECONDS)
             .followRedirects(true)
-            .followSslRedirects(true)
+            .followSslRedirects(false)
             .retryOnConnectionFailure(true)
             .build()
     }

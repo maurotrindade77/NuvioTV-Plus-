@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.runtime
 
+import com.nuvio.tv.core.network.validatedMediaRedirects
 import com.nuvio.tv.core.network.withAppDns
 import android.app.Activity
 import android.app.Application
@@ -54,7 +55,7 @@ object PluginRuntimeHooks {
                     .withAppDns()
                     .cookieJar(NuvioApplication.extensionCookieJar)
                     .followRedirects(true)
-                    .followSslRedirects(true)
+                    .validatedMediaRedirects()
                     .ignoreAllSSLErrors()
                     .cache(Cache(
                         directory = File(currentApp.cacheDir, "http_cache"),

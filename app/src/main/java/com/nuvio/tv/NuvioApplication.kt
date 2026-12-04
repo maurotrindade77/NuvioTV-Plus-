@@ -73,22 +73,26 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
          * obtained during scraping (e.g., session tokens needed for playback).
          */
         val extensionCookieJar: CookieJar = object : CookieJar {
-            private val store = ConcurrentHashMap<String, MutableList<Cookie>>()
+            private val store = ConcurrentHashMap<Triple<String, String, Int>, MutableList<Cookie>>()
+
+            private fun origin(url: HttpUrl) = Triple(url.scheme, url.host, url.port)
 
             override fun loadForRequest(url: HttpUrl): List<Cookie> {
-                val hostCookies = store[url.host] ?: return emptyList()
+                val hostCookies = store[origin(url)] ?: return emptyList()
                 synchronized(hostCookies) {
                     return hostCookies.filter { cookie ->
-                        cookie.expiresAt > System.currentTimeMillis()
+                        cookie.expiresAt > System.currentTimeMillis() && cookie.matches(url)
                     }
                 }
             }
 
             override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                val hostCookies = store.getOrPut(url.host) { mutableListOf() }
+                val hostCookies = store.getOrPut(origin(url)) { mutableListOf() }
                 synchronized(hostCookies) {
                     cookies.forEach { newCookie ->
-                        hostCookies.removeAll { it.name == newCookie.name }
+                        hostCookies.removeAll { old ->
+                            old.name == newCookie.name && old.domain == newCookie.domain && old.path == newCookie.path
+                        }
                         hostCookies.add(newCookie)
                     }
                 }

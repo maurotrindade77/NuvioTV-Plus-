@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.core.network.publicMediaHeaders
 import android.content.Context
 import android.util.AttributeSet
 import android.util.Log
@@ -976,7 +977,7 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
             return
         }
         val raw = headers.entries
-            .filter { it.key.isNotBlank() && it.value.isNotBlank() }
+            .filter { it.key.lowercase(Locale.ROOT) in publicMediaHeaders && it.value.isNotBlank() }
             .sortedWith(compareBy({ it.key.lowercase(Locale.ROOT) }, { it.value }))
             .joinToString(separator = ",") { (key, value) ->
                 val escapedHeader = "$key: $value"

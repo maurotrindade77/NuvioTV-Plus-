@@ -5,6 +5,9 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nuvio.tv.core.network.withAppDns
+import com.nuvio.tv.core.network.bindMediaOrigin
+import com.nuvio.tv.core.network.validatedMediaRedirects
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.nuvio.tv.core.network.PlaybackSocketFactory
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -13,68 +16,14 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.HostnameVerifier
-import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLException
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 internal object PlayerPlaybackNetworking {
     private const val LOOPBACK_READ_TIMEOUT_SECONDS = 65L
 
-    private val trustAllManager = object : X509TrustManager {
-        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-
-        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-
-        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-    }
-
-    private val playbackHostnameVerifier = HostnameVerifier { _, _ -> true }
-
-    private val sslContext: SSLContext by lazy {
-        SSLContext.getInstance("TLS").apply {
-            init(null, arrayOf<TrustManager>(trustAllManager), SecureRandom())
-        }
-    }
-
-    /**
-     * Fallback OkHttpClient equipped with trust-all SSL configuration for self-signed
-     * or untrusted local media servers (e.g. self-signed WebDAV / Plex / Jellyfin).
-     */
-    internal val trustAllPlaybackHttpClient: OkHttpClient by lazy {
-        val dispatcher = okhttp3.Dispatcher().apply {
-            maxRequests = 64
-            maxRequestsPerHost = 32
-        }
-        OkHttpClient.Builder()
-            .dispatcher(dispatcher)
-            .withAppDns()
-            .socketFactory(PlaybackSocketFactory)
-            .eventListenerFactory(PlaybackConnectionEvents)
-            .sslSocketFactory(sslContext.socketFactory, trustAllManager)
-            .hostnameVerifier(playbackHostnameVerifier)
-            .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .retryOnConnectionFailure(true)
-            .build()
-    }
-
-    /**
-     * Primary OkHttpClient using standard system SSL certificates and full SNI support.
-     * Includes an automatic fallback to [trustAllPlaybackHttpClient] if an [SSLException]
-     * occurs on self-signed local media servers.
-     */
+    /** Playback uses the platform trust store and validates hostnames. */
     internal val playbackHttpClient: OkHttpClient by lazy {
         val dispatcher = okhttp3.Dispatcher().apply {
             maxRequests = 64
@@ -90,18 +39,9 @@ internal object PlayerPlaybackNetworking {
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .followRedirects(true)
-            .followSslRedirects(true)
+            .validatedMediaRedirects()
             .retryOnConnectionFailure(true)
-            .addInterceptor(tlsFallback { trustAllPlaybackHttpClient })
             .build()
-    }
-
-    internal fun tlsFallback(client: () -> okhttp3.Call.Factory) = Interceptor { chain ->
-        try {
-            chain.proceed(chain.request())
-        } catch (failure: SSLException) {
-            PlaybackFallbackCalls.execute(chain.call(), client(), chain.request())
-        }
     }
 
     /**
@@ -164,7 +104,8 @@ internal object PlayerPlaybackNetworking {
 
     fun createHttpClient(
         defaultHeaders: Map<String, String> = emptyMap(),
-        useLongReadTimeout: Boolean = false
+        useLongReadTimeout: Boolean = false,
+        sourceUrl: String? = null
     ): OkHttpClient {
         val builder = playbackHttpClient.newBuilder()
         if (useLongReadTimeout) {
@@ -173,16 +114,7 @@ internal object PlayerPlaybackNetworking {
         val proxyHeaders = defaultHeaders.filterKeys { key ->
             !key.equals("Range", ignoreCase = true)
         }
-        if (proxyHeaders.isNotEmpty()) {
-            builder.addNetworkInterceptor { chain ->
-                val request = chain.request()
-                val next = request.newBuilder()
-                for ((key, value) in proxyHeaders) {
-                    next.header(key, value)
-                }
-                chain.proceed(next.build())
-            }
-        }
+        builder.bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders)
         val http1Client = builder
             .let { NuvioExoPlayerPerformanceHelper.applyNetworkOptimizations(it) }
             .build()
@@ -194,7 +126,8 @@ internal object PlayerPlaybackNetworking {
     @UnstableApi
     fun createHttpDataSourceFactory(
         defaultHeaders: Map<String, String> = emptyMap(),
-        useLongReadTimeout: Boolean = false
+        useLongReadTimeout: Boolean = false,
+        sourceUrl: String? = null
     ): DataSource.Factory {
         val requestHeaders = defaultHeaders.mapNotNull { (rawKey, rawValue) ->
             val key = rawKey.trim()
@@ -205,12 +138,9 @@ internal object PlayerPlaybackNetworking {
                 key to value
             }
         }.toMap()
-        val client = createHttpClient(requestHeaders, useLongReadTimeout)
+        val client = createHttpClient(requestHeaders, useLongReadTimeout, sourceUrl)
         val httpFactory = OkHttpDataSource.Factory(client).apply {
-            setDefaultRequestProperties(requestHeaders)
-            if (requestHeaders.none { it.key.equals("User-Agent", ignoreCase = true) }) {
-                setUserAgent(PlayerMediaSourceFactory.DEFAULT_USER_AGENT)
-            }
+            setUserAgent(PlayerMediaSourceFactory.DEFAULT_USER_AGENT)
         }
         return LoggingDataSourceFactory(httpFactory, "HTTP")
     }
@@ -218,9 +148,10 @@ internal object PlayerPlaybackNetworking {
     @UnstableApi
     fun createDataSourceFactory(
         context: android.content.Context,
-        defaultHeaders: Map<String, String> = emptyMap()
+        defaultHeaders: Map<String, String> = emptyMap(),
+        sourceUrl: String? = null
     ): DataSource.Factory {
-        return DefaultDataSource.Factory(context, createHttpDataSourceFactory(defaultHeaders))
+        return DefaultDataSource.Factory(context, createHttpDataSourceFactory(defaultHeaders, sourceUrl = sourceUrl))
     }
 
     fun openConnection(
