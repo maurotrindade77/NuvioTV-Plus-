@@ -1,0 +1,116 @@
+{
+  "etapa": "02",
+  "branch": "nuviotv-tv-p755",
+  "tag": "tcl-p755-candidato-02",
+  "repositorio": "https://github.com/maurotrindade77/NuvioTV-Plus-",
+  "referencia_candidato_01": "f77ed73837dfd42426a5ecc044061e5e1e86181d",
+  "branch_antes_da_correcao": "58f7cfe2273bbf36c32adb8d9f7766c44075a481",
+  "apk": {
+    "variante": "FullRelease",
+    "applicationId": "com.nuvioplus.tv.tclp755",
+    "namespace": "com.nuvio.tv",
+    "revisao_compilada": "53789e4eef5562f19256b45eb1088c7e67c59bef",
+    "arvore_raiz": "0b56b9a14db5057f97ba5f655750c64d05c21fc6",
+    "versionName": "1.2.0-beta.4-tcl-c02",
+    "versionCode": 1085,
+    "sha256": "ae5f94dd24401b95aa50d4d358739683ea32187284de46abd664e6670ff33a62",
+    "bytes": 212713760,
+    "certificado_sha256": "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209",
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "minSdk": 24,
+    "targetSdk": 36,
+    "minificado": true,
+    "resource_shrinking": true,
+    "debuggable": false,
+    "perfil_art_presente": true,
+    "autoridades_do_apk": [
+      "com.nuvioplus.tv.tclp755.SentryInitProvider",
+      "com.nuvioplus.tv.tclp755.SentryNdkPreloadProvider",
+      "com.nuvioplus.tv.tclp755.SentryPerformanceProvider",
+      "com.nuvioplus.tv.tclp755.androidx-startup",
+      "com.nuvioplus.tv.tclp755.fileprovider"
+    ],
+    "atualizador_removido": true,
+    "sha256_cacert": "796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe",
+    "bibliotecas_nativas_iguais_ao_candidato_01": 112,
+    "config_publica_aprovada": true,
+    "tmdb_smoke_aprovado": true,
+    "a08_no_dex": true,
+    "r8_mapping_sha256": "bffb75ff165a5c3600de5a23592d9f0c962ae4a9f09d9e84a8753e59ebc8a340",
+    "r8_resources_sha256": "52f8f3d59397b1abc8d0a64bc6f8cac4ac74b01571c9429d22308cb332597763",
+    "arquivo": "NuvioTV-Plus-TCL-P755-Candidato-02.apk",
+    "certificado_identico_ao_candidato_01": true,
+    "apk_avulso": true
+  },
+  "testes": {
+    "fullDebug": {
+      "aprovados": 3815,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest · live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "cenarios_redirecionamento": [
+        "a remembered link never gives its entry credentials to a redirected origin",
+        "missing invalid and cyclic redirects stop without a load retry",
+        "production data source reads byte range after a 307 upgrade",
+        "redirected bad certificate and bad hostname are both refused",
+        "live HLS playlist uses its redirected URI and its segment follows HTTPS 308",
+        "redirect limit is independent of the server choosing a new URL at each step",
+        "cancel interrupts a request waiting at the redirected destination",
+        "upgrade then TLS hop never sends a final downgrade request",
+        "308 retains method and private headers at the same TLS origin",
+        "transient network errors are still retryable"
+      ]
+    },
+    "fullRelease_dirigidos": {
+      "aprovados": 133,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [],
+      "cenarios_redirecionamento": [
+        "a remembered link never gives its entry credentials to a redirected origin",
+        "missing invalid and cyclic redirects stop without a load retry",
+        "production data source reads byte range after a 307 upgrade",
+        "redirected bad certificate and bad hostname are both refused",
+        "live HLS playlist uses its redirected URI and its segment follows HTTPS 308",
+        "redirect limit is independent of the server choosing a new URL at each step",
+        "cancel interrupts a request waiting at the redirected destination",
+        "upgrade then TLS hop never sends a final downgrade request",
+        "308 retains method and private headers at the same TLS origin",
+        "transient network errors are still retryable"
+      ]
+    },
+    "regressao_pre_correcao": "O DataSource de produção devolveu HTTP 307 no upgrade controlado.",
+    "tcl_bestcine": "Login do Candidato 01 confirmado pelo proprietário. Reprodução do Candidato 02 pendente.",
+    "android_runtime_codex": "Nenhuma execução Android nesta rodada."
+  },
+  "dependencias": {
+    "okhttp_jvm_fulldebug": "5.3.2",
+    "okhttp_fullrelease": "5.3.2",
+    "jvm_com_okhttp_de_producao": null,
+    "jvm_compatibilidade_okhttp_4_12": {
+      "versao": "4.12.0",
+      "sha256_jar": "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0",
+      "saida": 0,
+      "aprovados": 10
+    },
+    "aar_locais_sha256": {
+      "lib-datasource-release.aar": "44c07852a524e43bc978f8e816c9b2680a0e3a999bec09d8049509a3db898d0e",
+      "lib-datasource-okhttp-release.aar": "ba71ce4326b6bab3b06991ef1bbf50dd2205e5f65ae72fed1802858a99b10617",
+      "lib-exoplayer-hls-release.aar": "826cbaddd86d9ff5165db4bbf7e0951490533351152bfff34e98e61b9b5f5119",
+      "lib-exoplayer-release.aar": "d8c5a4357c4672c289164597d0eb1a5088daffdb1b1bdb94fcf5899fc4ad4a95"
+    }
+  },
+  "hls": {
+    "manifesto": "HlsPlaylistParser real, playlist live sintética",
+    "segmento": "MPEG-TS H.264 + AAC, validado pelo ffprobe e comparado em bytes pelo DataSource de produção",
+    "sha256_segmento_teste": "0a5c3fb4039817c7d5d6284bb87b53daf191fd065a2773c51ee64b5ce58e9f25"
+  },
+  "permanece_pendente": "Cadeia HTTP real do BestCine, teste de instalação sobre o Candidato 01 e reprodução na TCL."
+}
