@@ -377,7 +377,7 @@ class CollectionManagementViewModel @Inject constructor(
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                         loadFromMediaStoreDownloads(context)
                     } else {
-                        loadFromDownloadsDirectory()
+                        loadFromDownloadsDirectory(context.packageName)
                     }
                 }
                 if (content == null) {
@@ -414,22 +414,25 @@ class CollectionManagementViewModel @Inject constructor(
         val resolver = context.contentResolver
         val uri = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val projection = arrayOf(android.provider.MediaStore.Downloads._ID)
-        val selection = "${android.provider.MediaStore.Downloads.DISPLAY_NAME} = ?"
-        val selectionArgs = arrayOf("nuvio-collections.json")
-        return resolver.query(uri, projection, selection, selectionArgs, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val id = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Downloads._ID))
-                val fileUri = android.content.ContentUris.withAppendedId(uri, id)
-                resolver.openInputStream(fileUri)?.bufferedReader()?.readText()
-            } else null
+        val selection = "${android.provider.MediaStore.Downloads.DISPLAY_NAME} = ? AND ${android.provider.MediaStore.Downloads.RELATIVE_PATH} = ?"
+        return collectionImportPaths(context.packageName).firstNotNullOfOrNull { path ->
+            resolver.query(uri, projection, selection, arrayOf(COLLECTION_FILE_NAME, path), "${android.provider.MediaStore.Downloads._ID} DESC")?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val id = cursor.getLong(0)
+                    val fileUri = android.content.ContentUris.withAppendedId(uri, id)
+                    resolver.openInputStream(fileUri)?.bufferedReader()?.use { it.readText() }
+                } else null
+            }
         }
     }
 
-    private fun loadFromDownloadsDirectory(): String? {
+    private fun loadFromDownloadsDirectory(packageName: String): String? {
         val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(
             android.os.Environment.DIRECTORY_DOWNLOADS
         )
-        val file = java.io.File(downloadsDir, "nuvio-collections.json")
-        return if (file.exists()) file.readText() else null
+        return collectionImportPaths(packageName).firstNotNullOfOrNull { path ->
+            val directory = java.io.File(downloadsDir, path.substringAfter('/'))
+            java.io.File(directory, COLLECTION_FILE_NAME).takeIf { it.isFile }?.readText()
+        }
     }
 }

@@ -238,21 +238,7 @@ fun CollectionManagementScreen(
                                 try {
                                     val json = viewModel.getExportJson()
                                     withContext(Dispatchers.IO) {
-                                        val resolver = context.contentResolver
-                                        // Delete existing file first
-                                        val existingUri = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
-                                        resolver.delete(
-                                            existingUri,
-                                            "${android.provider.MediaStore.Downloads.DISPLAY_NAME} = ?",
-                                            arrayOf("nuvio-collections.json")
-                                        )
-                                        // Write new file
-                                        val values = android.content.ContentValues().apply {
-                                            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "nuvio-collections.json")
-                                            put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json")
-                                        }
-                                        val uri = resolver.insert(existingUri, values)
-                                        uri?.let { resolver.openOutputStream(it)?.use { os -> os.write(json.toByteArray()) } }
+                                        saveCollectionExport(context, json)
                                     }
                                     exportMessage = "saved"
                                 } catch (_: Exception) {
