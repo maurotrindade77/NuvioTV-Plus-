@@ -1,5 +1,85 @@
 # NuvioTV Plus · Relatório da TCL P755
 
+## Complemento 01B
+
+**Decisão atual.** O proprietário autorizou a remoção do atualizador interno para a TCL P755 e a Multilaser TL042. As próximas atualizações serão manuais por APK, com instalação externa. A implementação comum termina em `a7ccc2b2bd0a6ed4caf129e809353aa8fb450e09`. Os APKs de ensaio e a suíte consolidada foram produzidos da integração local `cef0febdb62116ba734c0a71679263ecc200c931` na `nuviotv-tv-p755`. A integração da Multilaser está reservada à próxima tarefa. Nenhum APK desta etapa foi instalado na cópia de uso.
+
+### Remoção e migração limitada
+
+A aplicação deixa de criar o ViewModel, a tela e o banner de atualizações, bem como de consultar releases, baixar APKs, agendar instalação ou pedir confirmação ao instalador. A navegação que ocupava o invólucro do banner permanece na Activity. Em Sobre, a política de privacidade recebe o primeiro foco. Permanecem a versão instalada, os créditos e as licenças. Os modelos de contribuições ainda usados ficam no arquivo compartilhado com o antigo DTO de GitHub. O primeiro build detectou a dependência, preservada na revisão testada.
+
+A migração roda em IO ao iniciar o processo. Verifica os jobs 10020, 10021 e 10022 pelo ID e pelo componente antigo, sem cancelar jobs de sincronização. Remove somente as preferências e os arquivos de atualização de nomes conhecidos. Verifica o caminho canônico de cada entrada do diretório privado antes de removê-la. O valor legado de `downloaded_apk_path` não é consultado.
+
+Para sessões pendentes, o app exige que o pacote alvo e o criador sejam os do próprio app. O pareamento requer também o token `PendingIntent` do receiver legado com o mesmo ID de sessão, consultado com `FLAG_NO_CREATE`. Sessões externas, staged ou sem essa prova ficam intactas. O pareamento pode deixar sessões legadas cujo token já sumiu. Sem receiver registrado, callbacks legados são inertes. A limpeza captura falhas sem reagendar ou iniciar instalação.
+
+### Provas de build e APK
+
+A referência comum mantém os 27 commits de 01A na mesma ordem e acrescenta dois commits transportáveis. Os rascunhos locais de compilação foram agrupados na referência de transporte, com igualdade das árvores resultantes. A integração empacotada difere do head comum apenas nos documentos históricos e nas propostas separadas. Os hashes de árvores e a lista de diferenças estão no recibo e no ZIP. O commit documental vem depois do código testado.
+
+As três variantes de ensaio tiveram o manifesto mesclado, o manifesto empacotado e o DEX inspecionados. O manifesto mesclado de FullRelease também foi verificado. Saíram os três componentes legados e as duas permissões de instalação. Permanecem o receiver de canais, a permissão de boot e o FileProvider com os paths de cache para legendas externas. No DEX não há classes do atualizador, rota de releases nem referências para abrir, criar ou confirmar sessões. A migração conserva somente a inspeção, o abandono de sessão confirmada e a busca de token existente. A ocorrência do MIME genérico de APK no FullDebug vem da tabela de tipos do Ktor, sem vínculo com o instalador. Os APKs incluem os perfis ART. A etapa de empacotamento de `updater_dm` foi removida separadamente. Os cinco membros privados acessados por Media3 foram conferidos no DEX minificado.
+
+A URL e a chave pública de login passaram na verificação com o controle e os smokes de API do TMDB passaram. FullBenchmark usou as regras R8 versionadas de 01A. Nas variantes Debug, D8 distribuiu as classes de startup por vários DEXs. A execução e o efeito dos perfis ART continuam pendentes em Android real. Preparação e comandos estão no ZIP. O ensaio não substitui login autenticado, mutação no Exo real minificado ou coleta física.
+
+| Variante | Pacote | SDK mínimo | Minificado | Login público | TMDB |
+|---|---|---:|---|---|---|
+| FullDebug | `com.nuviodebug.com` | 24 | não | conferido | aprovado |
+| FullBenchmark | `com.nuvio.tv.debug` | 24 | sim | conferido | aprovado |
+| PlaystoreDebug | `com.nuvio.appdebug` | 24 | não | conferido | aprovado |
+
+- **FullDebug** · revisão `cef0febdb62116ba734c0a71679263ecc200c931`, versionCode 1083, targetSdk 36, 234383968 bytes, ABIs arm64-v8a, armeabi-v7a, x86, x86_64, debuggable=False, profileable=True. SHA-256 `5e5a317c1f1cc8871b9ba7105c632a83a72875eea70bd1a14e9228f594f72550`. Certificado SHA-256 `57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8`. Arquivo `/workspace/shared/downloads/TCL-P755-Atualizador/NuvioTV-Plus-TCL-FullDebug-01B-ensaio.apk`.
+
+- **FullBenchmark** · revisão `cef0febdb62116ba734c0a71679263ecc200c931`, versionCode 1083, targetSdk 36, 212045195 bytes, ABIs arm64-v8a, armeabi-v7a, x86, x86_64, debuggable=False, profileable=True. SHA-256 `e088d809e0d697919e1d93da743316384906831c4af10c676d7b06da82e63a73`. Certificado SHA-256 `3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233`. Arquivo `/workspace/shared/downloads/TCL-P755-Atualizador/NuvioTV-Plus-TCL-FullBenchmark-01B-ensaio.apk`.
+
+- **PlaystoreDebug** · revisão `cef0febdb62116ba734c0a71679263ecc200c931`, versionCode 1083, targetSdk 36, 225524188 bytes, ABIs arm64-v8a, armeabi-v7a, x86, x86_64, debuggable=False, profileable=True. SHA-256 `d87e21870085a9afeea7c661402071419ff41c9cfd0942b9cacd720b5cda965c`. Certificado SHA-256 `57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8`. Arquivo `/workspace/NuvioTV-Plus-/app/build/outputs/apk/playstore/debug/app-playstore-universal-debug.apk`.
+
+### Testes e limites
+
+| Rodada | Casos | Aprovados | Falhas | Ignorados |
+|---|---:|---:|---:|---:|
+| Controle 01A | 3814 | 3813 | 0 | 1 |
+| Dirigidos FullDebug | 59 | 59 | 0 | 0 |
+| Dirigidos PlaystoreDebug | 41 | 41 | 0 | 0 |
+| Suíte FullDebug 01B | 3798 | 3797 | 0 | 1 |
+
+A suíte JVM final reteve 37 casos de DNS e os contratos de imagem, fallback e allocator do 01A. A diferença reúne 4 novos casos de migração e 20 casos retirados dos contratos extintos.
+
+- Adicionado `core.runtime.LegacyAppUpdateCleanupTest / cleanStateDoesNotCreateOrScheduleAnything`.
+- Adicionado `core.runtime.LegacyAppUpdateCleanupTest / enabledLegacyStateIsRemovedIdempotentlyWithoutTouchingOtherData`.
+- Adicionado `core.runtime.LegacyAppUpdateCleanupTest / onlyOwnPendingSessionsWithAnExactLegacyCallbackAreAbandoned`.
+- Adicionado `core.runtime.LegacyAppUpdateCleanupTest / symlinkAndCleanupFailureDoNotReenableInstallationOrDeleteAnotherDirectory`.
+- Retirado com o atualizador `updater.ReleaseSelectorTest / beta channel prefers final promotion over its betas`.
+- Retirado com o atualizador `updater.ReleaseSelectorTest / drafts and invalid tags are excluded`.
+- Retirado com o atualizador `updater.ReleaseSelectorTest / legacy release title marks beta without tag suffix`.
+- Retirado com o atualizador `updater.ReleaseSelectorTest / stable channel excludes GitHub and tag prereleases`.
+- Retirado com o atualizador `updater.UpdateBannerPolicyTest / a newer tag is shown after the previous update was dismissed`.
+- Retirado com o atualizador `updater.UpdateBannerPolicyTest / automatic check shows a new update when the banner is enabled`.
+- Retirado com o atualizador `updater.UpdateBannerPolicyTest / current version never shows as an update`.
+- Retirado com o atualizador `updater.UpdateBannerPolicyTest / dismissed update stays hidden during automatic checks`.
+- Retirado com o atualizador `updater.UpdateBannerPolicyTest / manual check shows the update despite dismissal and disabled banner`.
+- Retirado com o atualizador `updater.UpdateDexMetadataTest / empty index gets no file`.
+- Retirado com o atualizador `updater.UpdateDexMetadataTest / levels above every listed one use the open-ended file`.
+- Retirado com o atualizador `updater.UpdateDexMetadataTest / levels below the listed ones get no file`.
+- Retirado com o atualizador `updater.UpdateDexMetadataTest / listed API levels use their own file`.
+- Retirado com o atualizador `updater.VersionUtilsTest / beta identifiers use numeric ordering`.
+- Retirado com o atualizador `updater.VersionUtilsTest / current beta naming is recognized as prerelease`.
+- Retirado com o atualizador `updater.VersionUtilsTest / invalid remote version is not offered`.
+- Retirado com o atualizador `updater.VersionUtilsTest / prerelease for a later minor is newer than current stable`.
+- Retirado com o atualizador `updater.VersionUtilsTest / stable channel patch is not newer than later minor beta`.
+- Retirado com o atualizador `updater.VersionUtilsTest / stable release is newer than its prerelease`.
+- Retirado com o atualizador `updater.VersionUtilsTest / version prefix and build metadata do not affect precedence`.
+
+Os testes de migração usam DataStore real em diretório temporário e fronteiras Android simuladas. Os seis métodos Android foram compilados e empacotados, incluindo foco na tela Sobre e indisponibilidade dos callbacks no manifesto. A execução exige runtime de ensaio autorizado. O teste de preferências de imagem usa armazenamento mockado, portanto a durabilidade do rollback sob falha física de disco permanece a verificar. RGB565 pendente só entra em vigor em novo processo. Voltar pelo launcher pode manter o processo anterior vivo. A fixture de fallback mede coordenação sem negociar TLS/ALPN real.
+
+### Transporte e distribuição
+
+O bundle 01B contém 29 commits comuns. A importação foi conferida em um repositório bare contendo a base `abfb1cfafd500401d94f3c8eb339e630475df6aa`, com comparação da ordem, dos SHAs e da árvore final. O bundle 01A foi superado para a próxima integração e permanece disponível como evidência histórica.
+
+A09 permanece pendente quanto à assinatura compatível e à distribuição. O FullDebug local mantém o pacote, o certificado e o versionCode do FullDebug local 01A. A build do GitHub da execução 46895253173 tem o mesmo pacote e versionCode, com certificado diferente, o que impede substituí-la diretamente com este APK. A compatibilidade com a versão que está de fato instalada na TCL ainda exige confirmar pacote, certificado e versionCode.
+
+## Registro histórico da entrega anterior
+
+As seções seguintes preservam a entrega 01A e seu contexto. Os artefatos, as regras e a decisão sobre atualização vigentes para 01B estão acima.
+
 ## Complemento 01A
 
 **Resultado local.** A revisão comum `eb8c329ffd1bf78c583589d17a792b3ea6cbcfad` reúne 27 commits elegíveis. Os APKs foram compilados a partir da integração local `537f5359a8a1eebbe1ebfef9257107ddfcb6bcb6`, com o mesmo código do app e configuração da revisão comum. O ajuste posterior renomeia somente dois métodos de AndroidTest para o D8. A base continua `abfb1cfafd500401d94f3c8eb339e630475df6aa`. O registro da entrega anterior e as propostas A08/A09 foram preservados no histórico da branch `nuviotv-tv-p755`. A referência de transporte exclui as propostas. Nesta etapa, a validação na TCL física permaneceu pendente.

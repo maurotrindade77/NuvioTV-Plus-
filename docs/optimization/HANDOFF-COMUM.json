@@ -3,14 +3,9 @@
   "base_auditada": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
   "base_efetiva": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
   "branch": "nuviotv-tv-p755",
-  "head_implementacao": "eb8c329ffd1bf78c583589d17a792b3ea6cbcfad",
-  "head_antes_do_registro": "87aff15434e8c661f388d22408a452ef5efd29cf",
-  "convencao_head": "O registro é filho de head_antes_do_registro. O head comum é a referência de transporte. O código do app e sua configuração coincidem no head comum e na integração empacotada. O delta posterior à build do app só renomeia métodos do AndroidTest.",
-  "refs_iniciais": {
-    "nuviotv-collection-tmdb": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
-    "nuviotv-tv-p755": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
-    "nuviotv-tv-multilaser-tl042": "abfb1cfafd500401d94f3c8eb339e630475df6aa"
-  },
+  "head_implementacao": "a7ccc2b2bd0a6ed4caf129e809353aa8fb450e09",
+  "head_antes_do_registro": "cef0febdb62116ba734c0a71679263ecc200c931",
+  "convencao_head": "O registro documental é filho da integração que foi testada e empacotada. As árvores do app e da configuração coincidem com o head comum.",
   "status": "validado localmente; físico pendente",
   "commits_comuns_ordenados": [
     {
@@ -619,11 +614,62 @@
         }
       ],
       "status": "validado localmente; físico pendente"
+    },
+    {
+      "sha": "b13c676832a89ba03f1f5d95d3b94a89dcb976fe",
+      "assunto": "Remove internal APK updating and safely retire its legacy state",
+      "achados": [
+        "ATUALIZADOR",
+        "MIGRAÇÃO"
+      ],
+      "dependencias_diretas": [
+        "eb8c329ffd1bf78c583589d17a792b3ea6cbcfad"
+      ],
+      "escopo": "comum",
+      "status": "validado localmente; físico pendente",
+      "testes": [
+        {
+          "etapa": "FullDebug",
+          "status": "manifesto, DEX, perfil e configuração verificados"
+        },
+        {
+          "etapa": "FullBenchmark",
+          "status": "manifesto, DEX, perfil e configuração verificados"
+        },
+        {
+          "etapa": "PlaystoreDebug",
+          "status": "manifesto, DEX, perfil e configuração verificados"
+        }
+      ]
+    },
+    {
+      "sha": "a7ccc2b2bd0a6ed4caf129e809353aa8fb450e09",
+      "assunto": "Test legacy update cleanup boundaries and the About screen focus path",
+      "achados": [
+        "MIGRAÇÃO",
+        "FOCO"
+      ],
+      "dependencias_diretas": [
+        "b13c676832a89ba03f1f5d95d3b94a89dcb976fe"
+      ],
+      "escopo": "comum",
+      "status": "validado localmente; físico pendente",
+      "testes": [
+        {
+          "classe": "LegacyAppUpdateCleanupTest",
+          "casos_JVM_selecionados": 4
+        },
+        {
+          "classe": "AboutWithoutAppUpdaterTest",
+          "compilacao": "concluída",
+          "runtime": "pendente"
+        }
+      ]
     }
   ],
   "dependencias": "Partir da base efetiva e preservar a sequência completa. Dependências diretas de implementação se encadeiam pela lista, com cobertura complementada por commits de teste posteriores. Todas as revisões no intervalo são comuns.",
   "commits_exclusivamente_TCL": [],
-  "condicao_distribuicao": "bloqueado",
+  "condicao_distribuicao": "APKs de ensaio locais. Eventual distribuição exige verificar pacote, assinatura e versão instalados e autorização para publicar.",
   "propostas_nao_ativadas": [
     {
       "id": "A08",
@@ -750,12 +796,41 @@
       "falhas_identificadas": [],
       "ignorados_identificados": []
     },
-    "final": {
+    "controle-01a": {
       "classes": 511,
       "casos": 3814,
       "aprovados": 3813,
       "falhas": 0,
       "ignorados": 1,
+      "falhas_identificadas": [],
+      "ignorados_identificados": [
+        "FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate"
+      ]
+    },
+    "01b-foco": {
+      "casos": 59,
+      "aprovados": 59,
+      "falhas": 0,
+      "ignorados": 0,
+      "classes": 11,
+      "falhas_identificadas": [],
+      "ignorados_identificados": []
+    },
+    "01b-playstore": {
+      "casos": 41,
+      "aprovados": 41,
+      "falhas": 0,
+      "ignorados": 0,
+      "classes": 7,
+      "falhas_identificadas": [],
+      "ignorados_identificados": []
+    },
+    "final": {
+      "casos": 3798,
+      "aprovados": 3797,
+      "falhas": 0,
+      "ignorados": 1,
+      "classes": 508,
       "falhas_identificadas": [],
       "ignorados_identificados": [
         "FrameRateUtilsAfrTest / live test real extensionless debrid MP4 URL detects frame rate"
@@ -770,41 +845,25 @@
     "CloudflareDnsTest": 13,
     "CloudflareDnsTlsTest": 1
   },
-  "gradle": {
-    "base-focused": "BUILD FAILED in 18s",
-    "base-full": "BUILD FAILED in 2m 35s",
-    "candidate-focused": "BUILD FAILED in 1m 26s",
-    "final-full": "BUILD FAILED in 4m 22s",
-    "consolidado": "BUILD SUCCESSFUL in 6m 3s",
-    "entrega": "BUILD SUCCESSFUL in 5m 38s",
-    "minificado": "BUILD FAILED in 2s",
-    "instrumentado": "BUILD FAILED in 2s",
-    "confirmacao": "BUILD SUCCESSFUL in 2m 55s",
-    "minificado-online": "BUILD FAILED in 7m 5s",
-    "instrumentado-online": "BUILD SUCCESSFUL in 24s",
-    "benchmark-modulo": "BUILD FAILED in 1s",
-    "benchmark-modulo-confirmado": "BUILD SUCCESSFUL in 13s",
-    "minificado-ensaio": "BUILD SUCCESSFUL in 19m 44s"
-  },
   "artefatos": [
     {
       "variante": "FullDebug",
       "status": "ensaio local",
-      "revisao_no_apk": "537f5359a8a1eebbe1ebfef9257107ddfcb6bcb6",
+      "revisao_no_apk": "cef0febdb62116ba734c0a71679263ecc200c931",
       "pacote": "com.nuviodebug.com",
       "versionCode": 1083,
       "versionName": "1.2.0-beta.4",
       "minSdk": 24,
       "targetSdk": 36,
-      "sha256": "1fc62b1200a4c6c5b4e141f186a9c4b9027680ee49f0ebe0d762c7429f7c6c96",
-      "tamanho_bytes": 234725403,
-      "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
       "abis": [
         "arm64-v8a",
         "armeabi-v7a",
         "x86",
         "x86_64"
       ],
+      "sha256": "5e5a317c1f1cc8871b9ba7105c632a83a72875eea70bd1a14e9228f594f72550",
+      "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
+      "bytes": 234383968,
       "debuggable": false,
       "minificado": false,
       "profileable_por_shell": true,
@@ -812,36 +871,57 @@
         "assets/dexopt/baseline.prof",
         "assets/dexopt/baseline.profm"
       ],
-      "aplicacao_perfil_em_runtime": "pendente",
       "backend_publico_confere": true,
       "smoke_tmdb": true,
-      "local_de_build": "/tmp/tcl-p755-completion/apk-build-snapshots/debug/app-full-universal-debug.apk",
-      "comparacao_nativos_controle": {
-        "libs_total": 112,
-        "iguais": 112,
-        "novas_ou_diferentes": [],
-        "ausentes": []
+      "manifesto": {
+        "permissoes_instalador_ausentes": [
+          "android.permission.REQUEST_INSTALL_PACKAGES",
+          "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+        ],
+        "componentes_legados_ausentes": [
+          "com.nuvio.tv.updater.UpdateJobService",
+          "com.nuvio.tv.updater.UpdateInstallResultReceiver",
+          "com.nuvio.tv.updater.UpdateRelaunchReceiver"
+        ],
+        "boot_sync_preservado": true,
+        "fileprovider_preservado": true
       },
-      "caminho": "/workspace/shared/downloads/TCL-P755-Complemento/NuvioTV-Plus-TCL-FullDebug-01A-ensaio.apk"
+      "dex_sem_grafo_de_autoupdate": true,
+      "apis_de_fronteira_encontradas": [
+        "abandonSession",
+        "getBroadcast",
+        "getMySessions"
+      ],
+      "paths_provider_xml_preservados": true,
+      "asset_updater_dm_ausente": true,
+      "local_de_build": "/workspace/NuvioTV-Plus-/app/build/outputs/apk/full/debug/app-full-universal-debug.apk",
+      "nativos": {
+        "total": 112,
+        "iguais_controle": 112,
+        "diferentes": []
+      },
+      "caminho": "/workspace/shared/downloads/TCL-P755-Atualizador/NuvioTV-Plus-TCL-FullDebug-01B-ensaio.apk",
+      "manifesto_mesclado_local": "app/build/intermediates/merged_manifest/fullDebug/processFullDebugMainManifest/AndroidManifest.xml",
+      "profileinstaller_validado": true
     },
     {
       "variante": "FullBenchmark",
       "status": "ensaio local",
-      "revisao_no_apk": "537f5359a8a1eebbe1ebfef9257107ddfcb6bcb6",
+      "revisao_no_apk": "cef0febdb62116ba734c0a71679263ecc200c931",
       "pacote": "com.nuvio.tv.debug",
       "versionCode": 1083,
       "versionName": "1.2.0-beta.4",
       "minSdk": 24,
       "targetSdk": 36,
-      "sha256": "c2b42501e06c7d196b73b5baeb7e4d4f93a423c95f7436a7644fc21a2747879b",
-      "tamanho_bytes": 212390891,
-      "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233",
       "abis": [
         "arm64-v8a",
         "armeabi-v7a",
         "x86",
         "x86_64"
       ],
+      "sha256": "e088d809e0d697919e1d93da743316384906831c4af10c676d7b06da82e63a73",
+      "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233",
+      "bytes": 212045195,
       "debuggable": false,
       "minificado": true,
       "profileable_por_shell": true,
@@ -849,17 +929,95 @@
         "assets/dexopt/baseline.prof",
         "assets/dexopt/baseline.profm"
       ],
-      "aplicacao_perfil_em_runtime": "pendente",
       "backend_publico_confere": true,
       "smoke_tmdb": true,
-      "local_de_build": "/tmp/tcl-p755-completion/apk-build-snapshots/benchmark/app-full-universal-benchmark.apk",
-      "comparacao_nativos_controle": {
-        "libs_total": 112,
-        "iguais": 112,
-        "novas_ou_diferentes": [],
-        "ausentes": []
+      "manifesto": {
+        "permissoes_instalador_ausentes": [
+          "android.permission.REQUEST_INSTALL_PACKAGES",
+          "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+        ],
+        "componentes_legados_ausentes": [
+          "com.nuvio.tv.updater.UpdateJobService",
+          "com.nuvio.tv.updater.UpdateInstallResultReceiver",
+          "com.nuvio.tv.updater.UpdateRelaunchReceiver"
+        ],
+        "boot_sync_preservado": true,
+        "fileprovider_preservado": true
       },
-      "caminho": "/workspace/shared/downloads/TCL-P755-Complemento/NuvioTV-Plus-TCL-FullBenchmark-01A-ensaio.apk"
+      "dex_sem_grafo_de_autoupdate": true,
+      "apis_de_fronteira_encontradas": [
+        "abandonSession",
+        "getBroadcast",
+        "getMySessions"
+      ],
+      "paths_provider_xml_preservados": true,
+      "asset_updater_dm_ausente": true,
+      "local_de_build": "/workspace/NuvioTV-Plus-/app/build/outputs/apk/full/benchmark/app-full-universal-benchmark.apk",
+      "nativos": {
+        "total": 112,
+        "iguais_controle": 112,
+        "diferentes": []
+      },
+      "caminho": "/workspace/shared/downloads/TCL-P755-Atualizador/NuvioTV-Plus-TCL-FullBenchmark-01B-ensaio.apk",
+      "manifesto_mesclado_local": "app/build/intermediates/merged_manifest/fullBenchmark/processFullBenchmarkMainManifest/AndroidManifest.xml",
+      "profileinstaller_validado": true
+    },
+    {
+      "variante": "PlaystoreDebug",
+      "status": "validação de variante",
+      "revisao_no_apk": "cef0febdb62116ba734c0a71679263ecc200c931",
+      "pacote": "com.nuvio.appdebug",
+      "versionCode": 1083,
+      "versionName": "1.2.0-beta.4",
+      "minSdk": 24,
+      "targetSdk": 36,
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "sha256": "d87e21870085a9afeea7c661402071419ff41c9cfd0942b9cacd720b5cda965c",
+      "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
+      "bytes": 225524188,
+      "debuggable": false,
+      "minificado": false,
+      "profileable_por_shell": true,
+      "baseline_profile": [
+        "assets/dexopt/baseline.prof",
+        "assets/dexopt/baseline.profm"
+      ],
+      "backend_publico_confere": true,
+      "smoke_tmdb": true,
+      "manifesto": {
+        "permissoes_instalador_ausentes": [
+          "android.permission.REQUEST_INSTALL_PACKAGES",
+          "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+        ],
+        "componentes_legados_ausentes": [
+          "com.nuvio.tv.updater.UpdateJobService",
+          "com.nuvio.tv.updater.UpdateInstallResultReceiver",
+          "com.nuvio.tv.updater.UpdateRelaunchReceiver"
+        ],
+        "boot_sync_preservado": true,
+        "fileprovider_preservado": true
+      },
+      "dex_sem_grafo_de_autoupdate": true,
+      "apis_de_fronteira_encontradas": [
+        "abandonSession",
+        "getBroadcast",
+        "getMySessions"
+      ],
+      "paths_provider_xml_preservados": true,
+      "asset_updater_dm_ausente": true,
+      "local_de_build": "/workspace/NuvioTV-Plus-/app/build/outputs/apk/playstore/debug/app-playstore-universal-debug.apk",
+      "nativos": {
+        "total": 96,
+        "iguais_controle": 96,
+        "diferentes": []
+      },
+      "manifesto_mesclado_local": "app/build/intermediates/merged_manifest/playstoreDebug/processPlaystoreDebugMainManifest/AndroidManifest.xml",
+      "profileinstaller_validado": true
     }
   ],
   "nativos": {
@@ -870,18 +1028,21 @@
       "app/libs/lib-exoplayer-hls-release.aar": "826cbaddd86d9ff5165db4bbf7e0951490533351152bfff34e98e61b9b5f5119",
       "app/libs/lib-exoplayer-release.aar": "d8c5a4357c4672c289164597d0eb1a5088daffdb1b1bdb94fcf5899fc4ad4a95"
     },
-    "bibliotecas_em_ensaio": {
+    "bibliotecas": {
       "FullDebug": {
-        "libs_total": 112,
-        "iguais": 112,
-        "novas_ou_diferentes": [],
-        "ausentes": []
+        "total": 112,
+        "iguais_controle": 112,
+        "diferentes": []
       },
       "FullBenchmark": {
-        "libs_total": 112,
-        "iguais": 112,
-        "novas_ou_diferentes": [],
-        "ausentes": []
+        "total": 112,
+        "iguais_controle": 112,
+        "diferentes": []
+      },
+      "PlaystoreDebug": {
+        "total": 96,
+        "iguais_controle": 96,
+        "diferentes": []
       }
     }
   },
@@ -893,16 +1054,13 @@
     "androidx.media3.exoplayer.ExoPlayerImplInternal.backBufferDurationUs": ".field private final backBufferDurationUs:J"
   },
   "validades_e_bloqueios": [
-    "FullDebug final passou na suíte completa e no assemble. O APK universal é ensaio local. Seu certificado difere do FullDebug aprovado no GitHub Actions. Android só aceita atualizar a mesma identidade de pacote com assinatura compatível.",
-    "O script verify-tmdb-collections.py leu o campo público a partir do APK FullDebug entregue. As chamadas retornaram títulos de Filmes, Séries e Netflix no Brasil, além dos IDs IMDb dos dois exemplos. O script full-debug-backend.py confirmou a URL e a chave pública do projeto Nuvio no APK.",
-    "As tentativas offline adicionais falharam ao resolver dependências. FullBenchmark citou módulos Android do Supabase e o teste instrumentado citou Compose Test e AndroidX Test. Repeti ambos com resolução pelo registro configurado do projeto.",
-    "O FullBenchmark com a configuração original parou no R8. dnsjava 3.6.3 referencia a anotação lombok.Generated e a SPI antiga sun.net.spi.nameservice.NameServiceDescriptor. A busca de uso no código Android encontrou as classes de parsing/endereços, sem chamadas ao provedor desktop. O R8 gerou duas regras específicas para essas referências.",
-    "FullBenchmark com a adaptação local compilou com R8. Gradle registrou BUILD SUCCESSFUL in 19m 44s. As regras locais servem ao ensaio. A compilação minificada com a configuração do checkout ainda precisa de uma decisão sobre as regras.",
-    "Testes instrumentados compilaram. Registro Gradle: BUILD SUCCESSFUL in 24s. A execução em Android e o contrato de reflexão no player real permanecem pendentes.",
-    "Módulo baselineprofile compilou a variante benchmark. A primeira invocação usou um nome de tarefa ambíguo. A tarefa exata registrou BUILD SUCCESSFUL in 13s. A aplicação de perfil depende de runtime.",
-    "O FullBenchmark local compilado herda o caminho de configuração de release. O BuildConfig gerado continha SUPABASE_URL e SUPABASE_ANON_KEY vazios e o APK ficou sem o backend público de login esperado. O TMDB público foi confirmado. O arquivo serve à inspeção estática minificada e fica no diretório de build. Para uma comparação autenticada futura, alimentar a configuração pública NUVIO_SUPABASE_URL/NUVIO_SUPABASE_ANON_KEY pelos campos aceitos pelo build e repetir a verificação do APK antes de um ensaio na TV.",
-    "Perfis ART foram encontrados nos APKs indicados. FullDebug emitiu alertas de símbolos ausentes no Startup Profile e de distribuição por três dex. Aplicação do perfil, leitura de perfis pelo ART e impacto dependem da execução.",
-    "Login, navegação, retomada, legendas e capacidades audiovisuais não foram exercitados em aparelho. As verificações de APK e API não substituem a sessão autenticada. Distribuição bloqueada até conferir o signer instalado e decidir identidade/canal."
+    "FullDebug, FullBenchmark minificado e PlaystoreDebug compilados. O APK FullRelease está fora da entrega de assinatura. Seu manifesto mesclado foi verificado.",
+    "Os três APKs têm backend público conferido no DEX e consultas TMDB aprovadas. FullBenchmark usa as regras R8 versionadas.",
+    "O instalador externo continua regido por pacote, assinatura e versão do Android. A identidade da instalação física ainda precisa ser comparada.",
+    "Os testes A12 usam armazenamento mockado. A durabilidade do rollback sob falha real de disco continua pendente. O RGB565 salvo aplica-se em novo processo.",
+    "A fixture de fallback valida coordenação de tentativas e encerramento do corpo. TLS e ALPN reais dependem de runtime apropriado.",
+    "Testes Android empacotados. Execução na TV, login autenticado, mutação no Exo real minificado, perfil ART efetivo e desempenho permanecem pendentes.",
+    "O bundle 01B é o transporte comum atual. A branch Multilaser ainda está na base."
   ],
   "pendencias": [
     {
@@ -927,8 +1085,13 @@
     },
     {
       "id": "A09",
-      "status": "bloqueado para distribuição",
-      "requisito": "Certificado instalado, identidade de assinatura compatível autorizada e decisão sobre canal/updater"
+      "status": "assinatura e distribuição pendentes",
+      "requisito": "Confirmar certificado instalado, assinatura compatível, versionCode e publicação manual autorizada."
+    },
+    {
+      "id": "01B-Android",
+      "status": "execução pendente",
+      "requisito": "Runtime de ensaio autorizado para migração em upgrade, foco e rolagem de Sobre, perfil ART e playback."
     }
   ],
   "decisoes": {
@@ -938,34 +1101,36 @@
       "proposta": "5c29a14f1630b063df0e765046c91444215eb9fc"
     },
     "identidade": {
-      "referencia": "Prompt TCL, seção 11 A09; conferir certificado instalado e autorizar a identidade/canal. Segredos de release apenas referenciados; consulta de nomes recebeu 403.",
+      "referencia": "Confirmar certificado da instalação de uso e identidade de assinatura compatível antes de eventual distribuição manual.",
       "ativacao": null,
       "proposta": "b6a829ddb214e8775756683e256dcdc8c34e6244"
     },
     "atualizador": {
-      "referencia": "Mensagem do proprietário que descarta a remoção do updater, confirma a base funcional anterior e desliga atualizações automáticas na TV. Base aprovada e Actions 46895253173.",
-      "base_com_atualizador": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
-      "commit_de_mudanca_nesta_tarefa": null
+      "referencia": "Autorização do proprietário no Prompt 01B, executado na branch nuviotv-tv-p755",
+      "TCL_P755": "removido no código comum e verificado localmente",
+      "Multilaser_TL042": "remoção autorizada e pronta no bundle para a próxima integração",
+      "politica_atual": "atualização futura manual por APK, com instalador externo",
+      "implementacao": "b13c676832a89ba03f1f5d95d3b94a89dcb976fe"
     }
   },
   "transporte": {
-    "caminho": "/workspace/shared/downloads/TCL-P755-Complemento/NuvioTV-Plus-comum-01A.bundle",
-    "sha256": "75c7920a2222d1266cc0715ae73a709b0575a2360e6573cb8d3e496b94e31b16",
+    "caminho": "/workspace/shared/downloads/TCL-P755-Atualizador/NuvioTV-Plus-comum-01B.bundle",
+    "sha256": "799f7a32015d22367431077765baa889b904e1a1519d1fdba1683b5c12ecd02f",
     "base_requerida": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
-    "ultima_revisao": "eb8c329ffd1bf78c583589d17a792b3ea6cbcfad",
-    "verificacao": "Importação em repositório bare a partir da base, igualdade de SHA, árvore e ordem completa, git fsck de conectividade.",
+    "ultima_revisao": "a7ccc2b2bd0a6ed4caf129e809353aa8fb450e09",
+    "verificacao": "Importado em repositório bare a partir da base. Git bundle verify, SHA, árvore, ordem e git fsck conferidos.",
     "sequencia_futura": [
       "Confirmar a base e alterações de nuviotv-tv-multilaser-tl042 na tarefa autorizada.",
-      "git bundle verify /caminho/NuvioTV-Plus-comum-01A.bundle",
-      "git fetch --no-tags /caminho/NuvioTV-Plus-comum-01A.bundle refs/heads/nuviotv-tv-p755",
+      "git bundle verify /caminho/NuvioTV-Plus-comum-01B.bundle",
+      "git fetch --no-tags /caminho/NuvioTV-Plus-comum-01B.bundle refs/heads/nuviotv-tv-p755",
       "Conferir git rev-parse FETCH_HEAD com ultima_revisao. Se a base do alvo for idêntica, fast-forward local pode preservar os SHAs; se divergiu, revisar/cherry-pick os commits listados em ordem.",
       "Reexecutar a suíte na branch alvo. Não aplicar automaticamente propostas de política ou materiais TCL."
     ]
   },
   "evidencias": {
-    "caminho": "/workspace/shared/downloads/TCL-P755-Complemento/evidencias-jvm-01A.zip",
-    "sha256": "2a420edc81e2f53b9601c611e6a6779cb2c2a9e67346109208dd692bba0871d0",
-    "formato": "XMLs sanitizados, contagens, logs Gradle selecionados, configuração/mapping/DEX R8 e verificação do bundle."
+    "caminho": "/workspace/shared/downloads/TCL-P755-Atualizador/evidencias-jvm-01B.zip",
+    "sha256": "4881317499bb4fc20596dcb5d868cb6ee1d7cab1b5f668ce7a50e8db2a152cb0",
+    "formato": "XML sanitizado, diferenças por caso, logs de build e provas de manifesto, DEX e configuração"
   },
   "historico_primeira_entrega": {
     "head_implementacao": "f1797e8a862f27db847b64e3550e5876aa695d05",
@@ -1095,77 +1260,41 @@
           "ausentes": []
         }
       }
+    },
+    "refs_iniciais": {
+      "nuviotv-collection-tmdb": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+      "nuviotv-tv-p755": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+      "nuviotv-tv-multilaser-tl042": "abfb1cfafd500401d94f3c8eb339e630475df6aa"
+    },
+    "gradle": {
+      "base-focused": "BUILD FAILED in 18s",
+      "base-full": "BUILD FAILED in 2m 35s",
+      "candidate-focused": "BUILD FAILED in 1m 26s",
+      "final-full": "BUILD FAILED in 4m 22s",
+      "consolidado": "BUILD SUCCESSFUL in 6m 3s",
+      "entrega": "BUILD SUCCESSFUL in 5m 38s",
+      "minificado": "BUILD FAILED in 2s",
+      "instrumentado": "BUILD FAILED in 2s",
+      "confirmacao": "BUILD SUCCESSFUL in 2m 55s",
+      "minificado-online": "BUILD FAILED in 7m 5s",
+      "instrumentado-online": "BUILD SUCCESSFUL in 24s",
+      "benchmark-modulo": "BUILD FAILED in 1s",
+      "benchmark-modulo-confirmado": "BUILD SUCCESSFUL in 13s",
+      "minificado-ensaio": "BUILD SUCCESSFUL in 19m 44s"
     }
   },
-  "head_codigo_testado_e_empacotado": "537f5359a8a1eebbe1ebfef9257107ddfcb6bcb6",
-  "diferencas_casos_complemento": {
-    "novos": [
-      "com.nuvio.tv.core.player.BitrateAwareLoadControlTest / allocator failure after mutation restores all active states and reports unavailable once",
-      "com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / cancelingHttp1ReachesHttp2AndItsActiveTlsBodyWithTheSameDeadline",
-      "com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / composedRejectionClosesTheLastBodyAndReturnsTheOriginal403",
-      "com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / productionPlaybackClientsKeepFallbackCancellationEvents",
-      "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / activeRgb565ChangesRequestOneRestartAndRevertingMatchesTheCurrentLoader",
-      "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / closingSessionDuringHardwareCommitStillInvalidatesTheCacheOnce",
-      "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / closingSessionDuringRgb565CommitLeavesAnExplicitPendingRestart",
-      "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / failedWritesCanBeRetriedAndFastChangesAreAppliedInOrder"
-    ],
-    "substituidos": [
-      "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / failedCommitCanBeRetriedAndDuplicateClicksHaveOnlyOneEffect"
-    ]
-  },
-  "gradle_complemento": {
-    "foco": [
-      "> Task :app:testFullDebugUnitTest",
-      "BUILD SUCCESSFUL in 2m 49s",
-      "39 actionable tasks: 19 executed, 20 up-to-date"
-    ],
-    "foco-reabertura-primeira-compilacao": [
-      "BUILD FAILED in 20s",
-      "35 actionable tasks: 7 executed, 28 up-to-date"
-    ],
-    "foco-final": [
-      "> Task :app:testFullDebugUnitTest",
-      "BUILD SUCCESSFUL in 43s",
-      "39 actionable tasks: 11 executed, 28 up-to-date"
-    ],
-    "full-debug": [
-      "> Task :app:testFullDebugUnitTest",
-      "> Task :app:assembleFullDebug",
-      "BUILD SUCCESSFUL in 5m 16s",
-      "74 actionable tasks: 13 executed, 61 up-to-date"
-    ],
-    "android-tests": [
-      "> Task :baselineprofile:compileBenchmarkBenchmarkKotlin UP-TO-DATE",
-      "> Task :app:compileFullDebugAndroidTestKotlin",
-      "BUILD FAILED in 18s",
-      "70 actionable tasks: 19 executed, 51 up-to-date"
-    ],
-    "android-tests-final": [
-      "> Task :baselineprofile:compileBenchmarkBenchmarkKotlin UP-TO-DATE",
-      "> Task :app:compileFullDebugAndroidTestKotlin",
-      "> Task :app:assembleFullDebugAndroidTest",
-      "BUILD SUCCESSFUL in 10s",
-      "75 actionable tasks: 9 executed, 66 up-to-date"
-    ],
-    "full-benchmark": [
-      "> Task :app:packageFullBenchmarkResources",
-      "> Task :app:minifyFullBenchmarkWithR8",
-      "> Task :app:packageFullBenchmark",
-      "> Task :app:assembleFullBenchmark",
-      "BUILD SUCCESSFUL in 21m 49s",
-      "70 actionable tasks: 36 executed, 34 up-to-date"
-    ]
-  },
+  "head_codigo_testado_e_empacotado": "cef0febdb62116ba734c0a71679263ecc200c931",
   "android_instrumentado": {
-    "metodos": 4,
-    "compilacao": "concluída",
-    "empacotamento": "concluído",
+    "compilacao_e_empacotamento": "concluídos",
     "execucao": "pendente",
+    "metodos": 6,
     "classes": [
       "com.nuvio.tv.ui.util.HeroRuntimeLocaleTest",
       "com.nuvio.tv.core.player.OverridePlaybackLooperTest",
-      "com.nuvio.tv.ui.screens.player.VodCacheIndexContractTest"
+      "com.nuvio.tv.ui.screens.player.VodCacheIndexContractTest",
+      "com.nuvio.tv.ui.screens.settings.AboutWithoutAppUpdaterTest"
     ],
+    "comandos": "evidencia-android.txt no ZIP",
     "condicao": "runtime Android de ensaio apropriado e autorizado"
   },
   "transporte_anterior": {
@@ -1182,5 +1311,329 @@
       "Reexecutar a suíte na branch alvo. Não aplicar automaticamente propostas de política ou materiais TCL."
     ],
     "status": "superado pela versão 01A, preservado como evidência histórica"
+  },
+  "historico_01A": {
+    "head_implementacao": "eb8c329ffd1bf78c583589d17a792b3ea6cbcfad",
+    "head_codigo_testado_e_empacotado": "537f5359a8a1eebbe1ebfef9257107ddfcb6bcb6",
+    "head_antes_do_registro": "87aff15434e8c661f388d22408a452ef5efd29cf",
+    "artefatos": [
+      {
+        "variante": "FullDebug",
+        "status": "ensaio local",
+        "revisao_no_apk": "537f5359a8a1eebbe1ebfef9257107ddfcb6bcb6",
+        "pacote": "com.nuviodebug.com",
+        "versionCode": 1083,
+        "versionName": "1.2.0-beta.4",
+        "minSdk": 24,
+        "targetSdk": 36,
+        "sha256": "1fc62b1200a4c6c5b4e141f186a9c4b9027680ee49f0ebe0d762c7429f7c6c96",
+        "tamanho_bytes": 234725403,
+        "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8",
+        "abis": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "debuggable": false,
+        "minificado": false,
+        "profileable_por_shell": true,
+        "baseline_profile": [
+          "assets/dexopt/baseline.prof",
+          "assets/dexopt/baseline.profm"
+        ],
+        "aplicacao_perfil_em_runtime": "pendente",
+        "backend_publico_confere": true,
+        "smoke_tmdb": true,
+        "local_de_build": "/tmp/tcl-p755-completion/apk-build-snapshots/debug/app-full-universal-debug.apk",
+        "comparacao_nativos_controle": {
+          "libs_total": 112,
+          "iguais": 112,
+          "novas_ou_diferentes": [],
+          "ausentes": []
+        },
+        "caminho": "/workspace/shared/downloads/TCL-P755-Complemento/NuvioTV-Plus-TCL-FullDebug-01A-ensaio.apk"
+      },
+      {
+        "variante": "FullBenchmark",
+        "status": "ensaio local",
+        "revisao_no_apk": "537f5359a8a1eebbe1ebfef9257107ddfcb6bcb6",
+        "pacote": "com.nuvio.tv.debug",
+        "versionCode": 1083,
+        "versionName": "1.2.0-beta.4",
+        "minSdk": 24,
+        "targetSdk": 36,
+        "sha256": "c2b42501e06c7d196b73b5baeb7e4d4f93a423c95f7436a7644fc21a2747879b",
+        "tamanho_bytes": 212390891,
+        "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233",
+        "abis": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "debuggable": false,
+        "minificado": true,
+        "profileable_por_shell": true,
+        "baseline_profile": [
+          "assets/dexopt/baseline.prof",
+          "assets/dexopt/baseline.profm"
+        ],
+        "aplicacao_perfil_em_runtime": "pendente",
+        "backend_publico_confere": true,
+        "smoke_tmdb": true,
+        "local_de_build": "/tmp/tcl-p755-completion/apk-build-snapshots/benchmark/app-full-universal-benchmark.apk",
+        "comparacao_nativos_controle": {
+          "libs_total": 112,
+          "iguais": 112,
+          "novas_ou_diferentes": [],
+          "ausentes": []
+        },
+        "caminho": "/workspace/shared/downloads/TCL-P755-Complemento/NuvioTV-Plus-TCL-FullBenchmark-01A-ensaio.apk"
+      }
+    ],
+    "android_instrumentado": {
+      "metodos": 4,
+      "compilacao": "concluída",
+      "empacotamento": "concluído",
+      "execucao": "pendente",
+      "classes": [
+        "com.nuvio.tv.ui.util.HeroRuntimeLocaleTest",
+        "com.nuvio.tv.core.player.OverridePlaybackLooperTest",
+        "com.nuvio.tv.ui.screens.player.VodCacheIndexContractTest"
+      ],
+      "condicao": "runtime Android de ensaio apropriado e autorizado"
+    },
+    "gradle_complemento": {
+      "foco": [
+        "> Task :app:testFullDebugUnitTest",
+        "BUILD SUCCESSFUL in 2m 49s",
+        "39 actionable tasks: 19 executed, 20 up-to-date"
+      ],
+      "foco-reabertura-primeira-compilacao": [
+        "BUILD FAILED in 20s",
+        "35 actionable tasks: 7 executed, 28 up-to-date"
+      ],
+      "foco-final": [
+        "> Task :app:testFullDebugUnitTest",
+        "BUILD SUCCESSFUL in 43s",
+        "39 actionable tasks: 11 executed, 28 up-to-date"
+      ],
+      "full-debug": [
+        "> Task :app:testFullDebugUnitTest",
+        "> Task :app:assembleFullDebug",
+        "BUILD SUCCESSFUL in 5m 16s",
+        "74 actionable tasks: 13 executed, 61 up-to-date"
+      ],
+      "android-tests": [
+        "> Task :baselineprofile:compileBenchmarkBenchmarkKotlin UP-TO-DATE",
+        "> Task :app:compileFullDebugAndroidTestKotlin",
+        "BUILD FAILED in 18s",
+        "70 actionable tasks: 19 executed, 51 up-to-date"
+      ],
+      "android-tests-final": [
+        "> Task :baselineprofile:compileBenchmarkBenchmarkKotlin UP-TO-DATE",
+        "> Task :app:compileFullDebugAndroidTestKotlin",
+        "> Task :app:assembleFullDebugAndroidTest",
+        "BUILD SUCCESSFUL in 10s",
+        "75 actionable tasks: 9 executed, 66 up-to-date"
+      ],
+      "full-benchmark": [
+        "> Task :app:packageFullBenchmarkResources",
+        "> Task :app:minifyFullBenchmarkWithR8",
+        "> Task :app:packageFullBenchmark",
+        "> Task :app:assembleFullBenchmark",
+        "BUILD SUCCESSFUL in 21m 49s",
+        "70 actionable tasks: 36 executed, 34 up-to-date"
+      ]
+    },
+    "evidencias": {
+      "caminho": "/workspace/shared/downloads/TCL-P755-Complemento/evidencias-jvm-01A.zip",
+      "sha256": "2a420edc81e2f53b9601c611e6a6779cb2c2a9e67346109208dd692bba0871d0",
+      "formato": "XMLs sanitizados, contagens, logs Gradle selecionados, configuração/mapping/DEX R8 e verificação do bundle."
+    },
+    "diferencas_casos_complemento": {
+      "novos": [
+        "com.nuvio.tv.core.player.BitrateAwareLoadControlTest / allocator failure after mutation restores all active states and reports unavailable once",
+        "com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / cancelingHttp1ReachesHttp2AndItsActiveTlsBodyWithTheSameDeadline",
+        "com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / composedRejectionClosesTheLastBodyAndReturnsTheOriginal403",
+        "com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest / productionPlaybackClientsKeepFallbackCancellationEvents",
+        "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / activeRgb565ChangesRequestOneRestartAndRevertingMatchesTheCurrentLoader",
+        "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / closingSessionDuringHardwareCommitStillInvalidatesTheCacheOnce",
+        "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / closingSessionDuringRgb565CommitLeavesAnExplicitPendingRestart",
+        "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / failedWritesCanBeRetriedAndFastChangesAreAppliedInOrder"
+      ],
+      "substituidos": [
+        "com.nuvio.tv.ui.screens.settings.ImagePreferenceWriteTest / failedCommitCanBeRetriedAndDuplicateClicksHaveOnlyOneEffect"
+      ]
+    },
+    "validades_historicas_01_herdadas_no_recibo_01A": [
+      "FullDebug final passou na suíte completa e no assemble. O APK universal é ensaio local. Seu certificado difere do FullDebug aprovado no GitHub Actions. Android só aceita atualizar a mesma identidade de pacote com assinatura compatível.",
+      "O script verify-tmdb-collections.py leu o campo público a partir do APK FullDebug entregue. As chamadas retornaram títulos de Filmes, Séries e Netflix no Brasil, além dos IDs IMDb dos dois exemplos. O script full-debug-backend.py confirmou a URL e a chave pública do projeto Nuvio no APK.",
+      "As tentativas offline adicionais falharam ao resolver dependências. FullBenchmark citou módulos Android do Supabase e o teste instrumentado citou Compose Test e AndroidX Test. Repeti ambos com resolução pelo registro configurado do projeto.",
+      "O FullBenchmark com a configuração original parou no R8. dnsjava 3.6.3 referencia a anotação lombok.Generated e a SPI antiga sun.net.spi.nameservice.NameServiceDescriptor. A busca de uso no código Android encontrou as classes de parsing/endereços, sem chamadas ao provedor desktop. O R8 gerou duas regras específicas para essas referências.",
+      "FullBenchmark com a adaptação local compilou com R8. Gradle registrou BUILD SUCCESSFUL in 19m 44s. As regras locais servem ao ensaio. A compilação minificada com a configuração do checkout ainda precisa de uma decisão sobre as regras.",
+      "Testes instrumentados compilaram. Registro Gradle: BUILD SUCCESSFUL in 24s. A execução em Android e o contrato de reflexão no player real permanecem pendentes.",
+      "Módulo baselineprofile compilou a variante benchmark. A primeira invocação usou um nome de tarefa ambíguo. A tarefa exata registrou BUILD SUCCESSFUL in 13s. A aplicação de perfil depende de runtime.",
+      "O FullBenchmark local compilado herda o caminho de configuração de release. O BuildConfig gerado continha SUPABASE_URL e SUPABASE_ANON_KEY vazios e o APK ficou sem o backend público de login esperado. O TMDB público foi confirmado. O arquivo serve à inspeção estática minificada e fica no diretório de build. Para uma comparação autenticada futura, alimentar a configuração pública NUVIO_SUPABASE_URL/NUVIO_SUPABASE_ANON_KEY pelos campos aceitos pelo build e repetir a verificação do APK antes de um ensaio na TV.",
+      "Perfis ART foram encontrados nos APKs indicados. FullDebug emitiu alertas de símbolos ausentes no Startup Profile e de distribuição por três dex. Aplicação do perfil, leitura de perfis pelo ART e impacto dependem da execução.",
+      "Login, navegação, retomada, legendas e capacidades audiovisuais não foram exercitados em aparelho. As verificações de APK e API não substituem a sessão autenticada. Distribuição bloqueada até conferir o signer instalado e decidir identidade/canal."
+    ],
+    "decisao_anterior_atualizador": {
+      "referencia": "Mensagem do proprietário que descarta a remoção do updater, confirma a base funcional anterior e desliga atualizações automáticas na TV. Base aprovada e Actions 46895253173.",
+      "base_com_atualizador": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+      "commit_de_mudanca_nesta_tarefa": null
+    }
+  },
+  "comprovacao_arvores_codigo_e_configuracao": {
+    "revisao_comum": "a7ccc2b2bd0a6ed4caf129e809353aa8fb450e09",
+    "revisao_empacotada_e_testada": "cef0febdb62116ba734c0a71679263ecc200c931",
+    "arvores_iguais": {
+      "app": "dbc7c170e90a31d3f963cc91d0f90fad88484394",
+      "baselineprofile": "c24dc721f1b35733ae79874e8d0d285084bb8675",
+      "gradle": "a805c172e6b003d46f47d02a26fbdf6d957043cf",
+      "scripts": "7d3591e95e4fd6e36a199682b6f04276c37dca56",
+      ".github": "687d83195540442e79916ac1d1d167cca1a6ad1f"
+    },
+    "unicas_diferencas_fora_dessas_arvores": [
+      "docs/optimization/HANDOFF-COMUM.json",
+      "docs/optimization/RELATORIO-TCL.md",
+      "docs/optimization/propostas/signing/assinar-candidato.yml.example",
+      "docs/optimization/propostas/signing/canal.md",
+      "docs/optimization/propostas/trust/origens_test.py",
+      "docs/optimization/propostas/trust/politica.md"
+    ]
+  },
+  "refs_inicio_01b": {
+    "TCL_local": "183a215a6c2ab83a280fc66af708129b93f6811e",
+    "TCL_origin": "f1797e8a862f27db847b64e3550e5876aa695d05",
+    "Multilaser_local_e_origin": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+    "base_funcional_origin": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+    "dev_origin": "7f7af4cceba72ceab845a8243942e445cfa807c6"
+  },
+  "diferencas_casos_01b": {
+    "adicionados": [
+      "com.nuvio.tv.core.runtime.LegacyAppUpdateCleanupTest / cleanStateDoesNotCreateOrScheduleAnything",
+      "com.nuvio.tv.core.runtime.LegacyAppUpdateCleanupTest / enabledLegacyStateIsRemovedIdempotentlyWithoutTouchingOtherData",
+      "com.nuvio.tv.core.runtime.LegacyAppUpdateCleanupTest / onlyOwnPendingSessionsWithAnExactLegacyCallbackAreAbandoned",
+      "com.nuvio.tv.core.runtime.LegacyAppUpdateCleanupTest / symlinkAndCleanupFailureDoNotReenableInstallationOrDeleteAnotherDirectory"
+    ],
+    "removidos": [
+      "com.nuvio.tv.updater.ReleaseSelectorTest / beta channel prefers final promotion over its betas",
+      "com.nuvio.tv.updater.ReleaseSelectorTest / drafts and invalid tags are excluded",
+      "com.nuvio.tv.updater.ReleaseSelectorTest / legacy release title marks beta without tag suffix",
+      "com.nuvio.tv.updater.ReleaseSelectorTest / stable channel excludes GitHub and tag prereleases",
+      "com.nuvio.tv.updater.UpdateBannerPolicyTest / a newer tag is shown after the previous update was dismissed",
+      "com.nuvio.tv.updater.UpdateBannerPolicyTest / automatic check shows a new update when the banner is enabled",
+      "com.nuvio.tv.updater.UpdateBannerPolicyTest / current version never shows as an update",
+      "com.nuvio.tv.updater.UpdateBannerPolicyTest / dismissed update stays hidden during automatic checks",
+      "com.nuvio.tv.updater.UpdateBannerPolicyTest / manual check shows the update despite dismissal and disabled banner",
+      "com.nuvio.tv.updater.UpdateDexMetadataTest / empty index gets no file",
+      "com.nuvio.tv.updater.UpdateDexMetadataTest / levels above every listed one use the open-ended file",
+      "com.nuvio.tv.updater.UpdateDexMetadataTest / levels below the listed ones get no file",
+      "com.nuvio.tv.updater.UpdateDexMetadataTest / listed API levels use their own file",
+      "com.nuvio.tv.updater.VersionUtilsTest / beta identifiers use numeric ordering",
+      "com.nuvio.tv.updater.VersionUtilsTest / current beta naming is recognized as prerelease",
+      "com.nuvio.tv.updater.VersionUtilsTest / invalid remote version is not offered",
+      "com.nuvio.tv.updater.VersionUtilsTest / prerelease for a later minor is newer than current stable",
+      "com.nuvio.tv.updater.VersionUtilsTest / stable channel patch is not newer than later minor beta",
+      "com.nuvio.tv.updater.VersionUtilsTest / stable release is newer than its prerelease",
+      "com.nuvio.tv.updater.VersionUtilsTest / version prefix and build metadata do not affect precedence"
+    ]
+  },
+  "gradle_01b": {
+    "foco-primeira-compilacao": [
+      "BUILD FAILED in 2m 2s",
+      "26 actionable tasks: 14 executed, 12 up-to-date"
+    ],
+    "foco": [
+      "> Task :app:testFullDebugUnitTest",
+      "BUILD SUCCESSFUL in 3m 26s",
+      "39 actionable tasks: 22 executed, 17 up-to-date"
+    ],
+    "full-debug": [
+      "> Task :app:testFullDebugUnitTest",
+      "WARNING: D8: Unable to include all startup classes in classes.dex. Startup classes were distributed in: classes.dex, classes2.dex, classes3.dex.",
+      "WARNING: D8: Unable to include all startup classes in classes.dex. Startup classes were distributed in: classes.dex, classes2.dex, classes3.dex.",
+      "> Task :app:assembleFullDebug",
+      "BUILD SUCCESSFUL in 6m 24s",
+      "73 actionable tasks: 19 executed, 54 up-to-date"
+    ],
+    "android-tests": [
+      "> Task :baselineprofile:compileBenchmarkBenchmarkKotlin UP-TO-DATE",
+      "> Task :app:compileFullDebugAndroidTestKotlin",
+      "> Task :app:assembleFullDebugAndroidTest",
+      "BUILD SUCCESSFUL in 20s",
+      "75 actionable tasks: 10 executed, 65 up-to-date"
+    ],
+    "playstore": [
+      "WARNING: D8: Unable to include all startup classes in classes.dex. Startup classes were distributed in: classes.dex, classes2.dex, classes3.dex.",
+      "> Task :app:processFullReleaseMainManifest",
+      "WARNING: D8: Unable to include all startup classes in classes.dex. Startup classes were distributed in: classes.dex, classes2.dex, classes3.dex.",
+      "> Task :app:testPlaystoreDebugUnitTest",
+      "> Task :app:assemblePlaystoreDebug",
+      "BUILD SUCCESSFUL in 8m 47s",
+      "76 actionable tasks: 44 executed, 32 up-to-date"
+    ],
+    "full-benchmark": [
+      "> Task :app:minifyFullBenchmarkWithR8",
+      "> Task :app:assembleFullBenchmark",
+      "BUILD SUCCESSFUL in 22m",
+      "69 actionable tasks: 41 executed, 28 up-to-date"
+    ]
+  },
+  "controle_assinatura": {
+    "controle": "GitHub Actions 46895253173, revisão abfb1cfaf, FullDebug universal",
+    "pacote": "com.nuviodebug.com",
+    "versionCode": 1083,
+    "certificado_sha256": "82869b3e7231e61cb9c2257317575280e88d3ab60d0b7b0040d1613d3dd12c73",
+    "ensaios_fullDebug": {
+      "mesmo_pacote": true,
+      "mesmo_versionCode": true,
+      "mesmo_certificado": false
+    }
+  },
+  "compatibilidade_com_apks_locais_01a": {
+    "FullDebug": {
+      "pacote": true,
+      "certificado_sha256": true,
+      "versionCode": true
+    },
+    "FullBenchmark": {
+      "pacote": true,
+      "certificado_sha256": true,
+      "versionCode": true
+    }
+  },
+  "manifesto_FullRelease": {
+    "manifesto_mesclado": {
+      "permissoes_instalador_ausentes": [
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+      ],
+      "componentes_legados_ausentes": [
+        "com.nuvio.tv.updater.UpdateJobService",
+        "com.nuvio.tv.updater.UpdateInstallResultReceiver",
+        "com.nuvio.tv.updater.UpdateRelaunchReceiver"
+      ],
+      "boot_sync_preservado": true,
+      "fileprovider_preservado": true
+    },
+    "APK": "fora do escopo de assinatura"
+  },
+  "transporte_01A": {
+    "caminho": "/workspace/shared/downloads/TCL-P755-Complemento/NuvioTV-Plus-comum-01A.bundle",
+    "sha256": "75c7920a2222d1266cc0715ae73a709b0575a2360e6573cb8d3e496b94e31b16",
+    "base_requerida": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+    "ultima_revisao": "eb8c329ffd1bf78c583589d17a792b3ea6cbcfad",
+    "verificacao": "Importação em repositório bare a partir da base, igualdade de SHA, árvore e ordem completa, git fsck de conectividade.",
+    "sequencia_futura": [
+      "Confirmar a base e alterações de nuviotv-tv-multilaser-tl042 na tarefa autorizada.",
+      "git bundle verify /caminho/NuvioTV-Plus-comum-01A.bundle",
+      "git fetch --no-tags /caminho/NuvioTV-Plus-comum-01A.bundle refs/heads/nuviotv-tv-p755",
+      "Conferir git rev-parse FETCH_HEAD com ultima_revisao. Se a base do alvo for idêntica, fast-forward local pode preservar os SHAs; se divergiu, revisar/cherry-pick os commits listados em ordem.",
+      "Reexecutar a suíte na branch alvo. Não aplicar automaticamente propostas de política ou materiais TCL."
+    ],
+    "status": "superado pelo bundle 01B. Preservado como evidência histórica"
   }
 }
