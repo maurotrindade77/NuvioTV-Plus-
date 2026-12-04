@@ -12,14 +12,14 @@ class HeroRuntimeLocaleTest {
     @After fun restoreLocale() = Locale.setDefault(previousLocale)
 
     @Test
-    fun `formats hours and minutes`() {
+    fun formatsHoursAndMinutes() {
         assertEquals("2h 5m", formatHeroRuntime("125"))
         assertEquals("1h 30m", formatHeroRuntime("90 min"))
         assertEquals("45m", formatHeroRuntime("45"))
     }
 
     @Test
-    fun `drops the minute part when a runtime is whole hours`() {
+    fun dropsMinutePartForWholeHours() {
         assertEquals("2h", formatHeroRuntime("120"))
     }
 
