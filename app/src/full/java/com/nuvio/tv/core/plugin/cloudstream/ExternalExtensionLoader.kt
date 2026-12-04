@@ -267,9 +267,8 @@ class ExternalExtensionLoader @Inject constructor(
      * Load a .cs3 DEX file and return the MainAPI instance(s) registered by the plugin.
      */
     fun loadExtension(scraperId: String): List<MainAPI> {
-        // Check cache first
-        apiCache[scraperId]?.let { return listOf(it) }
         com.nuvio.tv.core.runtime.PluginRuntimeHooks.ensureCloudstreamInitialized()
+        apiCache[scraperId]?.let { return listOf(it) }
 
         val dexFile = File(extensionsDir, "${safeFileName(scraperId)}.cs3")
         if (!dexFile.exists()) {
@@ -438,11 +437,11 @@ class ExternalExtensionLoader @Inject constructor(
      * Load extension with diagnostic output.
      */
     fun loadExtensionWithDiagnostics(scraperId: String, diagnostics: TestDiagnostics): List<MainAPI> {
+        com.nuvio.tv.core.runtime.PluginRuntimeHooks.ensureCloudstreamInitialized()
         apiCache[scraperId]?.let {
             diagnostics.addStep("MainAPI cached: ${it.name}")
             return listOf(it)
         }
-        com.nuvio.tv.core.runtime.PluginRuntimeHooks.ensureCloudstreamInitialized()
 
         val dexFile = File(extensionsDir, "${safeFileName(scraperId)}.cs3")
         if (!dexFile.exists()) {
