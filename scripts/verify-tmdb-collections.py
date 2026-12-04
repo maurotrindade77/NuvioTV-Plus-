@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Smoke-test the TMDB collection configuration shipped in the fork's debug APK."""
+"""Smoke-test the TMDB collection configuration shipped in the fork's test APK."""
 
+import argparse
 import json
 from pathlib import Path
 import re
 import subprocess
-import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 
 def read_client_key(apkanalyzer, apk):
@@ -22,6 +23,20 @@ def read_client_key(apkanalyzer, apk):
             "TMDB_PUBLIC_CLIENT_KEY to a fork-owned key approved for distribution in the app."
         )
     return match[1]
+
+
+def read_optimized_client_key(apk, approved_input):
+    key = approved_input.read_bytes().strip()
+    if not re.fullmatch(rb"[0-9a-fA-F]{32}", key):
+        raise SystemExit("The approved TMDB client input must be a single 32-character v3 key.")
+    # R8 may inline BuildConfig constants. An ASCII DEX string is prefixed by
+    # its ULEB128 UTF-16 length and terminated by a zero byte.
+    literal = bytes((len(key),)) + key + b"\0"
+    with ZipFile(apk) as package:
+        for name in package.namelist():
+            if re.fullmatch(r"classes\d*\.dex", name) and literal in package.read(name):
+                return key.decode("ascii")
+    raise SystemExit("The approved public TMDB client key was absent from the optimized APK.")
 
 
 def get_json(path, key, **params):
@@ -51,4 +66,14 @@ def verify_collections(key):
 
 
 if __name__ == "__main__":
-    verify_collections(read_client_key(Path(sys.argv[1]), Path(sys.argv[2])))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apkanalyzer", type=Path)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("--approved-client-key-file", type=Path,
+                        help="Compare the approved public key against an optimized APK's DEX.")
+    args = parser.parse_args()
+    if args.approved_client_key_file:
+        key = read_optimized_client_key(args.apk, args.approved_client_key_file)
+    else:
+        key = read_client_key(args.apkanalyzer, args.apk)
+    verify_collections(key)

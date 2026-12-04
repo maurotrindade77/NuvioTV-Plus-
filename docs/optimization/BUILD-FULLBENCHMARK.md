@@ -15,9 +15,10 @@ FullBenchmark é a variante minificada de ensaio para Android TV. A variante her
 ./gradlew :app:assembleFullBenchmark
 apk=app/build/outputs/apk/full/benchmark/app-full-universal-benchmark.apk
 python3 scripts/full-debug-backend.py verify /caminho/controle.apk "$apk"
-python3 scripts/verify-tmdb-collections.py "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" "$apk"
+python3 scripts/verify-tmdb-collections.py "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" "$apk" \
+  --approved-client-key-file /caminho/entrada-publica-tmdb.txt
 ```
 
-Use o nome do APK universal indicado pelo Gradle caso o ambiente tenha uma convenção de saída diferente. O primeiro script valida a URL, o cliente público e as ABIs no próprio DEX. O segundo consulta endpoints de catálogo e IDs externos com a chave do APK. Uma sessão autenticada e uma execução Macrobenchmark exigem um runtime Android de ensaio.
+Use o nome do APK universal indicado pelo Gradle caso o ambiente tenha uma convenção de saída diferente. O primeiro script valida a URL, o cliente público e as ABIs no próprio DEX. O segundo confere no DEX o valor autorizado vindo do arquivo que contém apenas a chave pública e consulta endpoints de catálogo e IDs externos. A comparação funciona quando a minificação incorpora a constante BuildConfig nos consumidores. Uma sessão autenticada e uma execução Macrobenchmark exigem um runtime Android de ensaio.
 
 O R8 usa `app/proguard-rules.pro`. As duas supressões específicas cobrem a anotação `lombok.Generated` de retenção em classe e `sun.net.spi.nameservice.NameServiceDescriptor`, a SPI antiga do DNS do JVM desktop anunciada pelo JAR dnsjava. Os caminhos Android da Cloudflare constroem mensagens e endereços por meio das APIs dnsjava e não instanciam o provedor desktop. As regras existentes do Media3 continuam a proteger os nomes usados na reflexão. Use `app/build/outputs/mapping/fullBenchmark/mapping.txt` e a inspeção do DEX para conferir membros e assinaturas.
