@@ -8,6 +8,7 @@ import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.ImagePerformancePreferences
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -158,6 +159,8 @@ class ImagePreferenceWriteTest {
             true
         }
         val settings = fixture.settings(backgroundScope, StandardTestDispatcher(testScheduler))
+        verify(exactly = 0) { fixture.preferences.rgb565Enabled }
+        verify(exactly = 0) { fixture.preferences.hardwareBitmapsEnabled }
         listOf(true, true, false).map { settings.setRgb565Enabled(it) { true } }.forEach { it.join() }
         assertEquals(listOf(true, false), attempts)
         assertEquals(1, fixture.restarts)
