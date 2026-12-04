@@ -61,15 +61,11 @@ class NuvioFrameMetricsBenchmark {
     fun settingsLibraryWithoutCompilation() = measure(Journey.SETTINGS_LIBRARY, WITHOUT_COMPILATION)
 
     private fun measure(journey: Journey, compilationMode: CompilationMode) {
-        val device = uiDevice()
-        val packageName = resolveTargetPackage(device, BENCHMARK_TARGET_PACKAGE)
         // The journey outcome is collected from inside the measured block: a degraded journey
         // is still measured, but the test fails afterwards so the numbers are never taken from
         // a journey that did not reach its target.
         var degraded: JourneyResult? = null
-        // The labels of the journeys are the English ones, so the device locale is pinned for
-        // the whole measurement, exactly like the profile generator does it.
-        device.withEnglishLocale {
+        withBenchmarkTarget(BENCHMARK_TARGET_PACKAGE) { device, packageName ->
             benchmarkRule.measureRepeated(
                 packageName = packageName,
                 metrics = listOf(FrameTimingMetric()),

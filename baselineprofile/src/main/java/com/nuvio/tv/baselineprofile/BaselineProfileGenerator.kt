@@ -39,9 +39,7 @@ class BaselineProfileGenerator {
      */
     @Test
     fun generate() {
-        val device = uiDevice()
-        val packageName = resolveTargetPackage(device, DEFAULT_TARGET_PACKAGE)
-        device.withEnglishLocale {
+        withBenchmarkTarget(DEFAULT_TARGET_PACKAGE) { device, packageName ->
             collectStartup(device, packageName)
             collectJourneys(device, packageName)
         }
@@ -139,9 +137,7 @@ class BaselineProfileGenerator {
 
     /** Collects the profile of a single journey, used by the per-journey diagnostics. */
     private fun collectJourney(journey: Journey) {
-        val device = uiDevice()
-        val packageName = resolveTargetPackage(device, DEFAULT_TARGET_PACKAGE)
-        device.withEnglishLocale {
+        withBenchmarkTarget(DEFAULT_TARGET_PACKAGE) { device, packageName ->
             rule.collect(
                 packageName = packageName,
                 includeInStartupProfile = false,

@@ -64,15 +64,6 @@ internal const val DEFAULT_TARGET_PACKAGE = "com.nuvio.tv"
 /** Application id of the benchmark build of the app, it carries the `.debug` suffix. */
 internal const val BENCHMARK_TARGET_PACKAGE = "com.nuvio.tv.debug"
 
-/** Application id of this test module, never a valid app-under-test package. */
-internal const val TEST_MODULE_PACKAGE = "com.nuvio.tv.baselineprofile"
-
-/**
- * Runner argument the baseline profile gradle plugin fills with the application id of the
- * tested APK. It is the authoritative source of the package under test.
- */
-internal const val TARGET_PACKAGE_ARGUMENT = "androidx.benchmark.targetPackageName"
-
 private const val LOG_TAG = "NuvioBaselineProfile"
 
 /** Default time budget for a single UI expectation before a journey gives up. */
@@ -89,65 +80,21 @@ internal fun uiDevice(): UiDevice =
 internal fun instrumentationArg(name: String, default: String? = null): String? =
     InstrumentationRegistry.getArguments().getString(name)?.takeIf { it.isNotBlank() } ?: default
 
-/**
- * Resolves the package id of the app under test.
- *
- * The instrumentation of this module is *self-instrumenting*: the target context of the
- * instrumentation is the benchmark APK itself (`com.nuvio.tv.baselineprofile`), never the app
- * under test. The target context is therefore only usable when it names a real app.
- *
- * The resolution is deterministic, the order is:
- * 1. the `androidx.benchmark.targetPackageName` runner argument, which the baseline profile
- *    gradle plugin fills with the application id of the tested APK,
- * 2. the target context of the instrumentation, when it is not the test module itself,
- * 3. the installed package that matches the package the caller expects for the variant under
- *    test (the release build for the profile collection, the `.debug` build for the benchmarks),
- * 4. the installed package that carries the `.debug` suffix of the benchmark build type,
- * 5. the first installed package in sorted order.
- *
- * @param expected the package id the caller knows the app under test has.
- */
-internal fun resolveTargetPackage(device: UiDevice, expected: String): String {
-    val target = runCatching {
-        InstrumentationRegistry.getInstrumentation().targetContext.packageName
-    }.getOrNull()
-    if (!target.isNullOrBlank() && target != TEST_MODULE_PACKAGE) {
-        Log.i(LOG_TAG, "Resolved target package from the instrumentation target: $target")
-        return target
+/** Validates the exact target before locale writes and before the first benchmark action. */
+internal fun withBenchmarkTarget(expected: String, block: (UiDevice, String) -> Unit) {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val device = uiDevice()
+    BenchmarkEnvironment(
+        shell = { checkedBenchmarkShell(device::executeShellCommand, it) },
+        log = { Log.i(LOG_TAG, it) },
+    ).run(
+        explicit = InstrumentationRegistry.getArguments().getString(TARGET_PACKAGE_ARGUMENT),
+        context = instrumentation.targetContext.packageName,
+        runnerPackage = instrumentation.context.packageName,
+        expected = expected,
+    ) { packageName ->
+        block(device, packageName)
     }
-
-    val pluginTarget = instrumentationArg(TARGET_PACKAGE_ARGUMENT)
-    val installedPackages = runCatching {
-        device.executeShellCommand("pm list packages com.nuvio")
-            .lineSequence()
-            .map { it.trim().removePrefix("package:") }
-            .filter { it.startsWith("com.nuvio") && it != TEST_MODULE_PACKAGE }
-            .sorted()
-            .toList()
-    }.getOrDefault(emptyList())
-
-    // The plugin computes the target id from the variant's nominal applicationId, which the
-    // app's own applicationId overrides may have renamed - verify the package actually exists
-    // before trusting it, otherwise the journeys would drive whatever app is foreground.
-    if (!pluginTarget.isNullOrBlank() && pluginTarget != TEST_MODULE_PACKAGE) {
-        if (installedPackages.contains(pluginTarget)) {
-            Log.i(LOG_TAG, "Resolved target package from $TARGET_PACKAGE_ARGUMENT: $pluginTarget")
-            return pluginTarget
-        }
-        Log.w(
-            LOG_TAG,
-            "Plugin target package $pluginTarget is not installed (installed: $installedPackages); " +
-                "falling back to the installed-package chain"
-        )
-    }
-
-    val resolved = installedPackages.firstOrNull { it == expected }
-        ?: installedPackages.firstOrNull { it == BENCHMARK_TARGET_PACKAGE }
-        ?: installedPackages.firstOrNull { it.endsWith(".debug") }
-        ?: installedPackages.firstOrNull()
-        ?: DEFAULT_TARGET_PACKAGE
-    Log.i(LOG_TAG, "Resolved target package: $resolved (expected: $expected, installed: $installedPackages)")
-    return resolved
 }
 
 /** Waits for a node whose text or content description contains [text]. */
@@ -325,29 +272,6 @@ internal fun UiDevice.dpad(direction: String, steps: Int, delayMs: Long = 140L) 
         }
         waitForIdle()
         Thread.sleep(delayMs)
-    }
-}
-
-/**
- * Runs [block] with the device locale pinned to `en-US`.
- *
- * The labels of the journeys are the English ones, so a device in another language degrades
- * every label lookup. The generator and the benchmark share this helper, otherwise only the
- * collection would run on an English device.
- */
-internal fun UiDevice.withEnglishLocale(block: () -> Unit) {
-    val originalLocale = runCatching {
-        executeShellCommand("getprop persist.sys.locale").trim()
-    }.getOrDefault("")
-    runCatching { executeShellCommand("setprop persist.sys.locale en-US") }
-    runCatching { executeShellCommand("settings put system system_locales en-US") }
-    try {
-        block()
-    } finally {
-        if (originalLocale.isNotBlank()) {
-            runCatching { executeShellCommand("setprop persist.sys.locale $originalLocale") }
-            runCatching { executeShellCommand("settings put system system_locales $originalLocale") }
-        }
     }
 }
 

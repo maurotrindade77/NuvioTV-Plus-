@@ -1,3 +1,5 @@
+import com.android.build.api.attributes.BuildTypeAttr
+
 plugins {
     alias(libs.plugins.android.test)
     alias(libs.plugins.kotlin.android)
@@ -47,8 +49,17 @@ android {
 }
 
 androidComponents {
-    onVariants(selector().withBuildType("benchmark")) {
-        // Only benchmark variant is used for baseline profile generation
+    onVariants { variant ->
+        if (variant.name == "benchmarkBenchmark") {
+            configurations.configureEach {
+                if (name == "${variant.name}TestedApks") {
+                    // The plugin's synthetic build type otherwise falls through to fullRelease.
+                    attributes.attribute(BuildTypeAttr.ATTRIBUTE, objects.named(BuildTypeAttr::class.java, "benchmark"))
+                    // Only the target APK and its output metadata are used by this configuration.
+                    isTransitive = false
+                }
+            }
+        }
     }
 }
 
