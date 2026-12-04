@@ -418,23 +418,6 @@
     <string name="about_subtitle">Información de la app, actualizaciones y enlaces legales</string>
     <string name="about_made_with_love">Hecho con ❤️ por Tapframe y amigos</string>
     <string name="about_version">Versión %1$s</string>
-    <string name="about_update_banner_title">Banner de actualización automática</string>
-    <string name="about_update_banner_subtitle">Mostrar un banner cuando haya una nueva versión disponible</string>
-    <string name="about_update_auto_install_title">Instalar actualizaciones automáticamente</string>
-    <string name="about_update_auto_install_subtitle">Descarga nuevas versiones en segundo plano e instálalas cuando el dispositivo esté inactivo</string>
-    <string name="about_update_auto_install_notice_title">Avisar después de las actualizaciones automáticas</string>
-    <string name="about_update_auto_install_notice_subtitle">Muestra un aviso en el próximo inicio después de que la app se actualice automáticamente</string>
-    <string name="about_update_optimize_install_title">Optimizar actualizaciones durante la instalación</string>
-    <string name="about_update_optimize_install_subtitle">La app se inicia más rápido después de actualizarse, pero se cierra durante aproximadamente un minuto mientras se instala la actualización. Desactiva esta opción para usar la pantalla de instalación de Android.</string>
-    <string name="about_update_channel_title">Canal de actualizaciones</string>
-    <string name="about_update_channel_subtitle">Elige el tipo de actualizaciones de la aplicación que quieres recibir</string>
-    <string name="about_check_updates">Buscar actualizaciones</string>
-    <string name="about_check_updates_subtitle">Descargar la última versión</string>
-    <string name="update_channel_stable">Estable</string>
-    <string name="update_channel_beta">Beta</string>
-    <string name="update_channel_dialog_subtitle">Elige el tipo de actualizaciones que quieres recibir</string>
-    <string name="update_channel_stable_description">Recomendado para el uso diario.</string>
-    <string name="update_channel_beta_description">Actualizaciones anticipadas que pueden contener errores, afectar algunas funciones o presentar comportamientos inesperados.</string>
     <string name="about_privacy_policy">Política de privacidad</string>
     <string name="about_privacy_policy_subtitle">Ver nuestra política de privacidad</string>
     <string name="support_nuvio_name">Soporte Nuvio</string>
@@ -2503,17 +2486,6 @@
     <string name="layout_selection_subtitle">Elige el diseño de tu pantalla de inicio</string>
     <string name="layout_selection_continue">Continuar</string>
 
-    <string name="update_title">Actualización de la App</string>
-    <string name="update_available">Actualización disponible</string>
-    <string name="update_downloading">Descargando actualización</string>
-    <string name="update_download">Descargar</string>
-    <string name="update_downloading_ellipsis">Descargando…</string>
-    <string name="update_downloading_progress">Descargando %1$d%%</string>
-    <string name="update_preparing_download">Preparando descarga</string>
-    <string name="update_release_notes">Notas de la versión</string>
-    <string name="update_no_release_notes">No se proporcionaron notas de la versión.</string>
-    <string name="update_latest_version">Estás usando la versión más reciente.</string>
-    <string name="update_unknown_sources">Permite la instalación desde fuentes desconocidas para continuar.</string>
     <!-- AccountScreen -->
     <string name="account_title">Cuenta</string>
     <string name="account_sign_in_description">Inicia sesión para sincronizar tu biblioteca, progreso, addons y plugins en todos tus dispositivos. La biblioteca y el progreso solo se sincronizan cuando Trakt no está conectado.</string>
@@ -2568,22 +2540,8 @@
     <string name="settings_rounded_ui">Interfaz redondeada</string>
     <string name="cd_expand_sidebar">Expandir barra lateral</string>
 
-    <string name="update_checking">Buscando actualizaciones…</string>
-    <string name="update_waiting_for_stable">Recibirás la próxima versión estable cuando esté disponible</string>
-    <string name="update_download_complete">Descarga completa. Listo para instalar.</string>
-    <string name="update_ready_closes">Descarga completa. La app se cerrará mientras se instala la actualización, lo que puede tardar un minuto. Ábrela de nuevo después.</string>
-    <string name="update_ready_closes_and_reopens">Descarga completa. La app se cerrará mientras se instala la actualización y se abrirá de nuevo automáticamente. Puede tardar un minuto.</string>
-    <string name="update_installed_automatically">La actualización se instaló automáticamente mientras el dispositivo estaba inactivo</string>
-    <string name="update_up_to_date">El sistema está actualizado. Últimos cambios:</string>
-    <string name="update_close">Cerrar</string>
-    <string name="update_open_settings">Abrir configuración</string>
-    <string name="update_install">Instalar</string>
-    <string name="update_ignore">Ignorar</string>
 
         <!-- Update flow errors -->
-    <string name="update_error_check_failed">Error al buscar actualizaciones</string>
-    <string name="update_error_download_failed">Error en la descarga</string>
-    <string name="update_error_apk_missing">No se encontró el archivo descargado</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">No se pudo guardar el PIN. Inténtalo de nuevo.</string>

@@ -417,23 +417,6 @@
     <string name="about_subtitle">Információk, frissítések és jogi nyilatkozatok</string>
     <string name="about_made_with_love">❤️-vel készítette Tapframe és barátai</string>
     <string name="about_version">Verzió: %1$s</string>
-    <string name="about_update_banner_title">Automatikus frissítési sáv</string>
-    <string name="about_update_banner_subtitle">Sáv megjelenítése, ha új verzió elérhető</string>
-    <string name="about_update_auto_install_title">Frissítések automatikus telepítése</string>
-    <string name="about_update_auto_install_subtitle">Az új verziók letöltése a háttérben, majd telepítésük, amikor az eszköz tétlen</string>
-    <string name="about_update_auto_install_notice_title">Értesítés az automatikus frissítés után</string>
-    <string name="about_update_auto_install_notice_subtitle">Értesítési sáv megjelenítése a következő indításkor, miután az alkalmazás automatikusan frissült</string>
-    <string name="about_update_optimize_install_title">Frissítések optimalizálása telepítéskor</string>
-    <string name="about_update_optimize_install_subtitle">Gyorsabb első indítás frissítés után, de az alkalmazás telepítés közben körülbelül egy percre bezárul. Kapcsold ki, ha inkább az Android telepítőképernyőjét használnád</string>
-    <string name="about_update_channel_title">Frissítési csatorna</string>
-    <string name="about_update_channel_subtitle">Válaszd ki, milyen alkalmazásfrissítéseket szeretnél kapni</string>
-    <string name="about_check_updates">Frissítések keresése</string>
-    <string name="about_check_updates_subtitle">A legújabb verzió letöltése</string>
-    <string name="update_channel_stable">Stabil</string>
-    <string name="update_channel_beta">Béta</string>
-    <string name="update_channel_dialog_subtitle">Válaszd ki, milyen frissítéseket szeretnél kapni</string>
-    <string name="update_channel_stable_description">Mindennapi használatra javasolt.</string>
-    <string name="update_channel_beta_description">Korai frissítések, amelyek hibásak lehetnek, elronthatnak egyes funkciókat, vagy váratlanul viselkedhetnek.</string>
     <string name="about_privacy_policy">Adatvédelmi irányelvek</string>
     <string name="about_privacy_policy_subtitle">Adatvédelmi irányelvek megtekintése</string>
     <string name="support_nuvio_name">Nuvio támogatása</string>
@@ -2500,17 +2483,6 @@
     <string name="layout_selection_subtitle">Válaszd ki a kezdőképernyő elrendezését</string>
     <string name="layout_selection_continue">Folytatás</string>
 
-    <string name="update_title">Alkalmazásfrissítés</string>
-    <string name="update_available">Frissítés elérhető</string>
-    <string name="update_downloading">Frissítés letöltése</string>
-    <string name="update_download">Letöltés</string>
-    <string name="update_downloading_ellipsis">Letöltés...</string>
-    <string name="update_downloading_progress">Letöltés %1$d%%</string>
-    <string name="update_preparing_download">Letöltés előkészítése</string>
-    <string name="update_release_notes">Kiadási megjegyzések</string>
-    <string name="update_no_release_notes">Ehhez a verzióhoz nincsenek kiadási megjegyzések.</string>
-    <string name="update_latest_version">A legfrissebb verziót használod.</string>
-    <string name="update_unknown_sources">A folytatáshoz engedélyezd a telepítést ismeretlen forrásokból.</string>
     <!-- AccountScreen -->
     <string name="account_title">Fiók</string>
     <string name="account_sign_in_description">Jelentkezz be a könyvtár, a megtekintési előrehaladás, a kiegészítők és a bővítmények eszközök közötti szinkronizálásához. Ha a Trakt nincs csatlakoztatva, a könyvtár a Nuvio Synccel szinkronizálódik, a megtekintési előrehaladáshoz pedig a Trakt és a Nuvio Sync is használható.</string>
@@ -2565,22 +2537,8 @@
     <string name="settings_rounded_ui">Lekerekített felület</string>
     <string name="cd_expand_sidebar">Oldalsáv kibontása</string>
 
-    <string name="update_checking">Frissítések keresése...</string>
-    <string name="update_waiting_for_stable">Amint megjelenik a következő stabil kiadás, megkapod</string>
-    <string name="update_download_complete">A letöltés befejeződött. Telepítésre kész.</string>
-    <string name="update_ready_closes">A letöltés befejeződött. Az alkalmazás bezárul, amíg a frissítés települ, ez egy percig is tarthat. Utána nyisd meg újra.</string>
-    <string name="update_ready_closes_and_reopens">A letöltés befejeződött. Az alkalmazás bezárul, amíg a frissítés települ, majd magától újra megnyílik. Ez egy percig is tarthat.</string>
-    <string name="update_installed_automatically">Automatikusan frissítve, amíg az eszköz tétlen volt</string>
-    <string name="update_up_to_date">A rendszer naprakész. Legújabb változások:</string>
-    <string name="update_close">Bezárás</string>
-    <string name="update_open_settings">Beállítások megnyitása</string>
-    <string name="update_install">Telepítés</string>
-    <string name="update_ignore">Kihagyás</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Frissítés ellenőrzése sikertelen</string>
-    <string name="update_error_download_failed">Letöltés sikertelen</string>
-    <string name="update_error_apk_missing">A letöltött fájl hiányzik</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Nem sikerült menteni a PIN-kódot. Próbáld újra.</string>

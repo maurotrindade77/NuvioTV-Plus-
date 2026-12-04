@@ -414,21 +414,6 @@
     <string name="about_subtitle">Información de la aplicación, actualizaciones y enlaces legales</string>
     <string name="about_made_with_love">Hecho con ❤️ por Tapframe y amigos</string>
     <string name="about_version">Versión %1$s</string>
-    <string name="about_update_banner_title">Banner de actualización automática</string>
-    <string name="about_update_banner_subtitle">Muestra un banner cuando hay una nueva versión disponible</string>
-    <string name="about_update_auto_install_title">Instalar actualizaciones automáticamente</string>
-    <string name="about_update_auto_install_subtitle">Descarga nuevas versiones en segundo plano y las instala mientras el dispositivo está inactivo</string>
-    <string name="about_update_auto_install_notice_title">Notificar tras actualizaciones automáticas</string>
-    <string name="about_update_auto_install_notice_subtitle">Muestra un aviso en el siguiente inicio después de que la aplicación se actualice</string>
-    <string name="about_update_channel_title">Canal de actualización</string>
-    <string name="about_update_channel_subtitle">Elige el tipo de actualizaciones de la aplicación que quieres recibir</string>
-    <string name="about_check_updates">Buscar actualizaciones</string>
-    <string name="about_check_updates_subtitle">Descargar la última versión</string>
-    <string name="update_channel_stable">Estable</string>
-    <string name="update_channel_beta">Beta</string>
-    <string name="update_channel_dialog_subtitle">Elige el tipo de actualizaciones que quieres recibir</string>
-    <string name="update_channel_stable_description">Pensado para el uso diario.</string>
-    <string name="update_channel_beta_description">Actualizaciones anticipadas que pueden contener errores, romper funciones o comportarse de forma inesperada.</string>
     <string name="about_privacy_policy">Política de privacidad</string>
     <string name="about_privacy_policy_subtitle">Ver nuestra política de privacidad</string>
     <string name="support_nuvio_name">Apoya a Nuvio</string>
@@ -2386,17 +2371,6 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="layout_selection_subtitle">Elige tu diseño de pantalla de inicio</string>
     <string name="layout_selection_continue">Continuar</string>
 
-    <string name="update_title">Actualización de la aplicación</string>
-    <string name="update_available">Actualización disponible</string>
-    <string name="update_downloading">Descargando actualización</string>
-    <string name="update_download">Descargar</string>
-    <string name="update_downloading_ellipsis">Descargando…</string>
-    <string name="update_downloading_progress">Descargando %1$d%%</string>
-    <string name="update_preparing_download">Preparando descarga</string>
-    <string name="update_release_notes">Notas de la versión</string>
-    <string name="update_no_release_notes">No se proporcionaron notas de la versión.</string>
-    <string name="update_latest_version">Estás usando la última versión.</string>
-    <string name="update_unknown_sources">Permite instalaciones de fuentes desconocidas para continuar.</string>
     <!-- AccountScreen -->
     <string name="account_title">Cuenta</string>
     <string name="account_sign_in_description">Inicia sesión para sincronizar tu biblioteca, progreso de visualización, complementos y complementos en dispositivos. La sincronización de biblioteca y progreso de visualización solo ocurre cuando Trakt no está conectado.</string>
@@ -2451,20 +2425,8 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="settings_rounded_ui">Interfaz redondeada</string>
     <string name="cd_expand_sidebar">Expandir barra lateral</string>
 
-    <string name="update_checking">Buscando actualizaciones…</string>
-    <string name="update_waiting_for_stable">Recibirás la próxima versión estable cuando esté disponible</string>
-    <string name="update_download_complete">Descarga completada. Listo para instalar.</string>
-    <string name="update_installed_automatically">Actualizado automáticamente mientras el dispositivo estaba inactivo</string>
-    <string name="update_up_to_date">El sistema está actualizado. Últimos cambios:</string>
-    <string name="update_close">Cerrar</string>
-    <string name="update_open_settings">Abrir configuración</string>
-    <string name="update_install">Instalar</string>
-    <string name="update_ignore">Ignorar</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Error al buscar actualizaciones</string>
-    <string name="update_error_download_failed">Error en la descarga</string>
-    <string name="update_error_apk_missing">Falta el archivo descargado</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">No se pudo guardar el PIN. Inténtalo de nuevo.</string>

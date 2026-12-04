@@ -352,8 +352,6 @@
     <string name="about_subtitle">Informace o aplikaci, aktualizace a právní odkazy</string>
     <string name="about_made_with_love">Vytvořeno s ❤️ týmem Tapframe a přáteli</string>
     <string name="about_version">Verze %1$s</string>
-    <string name="about_check_updates">Zkontrolovat aktualizace</string>
-    <string name="about_check_updates_subtitle">Stáhnout nejnovější verzi</string>
     <string name="about_privacy_policy">Zásady ochrany osobních údajů</string>
     <string name="about_privacy_policy_subtitle">Zobrazit naše zásady ochrany osobních údajů</string>
     <string name="about_supporters_contributors">Podporovatelé a přispěvatelé</string>
@@ -1908,11 +1906,6 @@
     <string name="layout_selection_subtitle">Vyberte rozvržení domovské obrazovky</string>
     <string name="layout_selection_continue">Pokračovat</string>
 
-    <string name="update_title">Aktualizace aplikace</string>
-    <string name="update_downloading">Stahování aktualizace</string>
-    <string name="update_download">Stáhnout</string>
-    <string name="update_downloading_ellipsis">Stahování…</string>
-    <string name="update_unknown_sources">Pro pokračování povolte instalace z neznámých zdrojů.</string>
     <!-- AccountScreen -->
     <string name="account_title">Účet</string>
     <string name="account_sign_in_description">Přihlaste se k synchronizaci knihovny, postupu sledování, doplňků a pluginů napříč zařízeními. Synchronizace knihovny používá Nuvio Sync, když Trakt není připojen, a postup sledování může používat buď Trakt, nebo Nuvio Sync.</string>
@@ -1967,18 +1960,8 @@
     <string name="settings_rounded_ui">Zakulacené UI</string>
     <string name="cd_expand_sidebar">Rozbalit postranní panel</string>
 
-    <string name="update_checking">Kontrola aktualizací…</string>
-    <string name="update_download_complete">Stahování dokončeno. Připraveno k instalaci.</string>
-    <string name="update_up_to_date">Systém je aktuální. Nejnovější změny:</string>
-    <string name="update_close">Zavřít</string>
-    <string name="update_open_settings">Otevřít nastavení</string>
-    <string name="update_install">Instalovat</string>
-    <string name="update_ignore">Ignorovat</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Kontrola aktualizací selhala</string>
-    <string name="update_error_download_failed">Stahování selhalo</string>
-    <string name="update_error_apk_missing">Stažený soubor chybí</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">PIN nemohl být uložen. Zkuste to znovu.</string>

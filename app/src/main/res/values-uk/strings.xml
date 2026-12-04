@@ -343,8 +343,6 @@
     <string name="about_subtitle">Інформація про застосунок, оновлення та посилання</string>
     <string name="about_made_with_love">Зроблено з ❤️ командою Tapframe та друзями</string>
     <string name="about_version">Версія %1$s</string>
-    <string name="about_check_updates">Перевірити оновлення</string>
-    <string name="about_check_updates_subtitle">Завантажити останній реліз</string>
     <string name="about_privacy_policy">Політика конфіденційності</string>
     <string name="about_privacy_policy_subtitle">Переглянути політику конфіденційності</string>
     <string name="about_supporters_contributors">Спонсори та учасники</string>
@@ -1797,11 +1795,6 @@
     <string name="layout_selection_subtitle">Оберіть макет вашого головного екрана</string>
     <string name="layout_selection_continue">Продовжити</string>
 
-    <string name="update_title">Оновлення застосунку</string>
-    <string name="update_downloading">Завантаження оновлення</string>
-    <string name="update_download">Завантажити</string>
-    <string name="update_downloading_ellipsis">Завантаження…</string>
-    <string name="update_unknown_sources">Дозвольте встановлення з невідомих джерел для продовження.</string>
     <!-- AccountScreen -->
     <string name="account_title">Акаунт</string>
     <string name="account_sign_in_description">Увійдіть, щоб синхронізувати вашу бібліотеку, прогрес, адони та плагіни між пристроями. Синхронізація бібліотеки використовує Nuvio Sync, коли Trakt не підключено, а для прогресу перегляду можна використовувати Trakt або Nuvio Sync.</string>
@@ -1856,18 +1849,8 @@
     <string name="settings_rounded_ui">Заокруглений інтерфейс</string>
     <string name="cd_expand_sidebar">Розгорнути бічну панель</string>
 
-    <string name="update_checking">Перевірка оновлень…</string>
-    <string name="update_download_complete">Завантаження завершено. Готово до встановлення.</string>
-    <string name="update_up_to_date">Система оновлена. Останні зміни:</string>
-    <string name="update_close">Закрити</string>
-    <string name="update_open_settings">Відкрити налаштування</string>
-    <string name="update_install">Встановити</string>
-    <string name="update_ignore">Ігнорувати</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Перевірка оновлень не вдалася</string>
-    <string name="update_error_download_failed">Завантаження не вдалося</string>
-    <string name="update_error_apk_missing">Завантажений файл відсутній</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Не вдалося зберегти PIN. Спробуйте знову.</string>

@@ -258,8 +258,6 @@
     <string name="about_subtitle">Informacije o aplikaciji, ažuriranja i pravni linkovi</string>
     <string name="about_made_with_love">Napravljeno s ❤️ od strane Tapframea i prijatelja</string>
     <string name="about_version">Verzija %1$s</string>
-    <string name="about_check_updates">Provjeri ažuriranja</string>
-    <string name="about_check_updates_subtitle">Preuzmi najnoviju verziju</string>
     <string name="about_privacy_policy">Politika Privatnosti</string>
     <string name="about_privacy_policy_subtitle">Pogledajte našu politiku privatnosti</string>
     <string name="about_supporters_contributors">Podržavaoci i Saradnici</string>
@@ -1208,11 +1206,6 @@
     <string name="layout_selection_continue">Nastavi</string>
 
     <!-- UpdatePromptDialog -->
-    <string name="update_title">Ažuriranje Aplikacije</string>
-    <string name="update_downloading">Preuzimanje ažuriranja</string>
-    <string name="update_download">Preuzmi</string>
-    <string name="update_downloading_ellipsis">Preuzimanje…</string>
-    <string name="update_unknown_sources">Dozvoli instalacije iz nepoznatih izvora da bi nastavio/la.</string>
 
     <!-- AccountScreen -->
     <string name="account_title">Račun</string>
@@ -1272,13 +1265,6 @@
     <string name="settings_rounded_ui">Zaobljeni UI</string>
     <string name="cd_expand_sidebar">Proširi sidebar</string>
 
-    <string name="update_checking">Provjera ažuriranja…</string>
-    <string name="update_download_complete">Preuzimanje završeno. Spremno za instalaciju.</string>
-    <string name="update_up_to_date">Sistem je ažuriran. Najnovije promjene:</string>
-    <string name="update_close">Zatvori</string>
-    <string name="update_open_settings">Otvori Postavke</string>
-    <string name="update_install">Instaliraj</string>
-    <string name="update_ignore">Ignoriši</string>
     <string name="watchlist_added">Dodano na watchlistu</string>
     <string name="watchlist_removed">Uklonjeno sa watchlist-e</string>
 

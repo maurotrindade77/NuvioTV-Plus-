@@ -422,23 +422,6 @@
     <string name="about_subtitle">מידע על האפליקציה, עדכונים וקישורים משפטיים</string>
     <string name="about_made_with_love">נוצר באהבה ❤️ על ידי Tapframe וחברים</string>
     <string name="about_version">גרסה &#x200E;%1$s</string>
-    <string name="about_update_banner_title">באנר עדכון אוטומטי</string>
-    <string name="about_update_banner_subtitle">הצגת באנר כאשר גרסה חדשה זמינה</string>
-    <string name="about_update_auto_install_title">התקנת עדכונים אוטומטית</string>
-    <string name="about_update_auto_install_subtitle">הורדת גרסאות חדשות ברקע והתקנתן כשהמכשיר במצב סרק</string>
-    <string name="about_update_auto_install_notice_title">הודעה לאחר עדכונים אוטומטיים</string>
-    <string name="about_update_auto_install_notice_subtitle">הצגת באנר בהפעלה הבאה לאחר שהאפליקציה מתעדכנת בעצמה</string>
-    <string name="about_update_optimize_install_title">אופטימיזציית עדכונים בזמן ההתקנה</string>
-    <string name="about_update_optimize_install_subtitle">הפעלה ראשונה מהירה יותר לאחר עדכון, אך האפליקציה נסגרת למשך כדקה בזמן ההתקנה. יש לכבות כדי להשתמש במקום זאת במסך ההתקנה של Android.</string>
-    <string name="about_update_channel_title">ערוץ עדכון</string>
-    <string name="about_update_channel_subtitle">בחירת ערוץ העדכונים המועדף</string>
-    <string name="about_check_updates">בדיקת עדכונים</string>
-    <string name="about_check_updates_subtitle">הורדת הגרסה האחרונה</string>
-    <string name="update_channel_stable">יציב</string>
-    <string name="update_channel_beta">בטא</string>
-    <string name="update_channel_dialog_subtitle">בחירת סוג העדכונים הרצוי לקבלה</string>
-    <string name="update_channel_stable_description">מיועד לשימוש יומיומי.</string>
-    <string name="update_channel_beta_description">עדכונים מוקדמים שעלולים לכלול תקלות, לפגוע בתכונות או להתנהג בצורה לא צפויה.</string>
     <string name="about_privacy_policy">מדיניות פרטיות</string>
     <string name="about_privacy_policy_subtitle">צפייה במדיניות הפרטיות שלנו</string>
     <string name="support_nuvio_name">תמיכה ב-Nuvio</string>
@@ -2508,17 +2491,6 @@
     <string name="layout_selection_subtitle">בחירת פריסת מסך הבית</string>
     <string name="layout_selection_continue">המשך</string>
 
-    <string name="update_title">עדכון אפליקציה</string>
-    <string name="update_available">עדכון זמין</string>
-    <string name="update_downloading">מוריד עדכון</string>
-    <string name="update_download">הורדה</string>
-    <string name="update_downloading_ellipsis">מוריד…</string>
-    <string name="update_downloading_progress">מוריד %1$d%%</string>
-    <string name="update_preparing_download">מכין הורדה</string>
-    <string name="update_release_notes">הערות גרסה</string>
-    <string name="update_no_release_notes">לא סופקו הערות גרסה.</string>
-    <string name="update_latest_version">הגרסה המותקנת אצלך היא העדכנית ביותר.</string>
-    <string name="update_unknown_sources">יש לאפשר התקנות ממקורות לא ידועים כדי להמשיך.</string>
     <!-- AccountScreen -->
     <string name="account_title">חשבון</string>
     <string name="account_sign_in_description">התחברות לסנכרון הספרייה, התקדמות הצפייה, התוספים והפלאגינים בין מכשירים. סנכרון הספרייה משתמש ב-Nuvio Sync כאשר Trakt לא מחובר, והתקדמות הצפייה יכולה להשתמש ב-Trakt או ב-Nuvio Sync.</string>
@@ -2573,22 +2545,8 @@
     <string name="settings_rounded_ui">ממשק מעוגל</string>
     <string name="cd_expand_sidebar">הרחבת סרגל צד</string>
 
-    <string name="update_checking">בודק עדכונים…</string>
-    <string name="update_waiting_for_stable">הגרסה היציבה הבאה תתקבל כשתהיה זמינה</string>
-    <string name="update_download_complete">ההורדה הושלמה. מוכן להתקנה.</string>
-    <string name="update_ready_closes">ההורדה הושלמה. האפליקציה נסגרת בזמן התקנת העדכון, ויכול לקחת כדקה. יש לפתוח אותה שוב לאחר מכן.</string>
-    <string name="update_ready_closes_and_reopens">ההורדה הושלמה. האפליקציה נסגרת בזמן התקנת העדכון ונפתחת מחדש מעצמה, ויכול לקחת כדקה.</string>
-    <string name="update_installed_automatically">עודכן אוטומטית כשהמכשיר היה במצב סרק</string>
-    <string name="update_up_to_date">ברשותך הגרסה העדכנית ביותר. שינויים אחרונים:</string>
-    <string name="update_close">סגירה</string>
-    <string name="update_open_settings">פתיחת הגדרות</string>
-    <string name="update_install">התקנה</string>
-    <string name="update_ignore">התעלמות</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">בדיקת העדכון נכשלה</string>
-    <string name="update_error_download_failed">ההורדה נכשלה</string>
-    <string name="update_error_apk_missing">הקובץ שהורד חסר</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">לא ניתן היה לשמור את הסיסמה. כדאי לנסות שוב.</string>

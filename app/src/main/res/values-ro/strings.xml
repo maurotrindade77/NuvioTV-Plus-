@@ -422,23 +422,6 @@
     <string name="about_subtitle">Informații despre aplicație, actualizări și linkuri legale</string>
     <string name="about_made_with_love">Făcut cu ❤️ de Tapframe și prietenii</string>
     <string name="about_version">Versiunea %1$s</string>
-    <string name="about_update_banner_title">Banner de actualizare automată</string>
-    <string name="about_update_banner_subtitle">Afișează un banner când este disponibilă o versiune nouă</string>
-    <string name="about_update_auto_install_title">Instalează actualizările automat</string>
-    <string name="about_update_auto_install_subtitle">Descarcă versiunile noi în fundal și instalează-le când dispozitivul este inactiv</string>
-    <string name="about_update_auto_install_notice_title">Notifică după actualizările automate</string>
-    <string name="about_update_auto_install_notice_subtitle">Afișează un banner la următoarea pornire după ce aplicația se actualizează automat</string>
-    <string name="about_update_optimize_install_title">Optimizează actualizările la instalare</string>
-    <string name="about_update_optimize_install_subtitle">Prima pornire după actualizare este mai rapidă, dar aplicația se închide aproximativ un minut în timpul instalării. Dezactivează pentru a folosi ecranul de instalare Android</string>
-    <string name="about_update_channel_title">Canal de actualizări</string>
-    <string name="about_update_channel_subtitle">Alege tipul de actualizări pe care vrei să le primești</string>
-    <string name="about_check_updates">Caută actualizări</string>
-    <string name="about_check_updates_subtitle">Descarcă cea mai recentă versiune</string>
-    <string name="update_channel_stable">Stabil</string>
-    <string name="update_channel_beta">Beta</string>
-    <string name="update_channel_dialog_subtitle">Alege tipul de actualizări pe care vrei să le primești</string>
-    <string name="update_channel_stable_description">Destinat utilizării zilnice.</string>
-    <string name="update_channel_beta_description">Actualizări timpurii care pot conține erori, pot strica funcții sau se pot comporta neașteptat.</string>
     <string name="about_privacy_policy">Politica de confidențialitate</string>
     <string name="about_privacy_policy_subtitle">Vezi politica noastră de confidențialitate</string>
     <string name="support_nuvio_name">Susține Nuvio</string>
@@ -2497,17 +2480,6 @@
     <string name="layout_selection_subtitle">Alege aranjamentul ecranului Acasă</string>
     <string name="layout_selection_continue">Continuă</string>
 
-    <string name="update_title">Actualizare aplicație</string>
-    <string name="update_available">Actualizare disponibilă</string>
-    <string name="update_downloading">Se descarcă actualizarea</string>
-    <string name="update_download">Descarcă</string>
-    <string name="update_downloading_ellipsis">Se descarcă…</string>
-    <string name="update_downloading_progress">Se descarcă %1$d%%</string>
-    <string name="update_preparing_download">Se pregătește descărcarea</string>
-    <string name="update_release_notes">Note de lansare</string>
-    <string name="update_no_release_notes">Nu au fost furnizate note de lansare.</string>
-    <string name="update_latest_version">Folosești cea mai recentă versiune.</string>
-    <string name="update_unknown_sources">Permite instalările din surse necunoscute pentru a continua.</string>
     <!-- AccountScreen -->
     <string name="account_title">Cont</string>
     <string name="account_sign_in_description">Conectează-te pentru a sincroniza biblioteca, progresul de vizionare, addon-urile și plugin-urile între dispozitive. Sincronizarea bibliotecii folosește Nuvio Sync când Trakt nu este conectat, iar progresul de vizionare poate folosi fie Trakt, fie Nuvio Sync.</string>
@@ -2562,22 +2534,8 @@
     <string name="settings_rounded_ui">Interfață rotunjită</string>
     <string name="cd_expand_sidebar">Extinde bara laterală</string>
 
-    <string name="update_checking">Se verifică actualizările…</string>
-    <string name="update_waiting_for_stable">Vei primi următoarea versiune stabilă când va fi disponibilă</string>
-    <string name="update_download_complete">Descărcare completă. Gata de instalare.</string>
-    <string name="update_ready_closes">Descărcare completă. Aplicația se închide în timp ce se instalează actualizarea, ceea ce poate dura un minut. Deschide-o din nou după aceea.</string>
-    <string name="update_ready_closes_and_reopens">Descărcare completă. Aplicația se închide în timp ce se instalează actualizarea și se redeschide singură, ceea ce poate dura un minut.</string>
-    <string name="update_installed_automatically">Actualizat automat în timp ce dispozitivul era inactiv</string>
-    <string name="update_up_to_date">Aplicația este la zi. Ultimele modificări:</string>
-    <string name="update_close">Închide</string>
-    <string name="update_open_settings">Deschide Setările</string>
-    <string name="update_install">Instalează</string>
-    <string name="update_ignore">Ignoră</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Verificarea actualizărilor a eșuat</string>
-    <string name="update_error_download_failed">Descărcarea a eșuat</string>
-    <string name="update_error_apk_missing">Fișierul descărcat lipsește</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Nu s-a putut salva PIN-ul. Încearcă din nou.</string>

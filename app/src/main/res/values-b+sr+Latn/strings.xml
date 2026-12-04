@@ -398,17 +398,6 @@
     <string name="about_subtitle">Informacije o aplikaciji, ažuriranja i pravne veze</string>
     <string name="about_made_with_love">Napravljeno sa ❤️ od strane Tapframe-a i prijatelja</string>
     <string name="about_version">Verzija %1$s</string>
-    <string name="about_update_banner_title">Baner za automatsko ažuriranje</string>
-    <string name="about_update_banner_subtitle">Prikaži baner kada je dostupna nova verzija</string>
-    <string name="about_update_channel_title">Kanal ažuriranja</string>
-    <string name="about_update_channel_subtitle">Izaberite vrstu ažuriranja aplikacije koje želite da primate</string>
-    <string name="about_check_updates">Proveri ažuriranja</string>
-    <string name="about_check_updates_subtitle">Preuzmi najnovije izdanje</string>
-    <string name="update_channel_stable">Stabilno</string>
-    <string name="update_channel_beta">Beta</string>
-    <string name="update_channel_dialog_subtitle">Izaberite vrstu ažuriranja koju želite da primate</string>
-    <string name="update_channel_stable_description">Namenjeno za svakodnevnu upotrebu.</string>
-    <string name="update_channel_beta_description">Rana ažuriranja koja mogu da sadrže greške, poremete funkcije ili se ponašaju neočekivano.</string>
     <string name="about_privacy_policy">Politika privatnosti</string>
     <string name="about_privacy_policy_subtitle">Pogledajte našu politiku privatnosti</string>
     <string name="support_nuvio_name">Podržite Nuvio</string>
@@ -2185,17 +2174,6 @@
     <string name="layout_selection_subtitle">Izaberite raspored početnog ekrana</string>
     <string name="layout_selection_continue">Continue</string>
 
-    <string name="update_title">Ažuriranje aplikacije</string>
-    <string name="update_available">Dostupno je ažuriranje</string>
-    <string name="update_downloading">Preuzimanje ažuriranja</string>
-    <string name="update_download">Preuzmi</string>
-    <string name="update_downloading_ellipsis">Preuzimanje…</string>
-    <string name="update_downloading_progress">Preuzimanje %1$d%%</string>
-    <string name="update_preparing_download">Priprema preuzimanja</string>
-    <string name="update_release_notes">Napomene o izdanju</string>
-    <string name="update_no_release_notes">Nisu navedene napomene o izdanju.</string>
-    <string name="update_latest_version">Koristite najnoviju verziju.</string>
-    <string name="update_unknown_sources">Dozvolite instalaciju iz nepoznatih izvora da biste nastavili.</string>
     <!-- AccountScreen -->
     <string name="account_title">Nalog</string>
     <string name="account_sign_in_description">Prijavite se da biste sinhronizovali svoju biblioteku, napredak gledanja, dodatke i priključke na svim uređajima. Sinhronizacija biblioteke koristi Nuvio Sync kada Trakt nije povezan, a napredak gledanja može koristiti Trakt ili Nuvio Sync.</string>
@@ -2250,19 +2228,8 @@
     <string name="settings_rounded_ui">Zaobljeni interfejs</string>
     <string name="cd_expand_sidebar">Proširi bočnu traku</string>
 
-    <string name="update_checking">Provera ažuriranja…</string>
-    <string name="update_waiting_for_stable">Primićete sledeće stabilno izdanje kada postane dostupno</string>
-    <string name="update_download_complete">Preuzimanje je završeno. Spremno za instalaciju.</string>
-    <string name="update_up_to_date">Sistem je ažuriran. Najnovije izmene:</string>
-    <string name="update_close">Zatvori</string>
-    <string name="update_open_settings">Otvori podešavanja</string>
-    <string name="update_install">Instaliraj</string>
-    <string name="update_ignore">Zanemari</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Provera ažuriranja nije uspela</string>
-    <string name="update_error_download_failed">Preuzimanje nije uspelo</string>
-    <string name="update_error_apk_missing">Preuzeta datoteka nedostaje</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Nije moguće sačuvati PIN. Pokušajte ponovo.</string>
