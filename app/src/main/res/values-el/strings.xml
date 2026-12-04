@@ -388,23 +388,6 @@
   <string name="about_subtitle">Πληροφορίες εφαρμογής, ενημερώσεις και νομικοί σύνδεσμοι</string>
   <string name="about_made_with_love">Δημιουργήθηκε με ❤️ από την Tapframe και φίλους</string>
   <string name="about_version">Έκδοση %1$s</string>
-  <string name="about_check_updates">Έλεγχος ενημερώσεων</string>
-  <string name="about_check_updates_subtitle">Λήψη τελευταίας έκδοσης</string>
-  <string name="about_update_banner_title">Αυτόματο banner ενημέρωσης</string>
-  <string name="about_update_banner_subtitle">Εμφάνιση banner όταν είναι διαθέσιμη νέα έκδοση</string>
-  <string name="about_update_auto_install_title">Αυτόματη εγκατάσταση ενημερώσεων</string>
-  <string name="about_update_auto_install_subtitle">Λήψη νέων εκδόσεων στο παρασκήνιο και εγκατάστασή τους όταν η συσκευή είναι σε αδράνεια</string>
-  <string name="about_update_auto_install_notice_title">Ειδοποίηση μετά από αυτόματες ενημερώσεις</string>
-  <string name="about_update_auto_install_notice_subtitle">Εμφάνιση banner στην επόμενη εκκίνηση αφού η εφαρμογή ενημερωθεί αυτόματα</string>
-  <string name="about_update_optimize_install_title">Βελτιστοποίηση ενημερώσεων κατά την εγκατάσταση</string>
-  <string name="about_update_optimize_install_subtitle">Ταχύτερη πρώτη εκκίνηση μετά από ενημέρωση, αλλά η εφαρμογή κλείνει για περίπου ένα λεπτό κατά την εγκατάσταση. Απενεργοποιήστε το για να χρησιμοποιείται η οθόνη εγκατάστασης του Android</string>
-  <string name="about_update_channel_title">Κανάλι ενημερώσεων</string>
-  <string name="about_update_channel_subtitle">Επιλέξτε τον τύπο ενημερώσεων εφαρμογής που θέλετε να λαμβάνετε</string>
-  <string name="update_channel_stable">Σταθερό</string>
-  <string name="update_channel_beta">Beta</string>
-  <string name="update_channel_dialog_subtitle">Επιλέξτε τον τύπο ενημερώσεων που θέλετε να λαμβάνετε</string>
-  <string name="update_channel_stable_description">Προορίζεται για καθημερινή χρήση.</string>
-  <string name="update_channel_beta_description">Πρώιμες ενημερώσεις που μπορεί να περιέχουν σφάλματα, να χαλάνε λειτουργίες ή να συμπεριφέρονται απροσδόκητα.</string>
   <string name="about_privacy_policy">Πολιτική απορρήτου</string>
   <string name="about_privacy_policy_subtitle">Δείτε την πολιτική απορρήτου μας</string>
   <string name="about_supporters_contributors">Υποστηρικτές &amp; Συνεισφέροντες</string>
@@ -2276,17 +2259,6 @@
   <string name="layout_selection_subtitle">Επιλέξτε τη διάταξη αρχικής οθόνης</string>
   <string name="layout_selection_continue">Συνέχεια</string>
   <!-- UpdatePromptDialog -->
-  <string name="update_title">Ενημέρωση εφαρμογής</string>
-  <string name="update_downloading">Λήψη ενημέρωσης</string>
-  <string name="update_download">Λήψη</string>
-  <string name="update_available">Διαθέσιμη ενημέρωση</string>
-  <string name="update_downloading_progress">Λήψη %1$d%%</string>
-  <string name="update_preparing_download">Προετοιμασία λήψης</string>
-  <string name="update_release_notes">Σημειώσεις έκδοσης</string>
-  <string name="update_no_release_notes">Δεν παρασχέθηκαν σημειώσεις έκδοσης.</string>
-  <string name="update_latest_version">Χρησιμοποιείτε την τελευταία έκδοση.</string>
-  <string name="update_downloading_ellipsis">Λήψη…</string>
-  <string name="update_unknown_sources">Επιτρέψτε εγκαταστάσεις από άγνωστες πηγές για να συνεχίσετε.</string>
   <!-- AccountScreen -->
   <string name="account_title">Λογαριασμός</string>
   <string name="account_sign_in_description">Συνδεθείτε για να συγχρονίσετε τη βιβλιοθήκη, την πρόοδο και τα πρόσθετά σας σε όλες τις συσκευές. Ο συγχρονισμός βιβλιοθήκης χρησιμοποιεί Nuvio Sync όταν δεν είναι συνδεδεμένο το Trakt, ενώ η πρόοδος μπορεί να χρησιμοποιεί είτε Trakt είτε Nuvio Sync.</string>
@@ -2340,17 +2312,6 @@
   <string name="action_select">Επιλογή</string>
   <string name="settings_rounded_ui">Στρογγυλεμένο UI</string>
   <string name="cd_expand_sidebar">Επέκταση πλευρικής μπάρας</string>
-  <string name="update_checking">Έλεγχος ενημερώσεων…</string>
-  <string name="update_waiting_for_stable">Θα λάβετε την επόμενη σταθερή έκδοση όταν γίνει διαθέσιμη</string>
-  <string name="update_download_complete">Η λήψη ολοκληρώθηκε. Έτοιμο για εγκατάσταση.</string>
-  <string name="update_ready_closes">Η λήψη ολοκληρώθηκε. Η εφαρμογή κλείνει κατά την εγκατάσταση της ενημέρωσης, κάτι που μπορεί να διαρκέσει ένα λεπτό. Ανοίξτε την ξανά μετά.</string>
-  <string name="update_ready_closes_and_reopens">Η λήψη ολοκληρώθηκε. Η εφαρμογή κλείνει κατά την εγκατάσταση της ενημέρωσης και ανοίγει ξανά μόνη της, κάτι που μπορεί να διαρκέσει ένα λεπτό.</string>
-  <string name="update_installed_automatically">Ενημερώθηκε αυτόματα όταν η συσκευή ήταν σε αδράνεια</string>
-  <string name="update_up_to_date">Το σύστημα είναι ενημερωμένο. Τελευταίες αλλαγές:</string>
-  <string name="update_close">Κλείσιμο</string>
-  <string name="update_open_settings">Άνοιγμα Ρυθμίσεων</string>
-  <string name="update_install">Εγκατάσταση</string>
-  <string name="update_ignore">Αγνόηση</string>
   <string name="watchlist_added">Προστέθηκε στη watchlist</string>
   <string name="watchlist_removed">Αφαιρέθηκε από τη watchlist</string>
   <!-- Profile PIN errors -->
@@ -3066,9 +3027,6 @@
   <string name="cloud_library_error_provider_unavailable">Η cloud βιβλιοθήκη δεν είναι διαθέσιμη για %1$s.</string>
   <string name="cloud_library_error_disabled">Η cloud βιβλιοθήκη είναι απενεργοποιημένη.</string>
   <string name="audio_dv_sub">Χαρτογράφηση Dolby Vision Profile 7 σε standard HEVC για συσκευές χωρίς hardware υποστήριξη DV</string>
-  <string name="update_error_check_failed">Ο έλεγχος ενημέρωσης απέτυχε</string>
-  <string name="update_error_download_failed">Η λήψη απέτυχε</string>
-  <string name="update_error_apk_missing">Το ληφθέν αρχείο λείπει</string>
   <string name="debrid_picker_preferred_resolutions_title">Προτιμώμενες αναλύσεις</string>
   <string name="debrid_picker_preferred_resolutions_subtitle">Ταξινόμηση των επιλεγμένων αναλύσεων πρώτα, με την προεπιλεγμένη σειρά.</string>
   <string name="debrid_picker_required_resolutions_title">Απαιτούμενες αναλύσεις</string>

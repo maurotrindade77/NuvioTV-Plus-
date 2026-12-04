@@ -384,13 +384,6 @@
     <string name="about_subtitle">معلومات التطبيق، التحديثات، والروابط القانونية</string>
     <string name="about_made_with_love">صُنع بـ❤️ من Tapframe والأصدقاء</string>
     <string name="about_version">الإصدار %1$s</string>
-    <string name="about_check_updates">التحقق من التحديثات</string>
-    <string name="about_check_updates_subtitle">تحميل أحدث إصدار</string>
-    <string name="update_channel_stable">مستقر</string>
-    <string name="update_channel_beta">تجريبي</string>
-    <string name="update_channel_dialog_subtitle">اختر نوع التحديثات التي تريد تلقيها</string>
-    <string name="update_channel_stable_description">مخصص للاستخدام اليومي.</string>
-    <string name="update_channel_beta_description">تحديثات مبكرة قد تحتوي على أخطاء أو تعطّل بعض الميزات أو تعمل بشكل غير متوقع.</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>
     <string name="about_privacy_policy_subtitle">عرض سياسة الخصوصية</string>
     <string name="about_supporters_contributors">الداعمون والمساهمون</string>
@@ -2216,11 +2209,6 @@
     <string name="layout_selection_continue">متابعة</string>
 
     <!-- UpdatePromptDialog -->
-    <string name="update_title">تحديث التطبيق</string>
-    <string name="update_downloading">جارٍ تنزيل التحديث</string>
-    <string name="update_download">تنزيل</string>
-    <string name="update_downloading_ellipsis">جارٍ التنزيل…</string>
-    <string name="update_unknown_sources">اسمح بتثبيت التطبيقات من مصادر غير معروفة للمتابعة.</string>
     <!-- AccountScreen -->
     <string name="account_title">الحساب</string>
     <string name="account_sign_in_description">سجّل دخولك لمزامنة مكتبتك وتقدّم مشاهدتك وإضافاتك وملحقاتك عبر أجهزتك. تعتمد مزامنة المكتبة على Nuvio Sync عند عدم اتصال Trakt، بينما يمكن مزامنة تقدّم المشاهدة عبر Trakt أو Nuvio Sync.</string>
@@ -2271,22 +2259,8 @@
     <string name="settings_rounded_ui">واجهة مستديرة</string>
     <string name="cd_expand_sidebar">توسيع الشريط الجانبي</string>
 
-    <string name="update_checking">جارٍ التحقق من التحديثات…</string>
-    <string name="update_waiting_for_stable">ستتلقى الإصدار المستقر التالي عندما يتوفر</string>
-    <string name="update_download_complete">اكتمل التنزيل. جاهز للتثبيت.</string>
-    <string name="update_ready_closes">اكتمل التنزيل. يُغلق التطبيق أثناء تثبيت التحديث، وقد يستغرق ذلك دقيقة. افتحه مجددًا بعد ذلك.</string>
-    <string name="update_ready_closes_and_reopens">اكتمل التنزيل. يُغلق التطبيق أثناء تثبيت التحديث ويُعاد فتحه تلقائيًا، وقد يستغرق ذلك دقيقة.</string>
-    <string name="update_installed_automatically">حُدّث تلقائيًا أثناء عدم استخدام الجهاز</string>
-    <string name="update_up_to_date">التطبيق محدَّث. أحدث التغييرات:</string>
-    <string name="update_close">إغلاق</string>
-    <string name="update_open_settings">فتح الإعدادات</string>
-    <string name="update_install">تثبيت</string>
-    <string name="update_ignore">تجاهل</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">فشل التحقق من وجود تحديثات</string>
-    <string name="update_error_download_failed">فشل التنزيل</string>
-    <string name="update_error_apk_missing">الملف المنزَّل مفقود</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">تعذر حفظ رمز PIN. حاول مجددًا.</string>
@@ -2986,16 +2960,6 @@
 
 
     <!-- Additional Arabic translations -->
-    <string name="about_update_banner_subtitle">إظهار بانر عند توفر نسخة جديدة</string>
-    <string name="about_update_auto_install_title">تثبيت التحديثات تلقائيًا</string>
-    <string name="about_update_auto_install_subtitle">تنزيل الإصدارات الجديدة في الخلفية وتثبيتها أثناء عدم استخدام الجهاز</string>
-    <string name="about_update_auto_install_notice_title">الإشعار بعد التحديثات التلقائية</string>
-    <string name="about_update_auto_install_notice_subtitle">إظهار بانر عند التشغيل التالي بعد أن يحدِّث التطبيق نفسه</string>
-    <string name="about_update_optimize_install_title">تحسين التحديثات أثناء التثبيت</string>
-    <string name="about_update_optimize_install_subtitle">بدء تشغيل أسرع بعد التحديث، لكن التطبيق يُغلق نحو دقيقة أثناء التثبيت. أوقف هذا الخيار لاستخدام شاشة مثبّت Android بدلًا من ذلك</string>
-    <string name="about_update_channel_title">قناة التحديث</string>
-    <string name="about_update_channel_subtitle">اختر نوع تحديثات التطبيق التي تتلقاها</string>
-    <string name="about_update_banner_title">بانر التحديث التلقائي</string>
     <string name="account_sign_out_confirm_subtitle">ستحتاج إلى تسجيل الدخول مجددًا لمزامنة المكتبة وتقدم المشاهدة والإضافات والملحقات على هذا الجهاز.</string>
     <string name="account_sign_out_confirm_title">تسجيل الخروج؟</string>
     <string name="account_signin_email_subtitle">أدخل البريد الإلكتروني وكلمة المرور لحسابك المستضاف ذاتيًا</string>
@@ -3554,12 +3518,6 @@
     <string name="unit_speed_kb_s">‏%1$s ك.ب/ث</string>
     <string name="unit_speed_mb_s">‏%1$s م.ب/ث</string>
     <string name="upcoming_section_title">الحلقات القادمة</string>
-    <string name="update_available">يتوفر تحديث</string>
-    <string name="update_downloading_progress">جارٍ التنزيل %1$d%%</string>
-    <string name="update_latest_version">أنت تستخدم أحدث إصدار.</string>
-    <string name="update_no_release_notes">لا توجد ملاحظات إصدار.</string>
-    <string name="update_preparing_download">جارٍ تجهيز التنزيل</string>
-    <string name="update_release_notes">ملاحظات الإصدار</string>
     <string name="web_debrid_description_template">قالب الوصف</string>
     <string name="web_debrid_error_templates_required">كلا القالبين مطلوبان</string>
     <string name="web_debrid_intro_copy">عدّل تسميات المصادر والفلاتر والترتيب المستخدمة لنتائج الديبريد المباشر.</string>

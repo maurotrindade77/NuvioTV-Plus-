@@ -410,21 +410,6 @@
     <string name="about_subtitle">Информация за приложението, актуализации и правни връзки</string>
     <string name="about_made_with_love">Направено с ❤️ от Tapframe и приятели</string>
     <string name="about_version">Версия %1$s</string>
-    <string name="about_update_banner_title">Банер за автоматична актуализация</string>
-    <string name="about_update_banner_subtitle">Показване на банер, когато е налична нова версия</string>
-    <string name="about_update_auto_install_title">Автоматично инсталиране на актуализации</string>
-    <string name="about_update_auto_install_subtitle">Изтегляне на нови версии във фонов режим и инсталирането им, докато устройството е в режим на готовност</string>
-    <string name="about_update_auto_install_notice_title">Уведомявай след автоматични актуализации</string>
-    <string name="about_update_auto_install_notice_subtitle">Показване на банер при следващото стартиране, след като приложението се актуализира</string>
-    <string name="about_update_channel_title">Актуализиране на канала</string>
-    <string name="about_update_channel_subtitle">Изберете типа актуализации на приложението, които искате да получавате</string>
-    <string name="about_check_updates">Проверка за актуализации</string>
-    <string name="about_check_updates_subtitle">Изтегляне на най-новата версия</string>
-    <string name="update_channel_stable">Стабилен</string>
-    <string name="update_channel_beta">Бета</string>
-    <string name="update_channel_dialog_subtitle">Изберете типа актуализации, които искате да получавате</string>
-    <string name="update_channel_stable_description">Предназначено за ежедневна употреба.</string>
-    <string name="update_channel_beta_description">Ранни актуализации, които може да съдържат грешки, да нарушават функции или да се държат неочаквано.</string>
     <string name="about_privacy_policy">Политика за поверителност</string>
     <string name="about_privacy_policy_subtitle">Вижте нашата политика за поверителност</string>
     <string name="support_nuvio_name">Поддръжка на Nuvio</string>
@@ -2362,17 +2347,6 @@
     <string name="layout_selection_subtitle">Изберете оформлението на началния си екран</string>
     <string name="layout_selection_continue">Продължи</string>
     
-    <string name="update_title">Актуализация на приложението</string>
-    <string name="update_available">Налична е актуализация</string>
-    <string name="update_downloading">Изтегляне на актуализация</string>
-    <string name="update_download">Изтегляне</string>
-    <string name="update_downloading_ellipsis">Изтегляне…</string>
-    <string name="update_downloading_progress">Изтегляне на %1$d%%</string>
-    <string name="update_preparing_download">Подготовка за изтегляне</string>
-    <string name="update_release_notes">Бележки по изданието</string>
-    <string name="update_no_release_notes">Не бяха предоставени бележки за изданието.</string>
-    <string name="update_latest_version">Използвате най-новата версия.</string>
-    <string name="update_unknown_sources">Разрешаване на инсталиранията от неизвестни източници.</string>
 <!-- AccountScreen --> 
     <string name="account_title">Акаунт</string>
     <string name="account_sign_in_description">Влезте, за да синхронизирате библиотеката си, напредъка си в гледането, добавките и плъгините на различни устройства. Синхронизирането на библиотеката използва Nuvio Sync, когато Trakt не е свързан, а напредъкът в гледането може да използва Trakt или Nuvio Sync.</string>
@@ -2427,20 +2401,8 @@
     <string name="settings_rounded_ui">Заоблен потребителски интерфейс</string>
     <string name="cd_expand_sidebar">Разгъване на страничната лента</string>
     
-    <string name="update_checking">Проверка за актуализации…</string>
-    <string name="update_waiting_for_stable">Ще получите следващата стабилна версия, когато стане достъпна</string>
-    <string name="update_download_complete">Изтеглянето е завършено. Готово за инсталиране.</string>
-    <string name="update_installed_automatically">Актуализира се автоматично, докато устройството е било неактивно</string>
-    <string name="update_up_to_date">Системата е актуална. Последни промени:</string>
-    <string name="update_close">Затвори</string>
-    <string name="update_open_settings">Отваряне на настройките</string>
-    <string name="update_install">Инсталиране</string>
-    <string name="update_ignore">Игнориране</string>
 
 <!-- Update flow errors --> 
-    <string name="update_error_check_failed">Проверката за актуализации е неуспешна</string>
-    <string name="update_error_download_failed">Изтеглянето не бе успешно</string>
-    <string name="update_error_apk_missing">Липсва изтеглен файл</string>
 
 <!-- Profile PIN errors --> 
     <string name="profile_pin_save_error">ПИН кодът не можа да бъде запазен. Опитайте отново.</string>

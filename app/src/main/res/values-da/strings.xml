@@ -338,8 +338,6 @@
     <string name="about_subtitle">App-information, opdateringer og juridiske links</string>
     <string name="about_made_with_love">Lavet med ❤️ af Tapframe og venner</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_check_updates">Søg efter opdateringer</string>
-    <string name="about_check_updates_subtitle">Download nyeste version</string>
     <string name="about_privacy_policy">Privatlivspolitik</string>
     <string name="about_privacy_policy_subtitle">Se vores privatlivspolitik</string>
     <string name="about_supporters_contributors">Støtter &amp; bidragydere</string>
@@ -1803,11 +1801,6 @@
     <string name="layout_selection_subtitle">Vælg dit startskærm-layout</string>
     <string name="layout_selection_continue">Fortsæt</string>
 
-    <string name="update_title">App-opdatering</string>
-    <string name="update_downloading">Downloader opdatering</string>
-    <string name="update_download">Download</string>
-    <string name="update_downloading_ellipsis">Downloader…</string>
-    <string name="update_unknown_sources">Tillad installationer fra ukendte kilder for at fortsætte.</string>
     <!-- AccountScreen -->
     <string name="account_title">Konto</string>
     <string name="account_sign_in_description">Log ind for at synkronisere dit bibliotek, se-fremskridt, addons og plugins på tværs af enheder. Bibliotekssynkronisering bruger Nuvio Sync, når Trakt ikke er tilsluttet, og se-fremskridt kan bruge enten Trakt eller Nuvio Sync.</string>
@@ -1862,18 +1855,8 @@
     <string name="settings_rounded_ui">Afrundet UI</string>
     <string name="cd_expand_sidebar">Udvid sidebjælke</string>
 
-    <string name="update_checking">Søger efter opdateringer…</string>
-    <string name="update_download_complete">Download færdig. Klar til installation.</string>
-    <string name="update_up_to_date">Systemet er opdateret. Seneste ændringer:</string>
-    <string name="update_close">Luk</string>
-    <string name="update_open_settings">Åbn indstillinger</string>
-    <string name="update_install">Installer</string>
-    <string name="update_ignore">Ignorer</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Opdateringskontrol mislykkedes</string>
-    <string name="update_error_download_failed">Download mislykkedes</string>
-    <string name="update_error_apk_missing">Den downloadede fil mangler</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Kunne ikke gemme PIN. Prøv igen.</string>

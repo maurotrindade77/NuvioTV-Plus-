@@ -413,21 +413,6 @@
     <string name="about_subtitle">Informações, atualizações e termos legais</string>
     <string name="about_made_with_love">Feito com ❤️ por Tapframe e amigos</string>
     <string name="about_version">Versão %1$s</string>
-    <string name="about_update_banner_title">Banner de atualização automática</string>
-    <string name="about_update_banner_subtitle">Exibir um banner quando uma nova versão estiver disponível</string>
-    <string name="about_update_auto_install_title">Instalar atualizações automaticamente</string>
-    <string name="about_update_auto_install_subtitle">Baixar novas versões em segundo plano e instalar quando o aparelho estiver sem uso</string>
-    <string name="about_update_auto_install_notice_title">Avisar após atualizações automáticas</string>
-    <string name="about_update_auto_install_notice_subtitle">Mostrar um aviso na próxima vez que o app for aberto após uma atualização automática</string>
-    <string name="about_update_channel_title">Canal de Atualizações</string>
-    <string name="about_update_channel_subtitle">Escolha o tipo de atualizações do app que você quer receber</string>
-    <string name="about_check_updates">Verificar atualizações</string>
-    <string name="about_check_updates_subtitle">Baixar a versão mais recente</string>
-    <string name="update_channel_stable">Estável</string>
-    <string name="update_channel_beta">Beta</string>
-    <string name="update_channel_dialog_subtitle">Escolha o tipo de atualização que você quer receber</string>
-    <string name="update_channel_stable_description">Versão segura para usar no dia a dia.</string>
-    <string name="update_channel_beta_description">Versão antecipada que pode ter erros, falhas ou se comportar de forma inesperada.</string>
     <string name="about_privacy_policy">Política de Privacidade</string>
     <string name="about_privacy_policy_subtitle">Ler nossa política de privacidade</string>
     <string name="support_nuvio_name">Apoiar o Nuvio</string>
@@ -2392,17 +2377,6 @@
     <string name="layout_selection_subtitle">Escolha o layout da sua tela inicial</string>
     <string name="layout_selection_continue">Continuar</string>
 
-    <string name="update_title">Atualização do App</string>
-    <string name="update_available">Atualização disponível</string>
-    <string name="update_downloading">Baixando atualização</string>
-    <string name="update_download">Baixar</string>
-    <string name="update_downloading_ellipsis">Baixando…</string>
-    <string name="update_downloading_progress">Baixando %1$d%%</string>
-    <string name="update_preparing_download">Preparando download</string>
-    <string name="update_release_notes">Notas de versão</string>
-    <string name="update_no_release_notes">Nenhuma nota de versão foi fornecida.</string>
-    <string name="update_latest_version">Você está usando a versão mais recente.</string>
-    <string name="update_unknown_sources">Permita a instalação de fontes desconhecidas para continuar.</string>
     <!-- AccountScreen -->
     <string name="account_title">Conta</string>
     <string name="account_sign_in_description">Acesse sua conta para manter sua biblioteca, progresso e addons sempre sincronizados entre os dispositivos. O Nuvio Sync gerencia sua biblioteca quando o Trakt não está conectado, e o progresso pode usar tanto o Trakt quanto o Nuvio Sync.</string>
@@ -2457,20 +2431,8 @@
     <string name="settings_rounded_ui">Interface Arredondada</string>
     <string name="cd_expand_sidebar">Expandir menu lateral</string>
 
-    <string name="update_checking">Verificando atualizações…</string>
-    <string name="update_waiting_for_stable">Você vai receber a próxima versão estável assim que estiver disponível</string>
-    <string name="update_download_complete">Download concluído. Pronto para instalar.</string>
-    <string name="update_installed_automatically">O app foi atualizado automaticamente enquanto o aparelho estava sem uso</string>
-    <string name="update_up_to_date">O sistema está atualizado. Últimas alterações:</string>
-    <string name="update_close">Fechar</string>
-    <string name="update_open_settings">Abrir Ajustes</string>
-    <string name="update_install">Instalar</string>
-    <string name="update_ignore">Ignorar</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Falha ao buscar atualizações</string>
-    <string name="update_error_download_failed">Falha no download</string>
-    <string name="update_error_apk_missing">Arquivo baixado não encontrado</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Não foi possível salvar o PIN. Tente novamente.</string>
