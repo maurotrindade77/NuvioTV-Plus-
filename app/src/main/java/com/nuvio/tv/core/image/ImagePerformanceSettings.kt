@@ -49,11 +49,13 @@ class ImagePerformanceSettings internal constructor(
             get() = savedRgb565Enabled != appliedRgb565Enabled
     }
 
-    private val initialRgb565Enabled = preferences.rgb565Enabled
-    private val mutableState = MutableStateFlow(
-        State(initialRgb565Enabled, initialRgb565Enabled, preferences.hardwareBitmapsEnabled)
-    )
-    val state = mutableState.asStateFlow()
+    // Hilt creates this service during Application.onCreate. Read the preferences
+    // when the loader or settings first use them, after SharedPreferences can pre-load.
+    private val mutableState by lazy {
+        val rgb565Enabled = preferences.rgb565Enabled
+        MutableStateFlow(State(rgb565Enabled, rgb565Enabled, preferences.hardwareBitmapsEnabled))
+    }
+    val state by lazy { mutableState.asStateFlow() }
     private val writeLock = Mutex()
 
     fun setRgb565Enabled(enabled: Boolean, canRestart: () -> Boolean) = processScope.launch {
