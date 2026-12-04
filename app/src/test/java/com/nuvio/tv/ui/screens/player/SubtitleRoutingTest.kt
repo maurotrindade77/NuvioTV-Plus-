@@ -7,7 +7,12 @@ import org.junit.Test
 class SubtitleRoutingTest {
 
     private val streamUrl = "https://video.example.com/v.mkv"
-    private val streamHeaders = mapOf("X-Api-Key" to "stream-key", "Cookie" to "session=stream", "Referer" to "https://video.example.com/")
+    private val streamHeaders = mapOf(
+        "X-Api-Key" to "stream-key",
+        "Cookie" to "session=stream",
+        "Referer" to "https://video.example.com/",
+        "User-Agent" to "Player"
+    )
     private val markedUri = "https://subs.example.com/a.ass?token=a%20b&nuvio_type=subtitle"
     private val route = SubtitleRoute("https://subs.example.com/a.ass?token=a%20b", mapOf("X-Api-Key" to "own-key"))
     private val routes = mapOf(markedUri to route)
@@ -36,7 +41,8 @@ class SubtitleRoutingTest {
         assertEquals("https://subs.example.com/a.ass?token=a%20b", request.url.toString())
         assertEquals("own-key", request.header("X-Api-Key"))
         assertNull(request.header("Cookie"))
-        assertEquals("https://video.example.com/", request.header("Referer"))
+        assertNull(request.header("Referer"))
+        assertEquals("Player", request.header("User-Agent"))
     }
 
     @Test
