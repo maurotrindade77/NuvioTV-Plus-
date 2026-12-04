@@ -207,8 +207,6 @@
     <string name="about_subtitle">Appinformasjon, oppdateringer og juridiske lenker</string>
     <string name="about_made_with_love">Laget med ❤️ av Tapframe og venner</string>
     <string name="about_version">Versjon %1$s</string>
-    <string name="about_check_updates">Se etter oppdateringer</string>
-    <string name="about_check_updates_subtitle">Last ned siste versjon</string>
     <string name="about_privacy_policy">Personvernerklæring</string>
     <string name="about_privacy_policy_subtitle">Se vår personvernerklæring</string>
     <string name="about_supporters_contributors">Støttespillere &amp; bidragsytere</string>
@@ -1040,11 +1038,6 @@
     <string name="layout_selection_continue">Fortsett</string>
 
     <!-- UpdatePromptDialog -->
-    <string name="update_title">Appoppdatering</string>
-    <string name="update_downloading">Laster ned oppdatering</string>
-    <string name="update_download">Last ned</string>
-    <string name="update_downloading_ellipsis">Laster ned…</string>
-    <string name="update_unknown_sources">Tillat installasjon fra ukjente kilder for å fortsette.</string>
     <!-- AccountScreen -->
     <string name="account_title">Konto</string>
     <string name="account_sign_in_description">Logg inn for å synkronisere biblioteket, seeframgang, tillegg og programtillegg på tvers av enheter. Biblioteksynk bruker Nuvio Sync når Trakt ikke er tilkoblet, og seeframgang kan bruke enten Trakt eller Nuvio Sync.</string>
@@ -1102,13 +1095,6 @@
     <string name="settings_rounded_ui">Avrundet brukergrensesnitt</string>
     <string name="cd_expand_sidebar">Utvid sidestolpe</string>
 
-    <string name="update_checking">Søker etter oppdateringer…</string>
-    <string name="update_download_complete">Nedlasting ferdig. Klar til å installere.</string>
-    <string name="update_up_to_date">Systemet er oppdatert. Siste endringer:</string>
-    <string name="update_close">Lukk</string>
-    <string name="update_open_settings">Åpne innstillinger</string>
-    <string name="update_install">Installer</string>
-    <string name="update_ignore">Ignorer</string>
     <string name="watchlist_added">Lagt til ønskelisten</string>
     <string name="watchlist_removed">Fjernet fra ønskelisten</string>
     <string name="playback_player_auto">Automatisk (Best for innhold)</string>

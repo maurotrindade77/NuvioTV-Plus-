@@ -324,8 +324,6 @@
     <string name="about_subtitle">Informacije o aplikaciji, posodobitve in pravne povezave</string>
     <string name="about_made_with_love">Ustvarjeno z ❤️ (Tapframe in prijatelji)</string>
     <string name="about_version">Različica %1$s</string>
-    <string name="about_check_updates">Preveri za posodobitve</string>
-    <string name="about_check_updates_subtitle">Prenesi najnovejšo različico</string>
     <string name="about_privacy_policy">Politika zasebnosti</string>
     <string name="about_privacy_policy_subtitle">Oglejte si našo politiko zasebnosti</string>
 	<string name="about_supporters_contributors">Podporniki &amp; soustvarjalci</string>
@@ -1469,11 +1467,6 @@
     <string name="layout_selection_subtitle">Izberite postavitev vašega domačega zaslona</string>
     <string name="layout_selection_continue">Nadaljuj</string>
     <!-- UpdatePromptDialog -->
-    <string name="update_title">Posodobitev aplikacije</string>
-    <string name="update_downloading">Prenašanje posodobitve</string>
-	<string name="update_download">Prenos</string>
-    <string name="update_downloading_ellipsis">Prenašanje…</string>																																																													  
-	<string name="update_unknown_sources">Dovolite namestitve iz neznanih virov za nadaljevanje.</string>
     <!-- AccountScreen -->
     <string name="account_title">Račun</string>
     <string name="account_sign_in_description">Prijavite se za sinhronizacijo knjižnice, napredka gledanja, dodatkov in vtičnikov v vseh napravah. Knjižnica in napredek se sinhronizirata le, če Trakt ni povezan.</string>
@@ -1528,7 +1521,6 @@
 	<string name="action_select">Izberi</string>											
 	<string name="settings_rounded_ui">Zaobljen vmesnik</string>													  
     <string name="cd_expand_sidebar">Razširi stransko vrstico</string>
-	<string name="update_checking">Preverjanje posodobitev…</string>
     <string name="update_download_complete">Prenos je končan. Pripravljeno na namestitev.</string>
     <string name="update_up_to_date">Sistem je posodobljen. Najnovejše spremembe:</string>
     <string name="update_close">Zapri</string>

@@ -414,23 +414,6 @@
     <string name="about_subtitle">Uygulama bilgileri, güncellemeler ve yasal bağlantılar</string>
     <string name="about_made_with_love">Tapframe ve arkadaşları tarafından ❤️ ile yapıldı</string>
     <string name="about_version">Sürüm %1$s</string>
-    <string name="about_update_banner_title">Otomatik güncelleme bildirimi</string>
-    <string name="about_update_banner_subtitle">Yeni sürüm çıktığında bildirim göster</string>
-    <string name="about_update_auto_install_title">Güncellemeleri otomatik yükle</string>
-    <string name="about_update_auto_install_subtitle">Yeni sürümleri arka planda indirip cihaz boştayken yükle</string>
-    <string name="about_update_auto_install_notice_title">Otomatik güncellemeden sonra bildir</string>
-    <string name="about_update_auto_install_notice_subtitle">Uygulama kendini güncelledikten sonra bir sonraki açılışta bildirim göster</string>
-    <string name="about_update_channel_title">Güncelleme kanalı</string>
-    <string name="about_update_optimize_install_title">Kurulum sırasında güncellemeleri optimize et</string>
-    <string name="about_update_optimize_install_subtitle">Güncelleme sonrası ilk açılış daha hızlı olur, ancak uygulama yükleme sırasında yaklaşık bir dakika kapanır. Android\'in yükleyici ekranını kullanmak için bunu kapatın</string>
-    <string name="about_update_channel_subtitle">Almak istediğiniz uygulama güncellemesi türünü seçin</string>
-    <string name="about_check_updates">Güncellemeleri kontrol et</string>
-    <string name="about_check_updates_subtitle">En son sürümü indir</string>
-    <string name="update_channel_stable">Kararlı</string>
-    <string name="update_channel_beta">Beta</string>
-    <string name="update_channel_dialog_subtitle">Almak istediğiniz güncelleme türünü seçin</string>
-    <string name="update_channel_stable_description">Günlük kullanım için önerilir.</string>
-    <string name="update_channel_beta_description">Hata içerebilen, özellikleri bozabilen veya beklenmedik şekilde davranabilen erken güncellemeler.</string>
     <string name="about_privacy_policy">Gizlilik Politikası</string>
     <string name="about_privacy_policy_subtitle">Gizlilik politikamızı görüntüleyin</string>
     <string name="support_nuvio_name">Nuvio\'yu Destekle</string>
@@ -2455,17 +2438,6 @@
     <string name="layout_selection_continue">Devam Et</string>
 
     <!-- UpdatePromptDialog -->
-    <string name="update_title">Güncelleme</string>
-    <string name="update_available">Güncelleme var</string>
-    <string name="update_downloading">İndiriliyor</string>
-    <string name="update_download">İndir</string>
-    <string name="update_downloading_ellipsis">İndiriliyor…</string>
-    <string name="update_downloading_progress">İndiriliyor %1$d%%</string>
-    <string name="update_preparing_download">İndirme hazırlanıyor</string>
-    <string name="update_release_notes">Sürüm notları</string>
-    <string name="update_no_release_notes">Sürüm notu paylaşılmamış.</string>
-    <string name="update_latest_version">En güncel sürümü kullanıyorsun.</string>
-    <string name="update_unknown_sources">Nuvio\'nun indirdiği eklentileri yüklayabilmek adına `Bilinmeyen kaynaklar` veya `Dışarıdan yükleme` iznine ihtiyaç var.</string>
     <!-- AccountScreen -->
     <string name="account_title">Hesap</string>
     <string name="account_sign_in_description">Kütüphanenizi, izleme ilerlemenizi, eklenti ve uzantılarınızı cihazlar arasında eşleyin. Trakt bağlı değilken Nuvio Sync kullanılır.</string>
@@ -2528,22 +2500,8 @@
     <string name="settings_rounded_ui">Yuvarlak Arayüz</string>
     <string name="cd_expand_sidebar">Panel Sekmesini Büyüt</string>
 
-    <string name="update_checking">Güncellemeler kontrol ediliyor…</string>
-    <string name="update_waiting_for_stable">Sonraki kararlı sürüm yayınlandığında alacaksınız</string>
-    <string name="update_download_complete">İndirme tamamlandı. Kurulum için hazır.</string>
-    <string name="update_installed_automatically">Cihaz boştayken otomatik güncellendi</string>
-    <string name="update_ready_closes">İndirme tamamlandı. Güncelleme yüklenirken uygulama kapanır; bu yaklaşık bir dakika sürebilir. Sonrasında tekrar açın.</string>
-    <string name="update_ready_closes_and_reopens">İndirme tamamlandı. Güncelleme yüklenirken uygulama kapanır ve kendiliğinden yeniden açılır; bu yaklaşık bir dakika sürebilir.</string>
-    <string name="update_up_to_date">Sistem güncel. En son değişiklikler:</string>
-    <string name="update_close">Kapat</string>
-    <string name="update_open_settings">Ayarları Aç</string>
-    <string name="update_install">Yükle</string>
-    <string name="update_ignore">Atla</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Güncelleme kontrolü başarısız oldu</string>
-    <string name="update_error_download_failed">İndirme başarısız oldu</string>
-    <string name="update_error_apk_missing">İndirilen dosya bulunamadı</string>
     <string name="watchlist_added">İzleme listesine eklendi</string>
 
     <!-- Debrid: filter rule rows (title + subtitle pairs) -->

@@ -371,17 +371,6 @@
 <string name="about_subtitle">Informazioni sull\'app, aggiornamenti e link legali</string>
 <string name="about_made_with_love">Fatto con ❤️ da Tapframe e amici</string>
 <string name="about_version">Versione %1$s</string>
-<string name="about_update_banner_title">Banner di aggiornamento automatico</string>
-<string name="about_update_banner_subtitle">Mostra un banner quando è disponibile una nuova versione</string>
-<string name="about_update_channel_title">Canale di aggiornamento</string>
-<string name="about_update_channel_subtitle">Scegli il tipo di aggiornamenti dell\'app da ricevere</string>
-<string name="about_check_updates">Controlla aggiornamenti</string>
-<string name="about_check_updates_subtitle">Scarica l\'ultima versione</string>
-<string name="update_channel_stable">Stabile</string>
-<string name="update_channel_beta">Beta</string>
-<string name="update_channel_dialog_subtitle">Scegli il tipo di aggiornamenti che vuoi ricevere</string>
-<string name="update_channel_stable_description">Pensato per l\'uso quotidiano.</string>
-<string name="update_channel_beta_description">Aggiornamenti anticipati che potrebbero contenere bug, funzionalità non funzionanti o comportamenti inattesi.</string>
 <string name="about_privacy_policy">Informativa sulla privacy</string>
 <string name="about_privacy_policy_subtitle">Visualizza la nostra informativa sulla privacy</string>
 <string name="support_nuvio_name">Sostieni Nuvio</string>
@@ -2151,17 +2140,6 @@
 <string name="layout_selection_subtitle">Scegli il layout della tua schermata home</string>
 <string name="layout_selection_continue">Continua</string>
 
-<string name="update_title">Aggiornamento App</string>
-<string name="update_available">Aggiornamento disponibile</string>
-<string name="update_downloading">Download aggiornamento in corso</string>
-<string name="update_download">Scarica</string>
-<string name="update_downloading_ellipsis">Download in corso…</string>
-<string name="update_downloading_progress">Download %1$d%%</string>
-<string name="update_preparing_download">Preparazione download</string>
-<string name="update_release_notes">Note di rilascio</string>
-<string name="update_no_release_notes">Nessuna nota di rilascio fornita.</string>
-<string name="update_latest_version">Stai usando l\'ultima versione.</string>
-<string name="update_unknown_sources">Consenti l\'installazione da sorgenti sconosciute per continuare.</string>
     <!-- AccountScreen -->
 <string name="account_title">Account</string>
 <string name="account_sign_in_description">Accedi per sincronizzare libreria, avanzamento visione, addon e plugin tra i dispositivi. La libreria usa Nuvio Sync quando Trakt non è collegato; l\'avanzamento visione può usare Trakt o Nuvio Sync.</string>
@@ -2216,19 +2194,8 @@
 <string name="settings_rounded_ui">Interfaccia arrotondata</string>
 <string name="cd_expand_sidebar">Espandi barra laterale</string>
 
-<string name="update_checking">Controllo aggiornamenti…</string>
-<string name="update_waiting_for_stable">Riceverai la prossima versione stabile non appena sarà disponibile</string>
-<string name="update_download_complete">Download completato. Pronto per l\'installazione.</string>
-<string name="update_up_to_date">Il sistema è aggiornato. Ultime modifiche:</string>
-<string name="update_close">Chiudi</string>
-<string name="update_open_settings">Apri Impostazioni</string>
-<string name="update_install">Installa</string>
-<string name="update_ignore">Ignora</string>
 
     <!-- Update flow errors -->
-<string name="update_error_check_failed">Controllo aggiornamento fallito</string>
-<string name="update_error_download_failed">Download fallito</string>
-<string name="update_error_apk_missing">Il file scaricato è mancante</string>
 
     <!-- Profile PIN errors -->
 <string name="profile_pin_save_error">Impossibile salvare il PIN. Riprova.</string>

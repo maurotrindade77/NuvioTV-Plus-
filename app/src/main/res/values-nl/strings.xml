@@ -418,23 +418,6 @@
     <string name="about_subtitle">App-informatie, updates en juridische links</string>
     <string name="about_made_with_love">Met ❤️ gemaakt door Tapframe en vrienden</string>
     <string name="about_version">Versie %1$s</string>
-    <string name="about_update_banner_title">Banner voor automatische updates</string>
-    <string name="about_update_banner_subtitle">Toon een banner wanneer er een nieuwe versie beschikbaar is</string>
-    <string name="about_update_auto_install_title">Updates automatisch installeren</string>
-    <string name="about_update_auto_install_subtitle">Download nieuwe versies op de achtergrond en installeer ze wanneer het apparaat niet in gebruik is</string>
-    <string name="about_update_auto_install_notice_title">Melding na automatische updates</string>
-    <string name="about_update_auto_install_notice_subtitle">Toon een banner bij de volgende start nadat de app zichzelf heeft bijgewerkt</string>
-    <string name="about_update_optimize_install_title">Updates optimaliseren tijdens installatie</string>
-    <string name="about_update_optimize_install_subtitle">Snellere eerste start na een update, maar de app sluit ongeveer een minuut terwijl de update wordt geïnstalleerd. Schakel dit uit om in plaats daarvan het installatiescherm van Android te gebruiken</string>
-    <string name="about_update_channel_title">Updatekanaal</string>
-    <string name="about_update_channel_subtitle">Kies welk type app-updates je wilt ontvangen</string>
-    <string name="about_check_updates">Controleren op updates</string>
-    <string name="about_check_updates_subtitle">Download de nieuwste versie</string>
-    <string name="update_channel_stable">Stabiel</string>
-    <string name="update_channel_beta">Bèta</string>
-    <string name="update_channel_dialog_subtitle">Kies welk type updates je wilt ontvangen</string>
-    <string name="update_channel_stable_description">Bedoeld voor dagelijks gebruik.</string>
-    <string name="update_channel_beta_description">Vroege updates die fouten kunnen bevatten, functies kunnen breken of zich onverwacht kunnen gedragen.</string>
     <string name="about_privacy_policy">Privacybeleid</string>
     <string name="about_privacy_policy_subtitle">Bekijk ons privacybeleid</string>
     <string name="support_nuvio_name">Steun Nuvio</string>
@@ -2486,17 +2469,6 @@
     <string name="layout_selection_subtitle">Kies je startschermindeling</string>
     <string name="layout_selection_continue">Doorgaan</string>
 
-    <string name="update_title">App-update</string>
-    <string name="update_available">Update beschikbaar</string>
-    <string name="update_downloading">Update downloaden</string>
-    <string name="update_download">Downloaden</string>
-    <string name="update_downloading_ellipsis">Downloaden…</string>
-    <string name="update_downloading_progress">%1$d%% gedownload</string>
-    <string name="update_preparing_download">Download voorbereiden</string>
-    <string name="update_release_notes">Releaseopmerkingen</string>
-    <string name="update_no_release_notes">Er zijn geen releaseopmerkingen opgegeven.</string>
-    <string name="update_latest_version">Je gebruikt de nieuwste versie.</string>
-    <string name="update_unknown_sources">Sta installaties van onbekende bronnen toe om door te gaan.</string>
     <!-- AccountScreen -->
     <string name="account_title">Account</string>
     <string name="account_sign_in_description">Meld je aan om je bibliotheek, kijkvoortgang, add-ons en plug-ins op al je apparaten te synchroniseren. Bibliotheeksynchronisatie gebruikt Nuvio Sync wanneer Trakt niet is verbonden. Voor kijkvoortgang kan Trakt of Nuvio Sync worden gebruikt.</string>
@@ -2551,22 +2523,8 @@
     <string name="settings_rounded_ui">Afgeronde UI</string>
     <string name="cd_expand_sidebar">Zijbalk uitvouwen</string>
 
-    <string name="update_checking">Controleren op updates…</string>
-    <string name="update_waiting_for_stable">Je ontvangt de volgende stabiele release zodra die beschikbaar is</string>
-    <string name="update_download_complete">Download voltooid. Klaar om te installeren.</string>
-    <string name="update_ready_closes">Download voltooid. De app sluit terwijl de update wordt geïnstalleerd, wat een minuut kan duren. Open de app daarna opnieuw.</string>
-    <string name="update_ready_closes_and_reopens">Download voltooid. De app sluit terwijl de update wordt geïnstalleerd en opent daarna vanzelf weer, wat een minuut kan duren.</string>
-    <string name="update_installed_automatically">Automatisch bijgewerkt terwijl het apparaat niet in gebruik was</string>
-    <string name="update_up_to_date">Het systeem is up-to-date. Laatste wijzigingen:</string>
-    <string name="update_close">Sluiten</string>
-    <string name="update_open_settings">Instellingen openen</string>
-    <string name="update_install">Installeren</string>
-    <string name="update_ignore">Negeren</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Controle op updates mislukt</string>
-    <string name="update_error_download_failed">Downloaden mislukt</string>
-    <string name="update_error_apk_missing">Het gedownloade bestand ontbreekt</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Kon de pincode niet opslaan. Probeer het opnieuw.</string>

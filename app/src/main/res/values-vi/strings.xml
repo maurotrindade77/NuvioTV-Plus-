@@ -418,23 +418,6 @@
     <string name="about_subtitle">Thông tin ứng dụng, cập nhật và liên kết pháp lý</string>
     <string name="about_made_with_love">Được tạo bằng ❤️ bởi Tapframe và bạn bè</string>
     <string name="about_version">Phiên bản %1$s</string>
-    <string name="about_update_banner_title">Bảng thông báo cập nhật tự động</string>
-    <string name="about_update_banner_subtitle">Hiển thị bảng thông báo khi có phiên bản mới</string>
-    <string name="about_update_auto_install_title">Tự động cài đặt bản cập nhật</string>
-    <string name="about_update_auto_install_subtitle">Tải xuống phiên bản mới trong nền và cài đặt khi thiết bị ở trạng thái chờ.</string>
-    <string name="about_update_auto_install_notice_title">Thông báo sau khi tự động cập nhật</string>
-    <string name="about_update_auto_install_notice_subtitle">Hiển thị bảng thông báo vào lần khởi chạy tiếp theo sau khi ứng dụng tự cập nhật</string>
-    <string name="about_update_optimize_install_title">Tối ưu hóa bản cập nhật khi cài đặt</string>
-    <string name="about_update_optimize_install_subtitle">Khởi chạy lần đầu nhanh hơn sau khi cập nhật, nhưng ứng dụng sẽ đóng trong khoảng một phút khi cài đặt. Tắt tùy chọn này để sử dụng màn hình cài đặt của Android.</string>
-    <string name="about_update_channel_title">Kênh cập nhật</string>
-    <string name="about_update_channel_subtitle">Chọn loại cập nhật ứng dụng bạn muốn nhận</string>
-    <string name="about_check_updates">Kiểm tra cập nhật</string>
-    <string name="about_check_updates_subtitle">Tải xuống phiên bản mới nhất</string>
-    <string name="update_channel_stable">Ổn định</string>
-    <string name="update_channel_beta">Thử nghiệm</string>
-    <string name="update_channel_dialog_subtitle">Chọn loại cập nhật bạn muốn nhận</string>
-    <string name="update_channel_stable_description">Dành cho sử dụng hàng ngày.</string>
-    <string name="update_channel_beta_description">Cập nhật sớm, có thể còn lỗi, làm hỏng tính năng hoặc hoạt động không như mong đợi.</string>
     <string name="about_privacy_policy">Chính sách quyền riêng tư</string>
     <string name="about_privacy_policy_subtitle">Xem chính sách quyền riêng tư của chúng tôi</string>
     <string name="support_nuvio_name">Tài trợ Nuvio</string>
@@ -2508,17 +2491,6 @@
     <string name="layout_selection_subtitle">Chọn bố cục màn hình chính</string>
     <string name="layout_selection_continue">Tiếp tục</string>
 
-    <string name="update_title">Cập nhật ứng dụng</string>
-    <string name="update_available">Có bản cập nhật mới</string>
-    <string name="update_downloading">Đang tải xuống bản cập nhật</string>
-    <string name="update_download">Tải xuống</string>
-    <string name="update_downloading_ellipsis">Đang tải xuống…</string>
-    <string name="update_downloading_progress">Đang tải xuống %1$d%%</string>
-    <string name="update_preparing_download">Đang chuẩn bị tải xuống</string>
-    <string name="update_release_notes">Ghi chú phát hành</string>
-    <string name="update_no_release_notes">Không có ghi chú phát hành được cung cấp.</string>
-    <string name="update_latest_version">Bạn đang sử dụng phiên bản mới nhất.</string>
-    <string name="update_unknown_sources">Cho phép cài đặt từ nguồn không xác định để tiếp tục.</string>
     <!-- AccountScreen -->
     <string name="account_title">Tài khoản</string>
     <string name="account_sign_in_description">Đăng nhập để đồng bộ thư viện, tiến trình xem, tiện ích và trình mở rộng trên các thiết bị. Tính năng đồng bộ thư viện sử dụng Đồng bộ Nuvio khi chưa kết nối Trakt, còn tiến trình xem có thể sử dụng Trakt hoặc Đồng bộ Nuvio.</string>
@@ -2573,22 +2545,8 @@
     <string name="settings_rounded_ui">Giao diện bo góc</string>
     <string name="cd_expand_sidebar">Mở rộng thanh bên</string>
 
-    <string name="update_checking">Đang kiểm tra bản cập nhật…</string>
-    <string name="update_waiting_for_stable">Bạn sẽ nhận bản phát hành ổn định tiếp theo khi có sẵn</string>
-    <string name="update_download_complete">Tải xuống hoàn tất. Sẵn sàng cài đặt.</string>
-    <string name="update_ready_closes">Tải xuống hoàn tất. Ứng dụng sẽ đóng trong khi cài đặt bản cập nhật, quá trình này có thể mất một phút. Vui lòng mở lại ứng dụng sau đó.</string>
-    <string name="update_ready_closes_and_reopens">Tải xuống hoàn tất. Ứng dụng sẽ đóng trong khi cài đặt bản cập nhật và tự mở lại, quá trình này có thể mất một phút.</string>
-    <string name="update_installed_automatically">Đã tự động cập nhật khi thiết bị ở trạng thái chờ.</string>
-    <string name="update_up_to_date">Hệ thống đã được cập nhật. Những thay đổi mới nhất:</string>
-    <string name="update_close">Đóng</string>
-    <string name="update_open_settings">Mở cài đặt</string>
-    <string name="update_install">Cài đặt</string>
-    <string name="update_ignore">Bỏ qua</string>
 
     <!-- Update flow errors -->
-    <string name="update_error_check_failed">Không thể kiểm tra cập nhật</string>
-    <string name="update_error_download_failed">Tải xuống thất bại</string>
-    <string name="update_error_apk_missing">Không tìm thấy tệp đã tải xuống</string>
 
     <!-- Profile PIN errors -->
     <string name="profile_pin_save_error">Không thể lưu mã PIN. Vui lòng thử lại.</string>

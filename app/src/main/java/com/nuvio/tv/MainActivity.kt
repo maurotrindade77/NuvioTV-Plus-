@@ -209,8 +209,6 @@ import com.nuvio.tv.ui.util.LocalFastHorizontalNavigationEnabled
 import com.nuvio.tv.ui.util.LocalRecompositionHighlighterEnabled
 import com.nuvio.tv.ui.util.rememberDrawerItemFocusRequesters
 import com.nuvio.tv.ui.util.rememberRawSvgPainter
-import com.nuvio.tv.updater.UpdateViewModel
-import com.nuvio.tv.updater.ui.UpdateBannerHost
 import dagger.hilt.android.AndroidEntryPoint
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeInputScale
@@ -1201,110 +1199,94 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val updateViewModel: UpdateViewModel = hiltViewModel(this@MainActivity)
-                    val updateState by updateViewModel.uiState.collectAsState()
-                    val updateBannerState = updateState.copy(
-                        showBanner = updateState.showBanner && currentRoute?.startsWith("player/") != true
-                    )
-
-                    UpdateBannerHost(
-                        state = updateBannerState,
-                        onDismissBanner = updateViewModel::dismissBanner,
-                        onDownload = updateViewModel::downloadUpdate,
-                        onInstall = updateViewModel::installUpdateOrRequestPermission,
-                        onDismissUnknownSources = updateViewModel::dismissUnknownSourcesDialog,
-                        onOpenUnknownSources = updateViewModel::openUnknownSourcesSettings,
-                        onFeedbackShown = updateViewModel::consumeFeedbackMessage
-                    ) {
-                        val handleSwitchProfile = {
-                            startupSession++
-                            splashTriggered = false
-                            profileSwitchedManually = true
-                            focusedSplashColor = null
-                            focusedSplashBgUrl = null
-                            focusedSplashCacheKey = null
-                            focusedSplashTheme = null
-                            hasSelectedProfileThisSession = false
-                        }
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(LocalNavViewModelStoreOwner provides navViewModelStoreOwner) {
-                                if (modernSidebarEnabled) {
-                                    ModernSidebarScaffold(
-                                        longPressBackHeld = longPressBackHeld,
-                                        navController = navController,
-                                        startDestination = startDestination,
-                                        currentRoute = currentRoute,
-                                        rootRoutes = rootRoutes,
-                                        drawerItems = drawerItems,
-                                        selectedDrawerRoute = selectedDrawerRoute,
-                                        selectedDrawerItem = selectedDrawerItem,
-                                        sidebarCollapsed = sidebarCollapsed,
-                                        modernSidebarBlurEnabled = modernSidebarBlurEnabled,
-                                        hideBuiltInHeaders = hideBuiltInHeadersForFloatingPill,
-                                        activeProfileName = activeProfile?.name ?: "",
-                                        activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
-                                        activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
-                                        showProfileSelector = profiles.size > 1,
-                                        onSwitchProfile = handleSwitchProfile,
-                                        onNavigate = { optimisticRoute = it },
-                                        onExitApp = handleExitApp
-                                    )
-                                } else {
-                                    LegacySidebarScaffold(
-                                        longPressBackHeld = longPressBackHeld,
-                                        navController = navController,
-                                        startDestination = startDestination,
-                                        currentRoute = currentRoute,
-                                        rootRoutes = rootRoutes,
-                                        drawerItems = drawerItems,
-                                        selectedDrawerRoute = selectedDrawerRoute,
-                                        sidebarCollapsed = sidebarCollapsed,
-                                        hideBuiltInHeaders = false,
-                                        activeProfileName = activeProfile?.name ?: "",
-                                        activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
-                                        activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
-                                        showProfileSelector = profiles.size > 1,
-                                        onSwitchProfile = handleSwitchProfile,
-                                        onNavigate = { optimisticRoute = it },
-                                        onExitApp = handleExitApp
-                                    )
-                                }
-                            }
-
-                            val autoNextOverlay by externalPlaybackTracker.autoNextOverlay.collectAsState()
-                            autoNextOverlay?.let { ov ->
-                                com.nuvio.tv.ui.screens.player.LoadingOverlay(
-                                    visible = true,
-                                    backdropUrl = ov.backdrop,
-                                    logoUrl = ov.logo,
-                                    title = ov.title,
-                                    message = ov.message ?: stringResource(R.string.external_auto_next_loading),
-                                    progress = ov.progress,
-                                    modifier = Modifier.fillMaxSize()
+                    val handleSwitchProfile = {
+                        startupSession++
+                        splashTriggered = false
+                        profileSwitchedManually = true
+                        focusedSplashColor = null
+                        focusedSplashBgUrl = null
+                        focusedSplashCacheKey = null
+                        focusedSplashTheme = null
+                        hasSelectedProfileThisSession = false
+                    }
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        CompositionLocalProvider(LocalNavViewModelStoreOwner provides navViewModelStoreOwner) {
+                            if (modernSidebarEnabled) {
+                                ModernSidebarScaffold(
+                                    longPressBackHeld = longPressBackHeld,
+                                    navController = navController,
+                                    startDestination = startDestination,
+                                    currentRoute = currentRoute,
+                                    rootRoutes = rootRoutes,
+                                    drawerItems = drawerItems,
+                                    selectedDrawerRoute = selectedDrawerRoute,
+                                    selectedDrawerItem = selectedDrawerItem,
+                                    sidebarCollapsed = sidebarCollapsed,
+                                    modernSidebarBlurEnabled = modernSidebarBlurEnabled,
+                                    hideBuiltInHeaders = hideBuiltInHeadersForFloatingPill,
+                                    activeProfileName = activeProfile?.name ?: "",
+                                    activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
+                                    activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
+                                    showProfileSelector = profiles.size > 1,
+                                    onSwitchProfile = handleSwitchProfile,
+                                    onNavigate = { optimisticRoute = it },
+                                    onExitApp = handleExitApp
+                                )
+                            } else {
+                                LegacySidebarScaffold(
+                                    longPressBackHeld = longPressBackHeld,
+                                    navController = navController,
+                                    startDestination = startDestination,
+                                    currentRoute = currentRoute,
+                                    rootRoutes = rootRoutes,
+                                    drawerItems = drawerItems,
+                                    selectedDrawerRoute = selectedDrawerRoute,
+                                    sidebarCollapsed = sidebarCollapsed,
+                                    hideBuiltInHeaders = false,
+                                    activeProfileName = activeProfile?.name ?: "",
+                                    activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
+                                    activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
+                                    showProfileSelector = profiles.size > 1,
+                                    onSwitchProfile = handleSwitchProfile,
+                                    onNavigate = { optimisticRoute = it },
+                                    onExitApp = handleExitApp
                                 )
                             }
+                        }
 
-
-                            val isTrailerPlaying by trailerPlayerPool.isTrailerPlaying.collectAsState()
-                            LaunchedEffect(isTrailerPlaying) {
-                                if (!isTrailerPlaying) ambientIdleController.onInteraction()
-                            }
-                            /*
-                             * The rewatch question belongs at the same layer as `NuvioNavHost`, above
-                             * the screens and next to the other app wide overlays. Hanging it in
-                             * `PlayerScreen` alone would drop it when moving to another screen, even
-                             * though the answer is still being written. Mobile has it in
-                             * `MainAppContent.kt` at the same level.
-                             */
-                            RewatchPromptOverlay(repository = rewatchConsentRepository)
-                            AmbientModeHost(
-                                controller = ambientIdleController,
-                                allowed = currentRoute?.startsWith("player/") != true &&
-                                    autoNextOverlay == null &&
-                                    !isTrailerPlaying,
-                                onShown = { trailerPlayerPool.stop() }
+                        val autoNextOverlay by externalPlaybackTracker.autoNextOverlay.collectAsState()
+                        autoNextOverlay?.let { ov ->
+                            com.nuvio.tv.ui.screens.player.LoadingOverlay(
+                                visible = true,
+                                backdropUrl = ov.backdrop,
+                                logoUrl = ov.logo,
+                                title = ov.title,
+                                message = ov.message ?: stringResource(R.string.external_auto_next_loading),
+                                progress = ov.progress,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
+
+
+                        val isTrailerPlaying by trailerPlayerPool.isTrailerPlaying.collectAsState()
+                        LaunchedEffect(isTrailerPlaying) {
+                            if (!isTrailerPlaying) ambientIdleController.onInteraction()
+                        }
+                        /*
+                         * The rewatch question belongs at the same layer as `NuvioNavHost`, above
+                         * the screens and next to the other app wide overlays. Hanging it in
+                         * `PlayerScreen` alone would drop it when moving to another screen, even
+                         * though the answer is still being written. Mobile has it in
+                         * `MainAppContent.kt` at the same level.
+                         */
+                        RewatchPromptOverlay(repository = rewatchConsentRepository)
+                        AmbientModeHost(
+                            controller = ambientIdleController,
+                            allowed = currentRoute?.startsWith("player/") != true &&
+                                autoNextOverlay == null &&
+                                !isTrailerPlaying,
+                            onShown = { trailerPlayerPool.stop() }
+                        )
                     }
                 } 
             } 

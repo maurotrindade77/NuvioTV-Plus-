@@ -396,17 +396,6 @@
     <string name="about_subtitle">應用程式資訊、更新和法律連結</string>
     <string name="about_made_with_love">由 Tapframe 和朋友們 ❤️ 製作</string>
     <string name="about_version">版本 %1$s</string>
-    <string name="about_update_banner_title">自動更新橫幅</string>
-    <string name="about_update_banner_subtitle">有新版本時顯示橫幅</string>
-    <string name="about_update_channel_title">更新通道</string>
-    <string name="about_update_channel_subtitle">選擇要接收的應用程式更新類型</string>
-    <string name="about_check_updates">檢查更新</string>
-    <string name="about_check_updates_subtitle">下載最新版本</string>
-    <string name="update_channel_stable">穩定版</string>
-    <string name="update_channel_beta">測試版</string>
-    <string name="update_channel_dialog_subtitle">選擇您要接收的更新類型</string>
-    <string name="update_channel_stable_description">適合日常使用。</string>
-    <string name="update_channel_beta_description">早期更新，可能包含錯誤、破壞功能或出現異常行為。</string>
     <string name="about_privacy_policy">隱私權政策</string>
     <string name="about_privacy_policy_subtitle">檢視我們的隱私權政策</string>
     <string name="support_nuvio_name">支持 Nuvio</string>
@@ -2239,17 +2228,6 @@
     <string name="layout_selection_subtitle">選擇您的首頁畫面佈局</string>
     <string name="layout_selection_continue">繼續</string>
 
-    <string name="update_title">應用程式更新</string>
-    <string name="update_available">有可用更新</string>
-    <string name="update_downloading">正在下載更新</string>
-    <string name="update_download">下載</string>
-    <string name="update_downloading_ellipsis">下載中…</string>
-    <string name="update_downloading_progress">正在下載 %1$d%%</string>
-    <string name="update_preparing_download">正在準備下載</string>
-    <string name="update_release_notes">發行說明</string>
-    <string name="update_no_release_notes">未提供發行說明。</string>
-    <string name="update_latest_version">您正在使用最新版本。</string>
-    <string name="update_unknown_sources">允許從未知來源安裝以繼續。</string>
     <!-- AccountScreen -->
     <string name="account_title">帳戶</string>
     <string name="account_sign_in_description">登入以在裝置間同步您的媒體庫、觀看進度、擴充套件和外掛。當 Trakt 未連線時，媒體庫同步使用 Nuvio Sync，觀看進度可使用 Trakt 或 Nuvio Sync。</string>
@@ -2304,19 +2282,8 @@
     <string name="settings_rounded_ui">圓角 UI</string>
     <string name="cd_expand_sidebar">展開側邊欄</string>
 
-    <string name="update_checking">正在檢查更新…</string>
-    <string name="update_waiting_for_stable">下一個穩定版本發布時您將收到通知</string>
-    <string name="update_download_complete">下載完成。準備安裝。</string>
-    <string name="update_up_to_date">系統已是最新。最新變更：</string>
-    <string name="update_close">關閉</string>
-    <string name="update_open_settings">開啟設定</string>
-    <string name="update_install">安裝</string>
-    <string name="update_ignore">忽略</string>
 
     <!-- 更新流程錯誤 -->
-    <string name="update_error_check_failed">更新檢查失敗</string>
-    <string name="update_error_download_failed">下載失敗</string>
-    <string name="update_error_apk_missing">下載的檔案遺失</string>
 
     <!-- 個人資料 PIN 錯誤 -->
     <string name="profile_pin_save_error">無法儲存 PIN。請重試。</string>
