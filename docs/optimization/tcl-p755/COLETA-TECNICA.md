@@ -2,15 +2,23 @@
 
 ## Identidade em leitura
 
-Use Python 3.9 ou mais recente, Android Platform Tools (`adb`) e Android SDK Build Tools recentes (`apksigner`). O desktop Windows pode usar `py -3`, macOS e Linux podem usar `python3`. Com as ferramentas já conectadas e autorizadas na TV, execute `adb devices -l` e copie a primeira coluna da TCL. `--adb` e `--apksigner` aceitam caminhos para as ferramentas; no Windows use o executável ou `.bat` do SDK.
+Use Python 3.9 ou mais recente, Android Platform Tools (`adb`) e Android SDK Build Tools recentes (`apksigner`). Confira `adb version`, `java -version` e `apksigner version`. No Windows, confira também `py -3 --version`. No Linux e no macOS, use `python3 --version`. `--adb` e `--apksigner` aceitam caminhos para as ferramentas. O `apksigner` do SDK pode ser um arquivo `.bat` no Windows.
 
-A opção `--certificado` copia temporariamente o base APK e os splits do pacote selecionado, verifica o conjunto para o SDK real e registra hashes públicos no JSON. A cópia temporária é eliminada ao concluir. O JSON omite serial, caminhos remotos, nomes de contas e logs. A fonte de instalação, quando souber, pode ser informada em separado.
+Com o ADB já autorizado, execute `adb devices -l` e copie a primeira coluna da TCL. Escolha o pacote que corresponde à cópia em uso. `com.nuviodebug.com` identifica FullDebug, `com.nuvio.tv` identifica FullRelease e `com.nuvio.tv.debug` identifica FullBenchmark. Se houver dúvida, consulte `adb -s SERIAL_DA_TCL shell pm list packages nuvio` e compare os ícones com a versão que você usa. Se houver duas candidatas, colete um JSON com nome novo para cada pacote e indique qual você abre. Troque `SERIAL_DA_TCL` e `PACOTE_ESCOLHIDO` antes de executar.
 
 ```sh
-python3 coletar-tcl.py --serial SERIAL_DA_TCL --pacote com.nuviodebug.com --certificado --saida identidade-tcl.json
+python3 coletar-tcl.py --serial SERIAL_DA_TCL --pacote PACOTE_ESCOLHIDO --certificado --saida identidade-tcl-01c-r2.json
 ```
 
-Escolha o pacote que corresponde à cópia a preservar. `com.nuviodebug.com` identifica FullDebug, `com.nuvio.tv` identifica FullRelease e `com.nuvio.tv.debug` identifica FullBenchmark. Se a versão de origem for desconhecida, use `adb -s SERIAL_DA_TCL shell pm path com.nuviodebug.com` e `adb -s SERIAL_DA_TCL shell pm path com.nuvio.tv` para localizar os candidatos. Se ambos estiverem instalados, colete um JSON para cada pacote e indique qual abre no ícone usado. Envie apenas os JSONs. Uma cópia de APK que já existia fora da TV serve como controle separado.
+No PowerShell, na pasta onde baixou o coletor, use:
+
+```powershell
+py -3 .\coletar-tcl.py --serial SERIAL_DA_TCL --pacote PACOTE_ESCOLHIDO --certificado --saida identidade-tcl-01c-r2.json
+```
+
+`--certificado` copia temporariamente o APK base e os splits do pacote selecionado. O `apksigner` verifica **cada APK individualmente** para a API da TV. A comparação dos manifestos dos splits e de sua coerência como conjunto permanece uma verificação separada. Envie apenas o JSON. O serial, os caminhos remotos e os dados de conta ficam fora do JSON, e as cópias dos APKs são temporárias. Uma cópia antiga de APK fora da TV pode servir como controle separado.
+
+O histórico de assinatura informa se foi encontrado, se a ausência foi confirmada por verificação integral com o `apksigner` ou se a consulta ficou indisponível. Uma falha no histórico preserva o certificado atual já verificado. Se a estratégia exigir rotação, será preciso conferir também as capacidades da lineage e a versão Android real. O JSON registra causas de consultas indisponíveis sem copiar a saída bruta. Um erro em leitura de display ou desempenho preserva a identidade, e uma falha no certificado marca a assinatura como pendente. Se o dispositivo, a API ou a identidade do pacote não puderem ser confirmados, o comando termina com erro. Os contratos foram testados com ADB e `apksigner` simulados no ambiente Linux. A execução física e a execução nativa em Windows/macOS ainda estão pendentes.
 
 `--desempenho` adiciona uma leitura instantânea de memória e contadores acumulados de UI se o processo escolhido estiver aberto. PSS/RSS e Java/Native/Graphics se sobrepõem. Essas leituras isoladas não medem jank por jornada, CPU contínua ou vazamento. `ro.config.low_ram` é a propriedade do firmware, e os limites Dalvik são os declarados pelo sistema. Confirme os valores efetivamente usados pelo processo no ensaio apropriado. As taxas listadas vêm dos modos reportados pelo display, que podem incluir modos inativos. Registre decoder, ABI efetiva, temperaturas, rede e modo de saída no ensaio; os dados omitidos ficam pendentes.
 
@@ -22,7 +30,20 @@ Esta seção exige ambiente de ensaio autorizado. O APK instrumentado FullDebug 
 adb -s SERIAL_DE_TESTE shell am instrument -w -e class 'com.nuvio.tv.ui.util.HeroRuntimeLocaleTest,com.nuvio.tv.core.player.OverridePlaybackLooperTest,com.nuvio.tv.ui.screens.player.VodCacheIndexContractTest,com.nuvio.tv.ui.screens.settings.AboutWithoutAppUpdaterTest' com.nuviodebug.com.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-O FullBenchmark tem alvo `com.nuvio.tv.debug`. Use o módulo `baselineprofile`, `NuvioStartupBenchmark` e `NuvioFrameMetricsBenchmark`, confira antes o alvo e o runner com `adb -s SERIAL_DE_TESTE shell pm list instrumentation`. O módulo exige API 28 ou superior. Em ensaio autorizado, com instalação de teste e configuração recuperável, passe `androidx.benchmark.targetPackageName=com.nuvio.tv.debug` e selecione os testes do módulo. Compare com e sem perfil de acordo com o protocolo, respeitando `BaselineProfileMode.Require`. Registre a presença e aplicação efetiva do perfil. Os benchmarks podem recompilar o alvo e modificar estado, incluindo o locale. Confirme a restauração do locale. `degradedAllowed=player` exclui a prova de reprodução real.
+O FullBenchmark tem alvo `com.nuvio.tv.debug`. Use o módulo `baselineprofile`, `NuvioStartupBenchmark` e `NuvioFrameMetricsBenchmark`. Confira o alvo e o runner com `adb -s SERIAL_DE_TESTE shell pm list instrumentation`. O módulo exige API 28 ou superior. Em ensaio autorizado, com instalação de teste e configuração recuperável, passe `androidx.benchmark.targetPackageName=com.nuvio.tv.debug` e selecione os testes do módulo. O pacote é verificado antes das escritas de idioma e das ações do benchmark. Compare com e sem perfil respeitando `BaselineProfileMode.Require`. Registre a presença e aplicação do perfil. Os benchmarks podem recompilar o alvo e modificar estado, incluindo o locale. `degradedAllowed=player` exclui a prova de reprodução real.
+
+### Recuperação do idioma no aparelho de ensaio
+
+O runner registra, antes de qualquer escrita, o usuário Android e os estados separados de `persist.sys.locale` e `system_locales`. Preserve esse registro durante o ensaio autorizado. Uma interrupção abrupta, como encerrar o runner à força, pode impedir o bloco de restauração. Nesse caso, no **mesmo aparelho de ensaio**, recupere a propriedade e a configuração de acordo com o registro. A propriedade vazia merece o valor vazio, e a configuração ausente requer a operação `delete` para o usuário registrado. Confirme os valores lidos após recuperar. Se a ferramenta não tiver capacidade para restaurar os estados, interrompa a rodada. Alternativamente, recupere o ambiente descartável a partir do snapshot de ensaio.
+
+```sh
+adb -s SERIAL_DE_TESTE shell "setprop persist.sys.locale 'VALOR_ORIGINAL_DA_PROPRIEDADE'"
+adb -s SERIAL_DE_TESTE shell "settings --user USUARIO_REGISTRADO put system system_locales 'VALOR_ORIGINAL_DA_CONFIGURACAO'"
+# Use a linha seguinte no lugar de put somente se o registro indicar <absent>.
+adb -s SERIAL_DE_TESTE shell settings --user USUARIO_REGISTRADO delete system system_locales
+adb -s SERIAL_DE_TESTE shell getprop persist.sys.locale
+adb -s SERIAL_DE_TESTE shell settings --user USUARIO_REGISTRADO list system
+```
 
 Para confirmar o contrato de reflexão, rode reprodução real no APK minificado com a função de override habilitada no caminho correspondente. Registre sessão, solicitado/agendado/aplicado e restauração sob falha ou troca de fonte. Correlacione decoder e primeiro frame observado. `OverridePlaybackLooperTest` usa proxy; serve para despacho e conclusão, com o contrato no Exo real testado separadamente.
 
