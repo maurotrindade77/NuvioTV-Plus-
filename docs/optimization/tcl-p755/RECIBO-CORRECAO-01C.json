@@ -1,0 +1,91 @@
+{
+  "etapa": "01C correção da preparação TCL P755",
+  "branch": "nuviotv-tv-p755",
+  "estado": "preparação local concluída, identificação e ensaio físico pendentes",
+  "base_historica": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+  "head_comum_preservado": "a7ccc2b2bd0a6ed4caf129e809353aa8fb450e09",
+  "commits_comuns": 29,
+  "apk_tecnico_anterior": {
+    "caminho": "/workspace/shared/downloads/TCL-P755-Finalizacao/NuvioTV-Plus-TCL-FullRelease-01C-tecnico.apk",
+    "sha256": "4a221417c55f19658490d00d7a818350d74cfd1186b7552aa528fb3592ecbe45",
+    "revisao_no_apk": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+    "pacote": "com.nuvio.tv",
+    "versionCode": 1083,
+    "versionName": "1.2.0-beta.4",
+    "certificado_sha256": "57bbdeff41d19c318436eceeb3099d7de9e87cd0ae862936714d713893cde3f8"
+  },
+  "fullbenchmark_anterior": {
+    "caminho": "/workspace/shared/downloads/TCL-P755-Finalizacao/NuvioTV-Plus-TCL-FullBenchmark-01C-tecnico.apk",
+    "sha256": "795472d20efd74d54050a2acf665116aac71a5489262c250481ad5288f771c7a",
+    "revisao_no_apk": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+    "pacote": "com.nuvio.tv.debug",
+    "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233"
+  },
+  "arvore_app_preservada": "dbc7c170e90a31d3f963cc91d0f90fad88484394",
+  "runner": {
+    "arquivo": "NuvioTV-Plus-TCL-Runner-01C-r2.apk",
+    "sha256": "8b12f9343913382ae93e4367a2cf49f1356eb116fd4339e9b679d1b74bf5f47e",
+    "bytes": 46360680,
+    "revisao_compilada": "2c7461e00c6bba75ead3bcc5ed49ba3dd99aa646",
+    "arvore_baselineprofile": "efd5350c2625b429a452188a6557eb3a249e8df1",
+    "pacote": "com.nuvio.tv.baselineprofile",
+    "targetPackage_manifesto": "com.nuvio.tv.baselineprofile",
+    "alvo_declarado_pelo_plugin": "com.nuvio.tv.debug",
+    "certificado_sha256": "3c7bdbcbc12b6e686545bcf9cb62f22e5a6533ce30002ec49c60818ff6e97233",
+    "app_compatibilidade": "795472d20efd74d54050a2acf665116aac71a5489262c250481ad5288f771c7a",
+    "execucao_na_tcl": "pendente"
+  },
+  "coletor": {
+    "arquivo": "coletar-tcl.py",
+    "sha256": "0496c968b62deeef79399a854a19b3467b8c5e3df6285cb3a9b7367cc47ed4c7",
+    "bytes": 12369,
+    "revisao": "bf2c99fca748fc1c8107741ea370ac168f3f378f",
+    "testado_com_ferramentas_simuladas_no_linux": true
+  },
+  "proposta_a08": {
+    "estado": "isolada, aguardando decisão",
+    "revisao": "9b24d617e19164f021642ef4ce026bd466bd7c35",
+    "base": "f5f5ef7f3e30c6b1daf94bba00ee5fb2bd045514",
+    "proposta_anterior": "049bfb5b81282cc620b414107e2c7a230b0dfec5",
+    "artefato_nicehttp_resolvido": "com.github.Blatzar:NiceHttp:0.4.17",
+    "bundle": {
+      "arquivo": "A08-TCL-Proposta-01C-r2.bundle",
+      "sha256": "71042858e9a2ef25b8b8b111c7e63b093cc12a6216bbeb94365574e1767a3e8b",
+      "bytes": 20528
+    },
+    "patch": {
+      "arquivo": "A08-TCL-Politica-de-Origens-01C-r2.patch",
+      "sha256": "7604a1f76d42bc9b3aa8edad467f7ba4b5785b3b5e440778d05980befe0232d5",
+      "bytes": 82330
+    }
+  },
+  "testes_desta_etapa": {
+    "coletor": 9,
+    "runner_jvm": 16,
+    "a08_dirigidos": 68,
+    "a08_wrapper_cloudstream": 6,
+    "dns_na_selecao_a08": 37,
+    "falhas_na_rodada_final": 0,
+    "contraprova_deliberada": {
+      "casos": 2,
+      "falharam_com_desvio_restaurado": 2
+    },
+    "app_principal": "sem alteração na árvore app. Resultados 01C anteriores permanecem históricos."
+  },
+  "bundle_principal": {
+    "arquivo": "NuvioTV-Plus-TCL-01C-r2.bundle",
+    "sha256": "6f729eb52b63844bc1c5b1e0f7a65a19b8e7cf96059b707dbb0aa0b2a7e17666",
+    "bytes": 998095,
+    "head": "39eb650813ca3e46e5d7f1de4555e4249b9e5647",
+    "base": "abfb1cfafd500401d94f3c8eb339e630475df6aa",
+    "referencia": "refs/heads/nuviotv-tv-p755"
+  },
+  "evidencias": {
+    "arquivo": "Evidencias-Correcao-TCL-01C.zip",
+    "sha256": "3dc98edceef3ecc17b720693d6f169fe95ec0bc7a76aed3c579609e64757f1f5",
+    "bytes": 25016
+  },
+  "tv_real": "sem execução nesta etapa",
+  "primeiro_passo": "identificar a instalação em uso com o coletor atualizado em modo de leitura",
+  "multilaser": "aguardando conclusão da TCL"
+}
