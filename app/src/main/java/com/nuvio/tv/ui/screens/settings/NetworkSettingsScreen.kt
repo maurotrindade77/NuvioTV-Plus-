@@ -62,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -75,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -201,6 +204,7 @@ fun AdvancedSettingsContent(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val unknownError = stringResource(R.string.error_unknown)
 
     // DV Diagnostics: reuse the playback settings store for the conversion-mode
@@ -483,13 +487,18 @@ fun AdvancedSettingsContent(
                 )
                 SettingsToggleRow(
                     title = stringResource(R.string.advanced_rgb565),
-                    subtitle = stringResource(R.string.advanced_rgb565_subtitle),
+                    subtitle = stringResource(
+                        if (uiState.rgb565RestartPending) R.string.advanced_rgb565_restart_pending
+                        else R.string.advanced_rgb565_subtitle
+                    ),
                     checked = uiState.rgb565Enabled,
                     onToggle = {
                         viewModel.onEvent(
                             AdvancedSettingsEvent.SetRgb565Enabled(
                                 !uiState.rgb565Enabled
-                            )
+                            ) {
+                                scope.isActive && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                            }
                         )
                     }
                 )

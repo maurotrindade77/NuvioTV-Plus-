@@ -10,6 +10,9 @@ import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.DefaultAllocator
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.lang.reflect.Proxy
@@ -117,5 +120,65 @@ class BitrateAwareLoadControlTest {
         lc.retireOverrides()
         assertEquals(BitrateAwareLoadControl.OverrideState.RELEASED, lc.setBudgetBytesOverride(1).state)
         assertEquals(initialBudget * 2, calcTotalMethod.invoke(lc) as Int)
+    }
+
+    @Test
+    fun `allocator failure after mutation restores all active states and reports unavailable once`() {
+        val accepted = 55 * 1024 * 1024
+        val rejected = 25 * 1024 * 1024
+        val allocator = mockk<DefaultAllocator>(relaxed = true)
+        val loadControl = BitrateAwareLoadControl(
+            minBufferMs = 15_000,
+            maxBufferMs = 50_000,
+            bufferForPlaybackMs = 2_500,
+            bufferForPlaybackAfterRebufferMs = 5_000,
+            prioritizeTimeOverSizeThresholds = true,
+            backBufferDurationMs = 15_000,
+            retainBackBufferFromKeyframe = true,
+            budgetBytes = 100L * 1024L * 1024L,
+            allocator = allocator
+        )
+        for (player in listOf(PlayerId.UNSET, PlayerId("second"))) {
+            loadControl.onPrepared(player)
+            loadControl.onTracksSelected(
+                LoadControl.Parameters(
+                    player, androidx.media3.common.Timeline.EMPTY, MediaSource.MediaPeriodId(Any()),
+                    0L, 0L, 1f, true, false, C.TIME_UNSET, C.TIME_UNSET
+                ),
+                TrackGroupArray.EMPTY,
+                emptyArray<ExoTrackSelection?>()
+            )
+        }
+        val field = DefaultLoadControl::class.java.getDeclaredField("loadingStates").apply { isAccessible = true }
+        val states = (field.get(loadControl) as Map<*, *>).values.map { checkNotNull(it) }
+        fun targets() = states.map { state ->
+            state.javaClass.getDeclaredField("targetBufferBytes").apply { isAccessible = true }.getInt(state)
+        }
+
+        var allocatorTarget = 0
+        val refreshes = mutableListOf<Int>()
+        var targetsDuringFailure: List<Int>? = null
+        every { allocator.setTargetBufferSize(any()) } answers {
+            val size = firstArg<Int>()
+            allocatorTarget = size
+            refreshes += size
+            if (size == rejected * 2) {
+                targetsDuringFailure = targets()
+                throw IllegalStateException("fixture: allocator refresh failed after mutation")
+            }
+        }
+
+        assertEquals(BitrateAwareLoadControl.OverrideState.APPLIED, loadControl.setBudgetBytesOverride(accepted.toLong()).state)
+        val completions = mutableListOf<BitrateAwareLoadControl.OverrideState>()
+        val request = loadControl.setBudgetBytesOverride(rejected.toLong()) { completions += it }
+
+        assertEquals(listOf(rejected, rejected), targetsDuringFailure)
+        assertEquals(listOf(accepted, accepted), targets())
+        assertEquals(listOf(accepted * 2, rejected * 2, accepted * 2), refreshes)
+        assertEquals(accepted * 2, allocatorTarget)
+        assertEquals(accepted, loadControl.configuredBudgetBytes)
+        assertEquals(BitrateAwareLoadControl.OverrideState.UNAVAILABLE, request.state)
+        loadControl.retireOverrides()
+        assertEquals(listOf(BitrateAwareLoadControl.OverrideState.UNAVAILABLE), completions)
     }
 }

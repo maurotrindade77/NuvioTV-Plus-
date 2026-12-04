@@ -11,7 +11,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -74,6 +78,107 @@ class PlaybackFallbackCallsTest {
                 }
             }
         }
+    }
+
+    @Test fun cancelingHttp1ReachesHttp2AndItsActiveTlsBodyWithTheSameDeadline() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("x".repeat(8192)).throttleBody(1, 250, TimeUnit.MILLISECONDS))
+            server.start()
+            val tls = OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
+                .addInterceptor { it.proceed(it.request().newBuilder().url(server.url("/body")).build()) }
+                .build()
+            val original = TrackedBody("original 403")
+            val fallback = ComposedFallback(tls, original)
+            val parent = fallback.call("https://compound-stream.invalid/video")
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+            parent.timeout().deadlineNanoTime(deadline)
+
+            parent.execute().use { reply ->
+                assertEquals(200, reply.code)
+                assertEquals(deadline, fallback.http2Call.timeout().deadlineNanoTime())
+                assertEquals(deadline, fallback.tlsCall.timeout().deadlineNanoTime())
+                assertEquals(1, original.closes)
+                val body = reply.body!!.source()
+                assertEquals('x'.code.toByte(), body.readByte())
+
+                parent.cancel()
+
+                assertTrue(fallback.http2Call.isCanceled())
+                assertTrue(fallback.tlsCall.isCanceled())
+                assertThrows(IOException::class.java) { body.readByteArray() }
+            }
+            assertEquals(1, original.closes)
+        }
+    }
+
+    @Test fun composedRejectionClosesTheLastBodyAndReturnsTheOriginal403() {
+        val rejected = TrackedBody("TLS fallback failed")
+        val tls = OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
+            .addInterceptor { response(it.request(), 500, "").newBuilder().body(rejected).build() }
+            .build()
+        val original = TrackedBody("original 403")
+        val fallback = ComposedFallback(tls, original)
+
+        fallback.call("https://compound-rejected.invalid/video").execute().use { reply ->
+            assertEquals(403, reply.code)
+            assertEquals(1, rejected.closes)
+            assertEquals(0, original.closes)
+            assertSame(original, reply.body)
+        }
+        assertEquals(1, original.closes)
+    }
+
+    @Test fun productionPlaybackClientsKeepFallbackCancellationEvents() {
+        val primary = PlayerPlaybackNetworking.playbackHttpClient
+        val tls = PlayerPlaybackNetworking.trustAllPlaybackHttpClient
+        val withHeaders = PlayerPlaybackNetworking.createHttpClient(mapOf("X-Fixture" to "test"))
+        val retry = withHeaders.interceptors.filterIsInstance<PlayerPlaybackNetworking.Http2On403Interceptor>().single()
+        val http2 = retry.javaClass.getDeclaredField("http2Client").apply { isAccessible = true }
+            .get(retry) as OkHttpClient
+
+        for (client in listOf(primary, tls, withHeaders, http2)) {
+            assertSame(PlaybackConnectionEvents, client.eventListenerFactory)
+        }
+    }
+
+    private inner class ComposedFallback(tls: OkHttpClient, original: TrackedBody) {
+        lateinit var http2Call: Call
+            private set
+        lateinit var tlsCall: Call
+            private set
+
+        private val tlsFactory = Call.Factory { request -> tls.newCall(request).also { tlsCall = it } }
+        private val http2 = OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
+            .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
+            .addInterceptor(PlayerPlaybackNetworking.tlsFallback { tlsFactory })
+            .addInterceptor {
+                http2Call = it.call()
+                throw SSLException("fixture TLS failure")
+            }
+            .build()
+        private val http1 = OkHttpClient.Builder().eventListenerFactory(PlaybackConnectionEvents)
+            .protocols(listOf(Protocol.HTTP_1_1))
+            .addInterceptor(PlayerPlaybackNetworking.Http2On403Interceptor(http2))
+            .addInterceptor { response(it.request(), 403, "").newBuilder().body(original).build() }
+            .build()
+
+        fun call(url: String) = http1.newCall(Request.Builder().url(url).build())
+    }
+
+    private class TrackedBody(text: String) : ResponseBody() {
+        var closes = 0
+            private set
+        private val contents = Buffer().writeUtf8(text)
+        private val length = contents.size
+        private val data = object : ForwardingSource(contents) {
+            override fun close() {
+                closes++
+                super.close()
+            }
+        }.buffer()
+        override fun contentLength() = length
+        override fun contentType() = null
+        override fun source() = data
     }
 
     @Test fun cancelOrDeadlineStopsBlockedChildTransport() {
