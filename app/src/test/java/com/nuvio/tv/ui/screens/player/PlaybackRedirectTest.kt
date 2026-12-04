@@ -214,7 +214,7 @@ class PlaybackRedirectTest {
             val permit = MediaHttpPermit()
             secure.enqueue(redirect(307, playlist.toString()))
             cleartext.enqueue(MockResponse().setBody("#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"Backup\",URI=\"audio.m3u8\"\n" +
-                "#EXT-X-STREAM-INF:BANDWIDTH=12000,AUDIO=\"audio\"\nvideo.m3u8\n"))
+                "#EXT-X-STREAM-INF:BANDWIDTH=12000,CODECS=\"avc1.42C00A,mp4a.40.2\",AUDIO=\"audio\"\nvideo.m3u8\n"))
             repeat(2) { load ->
                 cleartext.enqueue(MockResponse().setBody("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:${load + 20}\n#EXTINF:0.35,\n$media\n"))
                 cleartext.enqueue(MockResponse().setBody(Buffer().write(sample)))
