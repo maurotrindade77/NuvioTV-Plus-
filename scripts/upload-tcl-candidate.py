@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Attach an already signed, byte-verified TCL APK to its GitHub release draft."""
 
+import base64
 import hashlib
 import json
 import os
@@ -11,14 +12,19 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 
-def git_blob(repository, object_id, output=None):
+def git_blob(repository, object_id):
     if not re.fullmatch(r"[0-9a-f]{40}", object_id):
         raise ValueError("Invalid Git blob SHA")
-    command = ["gh", "api", "-H", "Accept: application/vnd.github.raw+json",
-               f"repos/{repository}/git/blobs/{object_id}"]
-    if output is None:
-        return subprocess.check_output(command)
-    subprocess.run(command, check=True, stdout=output)
+    endpoint = f"repos/{repository}/git/blobs/{object_id}"
+    # Read bytes via JSON so the CLI only handles text, including for APKs with escape bytes.
+    blob = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+    if blob["encoding"] != "base64":
+        raise ValueError("Unexpected Git blob encoding")
+    data = base64.b64decode("".join(blob["content"].splitlines()), validate=True)
+    git_sha = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+    if git_sha != object_id or len(data) != blob["size"]:
+        raise ValueError("Git blob checksum or size mismatch")
+    return data
 
 
 def release_metadata(repository, release_id):
@@ -61,7 +67,7 @@ def main():
         # Retrieve the transfer chunks as unreferenced Git blobs. They never enter branch history.
         with apk.open("wb") as output:
             for object_id in manifest["pieces"]:
-                git_blob(repository, object_id, output)
+                output.write(git_blob(repository, object_id))
         with apk.open("rb") as source:
             digest = hashlib.file_digest(source, "sha256").hexdigest()
         if digest != manifest["sha256"] or apk.stat().st_size != manifest["size"]:
