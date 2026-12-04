@@ -59,10 +59,10 @@ internal object Labels {
 }
 
 /** Application id of the release build of the app, the app under test of the profile collection. */
-internal const val DEFAULT_TARGET_PACKAGE = "com.nuvio.tv"
+internal const val DEFAULT_TARGET_PACKAGE = "com.nuvioplus.tv.tclp755"
 
 /** Application id of the benchmark build of the app, it carries the `.debug` suffix. */
-internal const val BENCHMARK_TARGET_PACKAGE = "com.nuvio.tv.debug"
+internal const val BENCHMARK_TARGET_PACKAGE = "com.nuvioplus.tv.tclp755.debug"
 
 private const val LOG_TAG = "NuvioBaselineProfile"
 
@@ -85,7 +85,7 @@ internal fun withBenchmarkTarget(expected: String, block: (UiDevice, String) -> 
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val device = uiDevice()
     BenchmarkEnvironment(
-        shell = { checkedBenchmarkShell(device::executeShellCommand, it) },
+        shell = { checkedBenchmarkShell(instrumentation.uiAutomation::readBenchmarkShell, it) },
         log = { Log.i(LOG_TAG, it) },
     ).run(
         explicit = InstrumentationRegistry.getArguments().getString(TARGET_PACKAGE_ARGUMENT),

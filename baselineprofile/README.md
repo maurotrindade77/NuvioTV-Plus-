@@ -46,7 +46,7 @@ Other commands:
 - A TV device or emulator. The journeys drive the D-pad only, they never use touch.
 - The device has to be unlocked before the instrumentation starts, otherwise the app never
   gets the focus and every journey degrades.
-- `benchmarkBenchmark` is bound to the FullBenchmark APK (`com.nuvio.tv.debug`). The existing
+- `benchmarkBenchmark` is bound to the TCL FullBenchmark APK (`com.nuvioplus.tv.tclp755.debug`). The existing
   `benchmarkRelease` and profile-generation tasks follow their respective plugin variants.
   Pass `androidx.benchmark.targetPackageName` when launching the standalone runner. The explicit
   argument or exact variant default has to identify an installed app for the active user. A
@@ -56,6 +56,13 @@ Other commands:
   save, apply and verify a restorable state, the runner stops. The fixture tests live in
   `src/verification/kotlin/BenchmarkEnvironmentTest.kt` and run on the JVM with the pure
   `BenchmarkEnvironment.kt` and JUnit 4. No device is needed for those tests.
+- The runner executes locale and package queries through `UiAutomation.executeShellCommand` on
+  API 28 and up. The outer `sh -c` script is one whitespace-free argument after Android's
+  `Runtime.exec(String)` tokenization. It decodes the inner script, enforces a shell timeout and
+  checks an exit marker. A bounded reader closes the output descriptor on success or failure.
+  The JVM fixture executes that same argument shape with `Runtime.exec(String)` to verify exit
+  status, empty output, empty arguments and missing exit markers. Device-side execution is a
+  separate smoke test on an authorized sandbox.
 
 ### Degraded journeys
 

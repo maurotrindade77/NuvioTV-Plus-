@@ -1,5 +1,7 @@
 package com.nuvio.tv.baselineprofile
 
+import java.util.Base64
+
 private val packagePattern = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+")
 private val userPattern = Regex("0|[1-9][0-9]*")
 private val localePattern = Regex("[A-Za-z0-9_.,#-]*")
@@ -8,9 +10,13 @@ private const val ENGLISH_LOCALE = "en-US"
 internal const val TEST_MODULE_PACKAGE = "com.nuvio.tv.baselineprofile"
 internal const val TARGET_PACKAGE_ARGUMENT = "androidx.benchmark.targetPackageName"
 
-/** UiDevice returns command output without exposing the remote exit status. */
+/** UiAutomation's server tokenizes the command with Runtime.exec(String). */
 internal fun checkedBenchmarkShell(execute: (String) -> String, command: String): String {
-    val output = execute("$command; __nuvio_status=\$?; printf '\\n__NUVIO_SHELL_STATUS__=%s\\n' \"\$__nuvio_status\"")
+    val script = "exec 2>&1\n$command\n__nuvio_status=\$?\nprintf '\\n__NUVIO_SHELL_STATUS__=%s\\n' \"\$__nuvio_status\"\n"
+    val encoded = Base64.getEncoder().encodeToString(script.toByteArray(Charsets.UTF_8))
+    // The entire argument to sh -c is a single token. The inner script is recovered on
+    // stdin, where quotes and empty arguments are parsed without Runtime.exec splitting them.
+    val output = execute("sh -c printf\${IFS}%s\${IFS}'$encoded'|base64\${IFS}-d|timeout\${IFS}-k\${IFS}2\${IFS}12\${IFS}sh")
     val status = checkNotNull(exitMarker.find(output)) { "Cannot read benchmark shell exit status." }
     check(status.groupValues[1] == "0") { "Benchmark shell command failed: ${command.substringBefore(' ')}" }
     return output.substring(0, status.range.first)

@@ -9,7 +9,7 @@ import org.junit.Test
 
 class BenchmarkEnvironmentTest {
     private val daily = "com.nuviodebug.com"
-    private val benchmark = "com.nuvio.tv.debug"
+    private val benchmark = "com.nuvioplus.tv.tclp755.debug"
 
     @Test fun explicitTargetWinsOverExpectedVariantAndUsesActiveUser() {
         val device = Device()
@@ -136,12 +136,35 @@ class BenchmarkEnvironmentTest {
         assertEquals(listOf(benchmark), device.activated)
     }
 
-    @Test fun shellExitStatusMustBePresentAndSuccessful() {
-        assertEquals("fixture\n", checkedBenchmarkShell({ "fixture\n\n__NUVIO_SHELL_STATUS__=0\n" }, "getprop"))
-        assertThrows(IllegalStateException::class.java) {
-            checkedBenchmarkShell({ "fixture\n__NUVIO_SHELL_STATUS__=1\n" }, "getprop")
+    @Test fun androidCommandShapeExecutesWithoutPreParsingTheShellString() {
+        assertEquals("fixture\n", checkedBenchmarkShell(::runtimeExec, "printf 'fixture\\n'"))
+    }
+
+    @Test fun androidCommandPreservesEmptyOutput() {
+        assertEquals("", checkedBenchmarkShell(::runtimeExec, ":"))
+    }
+
+    @Test fun androidCommandPreservesQuotedAndEmptyArguments() {
+        assertEquals("[two words][]", checkedBenchmarkShell(::runtimeExec, "printf '[%s][%s]' 'two words' ''"))
+    }
+
+    @Test fun androidCommandReportsRealNonZeroExit() {
+        val failure = assertThrows(IllegalStateException::class.java) { checkedBenchmarkShell(::runtimeExec, "false") }
+        assertTrue(failure.message!!.contains("command failed"))
+    }
+
+    @Test fun earlyShellExitCannotSatisfyTheExitMarker() {
+        val failure = assertThrows(IllegalStateException::class.java) { checkedBenchmarkShell(::runtimeExec, "printf 'partial'; exit 0") }
+        assertTrue(failure.message!!.contains("Cannot read benchmark shell exit status"))
+    }
+
+    private fun runtimeExec(command: String): String {
+        val process = Runtime.getRuntime().exec(command)
+        try {
+            return process.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            process.destroyForcibly()
         }
-        assertThrows(IllegalStateException::class.java) { checkedBenchmarkShell({ "fixture" }, "getprop") }
     }
 
     private fun reject(device: Device, explicit: String?, context: String = TEST_MODULE_PACKAGE, expected: String? = benchmark): IllegalStateException {
