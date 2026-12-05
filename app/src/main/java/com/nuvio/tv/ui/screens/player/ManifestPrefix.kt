@@ -42,27 +42,78 @@ internal class ManifestPrefix {
             val xml = bytes.decodeToString(start, size)
             val root = xmlRoot(xml) ?: continue
             if (MPD_START.containsMatchIn(root)) return MimeTypes.APPLICATION_MPD
-            if ("<mpd".startsWith(root, ignoreCase = true) || "<!--".startsWith(root)) continue
+            if (DASH_PREFIXES.any { it.startsWith(root) }) continue
             return null
         }
         return null
     }
 
     private fun xmlRoot(prefix: String): String? {
-        val declaration = "<?xml"
-        if (declaration.startsWith(prefix, ignoreCase = true)) return null
-        var root = prefix
-        if (root.startsWith(declaration, ignoreCase = true)) {
-            val end = root.indexOf("?>")
-            if (end < 0) return null
-            root = root.substring(end + 2).trimStart()
+        var offset = 0
+        var hasDoctype = false
+        while (offset < prefix.length) {
+            offset = skipXmlWhitespace(prefix, offset)
+            offset = when {
+                prefix.startsWith("<?", offset) -> {
+                    val end = prefix.indexOf("?>", offset + 2)
+                    if (end < 0) return null
+                    end + 2
+                }
+                prefix.startsWith("<!--", offset) -> {
+                    val end = prefix.indexOf("-->", offset + 4)
+                    if (end < 0) return null
+                    end + 3
+                }
+                !hasDoctype && prefix.startsWith(DOCTYPE, offset) -> {
+                    val start = offset + DOCTYPE.length
+                    if (start == prefix.length) return null
+                    if (prefix[start].code !in WHITESPACE) return prefix.substring(offset)
+                    hasDoctype = true
+                    doctypeEnd(prefix, start) ?: return null
+                }
+                else -> return prefix.substring(offset)
+            }
         }
-        while (root.startsWith("<!--")) {
-            val end = root.indexOf("-->", startIndex = 4)
-            if (end < 0) return null
-            root = root.substring(end + 3).trimStart()
+        return null
+    }
+
+    // Scan the bounded prefix without interpreting entities or resolving external identifiers.
+    private fun doctypeEnd(prefix: String, start: Int): Int? {
+        var cursor = start
+        var subsetDepth = 0
+        var quote: Char? = null
+        while (cursor < prefix.length) {
+            val char = prefix[cursor++]
+            if (quote != null) {
+                if (char == quote) quote = null
+                continue
+            }
+            when (char) {
+                '\'', '"' -> quote = char
+                '[' -> subsetDepth++
+                ']' -> subsetDepth--
+                '>' -> if (subsetDepth == 0) return cursor
+                '<' -> {
+                    val offset = cursor - 1
+                    if (prefix.startsWith("<!--", offset)) {
+                        val end = prefix.indexOf("-->", offset + 4)
+                        if (end < 0) return null
+                        cursor = end + 3
+                    } else if (prefix.startsWith("<?", offset)) {
+                        val end = prefix.indexOf("?>", offset + 2)
+                        if (end < 0) return null
+                        cursor = end + 2
+                    }
+                }
+            }
         }
-        return root
+        return null
+    }
+
+    private fun skipXmlWhitespace(prefix: String, start: Int): Int {
+        var offset = start
+        while (offset < prefix.length && prefix[offset].code in WHITESPACE) offset++
+        return offset
     }
 
     private fun contentOffset(): Int {
@@ -89,6 +140,8 @@ internal class ManifestPrefix {
         private const val HLS_HEADER = "#EXTM3U"
         private val UTF8_BOM = byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte())
         private val WHITESPACE = setOf(' '.code, '\t'.code, '\r'.code, '\n'.code)
-        private val MPD_START = Regex("^<mpd(?=[\\s>/])", RegexOption.IGNORE_CASE)
+        private const val DOCTYPE = "<!DOCTYPE"
+        private val DASH_PREFIXES = listOf("<MPD", "<?", "<!--", DOCTYPE)
+        private val MPD_START = Regex("^<MPD(?=[\\s>/])")
     }
 }
