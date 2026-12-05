@@ -207,6 +207,7 @@ jobs:
           cache: gradle
 
       - name: Prepare the Android SDK and pinned build inputs
+        id: prepared
         env:
           TMDB_PUBLIC_CLIENT_KEY: ${{ secrets.TMDB_PUBLIC_CLIENT_KEY }}
           LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
@@ -221,6 +222,7 @@ jobs:
         run: bash scripts/build-multilaser-candidate.sh debug
 
       - name: Run the directed FullRelease suite
+        if: ${{ !cancelled() && steps.prepared.outcome == 'success' }}
         run: bash scripts/build-multilaser-candidate.sh release-tests
 
       - name: Detect the Android emulator capability
