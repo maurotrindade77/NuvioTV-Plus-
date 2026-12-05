@@ -49,7 +49,8 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
     if (!isRetryablePlaybackError(error)) return false
     if (startupRetryCount >= MAX_STARTUP_AUTO_RETRIES) return false
 
-    val paused = userPausedManually
+    val retryPlayer = _exoPlayer
+    val retryGeneration = playbackHttpConsent.generation
     val attempt = startupRetryCount
     startupRetryCount++
 
@@ -71,7 +72,9 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
         }
 
         delay(RETRY_DELAY_MS)
+        if (retryGeneration != playbackHttpConsent.generation || retryPlayer !== _exoPlayer) return@launch
 
+        val paused = userPausedManually
         releasePlayer(flushPlaybackState = false)
         reinitializeCurrentStream(startPaused = paused)
     }
@@ -328,7 +331,6 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
     if (!isRetryablePlaybackError(error)) return false
     if (errorRetryCount >= MAX_AUTO_RETRIES) return false
 
-    val paused = userPausedManually
     val retryPlayer = _exoPlayer
     val retryGeneration = playbackHttpConsent.generation
     val attempt = errorRetryCount
@@ -356,6 +358,7 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
         delay(RETRY_DELAY_MS)
         if (retryGeneration != playbackHttpConsent.generation || retryPlayer !== _exoPlayer) return@launch
 
+        val paused = userPausedManually
         if (isFirstAttempt) {
             // Lightweight recovery: re-prepare the same source without destroying the player.
             val player = _exoPlayer

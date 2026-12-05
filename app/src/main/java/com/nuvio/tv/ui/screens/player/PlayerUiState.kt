@@ -357,11 +357,13 @@ data class SubtitleSyncCue(
 
 sealed class PlayerEvent {
     data object OnPlayPause : PlayerEvent()
+    data class OnSetPaused(val paused: Boolean) : PlayerEvent()
     data object OnSeekForward : PlayerEvent()
     data object OnSeekBackward : PlayerEvent()
     data class OnSeekBy(val deltaMs: Long) : PlayerEvent()
     data class OnPreviewSeekBy(val deltaMs: Long) : PlayerEvent()
     data object OnCommitPreviewSeek : PlayerEvent()
+    data object OnCancelPreviewSeek : PlayerEvent()
     data class OnSeekTo(val position: Long) : PlayerEvent()
     data class OnSkipChapter(val forward: Boolean) : PlayerEvent()
     data object OnShowChaptersPanel : PlayerEvent()

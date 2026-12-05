@@ -40,7 +40,7 @@ internal fun PlayerRuntimeController.attachMpvView(view: NuvioMpvSurfaceView?) {
         view.applyBluetoothAudioRoute(currentAudioOutputRoute?.isBluetooth == true)
         view.setAudioDelayMs(_uiState.value.audioDelayMs)
         view.applyAspectMode(_uiState.value.aspectMode)
-        view.setPaused(streamFallbackResumePosition != null && userPausedManually)
+        view.setPaused(userPausedManually)
         applyPendingMpvSeekIfNeeded(view)
         installMpvMediaSession()
         hasRenderedFirstFrame = false
@@ -159,7 +159,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
         view.applyBluetoothAudioRoute(currentAudioOutputRoute?.isBluetooth == true)
         view.setAudioDelayMs(_uiState.value.audioDelayMs)
         view.applyAspectMode(_uiState.value.aspectMode)
-        view.setPaused(streamFallbackResumePosition != null && userPausedManually)
+        view.setPaused(userPausedManually)
         applyPendingMpvSeekIfNeeded(view)
         installMpvMediaSession()
 
@@ -678,10 +678,6 @@ internal fun PlayerRuntimeController.seekPlaybackTo(
                     seekBufferingUiJob?.cancel()
                     _uiState.update { it.copy(isBuffering = true) }
                 }
-                NuvioExoPlayerPerformanceHelper.buildScrubbingParams()?.let { params ->
-                    isScrubbingModeActive = true
-                    player.setScrubbingModeParameters(params)
-                }
             }
             player.setSeekParameters(seekParameters)
             player.seekTo(positionMs)
@@ -720,11 +716,11 @@ internal fun PlayerRuntimeController.pauseForStillWatchingPrompt() {
 
 internal fun PlayerRuntimeController.keepMpvPlayingIfNeeded(wasPlaying: Boolean) {
     if (!wasPlaying || !isUsingMpvEngine()) return
+    val view = mpvView ?: return
     scope.launch {
-        // If track switch forces a pause, nudge playback back only when needed.
+        // If track switch forces a pause, nudge playback back only while the command is current.
         repeat(6) {
-            if (!isUsingMpvEngine()) return@launch
-            val view = mpvView ?: return@launch
+            if (!isUsingMpvEngine() || view !== mpvView || userPausedManually) return@launch
             val pausedByCache = view.isPausedForCacheNow()
             val coreIdle = view.isCoreIdleNow()
             if (view.isPlayingNow() && !pausedByCache && !coreIdle) {

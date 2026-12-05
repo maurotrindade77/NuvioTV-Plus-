@@ -77,14 +77,14 @@ internal fun PlayerRuntimeController.dismissPartyPanel() {
     scheduleHideControls()
 }
 
-internal fun PlayerRuntimeController.toggleOwnPlayback() {
+internal fun PlayerRuntimeController.setOwnPlaybackPaused(paused: Boolean, activeIntent: Boolean) {
     when {
-        hasActivePlayIntent() -> {
+        paused && activeIntent -> {
             setPartyBehind(true)
             applyPartyPaused(paused = true, force = true)
         }
-        _uiState.value.partyBehind -> applyPartyPaused(paused = false, force = true)
-        else -> partyBlocksControl()
+        !paused && !activeIntent && _uiState.value.partyBehind -> applyPartyPaused(paused = false, force = true)
+        !paused && !activeIntent -> partyBlocksControl()
     }
     showControlsTemporarily()
 }

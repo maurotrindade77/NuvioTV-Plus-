@@ -28,7 +28,6 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
@@ -207,8 +206,13 @@ internal fun PlayerRuntimeController.initializePlayer(
     styledSubtitles.clear()
     val afrPreflightToken = afrPreflightGate.token()
     clearLiveWindowRecovery()
+    pendingPreviewSeekPosition = null
     val httpAttempt = playbackHttpConsent.beginAttempt()
     _uiState.update { it.copy(httpPlaybackOffer = null) }
+    if (startPaused) {
+        userPausedManually = true
+        shouldEnforceAutoplayOnFirstReady = false
+    }
 
     scope.launch {
         try {
@@ -229,10 +233,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                 )
             }
             resetLoadingOverlayForNewStream()
-            if (startPaused) {
-                userPausedManually = true
-                shouldEnforceAutoplayOnFirstReady = false
-            }
             val applyPcmFallbackOnStartup = pendingAudioPcmFallbackRebuild
             val applyDv7FallbackOnStartup = forceDv7ToHevc
             if (!applyPcmFallbackOnStartup) {
@@ -1314,13 +1314,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                             playbackAnalyticsDiagnostics.onRebufferEnded(this@apply, rebufferTotalMs, lastRebufferMs)
                         }
 
-                        if (isScrubbingModeActive) {
-                            isScrubbingModeActive = false
-                            _exoPlayer?.setScrubbingModeParameters(
-                                ScrubbingModeParameters.Builder().build()
-                            )
-                        }
-
                         if (playbackState == Player.STATE_BUFFERING && !hasRenderedFirstFrame) {
                             _uiState.update { state ->
                                 if (state.loadingOverlayEnabled && !state.showLoadingOverlay) {
@@ -1368,7 +1361,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     shouldEnforceAutoplayOnFirstReady = shouldEnforceAutoplayOnFirstReady,
                                     hasRenderedFirstFrame = hasRenderedFirstFrame,
                                     userPausedManually = userPausedManually,
-                                    startPaused = startPaused,
                                     isTunneledPlayback = isTunneledPlayback,
                                 )
                             )
@@ -1484,6 +1476,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (_exoPlayer !== this@apply || isReleasingPlayer ||
+                            !playbackHttpConsent.isCurrent(exoAttempt) || this@apply.isPlaying != isPlaying) return
                         logScrobbleDiagnostic(
                             "exo_is_playing_changed",
                             "isPlaying=$isPlaying playbackState=$playbackState playWhenReady=$playWhenReady " +
@@ -1544,7 +1538,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         updateAudioControlAvailability()
                         // Start playback now that the first video frame is
                         // visible: audio and video begin in sync.
-                        if (!startPaused && !userPausedManually &&
+                        if (!userPausedManually &&
                             (isFirstFrame || !windowRecovery.hasAttempted || playWhenReady)) {
                             playWhenReady = true
                             play()
@@ -1577,6 +1571,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val failedGeneration = redirect?.httpAccess?.generation
                         if (failedGeneration != null && failedGeneration != httpAttempt) return
                         if (streamFallbackSession != null && streamFallbackJob?.isActive == true) return
+                        onEvent(PlayerEvent.OnCancelPreviewSeek, showPlaybackControls = false)
                         cancelFirstFrameWatchdog()
                         val effectivePolicy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy
                         val detailedError = redirect?.toDisplayMessage(context, effectivePolicy?.mode, httpAttempt)

@@ -10,7 +10,7 @@ internal object PlayerStartupPlaybackPolicy {
         val shouldEnforceAutoplayOnFirstReady: Boolean,
         val hasRenderedFirstFrame: Boolean,
         val userPausedManually: Boolean,
-        val startPaused: Boolean,
+        val startPaused: Boolean = false,
         val isTunneledPlayback: Boolean,
     )
 
