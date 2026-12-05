@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -31,6 +32,7 @@ class PlaybackHttpSettingsTest {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val temp = File(target.cacheDir, "http-policy-${UUID.randomUUID()}").apply { mkdirs() }
         val context = object : ContextWrapper(target) {
+            override fun getApplicationContext(): Context = this
             override fun getFilesDir(): File = temp
         }
         val viewModel = PlaybackHttpSettingsViewModel(DeviceLocalPlayerPreferences(context))
