@@ -105,7 +105,7 @@ internal class PlaybackConnectionEventListener(
     ) {
         connMs = if (connT0 > 0L) (now() - connT0).coerceAtLeast(0L) else -1L
         val currentHost = host ?: "unknown"
-        val msg = "NET_CONN id=$id connectFailed after ${connMs}ms host=$currentHost err=${ioe.message}"
+        val msg = "NET_CONN id=$id connectFailed after ${connMs}ms host=$currentHost errorType=${ioe.javaClass.simpleName}"
         PlaybackConnectionEvents.recordEvent(msg)
     }
 
