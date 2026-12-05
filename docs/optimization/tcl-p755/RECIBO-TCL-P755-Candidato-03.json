@@ -1,0 +1,140 @@
+{
+  "etapa": "03",
+  "branch": "nuviotv-tv-p755",
+  "tag": "tcl-p755-candidato-03",
+  "repositorio": "https://github.com/maurotrindade77/NuvioTV-Plus-",
+  "head_inicial": "ee6b8594e977ba505776b58f55da0f9abc3543c9",
+  "compilado_candidato_02": "53789e4eef5562f19256b45eb1088c7e67c59bef",
+  "sha256_candidato_02": "ae5f94dd24401b95aa50d4d358739683ea32187284de46abd664e6670ff33a62",
+  "apk": {
+    "variante": "FullRelease",
+    "applicationId": "com.nuvioplus.tv.tclp755",
+    "namespace": "com.nuvio.tv",
+    "revisao_compilada": "0f3139bcdfac23dfab1f9725dedb04632ac3e57c",
+    "arvore_raiz": "823a83f7110a5f6d06c4b5c5f321eac99f163d0e",
+    "versionName": "1.2.0-beta.4-tcl-c03",
+    "versionCode": 1086,
+    "sha256": "7ccf630986cd28423e8ee56e1ea2d44e1653477d89883c714b408130f843b8f3",
+    "bytes": 212718224,
+    "certificado_sha256": "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209",
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "minSdk": 24,
+    "targetSdk": 36,
+    "minificado": true,
+    "resource_shrinking": true,
+    "debuggable": false,
+    "perfil_art_presente": true,
+    "autoridades_do_apk": [
+      "com.nuvioplus.tv.tclp755.SentryInitProvider",
+      "com.nuvioplus.tv.tclp755.SentryNdkPreloadProvider",
+      "com.nuvioplus.tv.tclp755.SentryPerformanceProvider",
+      "com.nuvioplus.tv.tclp755.androidx-startup",
+      "com.nuvioplus.tv.tclp755.fileprovider"
+    ],
+    "atualizador_removido": true,
+    "sha256_cacert": "796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe",
+    "bibliotecas_nativas_iguais_ao_candidato_02": 112,
+    "config_publica_aprovada": true,
+    "tmdb_smoke_aprovado": true,
+    "a08_no_dex": true,
+    "r8_mapping_sha256": "39b101ae1c16ec26aa8a017dca73a7a4753bf99ad56c9498d5d143afc2c6f124",
+    "r8_resources_sha256": "35cf2d9ca0cf7752a6d4682d01d058946c6a51f0a7563c25aa8e3ad4231e3706",
+    "arquivo": "NuvioTV-Plus-TCL-P755-Candidato-03.apk",
+    "certificado_identico_ao_02": true,
+    "apk_avulso": true
+  },
+  "testes": {
+    "fullDebug": {
+      "aprovados": 3824,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest · live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "casos_dirigidos": {
+        "PlaybackHttpConsentTest": [
+          "only an HTTP block offers one permission that survives an internal rebuild",
+          "late failures and clicks cannot authorize a new episode or the same URL reselected"
+        ],
+        "PlaybackRedirectTest": [
+          "a remembered link never gives its entry credentials to a redirected origin",
+          "consent does not authorize userinfo non HTTP locations or a cross origin POST",
+          "missing invalid and cyclic redirects stop without a load retry",
+          "production data source reads byte range after a 307 upgrade",
+          "one permit follows GET and HEAD while keeping private headers at the TLS origin",
+          "redirected bad certificate and bad hostname are both refused",
+          "live HLS playlist uses its redirected URI and its segment follows HTTPS 308",
+          "DASH manifest and ranged resource use the same per playback grant",
+          "redirect limit is independent of the server choosing a new URL at each step",
+          "HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media",
+          "cancel interrupts a request waiting at the redirected destination",
+          "upgrade then TLS hop never sends a final downgrade request",
+          "308 retains method and private headers at the same TLS origin",
+          "revoking a playback permit interrupts a stalled load and blocks reuse by the old factory",
+          "transient network errors are still retryable"
+        ],
+        "PlayerScrubRatesTest": [
+          "deltaMsForKeyRepeat_appliesDirection",
+          "stepMsForKeyRepeat_rampsWithHold",
+          "stepMsForKeyRepeat_clampsNegativeRepeatCount"
+        ],
+        "RelativeSeekTargetTest": [
+          "discrete commands accumulate their targets with direction changes and at the ends",
+          "holding the key accumulates the existing accelerated preview steps"
+        ]
+      }
+    },
+    "fullRelease_dirigidos": {
+      "aprovados": 145,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [],
+      "casos_dirigidos": {
+        "PlaybackHttpConsentTest": [
+          "only an HTTP block offers one permission that survives an internal rebuild",
+          "late failures and clicks cannot authorize a new episode or the same URL reselected"
+        ],
+        "PlaybackRedirectTest": [
+          "a remembered link never gives its entry credentials to a redirected origin",
+          "consent does not authorize userinfo non HTTP locations or a cross origin POST",
+          "missing invalid and cyclic redirects stop without a load retry",
+          "production data source reads byte range after a 307 upgrade",
+          "one permit follows GET and HEAD while keeping private headers at the TLS origin",
+          "redirected bad certificate and bad hostname are both refused",
+          "live HLS playlist uses its redirected URI and its segment follows HTTPS 308",
+          "DASH manifest and ranged resource use the same per playback grant",
+          "redirect limit is independent of the server choosing a new URL at each step",
+          "HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media",
+          "cancel interrupts a request waiting at the redirected destination",
+          "upgrade then TLS hop never sends a final downgrade request",
+          "308 retains method and private headers at the same TLS origin",
+          "revoking a playback permit interrupts a stalled load and blocks reuse by the old factory",
+          "transient network errors are still retryable"
+        ],
+        "PlayerScrubRatesTest": [
+          "deltaMsForKeyRepeat_appliesDirection",
+          "stepMsForKeyRepeat_rampsWithHold",
+          "stepMsForKeyRepeat_clampsNegativeRepeatCount"
+        ],
+        "RelativeSeekTargetTest": [
+          "discrete commands accumulate their targets with direction changes and at the ends",
+          "holding the key accumulates the existing accelerated preview steps"
+        ]
+      }
+    },
+    "okhttp_debug_jvm": "5.3.2",
+    "okhttp_fullRelease_android": "5.3.2",
+    "reproducao_fisica_candidato_03": "Pendente",
+    "seek": "Cálculo de alvo e registro de comandos e descontinuidades. Teste de sincronismo audiovisual em aparelho pendente."
+  },
+  "aar_sha256": {
+    "lib-datasource-okhttp-release.aar": "ba71ce4326b6bab3b06991ef1bbf50dd2205e5f65ae72fed1802858a99b10617",
+    "lib-exoplayer-release.aar": "d8c5a4357c4672c289164597d0eb1a5088daffdb1b1bdb94fcf5899fc4ad4a95",
+    "lib-exoplayer-hls-release.aar": "826cbaddd86d9ff5165db4bbf7e0951490533351152bfff34e98e61b9b5f5119"
+  }
+}
