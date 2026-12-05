@@ -1,5 +1,7 @@
 # A08 · decisão sobre certificados e headers de mídia
 
+> Registro histórico da decisão A08. Desde o TCL C06, os clientes gerenciados validam cadeia e hostname, inclusive sob a política de HTTP salvo como Sempre permitir. O C07 preservou esse contrato. No CloudStream gerenciado, HTTP → HTTPS é permitido e HTTPS → HTTP é bloqueado. Os cenários e propostas abaixo registram a análise anterior. [Evidências do C07](EVIDENCIAS-TCL-P755-Candidato-07.md)
+
 O FullRelease técnico preserva a política em uso no 01B. A proposta corrigida fica em referência separada para revisão. Sua aprovação exige um novo build, um novo hash de candidato e validação nas fontes da TCL.
 
 ## Cliente CloudStream gerenciado
