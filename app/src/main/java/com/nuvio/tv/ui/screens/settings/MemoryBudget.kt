@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import android.app.ActivityManager
 import android.content.Context
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
@@ -15,8 +16,7 @@ import com.nuvio.tv.ui.screens.player.NuvioExoPlayerPerformanceHelper
 object MemoryBudget {
     const val TAG = "MemoryBudget"
 
-    // Heap-tiered budget ratios. Low-RAM devices (Fire TV class) need more
-    // headroom for codec/surface/UI; high-RAM devices can dedicate more to buffering.
+    // The conservative tier reserves more headroom for codecs, surfaces, and UI.
     private const val LOW_HEAP_RATIO = 0.65
     private const val HIGH_HEAP_RATIO = 0.85
     private const val HIGH_HEAP_THRESHOLD_MB = 512L
@@ -64,6 +64,7 @@ object MemoryBudget {
         /** Heap the budgets are taken from; half of maxMemory() on a 1 GB device with a 512 MB+ largeHeap. */
         val heapMb: Long,
         val isLowRamTier: Boolean,
+        val androidLowRam: Boolean?,
         val budgetMb: Int,
         val conversionBudgetMb: Int,
         val tierMaxChunkMb: Int,
@@ -83,6 +84,8 @@ object MemoryBudget {
         snapshot = snapshotFor(
             maxHeapMb = runtimeMaxHeapMb(),
             physicalRamBytes = NuvioExoPlayerPerformanceHelper.getDevicePhysicalRamBytes(context),
+            androidLowRam = runCatching { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice }
+                .getOrNull(),
         )
         Log.i(TAG, "Memory budget: $snapshot")
     }
@@ -100,8 +103,10 @@ object MemoryBudget {
     /** Heap the budgets and the image cache are sized from. */
     val heapMb: Long get() = current.heapMb
 
-    /** True when the budget heap is below the high-RAM threshold. */
+    /** Conservative tier selected from the Android signal, known RAM, and budget heap. */
     val isLowRamTier: Boolean get() = current.isLowRamTier
+
+    val androidLowRam: Boolean? get() = current.androidLowRam
 
     val budgetMb: Int get() = current.budgetMb
 
@@ -112,9 +117,11 @@ object MemoryBudget {
 
     private fun runtimeMaxHeapMb(): Long = Runtime.getRuntime().maxMemory() / (1024L * 1024L)
 
-    internal fun snapshotFor(maxHeapMb: Long, physicalRamBytes: Long): Snapshot {
+    internal fun snapshotFor(maxHeapMb: Long, physicalRamBytes: Long, androidLowRam: Boolean? = null): Snapshot {
         val heapMb = budgetHeapMb(maxHeapMb, physicalRamBytes)
-        val lowRamTier = heapMb < HIGH_HEAP_THRESHOLD_MB
+        // With an unavailable Android signal, keep using the measured heap and memory total.
+        val lowRamTier = androidLowRam == true || physicalRamBytes in 1 until ONE_GB_CLASS_MAX_BYTES ||
+            heapMb < HIGH_HEAP_THRESHOLD_MB
         // Pre-cap ratio budget, before the low-RAM reserve trims it below.
         val rawBudgetMb = (heapMb * (if (lowRamTier) LOW_HEAP_RATIO else HIGH_HEAP_RATIO)).toInt()
         // The flat reserve collapses the budget on small heaps, so hold a floor that still leaves
@@ -130,6 +137,7 @@ object MemoryBudget {
         return Snapshot(
             heapMb = heapMb,
             isLowRamTier = lowRamTier,
+            androidLowRam = androidLowRam,
             budgetMb = budgetMb,
             conversionBudgetMb = conversionBudgetMb,
             tierMaxChunkMb = if (lowRamTier) LOW_RAM_MAX_CHUNK_MB else MAX_CHUNK_MB,
