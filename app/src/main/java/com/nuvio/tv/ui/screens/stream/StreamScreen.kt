@@ -155,6 +155,7 @@ fun StreamScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     var focusedStreamIndex by rememberSaveable { mutableStateOf(0) }
+    var savedStreamKey by rememberSaveable { mutableStateOf<String?>(null) }
     var restoreFocusedStream by rememberSaveable { mutableStateOf(false) }
     var pendingRestoreOnResume by rememberSaveable { mutableStateOf(false) }
     var showPlayerChoiceDialog by remember { mutableStateOf(false) }
@@ -500,6 +501,13 @@ fun StreamScreen(
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
+                    manualSelection = uiState.manualSelection,
+                    languageOptions = uiState.languageOptions,
+                    qualityOptions = uiState.qualityOptions,
+                    matchingCount = uiState.matchingSourceCount,
+                    onLanguageSelected = { viewModel.onEvent(StreamScreenEvent.OnLanguageFilterSelected(it)) },
+                    onQualitySelected = { viewModel.onEvent(StreamScreenEvent.OnQualityFilterSelected(it)) },
+                    onClearFilters = { viewModel.onEvent(StreamScreenEvent.OnClearFilters) },
                     showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                     showAddonLogo = streamBadgeSettings.showAddonLogo,
                     badgePlacement = streamBadgeSettings.badgePlacement,
@@ -532,6 +540,9 @@ fun StreamScreen(
                         }
                         if (currentIndex >= 0) {
                             focusedStreamIndex = currentIndex
+                            val baseKey = stream.stableKey(0)
+                            val occurrence = uiState.filteredStreams.take(currentIndex).count { it.stableKey(0) == baseKey }
+                            savedStreamKey = stream.stableKey(occurrence)
                         }
                         scope.coroutineLaunch {
                             val playbackInfo = viewModel.resolveStreamForPlayback(
@@ -547,6 +558,7 @@ fun StreamScreen(
                         }
                     },
                     focusedStreamIndex = focusedStreamIndex,
+                    savedStreamKey = savedStreamKey,
                     shouldRestoreFocusedStream = restoreFocusedStream,
                     onRestoreFocusedStreamHandled = {
                         restoreFocusedStream = false
@@ -810,6 +822,13 @@ private fun RightStreamSection(
     availableAddons: List<String>,
     sourceChips: List<SourceChipItem>,
     selectedAddonFilter: String?,
+    manualSelection: ManualStreamSelection,
+    languageOptions: List<StreamFilterCount<String>>,
+    qualityOptions: List<StreamFilterCount<Int>>,
+    matchingCount: Int,
+    onLanguageSelected: (String?) -> Unit,
+    onQualitySelected: (Int?) -> Unit,
+    onClearFilters: () -> Unit,
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
     badgePlacement: StreamBadgePlacement,
@@ -821,6 +840,7 @@ private fun RightStreamSection(
     onSharedStreamSelected: (Stream) -> Unit,
     onStreamSelected: (Stream) -> Unit,
     focusedStreamIndex: Int,
+    savedStreamKey: String?,
     shouldRestoreFocusedStream: Boolean,
     onRestoreFocusedStreamHandled: () -> Unit,
     onRetry: () -> Unit,
@@ -832,7 +852,10 @@ private fun RightStreamSection(
     var enter by remember { mutableStateOf(false) }
     var firstStreamFocusRequestId by remember { mutableStateOf(0) }
     var listHasFocus by remember { mutableStateOf(false) }
-    var focusedStreamKeyInList by remember { mutableStateOf<String?>(null) }
+    val languageFocus = remember { FocusRequester() }
+    val qualityFocus = remember { FocusRequester() }
+    val showFilters = languageOptions.isNotEmpty() && !isLoading && error == null
+    val filtersActive = selectedAddonFilter != null || manualSelection.language != null || manualSelection.height != null
     var userMovedFromFirstResult by remember { mutableStateOf(shouldRestoreFocusedStream) }
     var firstResultFocusAssigned by remember { mutableStateOf(shouldRestoreFocusedStream) }
     val scope = rememberCoroutineScope()
@@ -889,21 +912,12 @@ private fun RightStreamSection(
             firstStreamFocusRequestId += 1
         }
     }
-    var trackedFirstStreamKey by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(firstStreamKey, selectedAddonFilter, listHasFocus) {
-        if (selectedAddonFilter != null) {
-            trackedFirstStreamKey = firstStreamKey
-            return@LaunchedEffect
+    LaunchedEffect(showFilters, streams.isEmpty(), shouldRestoreFocusedStream) {
+        if (showFilters && streams.isEmpty() && (listHasFocus || shouldRestoreFocusedStream)) {
+            withFrameNanos { }
+            runCatching { qualityFocus.requestFocus() }
+            if (shouldRestoreFocusedStream) onRestoreFocusedStreamHandled()
         }
-        val focusWasOnFirst = trackedFirstStreamKey != null &&
-            focusedStreamKeyInList == trackedFirstStreamKey
-        if (firstStreamKey != null && trackedFirstStreamKey != null &&
-            firstStreamKey != trackedFirstStreamKey &&
-            listHasFocus && focusWasOnFirst
-        ) {
-            firstStreamFocusRequestId += 1
-        }
-        trackedFirstStreamKey = firstStreamKey
     }
     fun requestChipFocus(index: Int) {
         if (index !in chipFocusRequesters.indices) return
@@ -998,6 +1012,22 @@ private fun RightStreamSection(
                     }
                 }
 
+                if (showFilters) {
+                    ManualStreamFilterRow(stringResource(R.string.stream_filter_language), languageOptions,
+                        manualSelection.language, languageFocus, onLanguageSelected) { streamLanguageLabel(it) }
+                    ManualStreamFilterRow(stringResource(R.string.stream_filter_quality), qualityOptions,
+                        manualSelection.height, qualityFocus, onQualitySelected) { streamQualityLabel(it) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.stream_filter_total, matchingCount),
+                            style = MaterialTheme.typography.labelLarge, color = NuvioTheme.colors.TextPrimary)
+                        if (filtersActive) ManualStreamFilterChip(stringResource(R.string.stream_filter_clear), false, {
+                            qualityFocus.requestFocus()
+                            onClearFilters()
+                        })
+                    }
+                }
+
                 // Streams / loading / error / empty
                 Box(
                     modifier = Modifier
@@ -1016,7 +1046,7 @@ private fun RightStreamSection(
                             )
                         }
                         sharedStream == null && streams.isEmpty() -> {
-                            EmptyState()
+                            EmptyState(filtered = showFilters && filtersActive)
                         }
                         else -> {
                             StreamsList(
@@ -1026,6 +1056,9 @@ private fun RightStreamSection(
                                 onSharedStreamSelected = onSharedStreamSelected,
                                 onStreamSelected = onStreamSelected,
                                 focusedStreamIndex = focusedStreamIndex,
+                                savedStreamKey = savedStreamKey,
+                                manualSelection = manualSelection,
+                                onUpFromFirst = if (showFilters) ({ qualityFocus.requestFocus() }) else null,
                                 shouldRestoreFocusedStream = shouldRestoreFocusedStream,
                                 onRestoreFocusedStreamHandled = onRestoreFocusedStreamHandled,
                                 firstStreamFocusRequestId = firstStreamFocusRequestId,
@@ -1041,7 +1074,6 @@ private fun RightStreamSection(
                                 onUserNavigatedFromFirstResult = {
                                     userMovedFromFirstResult = true
                                 },
-                                onFocusedStreamKeyChanged = { focusedStreamKeyInList = it },
                                 onFocusChanged = { listHasFocus = it },
                                 onExpandStreams = onExpandStreams
                             )
@@ -1116,19 +1148,20 @@ private fun ErrorState(
 }
 
 @Composable
-private fun EmptyState() {
+private fun EmptyState(filtered: Boolean = false) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.padding(NuvioTheme.spacing.xxl)
     ) {
         Text(
-            text = stringResource(R.string.stream_no_streams),
+            text = stringResource(if (filtered) R.string.stream_filter_empty else R.string.stream_no_streams),
             style = MaterialTheme.typography.bodyLarge,
             color = NuvioTheme.extendedColors.textSecondary,
             textAlign = TextAlign.Center
         )
 
+        if (filtered) return@Column
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
 
         Text(
@@ -1149,6 +1182,9 @@ private fun StreamsList(
     onSharedStreamSelected: (Stream) -> Unit,
     onStreamSelected: (Stream) -> Unit,
     focusedStreamIndex: Int = 0,
+    savedStreamKey: String? = null,
+    manualSelection: ManualStreamSelection = ManualStreamSelection(),
+    onUpFromFirst: (() -> Unit)? = null,
     shouldRestoreFocusedStream: Boolean = false,
     onRestoreFocusedStreamHandled: () -> Unit = {},
     firstStreamFocusRequestId: Int = 0,
@@ -1162,7 +1198,6 @@ private fun StreamsList(
     orderedAddonNames: List<String> = emptyList(),
     onRequestChipFocus: (Int) -> Unit = {},
     onUserNavigatedFromFirstResult: () -> Unit = {},
-    onFocusedStreamKeyChanged: (String?) -> Unit = {},
     onFocusChanged: (Boolean) -> Unit = {},
     onExpandStreams: () -> Unit = {}
 ) {
@@ -1200,7 +1235,7 @@ private fun StreamsList(
         if (key != null && prevKeys !== streamKeys) {
             val oldIndex = prevKeys.indexOf(key)
             val newIndex = streamKeys.indexOf(key)
-            if (oldIndex >= 0 && newIndex >= 0 && oldIndex != newIndex && oldIndex > 0) {
+            if (oldIndex >= 0 && newIndex >= 0 && oldIndex != newIndex) {
                 val shift = newIndex - oldIndex
                 val correctedFirst = (streamListState.firstVisibleItemIndex + shift)
                     .coerceIn(0, (streamKeys.size - 1).coerceAtLeast(0))
@@ -1213,8 +1248,7 @@ private fun StreamsList(
         }
     }
 
-    // Reset scroll position to the top when the addon filter changes (#2538).
-    LaunchedEffect(selectedAddonFilter) {
+    LaunchedEffect(selectedAddonFilter, manualSelection) {
         streamListState.scrollToItem(0)
     }
 
@@ -1243,9 +1277,10 @@ private fun StreamsList(
         }
     }
 
-    LaunchedEffect(shouldRestoreFocusedStream, focusedStreamIndex, streams.size) {
+    val restoreIndex = if (savedStreamKey == null) focusedStreamIndex else streamKeys.indexOf(savedStreamKey).coerceAtLeast(0)
+    LaunchedEffect(shouldRestoreFocusedStream, restoreIndex, streams.size) {
         if (!shouldRestoreFocusedStream) return@LaunchedEffect
-        val targetIndex = sourceSelectionRestoreTarget(focusedStreamIndex, streams.size)
+        val targetIndex = sourceSelectionRestoreTarget(restoreIndex, streams.size)
         if (targetIndex == null) {
             onRestoreFocusedStreamHandled()
             return@LaunchedEffect
@@ -1339,7 +1374,7 @@ private fun StreamsList(
                         onUpKey = {
                             val idx = if (selectedAddonFilter == null) 1
                                       else orderedAddonNames.indexOf(selectedAddonFilter) + 2
-                            onRequestChipFocus(idx)
+                            if (onUpFromFirst != null) onUpFromFirst() else onRequestChipFocus(idx)
                         },
                         outlined = true
                     )
@@ -1364,13 +1399,12 @@ private fun StreamsList(
                     label = partySourceLabel.takeIf { isPartySource },
                     onClick = { onStreamSelected(stream) },
                     focusRequester = when {
-                        shouldRestoreFocusedStream && index == focusedStreamIndex.coerceIn(0, (streams.lastIndex).coerceAtLeast(0)) -> restoreFocusRequester
+                        shouldRestoreFocusedStream && index == restoreIndex.coerceIn(0, (streams.lastIndex).coerceAtLeast(0)) -> restoreFocusRequester
                         else -> streamFocusRequesters.getOrPut(streamKeys[index]) { FocusRequester() }
                     },
                     onFocusChanged = { focused ->
                         if (focused) {
                             focusedStreamKey = streamKeys.getOrNull(index)
-                            onFocusedStreamKeyChanged(focusedStreamKey)
                         }
                         if (index == 0) {
                             firstCardHasFocus = focused
@@ -1379,7 +1413,7 @@ private fun StreamsList(
                     onUpKey = if (index == 0 && sharedStream == null) {{
                         val idx = if (selectedAddonFilter == null) 1
                                   else orderedAddonNames.indexOf(selectedAddonFilter) + 2
-                        onRequestChipFocus(idx)
+                        if (onUpFromFirst != null) onUpFromFirst() else onRequestChipFocus(idx)
                     }} else null
                 )
             }

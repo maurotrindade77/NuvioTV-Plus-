@@ -1928,6 +1928,18 @@
     <string name="stream_player_internal">Internal</string>
     <string name="stream_player_external">External</string>
     <string name="stream_filter_all">All</string>
+    <string name="stream_filter_language">Language</string>
+    <string name="stream_filter_quality">Quality</string>
+    <string name="stream_filter_all_qualities">All</string>
+    <string name="stream_filter_unknown">Not specified</string>
+    <string name="stream_filter_dubbed">Dubbed</string>
+    <string name="stream_filter_subbed">Subtitled</string>
+    <string name="stream_filter_dual">Dual audio</string>
+    <string name="stream_filter_original">Original</string>
+    <string name="stream_filter_option_count">%1$s · %2$d</string>
+    <string name="stream_filter_total">%1$d sources available</string>
+    <string name="stream_filter_clear">Clear filters</string>
+    <string name="stream_filter_empty">No sources match the filters</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
 
     <string name="player_no_external_player">No external player found</string>
@@ -3545,4 +3557,11 @@
         <item quantity="one">%d clip</item>
         <item quantity="other">%d clips</item>
     </plurals>
+    <string name="stream_filter_all_languages">All</string>
+    <string name="player_404_media">The server did not provide this media (HTTP 404).</string>
+    <string name="player_404_manifest">The server did not provide the playback playlist (HTTP 404).</string>
+    <string name="player_404_segment">The server did not provide part of the video (HTTP 404).</string>
+    <string name="player_404_key">The server did not provide a key or protected resource (HTTP 404).</string>
+    <string name="player_404_unknown">The server did not provide this media or part of it (HTTP 404). The cause is unclear.</string>
+    <string name="player_404_retry_after">Wait for the server before trying again.</string>
 </resources>

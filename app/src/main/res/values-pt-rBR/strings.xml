@@ -1817,6 +1817,18 @@
     <string name="stream_player_internal">Reprodutor interno</string>
     <string name="stream_player_external">Player Externo</string>
     <string name="stream_filter_all">Tudo</string>
+    <string name="stream_filter_language">Idioma</string>
+    <string name="stream_filter_quality">Qualidade</string>
+    <string name="stream_filter_all_qualities">Todas</string>
+    <string name="stream_filter_unknown">Não informado</string>
+    <string name="stream_filter_dubbed">Dublado</string>
+    <string name="stream_filter_subbed">Legendado</string>
+    <string name="stream_filter_dual">Dual áudio</string>
+    <string name="stream_filter_original">Original</string>
+    <string name="stream_filter_option_count">%1$s · %2$d</string>
+    <string name="stream_filter_total">%1$d fontes disponíveis</string>
+    <string name="stream_filter_clear">Limpar filtros</string>
+    <string name="stream_filter_empty">Nenhuma fonte corresponde aos filtros</string>
     <string name="stream_episode_label">T%1$d:E%2$d</string>
 
     <string name="player_no_external_player">Nenhum player externo encontrado</string>
@@ -3397,4 +3409,11 @@
     </plurals>
     <string name="stream_resume_from_time">Continuar a partir de %1$s</string>
     <string name="stream_resume_from_percent">Continuar a partir de %1$d%%</string>
+    <string name="stream_filter_all_languages">Todos</string>
+    <string name="player_404_media">O servidor não disponibilizou esta mídia (HTTP 404).</string>
+    <string name="player_404_manifest">O servidor não disponibilizou a lista de reprodução (HTTP 404).</string>
+    <string name="player_404_segment">O servidor não disponibilizou um trecho do vídeo (HTTP 404).</string>
+    <string name="player_404_key">O servidor não disponibilizou uma chave ou um recurso protegido (HTTP 404).</string>
+    <string name="player_404_unknown">O servidor não disponibilizou esta mídia ou parte dela (HTTP 404). A causa não foi identificada.</string>
+    <string name="player_404_retry_after">Aguarde o servidor antes de tentar novamente.</string>
 </resources>

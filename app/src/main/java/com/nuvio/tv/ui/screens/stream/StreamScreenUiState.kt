@@ -31,6 +31,11 @@ data class StreamScreenUiState(
     val allStreams: List<Stream> = emptyList(),
     val selectedAddonFilter: String? = null, // null means "All"
     val filteredStreams: List<Stream> = emptyList(),
+    val manualSelection: ManualStreamSelection = ManualStreamSelection(),
+    val languageOptions: List<StreamFilterCount<String>> = emptyList(),
+    val qualityOptions: List<StreamFilterCount<Int>> = emptyList(),
+    val matchingSourceCount: Int = 0,
+    val manualPageSize: Int = 100,
     val availableAddons: List<String> = emptyList(),
     val sourceChips: List<SourceChipItem> = emptyList(),
     val autoPlayStream: Stream? = null,
@@ -43,6 +48,9 @@ data class StreamScreenUiState(
 
 sealed class StreamScreenEvent {
     data class OnAddonFilterSelected(val addonName: String?) : StreamScreenEvent()
+    data class OnLanguageFilterSelected(val language: String?) : StreamScreenEvent()
+    data class OnQualityFilterSelected(val height: Int?) : StreamScreenEvent()
+    data object OnClearFilters : StreamScreenEvent()
     data class OnStreamSelected(val stream: Stream) : StreamScreenEvent()
     data object OnAutoPlayConsumed : StreamScreenEvent()
     data object OnRefresh : StreamScreenEvent()
