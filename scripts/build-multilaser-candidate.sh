@@ -124,10 +124,21 @@ case "${1:?Build phase required}" in
         ;;
     release-code)
         # These tasks stop at build intermediates. Packaging still requires the distribution key.
-        run_gradle :app:minifyFullReleaseWithR8 :app:shrinkFullReleaseRes
-        test -s app/build/outputs/mapping/fullRelease/mapping.txt
-        printf 'FullRelease compilation, R8 and resource shrinking completed for %s.\n' "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
-        sha256sum app/build/outputs/mapping/fullRelease/mapping.txt | tee -a "$GITHUB_STEP_SUMMARY"
+        tasks="$(run_gradle :app:tasks --all)"
+        selected=(:app:minifyFullReleaseWithR8)
+        if grep -Eq '^optimizeFullReleaseResources([[:space:]]|$)' <<< "$tasks"; then
+            selected+=(:app:optimizeFullReleaseResources)
+        elif grep -Eq '^shrinkFullReleaseRes([[:space:]]|$)' <<< "$tasks"; then
+            selected+=(:app:shrinkFullReleaseRes)
+        fi
+        run_gradle "${selected[@]}"
+        mapping=app/build/outputs/mapping/fullRelease
+        test -s "$mapping/mapping.txt"
+        printf 'FullRelease compilation and R8 completed for %s.\n' "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+        sha256sum "$mapping/mapping.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+        if [[ -s "$mapping/resources.txt" ]]; then
+            sha256sum "$mapping/resources.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
         ;;
     signed-release)
         required=(NUVIO_RELEASE_KEYSTORE_BASE64 NUVIO_RELEASE_KEY_ALIAS NUVIO_RELEASE_KEY_PASSWORD NUVIO_RELEASE_STORE_PASSWORD)
