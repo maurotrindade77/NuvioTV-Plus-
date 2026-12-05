@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import androidx.media3.common.MimeTypes
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -12,7 +13,7 @@ class VodCachePreparationTest {
         factory.vodCacheEnabled = false
         factory.prepareVodCache("https://fixture.invalid/v.mp4", null, emptyMap(), "video/mp4", null)
         factory.vodCacheEnabled = true
-        for (mime in listOf(androidx.media3.common.MimeTypes.APPLICATION_M3U8, androidx.media3.common.MimeTypes.APPLICATION_MPD)) {
+        for (mime in listOf(MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS)) {
             factory.prepareVodCache("https://fixture.invalid/media", null, emptyMap(), mime, null)
         }
         io.mockk.confirmVerified(context)

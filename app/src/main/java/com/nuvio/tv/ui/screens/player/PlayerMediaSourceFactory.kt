@@ -182,10 +182,10 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                                 mimeTypeOverride: String?, bluray: BlurayPlaylistResolver.RemoteLayout?) {
         if (!vodCacheEnabled || isVodCacheDisabled || sharedSimpleCache != null ||
             bluray is BlurayPlaylistResolver.RemoteLayout.Playlist) return
+        when (mimeTypeOverride ?: inferMimeType(url, filename, responseHeaders)) {
+            MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS, MimeTypes.APPLICATION_RTSP -> return
+        }
         if (!shouldUseVodCache(url)) return
-        val uri = Uri.parse(url)
-        val mime = playbackMimeType(uri.scheme, mimeTypeOverride ?: inferMimeType(url, filename, responseHeaders))
-        if (Util.inferContentTypeForUriAndMimeType(uri, mime) != C.CONTENT_TYPE_OTHER) return
         val mode = vodCacheSizeMode
         val sizeMb = vodCacheSizeMb
         cachePreparation.await {
