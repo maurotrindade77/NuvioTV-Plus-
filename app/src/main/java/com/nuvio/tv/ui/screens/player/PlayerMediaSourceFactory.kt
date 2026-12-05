@@ -3,7 +3,7 @@ package com.nuvio.tv.ui.screens.player
 import com.nuvio.tv.core.network.bindMediaOrigin
 import com.nuvio.tv.core.network.followPlaybackRedirects
 import com.nuvio.tv.core.network.MediaRedirectFailure
-import com.nuvio.tv.core.network.MediaHttpPermit
+import com.nuvio.tv.core.network.MediaHttpAccess
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -208,7 +208,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         cacheKey: String? = null,
         bluray: BlurayPlaylistResolver.RemoteLayout? = null,
         clearKeys: String? = null,
-        httpPermit: MediaHttpPermit? = null,
+        httpAccess: MediaHttpAccess,
     ): MediaSource {
         val sanitizedHeaders = sanitizeHeaders(headers)
         // A Blu-ray folder plays its feature playlist, clip by clip.
@@ -227,7 +227,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                             sanitizedHeaders,
                             sourceUrl = url,
                             useLongReadTimeout = isLoopbackUrl(url),
-                            httpPermit = httpPermit,
+                            httpAccess = httpAccess.copy(resource = "Blu-ray"),
                         )
                     ),
                     subtitleConfigurations = subtitleConfigurations,
@@ -244,19 +244,11 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         )
         val isHls = resolvedMimeType == MimeTypes.APPLICATION_M3U8
         val isDash = resolvedMimeType == MimeTypes.APPLICATION_MPD
+        val mediaAccess = httpAccess.copy(resource = if (isHls) "HLS" else if (isDash) "DASH" else "progressive")
         val httpDataSourceFactory = if (isHls || isDash) {
-            val adaptiveFactory = DefaultDataSource.Factory(
-                context,
-                PlayerPlaybackNetworking.createHttpDataSourceFactory(
-                    sanitizedHeaders,
-                    useLongReadTimeout = isLoopbackUrl(url),
-                    sourceUrl = url,
-                    httpPermit = httpPermit,
-                ),
-            )
-            if (isHls) HlsParameterSetInitDataSource.Factory(adaptiveFactory) else adaptiveFactory
+            createAdaptiveDataSourceFactory(context, url, sanitizedHeaders, isHls, mediaAccess)
         } else {
-            PlayerPlaybackNetworking.createDataSourceFactory(context, sanitizedHeaders, sourceUrl = url, httpPermit = httpPermit)
+            PlayerPlaybackNetworking.createDataSourceFactory(context, sanitizedHeaders, sourceUrl = url, httpAccess = mediaAccess)
         }
 
         val mediaItemBuilder = MediaItem.Builder().setUri(url)
@@ -297,10 +289,11 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         parallelStartupPrefetchUnlocked.set(!useChunkSessionSource)
         val networkProgressiveFactory: DataSource.Factory = if (useChunkSessionSource) {
             val sessionConnections = parallelConnectionCount
+            val rangeAccess = mediaAccess.copy(resource = "Range")
             val rangeClient = playbackHttpClient.newBuilder()
-                .bindMediaOrigin(url.toHttpUrlOrNull(), sanitizedHeaders, NuvioApplication.extensionCookieJar, httpPermit)
-                .followPlaybackRedirects(httpPermit)
-                .apply { httpPermit?.let { eventListenerFactory(PlaybackConnectionEvents.scopedTo(it)) } }
+                .bindMediaOrigin(url.toHttpUrlOrNull(), sanitizedHeaders, NuvioApplication.extensionCookieJar, rangeAccess)
+                .followPlaybackRedirects(rangeAccess)
+                .apply { rangeAccess.permit?.let { eventListenerFactory(PlaybackConnectionEvents.scopedTo(it)) } }
                 .build()
             val okHttpFactory = OkHttpDataSource.Factory(rangeClient).setUserAgent(DEFAULT_USER_AGENT)
             val sessionChunkBytes = parallelChunkSizeKb
@@ -322,7 +315,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             )
         } else if (directLoopback) {
             PlayerPlaybackNetworking.createHttpDataSourceFactory(sanitizedHeaders, useLongReadTimeout = true, sourceUrl = url,
-                httpPermit = httpPermit)
+                httpAccess = mediaAccess)
         } else {
             httpDataSourceFactory
         }
@@ -554,6 +547,19 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     }
 
     companion object {
+        internal fun createAdaptiveDataSourceFactory(
+            context: Context,
+            url: String,
+            headers: Map<String, String>,
+            isHls: Boolean,
+            access: MediaHttpAccess,
+            baseClient: OkHttpClient = PlayerPlaybackNetworking.playbackHttpClient,
+        ): DataSource.Factory {
+            val factory = DefaultDataSource.Factory(context, PlayerPlaybackNetworking.createHttpDataSourceFactory(
+                headers, useLongReadTimeout = isLoopbackUrl(url), sourceUrl = url, baseClient = baseClient, httpAccess = access,
+            ))
+            return if (isHls) HlsParameterSetInitDataSource.Factory(factory) else factory
+        }
         private const val MIME_VIDEO_QUICK_TIME = "video/quicktime"
         private const val ENABLE_VOD_CACHE = true
         private const val VOD_CACHE_FREE_SPACE_RESERVE_BYTES = 1024L * 1024L * 1024L
@@ -1083,14 +1089,14 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         suspend fun probeNetworkMimeType(
             url: String,
             headers: Map<String, String> = emptyMap(),
-            httpPermit: MediaHttpPermit? = null,
+            httpAccess: MediaHttpAccess,
         ): String? = withContext(Dispatchers.IO) {
             if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
                 return@withContext null
             }
             val sanitizedHeaders = sanitizeHeaders(headers)
             val probeClient = PlayerPlaybackNetworking.createHttpClient(defaultHeaders = sanitizedHeaders, sourceUrl = url,
-                httpPermit = httpPermit)
+                httpAccess = httpAccess.copy(resource = "MIME probe"))
             val methods = listOf("HEAD", "GET")
             for (method in methods) {
                 runCatching {

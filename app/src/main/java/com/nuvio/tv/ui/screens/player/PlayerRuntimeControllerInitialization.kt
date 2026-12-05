@@ -171,6 +171,7 @@ private fun PlayerRuntimeController.disposeExoPlayerBeforeRebuild() {
         runCatching { player.release() }
     }
     _exoPlayer = null
+    exoHttpAttempt = null
     playbackSpeedAwareAudioSink = null
 }
 
@@ -196,6 +197,8 @@ internal fun PlayerRuntimeController.initializePlayer(
     allowEngineFailover: Boolean = true,
     startPaused: Boolean = false
 ) {
+    // A delayed callback must not retire the grant of the replacement source.
+    if (url != currentStreamUrl || headers != currentHeaders) return
     if (url.isEmpty()) {
         _uiState.update { it.copy(error = context.getString(R.string.player_error_no_stream_url), showLoadingOverlay = false) }
         return
@@ -285,7 +288,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                     url == currentStreamUrl && headers == currentHeaders
                 } ?: return@launch
             } else null
-            val httpPermit = mediaHttp?.permit
             runtimeInternalPlayerEngineOverride = overrideInternalPlayerEngine
             if (overrideInternalPlayerEngine == null && playerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
                 resolvedAutoPlayerEngine = effectiveInternalPlayerEngine
@@ -369,6 +371,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 return@launch
             }
             mpvInitializationInProgress = false
+            val exoAttempt = checkNotNull(mediaHttp)
 
             // ── ExoPlayer Dolby Vision Logic (mode-driven via Dv7HandlingMode) ──
             DoviBridge.resetRuntimeCounters()
@@ -1055,7 +1058,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     subtitleParserFactory = null
                 )
                 val playerDataSourceFactory = PlayerPlaybackNetworking.createDataSourceFactory(context, headers, sourceUrl = url,
-                    httpPermit = httpPermit)
+                    httpAccess = exoAttempt.access)
                 ExoPlayer.Builder(context)
                     .setBandwidthMeter(bandwidthMeter)
                     .setTrackSelector(trackSelector!!)
@@ -1085,7 +1088,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     playerSettings.libassRenderScale.scale
                 )
                 val playerDataSourceFactory = PlayerPlaybackNetworking.createDataSourceFactory(context, headers, sourceUrl = url,
-                    httpPermit = httpPermit)
+                    httpAccess = exoAttempt.access)
                 ExoPlayer.Builder(context)
                     .setBandwidthMeter(bandwidthMeter)
                     .setLoadControl(loadControl)
@@ -1103,6 +1106,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             } else {
                 buildDefaultPlayer()
             }
+            exoHttpAttempt = exoAttempt
             _loadControl = loadControl
             nativeTargetAtBuild = nativeTarget
             activePlayerUsesLibass = useLibass
@@ -1188,7 +1192,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     cacheKey = currentStreamCacheKey,
                     bluray = currentStreamBluray,
                     clearKeys = currentClearKeys,
-                    httpPermit = httpPermit,
+                    httpAccess = exoAttempt.access,
                 )
 
                 if (initialResumePosition > 0L) {
@@ -1558,20 +1562,23 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        if (httpAttempt != playbackHttpConsent.generation || _exoPlayer !== this@apply || isReleasingPlayer) return
+                        if (!playbackHttpConsent.isCurrent(exoAttempt) || _exoPlayer !== this@apply || isReleasingPlayer ||
+                            url != currentStreamUrl || headers != currentHeaders) return
                         val redirect = error.findCause<MediaRedirectFailure>()
+                        val failedGeneration = redirect?.httpAccess?.generation
+                        if (failedGeneration != null && failedGeneration != httpAttempt) return
                         if (streamFallbackSession != null && streamFallbackJob?.isActive == true) return
                         cancelFirstFrameWatchdog()
-                        val detailedError = error.toDisplayMessage(context)
+                        val effectivePolicy = if (redirect != null) deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy else null
+                        val detailedError = redirect?.toDisplayMessage(context, effectivePolicy?.mode, httpAttempt)
+                            ?: error.toDisplayMessage(context)
                         if (returnToFeatureAfterExtraFailure(detailedError)) return
                         if (redirect != null) {
                             cancelStableProgressReset()
                             errorRetryJob?.cancel()
                             playbackHttpConsent.recordHttpBlock(httpAttempt, redirect.reason)
-                            val effectivePolicy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy
-                            if (playbackHttpConsent.blockedByHttp && mediaHttp?.policy !== effectivePolicy &&
-                                effectivePolicy?.mode == com.nuvio.tv.data.local.PlaybackHttpMode.ALLOW
-                            ) {
+                            if (playbackHttpConsent.reserveHttpContextRecovery(exoAttempt, redirect, effectivePolicy)) {
+                                Log.w(PlayerRuntimeController.TAG, "Retrying HTTP media context once: attempt=$httpAttempt ${redirect.message}")
                                 restartForHttpPolicy()
                                 return
                             }

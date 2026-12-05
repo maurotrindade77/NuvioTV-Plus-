@@ -8,6 +8,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
+import com.nuvio.tv.core.network.MediaRedirectFailure
+import com.nuvio.tv.core.util.findCause
 import java.io.ByteArrayOutputStream
 import java.io.InterruptedIOException
 import java.util.concurrent.Callable
@@ -47,7 +49,7 @@ internal class HlsParameterSetInitDataSource(
         val rewritten = resultWithin(CHECK_TIMEOUT_MS) {
             HlsParameterSetInit.withParameterSetInit(body.toString(Charsets.UTF_8), baseUri, ::fetchSegmentHead)
         }
-        if (rewritten != null) Log.i(TAG, "Added an SPS/PPS init segment to $baseUri")
+        if (rewritten != null) Log.i(TAG, "Added an SPS/PPS init segment")
         val served = rewritten?.toByteArray(Charsets.UTF_8) ?: body
         playlist = served
         return served.size.toLong()
@@ -93,7 +95,8 @@ internal class HlsParameterSetInitDataSource(
             }
             head.toByteArray()
         } catch (e: java.io.IOException) {
-            Log.w(TAG, "Could not read the start of $uri", e)
+            val failure = e.findCause<MediaRedirectFailure>()
+            Log.w(TAG, "Could not read the start of the HLS segment: ${failure?.message ?: e.javaClass.simpleName}")
             null
         } finally {
             runCatching { source.close() }
@@ -146,7 +149,7 @@ internal fun <T : Any> resultWithin(timeoutMs: Long, block: () -> T?): T? {
         Log.w(TAG, "Checking segments took over $timeoutMs ms, playlist left as is")
         null
     } catch (e: ExecutionException) {
-        Log.w(TAG, "Checking segments failed, playlist left as is", e.cause)
+        Log.w(TAG, "Checking segments failed, playlist left as is: ${e.cause?.javaClass?.simpleName}")
         null
     } catch (e: InterruptedException) {
         task.cancel(true)

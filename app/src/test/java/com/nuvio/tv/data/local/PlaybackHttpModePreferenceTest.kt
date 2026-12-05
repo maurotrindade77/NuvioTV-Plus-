@@ -3,6 +3,8 @@ package com.nuvio.tv.data.local
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -90,12 +92,13 @@ internal class PlaybackHttpModeFixture : Closeable {
         private set
     lateinit var preferences: PlaybackHttpModePreference
         private set
+    private lateinit var store: DataStore<Preferences>
 
     init { open() }
 
     private fun open() {
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        val store = PreferenceDataStoreFactory.create(scope = scope) { File(directory, "local.preferences_pb") }
+        store = PreferenceDataStoreFactory.create(scope = scope) { File(directory, "local.preferences_pb") }
         preferences = PlaybackHttpModePreference(store, scope)
     }
 
@@ -112,6 +115,10 @@ internal class PlaybackHttpModeFixture : Closeable {
     suspend fun reopen() {
         checkNotNull(scope.coroutineContext[Job]).cancelAndJoin()
         open()
+    }
+
+    suspend fun changeUnrelatedPreference() {
+        store.edit { it[booleanPreferencesKey("transparent_letterbox")] = true }
     }
 
     override fun close() {

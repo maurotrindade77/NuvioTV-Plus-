@@ -120,6 +120,7 @@ internal fun PlayerRuntimeController.releasePlayer(
         runCatching { player.release() }
     }
     _exoPlayer = null
+    exoHttpAttempt = null
     activeAssVideoEffect = null
     _loadControl = null
     nativeTargetAtBuild = null

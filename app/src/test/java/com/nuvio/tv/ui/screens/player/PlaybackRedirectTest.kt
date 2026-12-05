@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import android.content.Context
 import android.net.Uri
 import android.text.TextUtils
 import androidx.media3.common.C
@@ -13,10 +14,13 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
 import com.nuvio.tv.core.network.MediaRedirectFailure
 import com.nuvio.tv.core.network.MediaRedirectStop
+import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.MediaHttpPermit
+import com.nuvio.tv.core.network.MediaHttpPermitState
 import com.nuvio.tv.core.util.findCause
 import com.nuvio.tv.data.local.PlaybackHttpMode
 import com.nuvio.tv.data.local.PlaybackHttpModeFixture
+import com.nuvio.tv.domain.model.Stream
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -33,6 +37,9 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -46,6 +53,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -56,11 +64,185 @@ class PlaybackRedirectTest {
         mockkStatic(Uri::class)
         every { Uri.parse(any()) } answers {
             val url = firstArg<String>()
-            mockk<Uri>(relaxed = true) { every { this@mockk.toString() } returns url }
+            val parsed = url.toHttpUrlOrNull()
+            mockk<Uri>(relaxed = true) {
+                every { this@mockk.toString() } returns url
+                every { scheme } returns parsed?.scheme
+                every { path } returns parsed?.encodedPath
+                every { host } returns parsed?.host
+            }
         }
     }
 
     @After fun removeUriFixture() = unmockkStatic(Uri::class)
+
+    @Test(timeout = 20_000)
+    fun `a rejected source or episode selection leaves the current live transport authorized`() = runBlocking {
+        val tls = TlsFixture()
+        PlaybackHttpModeFixture().use { settings ->
+            settings.save(PlaybackHttpMode.ALLOW)
+            settings.reopen()
+            val consent = PlaybackHttpConsent()
+            val generation = consent.beginAttempt()
+            val attempt = requireNotNull(consent.openAttempt(generation, settings.preferences) { true })
+            val controller = mockk<PlayerRuntimeController>(relaxed = true)
+            every { controller.playbackHttpConsent } returns consent
+            every { controller.sourceStreamsScope } returns null
+            every { controller._uiState } returns MutableStateFlow(PlayerUiState())
+            val unusable = Stream(null, null, null, null, null, null, null, null, null, "fixture", null)
+            tls.server().use { secure -> server().use { cleartext ->
+                val entry = secure.url("/live-refresh.m3u8").newBuilder().host("127.0.0.1").toString()
+                val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
+                    baseClient = tls.client(), httpAccess = attempt.access)
+                repeat(6) {
+                    secure.enqueue(MockResponse().setBody("#EXTM3U\n# refresh $it\n"))
+                    assertTrue(read(factory, entry).first.toString(Charsets.UTF_8).startsWith("#EXTM3U"))
+                }
+
+                controller.switchToSourceStream(unusable)
+                controller.switchToEpisodeStream(unusable, continuingSelection = true)
+                secure.enqueue(redirect(307, cleartext.url("/rotated.m3u8").toString()))
+                cleartext.enqueue(MockResponse().setBody("#EXTM3U\n# after rejected replacements\n"))
+                assertTrue(read(factory, entry).first.toString(Charsets.UTF_8).contains("after rejected replacements"))
+                assertEquals(generation, consent.generation)
+                assertEquals(1, cleartext.requestCount)
+            } }
+        }
+    }
+
+    @Test(timeout = 25_000)
+    fun `saved ALLOW covers live HLS refreshes with late moves between three origins`() = runBlocking {
+        val tls = TlsFixture()
+        PlaybackHttpModeFixture().use { settings ->
+            settings.save(PlaybackHttpMode.ALLOW)
+            settings.reopen()
+            val consent = PlaybackHttpConsent()
+            val generation = consent.beginAttempt()
+            val attempt = requireNotNull(consent.openAttempt(generation, settings.preferences) { true })
+            val androidContext = mockk<Context>(relaxed = true) { every { applicationContext } returns this }
+            tls.server().use { a -> tls.server().use { b -> server().use { c ->
+                val entry = a.url("/live/index.m3u8").newBuilder().host("127.0.0.1").build()
+                val audio = entry.resolve("audio.m3u8")!!
+                val key = c.url("/protected-key?k=fixture%2B1")
+                val demoKey = ByteArray(16) { it.toByte() }
+                val access = attempt.access.copy(resource = "HLS")
+                val headers = mapOf("Authorization" to "Bearer fixture", "Cookie" to "key=fixture")
+                val factory = PlayerMediaSourceFactory.createAdaptiveDataSourceFactory(
+                    androidContext, entry.toString(), headers, true, access, tls.client(),
+                )
+                a.enqueue(MockResponse().setHeader("Content-Type", "application/x-mpegurl").setBody(
+                    "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"Alternate\",URI=\"audio.m3u8\"\n" +
+                        "#EXT-X-STREAM-INF:BANDWIDTH=12000,CODECS=\"avc1.42C00A,mp4a.40.2\",AUDIO=\"aud\"\nvideo.m3u8\n"
+                ))
+                val (entryBytes, entryUri) = read(factory, entry.toString())
+                mockkStatic(TextUtils::class)
+                try {
+                    every { TextUtils.isEmpty(any()) } answers { firstArg<CharSequence?>().isNullOrEmpty() }
+                    val master = HlsPlaylistParser().parse(Uri.parse(entryUri), entryBytes.inputStream())
+                        as androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
+                    assertEquals(audio.toString(), master.audios.single().url.toString())
+                } finally {
+                    unmockkStatic(TextUtils::class)
+                }
+
+                repeat(10) { refresh ->
+                    if (refresh == 4) {
+                        settings.changeUnrelatedPreference()
+                        assertSame(attempt.policy, settings.preferences.awaitPolicy())
+                    }
+                    if (refresh == 7) {
+                        a.enqueue(MockResponse().setResponseCode(503))
+                        assertThrows(IOException::class.java) { read(factory, audio.toString()) }
+                    }
+                    val (destination, edge) = if (refresh < 5) {
+                        audio to a
+                    } else {
+                        val middle = c.url("/hls/relay-$refresh.m3u8")
+                        val onB = b.url("/updated/$refresh/audio.m3u8").newBuilder().host("127.0.0.1").build()
+                        a.enqueue(redirect(307, middle.toString()))
+                        if (refresh == 9) {
+                            middle to c
+                        } else {
+                            c.enqueue(redirect(307, onB.toString()))
+                            if (refresh % 2 == 0) {
+                                val onA = entry.resolve("returning/$refresh/audio.m3u8")!!
+                                b.enqueue(redirect(307, onA.toString()))
+                                onA to a
+                            } else onB to b
+                        }
+                    }
+                    val keyTag = if (refresh >= 5) "#EXT-X-KEY:METHOD=AES-128,URI=\"$key\"\n" else ""
+                    edge.enqueue(MockResponse().setHeader("Content-Type", "application/x-mpegurl").setBody(
+                        "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:${40 + refresh}\n" +
+                            keyTag + "#EXTINF:1,\npart.ts?sig=a%2Bb%3D\n"
+                    ))
+                    val (bytes, effective) = read(factory, audio.toString())
+                    assertEquals(destination.toString(), effective)
+                    val parsed = HlsPlaylistParser().parse(Uri.parse(effective), bytes.inputStream()) as HlsMediaPlaylist
+                    assertEquals(40L + refresh, parsed.mediaSequence)
+                    val segment = parsed.segments.single()
+                    segment.fullSegmentEncryptionKeyUri?.let { keyUri ->
+                        c.enqueue(MockResponse().setBody(Buffer().write(demoKey)))
+                        assertArrayEquals(demoKey, read(factory, effective.toHttpUrl().resolve(keyUri)!!.toString()).first)
+                    }
+                    edge.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 4-7/12").setBody("4567"))
+                    assertEquals("4567", read(factory, effective.toHttpUrl().resolve(segment.url)!!.toString(), 4, 4)
+                        .first.toString(Charsets.UTF_8))
+                }
+                assertSame(attempt, consent.openAttempt(generation, settings.preferences) { true })
+                assertTrue(requireNotNull(attempt.permit).active)
+                for (edge in listOf(a, b, c)) {
+                    repeat(edge.requestCount) {
+                        val request = edge.takeRequest(2, SECONDS)!!
+                        assertEquals(if (edge === a) "Bearer fixture" else null, request.getHeader("Authorization"))
+                        assertEquals(if (edge === a) "key=fixture" else null, request.getHeader("Cookie"))
+                        if (request.path?.contains("part.ts") == true) {
+                            assertTrue(request.path!!.endsWith("?sig=a%2Bb%3D"))
+                            assertEquals("bytes=4-7", request.getHeader("Range"))
+                        }
+                    }
+                }
+            } } }
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun `lost context diagnostics identify the factory and grant one recovery on the current source`() = runBlocking {
+        val tls = TlsFixture()
+        PlaybackHttpModeFixture().use { settings ->
+            settings.save(PlaybackHttpMode.ALLOW)
+            val policy = settings.preferences.awaitPolicy()
+            val consent = PlaybackHttpConsent()
+            val active = requireNotNull(consent.openAttempt(consent.beginAttempt(), settings.preferences) { true })
+            tls.server().use { secure -> server().use { cleartext ->
+                val entry = secure.url("/entry?private=fixture-signed").newBuilder().host("127.0.0.1").toString()
+                val destination = cleartext.url("/video?key=fixture-destination")
+                // Deliberately replace the permit with an absent one while keeping the factory generation.
+                val missing = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry, baseClient = tls.client(),
+                    httpAccess = active.access.copy(permit = null, resource = "HLS"))
+                secure.enqueue(redirect(307, destination.toString()))
+                val fault = failure(missing, entry, MediaRedirectStop.DOWNGRADE)
+                val captured = requireNotNull(fault.httpAccess)
+                assertEquals(active.generation, captured.generation)
+                assertEquals("ALLOW", captured.capturedMode)
+                assertEquals(MediaHttpPermitState.ABSENT, captured.permitState)
+                assertEquals("HLS", captured.resource)
+                assertFalse(requireNotNull(fault.message).contains("fixture-"))
+                assertTrue(consent.reserveHttpContextRecovery(active, fault, policy))
+                assertFalse(consent.reserveHttpContextRecovery(active, fault, policy))
+
+                val next = requireNotNull(consent.openAttempt(consent.beginAttempt(), settings.preferences) { true })
+                assertFalse(requireNotNull(active.permit).active)
+                assertFalse(consent.reserveHttpContextRecovery(next, fault, policy))
+                val repaired = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
+                    baseClient = tls.client(), httpAccess = next.access)
+                secure.enqueue(redirect(307, destination.toString()))
+                cleartext.enqueue(MockResponse().setBody("recovered"))
+                assertEquals("recovered", read(repaired, entry).first.toString(Charsets.UTF_8))
+                assertEquals(1, cleartext.requestCount)
+            } }
+        }
+    }
 
     @Test(timeout = 20_000)
     fun `persisted modes govern the first production data source and direct cleartext resources`() = runBlocking {
@@ -76,7 +258,7 @@ class PlaybackRedirectTest {
                 val initial = requireNotNull(consent.openAttempt(attempt, settings.preferences) { true })
                 assertEquals(PlaybackHttpMode.ALLOW, initial.policy.mode)
                 val allowed = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
-                    baseClient = tls.client(), httpPermit = initial.permit)
+                    baseClient = tls.client(), httpAccess = initial.access)
                 secure.enqueue(redirect(307, resource.toString()))
                 cleartext.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 4-7/10").setBody("4567"))
                 cleartext.enqueue(MockResponse().setBody("direct"))
@@ -94,7 +276,7 @@ class PlaybackRedirectTest {
                     assertTrue(requireNotNull(next.permit).active)
                     assertNull(consent.currentOffer())
                     val nextFactory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
-                        baseClient = tls.client(), httpPermit = next.permit)
+                        baseClient = tls.client(), httpAccess = next.access)
                     cleartext.enqueue(MockResponse().setBody("next$index"))
                     assertEquals("next$index", read(nextFactory, resource.toString()).first.toString(Charsets.UTF_8))
                 }
@@ -131,7 +313,7 @@ class PlaybackRedirectTest {
                     val consent = PlaybackHttpConsent()
                     val attempt = requireNotNull(consent.openAttempt(consent.beginAttempt(), settings.preferences) { true })
                     val old = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
-                        baseClient = tls.client(), httpPermit = attempt.permit)
+                        baseClient = tls.client(), httpAccess = attempt.access)
                     cleartext.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
                     val executor = Executors.newSingleThreadExecutor()
                     try {
@@ -155,7 +337,7 @@ class PlaybackRedirectTest {
                 val secureOnly = PlaybackHttpConsent()
                 val initial = requireNotNull(secureOnly.openAttempt(secureOnly.beginAttempt(), settings.preferences) { true })
                 val stillPlaying = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
-                    baseClient = tls.client(), httpPermit = initial.permit)
+                    baseClient = tls.client(), httpAccess = initial.access)
                 settings.save(PlaybackHttpMode.BLOCK)
                 assertFalse(secureOnly.updatePolicy(settings.preferences.awaitPolicy()))
                 secure.enqueue(MockResponse().setBody("secure"))
@@ -292,12 +474,12 @@ class PlaybackRedirectTest {
                 "Referer" to "https://fixture.invalid/private", "X-Addon-Key" to "fixture", "User-Agent" to "fixture-player")
             val permit = MediaHttpPermit()
             val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(headers, sourceUrl = entry,
-                baseClient = tls.client(), httpPermit = permit)
+                baseClient = tls.client(), httpAccess = MediaHttpAccess(permit))
             val (bytes, uri) = read(factory, entry, 4, 4)
             assertEquals("4567", bytes.toString(Charsets.UTF_8))
             assertEquals(target.toString(), uri)
             val client = PlayerPlaybackNetworking.createHttpClient(headers, sourceUrl = entry,
-                baseClient = tls.client(), httpPermit = permit)
+                baseClient = tls.client(), httpAccess = MediaHttpAccess(permit))
             client.newCall(Request.Builder().url(entry).head().build()).execute().use {
                 assertEquals(target, it.request.url)
                 assertEquals("video/mp4", it.header("Content-Type"))
@@ -334,7 +516,7 @@ class PlaybackRedirectTest {
                 cleartext.enqueue(MockResponse().setBody(Buffer().write(sample)))
             }
             val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(mapOf("Cookie" to "session=fixture"),
-                sourceUrl = entry, baseClient = tls.client(), httpPermit = permit)
+                sourceUrl = entry, baseClient = tls.client(), httpAccess = MediaHttpAccess(permit))
             val (manifest, servedUri) = read(factory, entry)
             assertEquals(playlist.toString(), servedUri)
             mockkStatic(TextUtils::class)
@@ -375,7 +557,7 @@ class PlaybackRedirectTest {
             cleartext.enqueue(MockResponse().setHeader("Content-Type", "application/dash+xml").setBody(mpd))
             cleartext.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 2-3/4").setBody("yz"))
             val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry, baseClient = tls.client(),
-                httpPermit = MediaHttpPermit())
+                httpAccess = MediaHttpAccess(MediaHttpPermit()))
             val (xml, effective) = read(factory, entry)
             assertEquals(mpd, xml.toString(Charsets.UTF_8))
             assertEquals(manifest.toString(), effective)
@@ -396,7 +578,7 @@ class PlaybackRedirectTest {
             cleartext.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val permit = MediaHttpPermit()
             val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
-                baseClient = tls.client(), httpPermit = permit)
+                baseClient = tls.client(), httpAccess = MediaHttpAccess(permit))
             val executor = Executors.newSingleThreadExecutor()
             try {
                 val load = executor.submit<Throwable?> { runCatching { read(factory, entry) }.exceptionOrNull() }
@@ -420,13 +602,13 @@ class PlaybackRedirectTest {
             val entry = secure.url("/episode").newBuilder().host("127.0.0.1").toString()
             val permit = MediaHttpPermit()
             val factory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
-                baseClient = tls.client(), httpPermit = permit)
+                baseClient = tls.client(), httpAccess = MediaHttpAccess(permit))
             for (invalid in listOf("file:///tmp/fixture", cleartext.url("/file").newBuilder().username("fixture").toString())) {
                 secure.enqueue(redirect(307, invalid))
                 failure(factory, entry, MediaRedirectStop.INVALID_LOCATION)
             }
             secure.enqueue(redirect(307, cleartext.url("/post").toString()))
-            val client = PlayerPlaybackNetworking.createHttpClient(sourceUrl = entry, baseClient = tls.client(), httpPermit = permit)
+            val client = PlayerPlaybackNetworking.createHttpClient(sourceUrl = entry, baseClient = tls.client(), httpAccess = MediaHttpAccess(permit))
             val rejected = assertThrows(MediaRedirectFailure::class.java) {
                 client.newCall(Request.Builder().url(entry).post("fixture".toRequestBody()).build()).execute().close()
             }
@@ -443,13 +625,13 @@ class PlaybackRedirectTest {
             val validHost = https.url("/destination").newBuilder().host("127.0.0.1").build()
             http.enqueue(redirect(307, validHost.toString()))
             val permit = MediaHttpPermit()
-            val stock = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry, httpPermit = permit)
+            val stock = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry, httpAccess = MediaHttpAccess(permit))
             failure(stock, entry, MediaRedirectStop.TLS)
             http.enqueue(redirect(307, validHost.newBuilder().host("wrong.fixture.invalid").toString()))
             val wrongHostname = tls.client().newBuilder()
                 .dns { listOf(InetAddress.getByName("127.0.0.1")) }.proxy(Proxy.NO_PROXY).build()
             val fixtureTrust = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry, baseClient = wrongHostname,
-                httpPermit = permit)
+                httpAccess = MediaHttpAccess(permit))
             failure(fixtureTrust, entry, MediaRedirectStop.TLS)
             assertEquals(0, https.requestCount)
         } }

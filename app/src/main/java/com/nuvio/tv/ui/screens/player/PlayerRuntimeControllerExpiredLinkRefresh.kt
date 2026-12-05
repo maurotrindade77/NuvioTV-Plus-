@@ -45,6 +45,9 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(
     if (failedUrl == linkRefreshAttemptedUrl) return false
     val request = currentSourceStreamsRequest() ?: return false
     val addonName = currentAddonName?.takeIf(String::isNotBlank) ?: return false
+    val httpGeneration = playbackHttpConsent.generation
+    fun isCurrent() = playbackHttpConsent.generation == httpGeneration && currentStreamUrl == failedUrl &&
+        currentSourceStreamsRequest() == request
 
     val state = _uiState.value
     val expected = CachedSourceIdentity(
@@ -63,12 +66,12 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(
     errorRetryJob = scope.launch {
         showRecoveryOverlay()
         streamCacheKey?.let { streamLinkCacheDataStore.remove(it) }
-        if (currentStreamUrl != failedUrl || currentSourceStreamsRequest() != request) return@launch
+        if (!isCurrent()) return@launch
         loadSourceStreams(forceRefresh = true)
 
         var candidate: Stream? = null
         for (poll in 0 until CACHED_LINK_REFRESH_POLL_COUNT) {
-            if (currentStreamUrl != failedUrl || currentSourceStreamsRequest() != request) return@launch
+            if (!isCurrent()) return@launch
             val sources = _uiState.value
             candidate = findCachedSourceRefreshCandidate(sources.sourceAllStreams, failedUrl, expected)
             if (candidate != null || sourceStreamsFetchCompleted) break
@@ -93,7 +96,7 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(
         val refreshedUrl = refreshed?.getStreamUrl()?.let { url ->
             PlayerMediaSourceFactory.normalizePlaybackRequest(url, emptyMap()).url
         }
-        if (currentStreamUrl != failedUrl || currentSourceStreamsRequest() != request) return@launch
+        if (!isCurrent()) return@launch
 
         if (refreshed == null || refreshedUrl.isNullOrBlank() || refreshedUrl == failedUrl) {
             Log.w(PlayerRuntimeController.TAG, "No fresh link was found for the selected source")

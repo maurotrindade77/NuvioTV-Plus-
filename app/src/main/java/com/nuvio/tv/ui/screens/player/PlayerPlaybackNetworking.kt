@@ -7,7 +7,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nuvio.tv.core.network.withAppDns
 import com.nuvio.tv.core.network.bindMediaOrigin
 import com.nuvio.tv.core.network.followPlaybackRedirects
-import com.nuvio.tv.core.network.MediaHttpPermit
+import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.validatedMediaRedirects
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.nuvio.tv.core.network.PlaybackSocketFactory
@@ -110,7 +110,7 @@ internal object PlayerPlaybackNetworking {
         useLongReadTimeout: Boolean = false,
         sourceUrl: String? = null,
         baseClient: OkHttpClient = playbackHttpClient,
-        httpPermit: MediaHttpPermit? = null,
+        httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
     ): OkHttpClient {
         val builder = baseClient.newBuilder()
         if (useLongReadTimeout) {
@@ -119,9 +119,9 @@ internal object PlayerPlaybackNetworking {
         val proxyHeaders = defaultHeaders.filterKeys { key ->
             !key.equals("Range", ignoreCase = true)
         }
-        builder.bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders, httpPermit = httpPermit)
-            .followPlaybackRedirects(httpPermit)
-        httpPermit?.let { builder.eventListenerFactory(PlaybackConnectionEvents.scopedTo(it)) }
+        builder.bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders, httpAccess = httpAccess)
+            .followPlaybackRedirects(httpAccess)
+        httpAccess.permit?.let { builder.eventListenerFactory(PlaybackConnectionEvents.scopedTo(it)) }
         val http1Client = builder
             .let { NuvioExoPlayerPerformanceHelper.applyNetworkOptimizations(it) }
             .build()
@@ -136,7 +136,7 @@ internal object PlayerPlaybackNetworking {
         useLongReadTimeout: Boolean = false,
         sourceUrl: String? = null,
         baseClient: OkHttpClient = playbackHttpClient,
-        httpPermit: MediaHttpPermit? = null,
+        httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
     ): DataSource.Factory {
         val requestHeaders = defaultHeaders.mapNotNull { (rawKey, rawValue) ->
             val key = rawKey.trim()
@@ -147,7 +147,7 @@ internal object PlayerPlaybackNetworking {
                 key to value
             }
         }.toMap()
-        val client = createHttpClient(requestHeaders, useLongReadTimeout, sourceUrl, baseClient, httpPermit)
+        val client = createHttpClient(requestHeaders, useLongReadTimeout, sourceUrl, baseClient, httpAccess)
         val httpFactory = OkHttpDataSource.Factory(client).apply {
             setUserAgent(PlayerMediaSourceFactory.DEFAULT_USER_AGENT)
         }
@@ -159,9 +159,9 @@ internal object PlayerPlaybackNetworking {
         context: android.content.Context,
         defaultHeaders: Map<String, String> = emptyMap(),
         sourceUrl: String? = null,
-        httpPermit: MediaHttpPermit? = null,
+        httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
     ): DataSource.Factory {
-        return DefaultDataSource.Factory(context, createHttpDataSourceFactory(defaultHeaders, sourceUrl = sourceUrl, httpPermit = httpPermit))
+        return DefaultDataSource.Factory(context, createHttpDataSourceFactory(defaultHeaders, sourceUrl = sourceUrl, httpAccess = httpAccess))
     }
 
     fun openConnection(

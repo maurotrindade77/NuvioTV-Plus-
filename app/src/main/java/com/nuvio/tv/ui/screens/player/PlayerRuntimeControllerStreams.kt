@@ -896,7 +896,6 @@ private fun PlayerRuntimeController.openExternalStreamInBrowser(
 internal fun PlayerRuntimeController.switchToSourceStream(
     stream: Stream
 ) {
-    endHttpPlaybackSource()
     if (resolveUsenetForSwitch(stream, fromEpisodePanel = false)) return
     sourceStreamsScope?.cancel()
     sourceStreamsScope = null
@@ -1004,6 +1003,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     )
 
     resetLoadingOverlayForNewStream()
+    endHttpPlaybackSource()
     releasePlayer(flushPlaybackState = false)
 
     applySelectedStreamState(
@@ -1117,6 +1117,7 @@ private fun PlayerRuntimeController.switchToTorrentSourceStream(
     stream: Stream
 ) {
     val infoHash = stream.getEffectiveInfoHash() ?: return
+    endHttpPlaybackSource()
     sourceStreamsScope?.cancel()
     sourceStreamsScope = null
     sourceStreamsJob = null
@@ -1572,7 +1573,6 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
     fallbackStreams: List<Stream>? = null,
     autoSelection: SourceFallbackHandoff.TriedSources? = null
 ) {
-    endHttpPlaybackSource()
     if (!continuingSelection) {
         beginStreamFallbackSession(stream, fallbackStreams ?: _uiState.value.episodeFilteredStreams.ifEmpty { _uiState.value.episodeAllStreams })
     }
@@ -1692,6 +1692,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
 
     // Pause current playback immediately so the old stream doesn't continue
     // playing audio/video in the background while the new episode is being prepared.
+    endHttpPlaybackSource()
     _exoPlayer?.stop()
     cancelAfrPreflight()
 
@@ -1843,6 +1844,7 @@ private fun PlayerRuntimeController.switchToEpisodeStreamCommon(
         ?: _uiState.value.episodes.firstOrNull { it.id == _uiState.value.episodeStreamsForVideoId }
 
     resetLoadingOverlayForNewStream()
+    endHttpPlaybackSource()
     releasePlayer(flushPlaybackState = false)
 
     applyStreamMetadata(stream)

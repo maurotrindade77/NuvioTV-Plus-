@@ -582,6 +582,7 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
  */
 internal fun PlayerRuntimeController.attachAddonSubtitleViaMediaReload(subtitle: Subtitle) {
     val player = _exoPlayer ?: return
+    val httpAttempt = exoHttpAttempt?.takeIf(playbackHttpConsent::isCurrent) ?: return
     stopSidecarAddonSubtitle(clearView = true)
     val normalizedLang = PlayerSubtitleUtils.normalizeLanguageCode(subtitle.lang)
     val addonTrackId = buildAddonSubtitleTrackId(subtitle)
@@ -619,7 +620,7 @@ internal fun PlayerRuntimeController.attachAddonSubtitleViaMediaReload(subtitle:
             cacheKey = currentStreamCacheKey,
             bluray = currentStreamBluray,
             clearKeys = currentClearKeys,
-            httpPermit = playbackHttpConsent.permit,
+            httpAccess = httpAttempt.access,
         ),
         currentPosition
     )

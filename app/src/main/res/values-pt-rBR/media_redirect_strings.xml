@@ -5,6 +5,8 @@
     <string name="player_redirect_missing_location">A fonte redirecionou a reprodução sem informar o destino.</string>
     <string name="player_redirect_invalid_location">A fonte informou um destino de redirecionamento inválido.</string>
     <string name="player_redirect_insecure">A reprodução foi interrompida porque a fonte tentou sair do HTTPS para uma conexão insegura.</string>
+    <string name="player_redirect_http_context">O HTTP está autorizado para reprodução, mas o player não conseguiu aplicar essa permissão à carga de mídia.</string>
+    <string name="player_redirect_http_context_details">Modo ativo %1$s · tentativa %2$d\n%3$s</string>
     <string name="player_redirect_loop">A fonte está redirecionando repetidamente para o mesmo endereço de mídia.</string>
     <string name="player_redirect_limit">A fonte redirecionou a reprodução vezes demais.</string>
     <string name="player_redirect_unsafe_method">A fonte tentou reenviar dados protegidos da requisição para outro destino.</string>

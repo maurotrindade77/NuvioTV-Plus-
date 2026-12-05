@@ -15,6 +15,9 @@ internal enum class MediaRedirectStop {
     MISSING_LOCATION, INVALID_LOCATION, DOWNGRADE, INSECURE_RESOURCE, LOOP, LIMIT, UNSAFE_METHOD, TLS
 }
 
+internal val MediaRedirectStop.isHttpAuthorizationBlock: Boolean
+    get() = this == MediaRedirectStop.DOWNGRADE || this == MediaRedirectStop.INSECURE_RESOURCE
+
 /** Safe to surface to the TV or its existing diagnostics. Never retains a URL or header value. */
 internal class MediaRedirectFailure(
     val reason: MediaRedirectStop,
@@ -24,15 +27,18 @@ internal class MediaRedirectFailure(
     val toScheme: String?,
     val changedOrigin: Boolean?,
     val followedHops: Int,
-) : ProtocolException("Media request stopped: ${reason.name} (status=$status, hops=$followedHops)")
+    val httpAccess: MediaHttpAccessSnapshot? = null,
+) : ProtocolException("Media request stopped: ${reason.name} (status=$status, hops=$followedHops)" +
+    (httpAccess?.let { " ${it.safeDetails()}" } ?: ""))
 
-internal fun OkHttpClient.Builder.followPlaybackRedirects(httpPermit: MediaHttpPermit? = null): OkHttpClient.Builder =
-    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(httpPermit))
+internal fun OkHttpClient.Builder.followPlaybackRedirects(httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT): OkHttpClient.Builder =
+    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(httpAccess))
 
-private class PlaybackRedirectPolicy(private val httpPermit: MediaHttpPermit?) : Interceptor {
+private class PlaybackRedirectPolicy(private val httpAccess: MediaHttpAccess) : Interceptor {
     private companion object { const val MAX_HOPS = 8 }
 
     override fun intercept(chain: Interceptor.Chain): Response {
+        val httpPermit = httpAccess.permit
         var response = chain.proceed(chain.request())
         if (!response.isRedirect) return response
 
@@ -46,6 +52,7 @@ private class PlaybackRedirectPolicy(private val httpPermit: MediaHttpPermit?) :
             fun stop(reason: MediaRedirectStop) = MediaRedirectFailure(
                 reason, reply.code, location != null, source.scheme, destination?.scheme,
                 destination?.let { !source.sameOrigin(it) }, followedHops,
+                httpAccess.describe().takeIf { reason.isHttpAuthorizationBlock },
             )
             val next = reply.use {
                 if (location == null) throw stop(MediaRedirectStop.MISSING_LOCATION)

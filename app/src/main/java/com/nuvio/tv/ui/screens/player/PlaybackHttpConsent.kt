@@ -1,34 +1,44 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.MediaHttpPermit
+import com.nuvio.tv.core.network.MediaRedirectFailure
 import com.nuvio.tv.core.network.MediaRedirectStop
+import com.nuvio.tv.core.network.isHttpAuthorizationBlock
 import com.nuvio.tv.data.local.PlaybackHttpMode
 import com.nuvio.tv.data.local.PlaybackHttpModePreference
 import com.nuvio.tv.data.local.PlaybackHttpPolicy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal data class PlaybackHttpAttempt(val policy: PlaybackHttpPolicy, val permit: MediaHttpPermit?)
+internal class PlaybackHttpAttempt(
+    val generation: Long,
+    val policy: PlaybackHttpPolicy,
+    val permit: MediaHttpPermit?,
+) {
+    val access = MediaHttpAccess(permit, generation, policy.mode.name)
+}
 
 /** Main-thread state. The transport grant itself is safe to revoke while loads are in flight. */
 internal class PlaybackHttpConsent {
     var generation = 0L
         private set
-    var permit: MediaHttpPermit? = null
-        private set
+    private var activeAttempt: PlaybackHttpAttempt? = null
+    val permit: MediaHttpPermit? get() = activeAttempt?.permit
     var policy: PlaybackHttpPolicy? = null
         private set
     var blockedByHttp = false
         private set
     private var temporaryPermission = false
     private var offerVersion = 0L
+    private var recoveredHttpContext = false
 
     fun beginAttempt(): Long {
         blockedByHttp = false
         generation++
         offerVersion++
         permit?.revoke()
-        permit = null
+        activeAttempt = null
         return generation
     }
 
@@ -48,17 +58,34 @@ internal class PlaybackHttpConsent {
     ): PlaybackHttpAttempt? {
         val next = preferences.awaitPolicy()
         if (attempt != generation || !isCurrentSource()) return null
+        activeAttempt?.let { return it }
         updatePolicy(next)
         val allowsHttp = next.mode == PlaybackHttpMode.ALLOW ||
             (next.mode == PlaybackHttpMode.ASK && temporaryPermission)
         val grant = if (allowsHttp) MediaHttpPermit { preferences.state.value.policy === next } else null
-        permit = grant
-        return PlaybackHttpAttempt(next, grant)
+        return PlaybackHttpAttempt(attempt, next, grant).also { activeAttempt = it }
+    }
+
+    fun isCurrent(attempt: PlaybackHttpAttempt): Boolean = activeAttempt === attempt
+
+    /** One fallback per source, even if the replacement factory also reports a lost context. */
+    fun reserveHttpContextRecovery(
+        attempt: PlaybackHttpAttempt,
+        failure: MediaRedirectFailure,
+        effectivePolicy: PlaybackHttpPolicy?,
+    ): Boolean {
+        if (!isCurrent(attempt) || effectivePolicy?.mode != PlaybackHttpMode.ALLOW ||
+            !failure.reason.isHttpAuthorizationBlock || recoveredHttpContext
+        ) return false
+        val failedGeneration = failure.httpAccess?.generation
+        if (failedGeneration != null && failedGeneration != attempt.generation) return false
+        recoveredHttpContext = true
+        return true
     }
 
     fun recordHttpBlock(attempt: Long, reason: MediaRedirectStop) {
         if (attempt != generation) return
-        val blocked = reason == MediaRedirectStop.DOWNGRADE || reason == MediaRedirectStop.INSECURE_RESOURCE
+        val blocked = reason.isHttpAuthorizationBlock
         if (blocked != blockedByHttp) offerVersion++
         blockedByHttp = blocked
     }
@@ -75,6 +102,7 @@ internal class PlaybackHttpConsent {
 
     fun endSource() {
         temporaryPermission = false
+        recoveredHttpContext = false
         beginAttempt()
     }
 }
@@ -108,12 +136,13 @@ internal fun PlayerRuntimeController.allowHttpForCurrentPlayback(offer: Long) {
 }
 
 internal fun PlayerRuntimeController.restartForHttpPolicy() {
-    val position = if (_playbackTimeline.value.isLive) null else
+    val live = _playbackTimeline.value.isLive || _exoPlayer?.isCurrentMediaItemLive == true
+    val position = if (live) null else
         currentPlaybackPositionMs()?.takeIf { it > 0L } ?: _uiState.value.pendingSeekPosition
     val paused = userPausedManually
     _uiState.update { it.copy(error = null, httpPlaybackOffer = null) }
     releasePlayer(flushPlaybackState = false)
-    if (position != null && position > 0L) {
+    if (live || (position != null && position > 0L)) {
         pendingResumeProgress = null
         _uiState.update { it.copy(pendingSeekPosition = position) }
     }

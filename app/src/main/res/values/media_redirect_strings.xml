@@ -5,6 +5,8 @@
     <string name="player_redirect_missing_location">The source redirected playback without providing a destination.</string>
     <string name="player_redirect_invalid_location">The source returned an invalid redirect destination.</string>
     <string name="player_redirect_insecure">Playback stopped because the source tried to switch from HTTPS to an insecure connection.</string>
+    <string name="player_redirect_http_context">HTTP is enabled for playback, but the player could not apply that permission to this media request.</string>
+    <string name="player_redirect_http_context_details">Active mode %1$s · attempt %2$d\n%3$s</string>
     <string name="player_redirect_loop">The source keeps redirecting to the same media address.</string>
     <string name="player_redirect_limit">The source redirected playback too many times.</string>
     <string name="player_redirect_unsafe_method">The source tried to resend protected request data to another destination.</string>

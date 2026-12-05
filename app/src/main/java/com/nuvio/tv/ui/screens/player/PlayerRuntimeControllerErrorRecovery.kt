@@ -218,11 +218,18 @@ internal fun PlaybackException.toDisplayMessage(context: android.content.Context
     }
 }
 
-private fun MediaRedirectFailure.toDisplayMessage(context: android.content.Context): String {
+internal fun MediaRedirectFailure.toDisplayMessage(
+    context: android.content.Context,
+    effectiveMode: com.nuvio.tv.data.local.PlaybackHttpMode? = null,
+    currentGeneration: Long? = null,
+): String {
     val reasonResource = when (reason) {
         MediaRedirectStop.MISSING_LOCATION -> R.string.player_redirect_missing_location
         MediaRedirectStop.INVALID_LOCATION -> R.string.player_redirect_invalid_location
-        MediaRedirectStop.DOWNGRADE, MediaRedirectStop.INSECURE_RESOURCE -> R.string.player_redirect_insecure
+        MediaRedirectStop.DOWNGRADE, MediaRedirectStop.INSECURE_RESOURCE -> {
+            if (effectiveMode == com.nuvio.tv.data.local.PlaybackHttpMode.ALLOW) R.string.player_redirect_http_context
+            else R.string.player_redirect_insecure
+        }
         MediaRedirectStop.LOOP -> R.string.player_redirect_loop
         MediaRedirectStop.LIMIT -> R.string.player_redirect_limit
         MediaRedirectStop.UNSAFE_METHOD -> R.string.player_redirect_unsafe_method
@@ -241,7 +248,12 @@ private fun MediaRedirectFailure.toDisplayMessage(context: android.content.Conte
         context.getString(originResource),
         followedHops,
     )
-    return "${context.getString(reasonResource)}\n$details"
+    val modeDetails = httpAccess?.let {
+        if (currentGeneration == null) "" else "\n" + context.getString(
+            R.string.player_redirect_http_context_details, effectiveMode?.name ?: "?", currentGeneration, it.safeDetails()
+        )
+    }.orEmpty()
+    return "${context.getString(reasonResource)}\n$details$modeDetails"
 }
 
 internal fun PlayerRuntimeController.presentTerminalPlaybackError(
@@ -315,6 +327,8 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
     if (errorRetryCount >= MAX_AUTO_RETRIES) return false
 
     val paused = userPausedManually
+    val retryPlayer = _exoPlayer
+    val retryGeneration = playbackHttpConsent.generation
     val attempt = errorRetryCount
     errorRetryCount++
 
@@ -338,6 +352,7 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
         }
 
         delay(RETRY_DELAY_MS)
+        if (retryGeneration != playbackHttpConsent.generation || retryPlayer !== _exoPlayer) return@launch
 
         if (isFirstAttempt) {
             // Lightweight recovery: re-prepare the same source without destroying the player.
@@ -556,6 +571,7 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
 
     if (!isSourceOrParsingError) return false
     if (parsingErrorProbeAttempted) return false
+    val mediaHttp = exoHttpAttempt?.takeIf(playbackHttpConsent::isCurrent) ?: return false
     parsingErrorProbeAttempted = true
     val httpAttempt = playbackHttpConsent.generation
 
@@ -593,7 +609,7 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
         val probedMime = PlayerMediaSourceFactory.probeNetworkMimeType(
             url = currentStreamUrl,
             headers = currentHeaders,
-            httpPermit = playbackHttpConsent.permit,
+            httpAccess = mediaHttp.access,
         )
         if (httpAttempt != playbackHttpConsent.generation) return@launch
 

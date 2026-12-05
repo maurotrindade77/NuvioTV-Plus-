@@ -40,8 +40,9 @@ internal fun OkHttpClient.Builder.bindMediaOrigin(
     origin: HttpUrl?,
     headers: Map<String, String>,
     cookies: CookieJar = CookieJar.NO_COOKIES,
-    httpPermit: MediaHttpPermit? = null,
+    httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
 ): OkHttpClient.Builder = apply {
+    val httpPermit = httpAccess.permit
     val supplied = headers.filterKeys { it.lowercase() !in requestControlHeaders }
     if (origin != null) {
         addInterceptor { chain ->
@@ -54,7 +55,8 @@ internal fun OkHttpClient.Builder.bindMediaOrigin(
                     httpPermit.authorizeHttp() -> null
                     else -> MediaRedirectStop.INSECURE_RESOURCE
                 }
-                if (stop != null) throw MediaRedirectFailure(stop, null, false, origin.scheme, target.scheme, true, 0)
+                if (stop != null) throw MediaRedirectFailure(stop, null, false, origin.scheme, target.scheme, true, 0,
+                    httpAccess.describe().takeIf { stop.isHttpAuthorizationBlock })
             }
             if (origin.sameOrigin(target)) {
                 chain.proceed(request)

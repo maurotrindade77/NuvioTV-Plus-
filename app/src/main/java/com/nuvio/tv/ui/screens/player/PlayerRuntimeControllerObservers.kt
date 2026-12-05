@@ -1017,6 +1017,8 @@ internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
     fromPositionMs: Long,
     clearResumeProgress: Boolean = false
 ) {
+    val generation = playbackHttpConsent.generation
+    val url = currentStreamUrl
     cancelFirstFrameWatchdog()
     cancelStallWatchdog()
     if (clearResumeProgress) {
@@ -1031,6 +1033,7 @@ internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
     }
     scope.launch {
         yield()
+        if (generation != playbackHttpConsent.generation || currentStreamUrl != url) return@launch
         runCatching {
             releasePlayer(flushPlaybackState = true, keepTorrentStream = true)
             reinitializeCurrentStream()

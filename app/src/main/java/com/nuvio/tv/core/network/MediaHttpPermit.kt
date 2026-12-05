@@ -2,14 +2,44 @@ package com.nuvio.tv.core.network
 
 import okhttp3.Call
 
+internal enum class MediaHttpPermitState { ABSENT, ACTIVE, POLICY_CHANGED, POLICY_REVOKED, ATTEMPT_ENDED }
+
+internal data class MediaHttpAccess(
+    val permit: MediaHttpPermit? = null,
+    val generation: Long? = null,
+    val capturedMode: String? = null,
+    val resource: String? = null,
+) {
+    fun describe() = MediaHttpAccessSnapshot(generation, capturedMode, permit?.state ?: MediaHttpPermitState.ABSENT, resource)
+
+    companion object {
+        val STRICT = MediaHttpAccess()
+    }
+}
+
+internal data class MediaHttpAccessSnapshot(
+    val generation: Long?,
+    val capturedMode: String?,
+    val permitState: MediaHttpPermitState,
+    val resource: String?,
+) {
+    fun safeDetails(): String = "factory=${generation ?: "?"} captured=${capturedMode ?: "?"} " +
+        "permit=$permitState resource=${resource ?: "?"}"
+}
+
 /** One playback owns this grant and revokes the calls that captured it when the source changes. */
 internal class MediaHttpPermit(private val policyIsCurrent: () -> Boolean = { true }) {
-    @Volatile private var httpEnabled = true
+    @Volatile private var revocation: MediaHttpPermitState? = null
     private var ended = false
     private var usedHttp = false
     private val calls = mutableSetOf<Call>()
 
-    val active: Boolean get() = httpEnabled && policyIsCurrent()
+    val state: MediaHttpPermitState get() = revocation ?: if (policyIsCurrent()) {
+        MediaHttpPermitState.ACTIVE
+    } else {
+        MediaHttpPermitState.POLICY_CHANGED
+    }
+    val active: Boolean get() = state == MediaHttpPermitState.ACTIVE
 
     fun authorizeHttp(): Boolean = synchronized(calls) {
         if (!active) return false
@@ -40,7 +70,7 @@ internal class MediaHttpPermit(private val policyIsCurrent: () -> Boolean = { tr
 
     private fun stopCalls(all: Boolean): Boolean {
         val pending = synchronized(calls) {
-            httpEnabled = false
+            revocation = if (all) MediaHttpPermitState.ATTEMPT_ENDED else revocation ?: MediaHttpPermitState.POLICY_REVOKED
             if (!all && !usedHttp) return false
             ended = true
             calls.toList().also { calls.clear() }
