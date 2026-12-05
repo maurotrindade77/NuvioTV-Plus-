@@ -1,0 +1,98 @@
+{
+  "etapa": "Candidato 01 da Multilaser TL042",
+  "estado": "validado_ate_a_assinatura",
+  "repositorio": "maurotrindade77/NuvioTV-Plus-",
+  "branch": "nuviotv-tv-multilaser-tl042",
+  "revisao_testada": "c77888f1fe6ec2bf40882afb5294aa7d3f7d39c7",
+  "revisao_compilada_e_minificada": "c77888f1fe6ec2bf40882afb5294aa7d3f7d39c7",
+  "revisao_apk_assinado": null,
+  "revisao_c07_compilada": "6712857c614ee663afadf2bfafec404d75e3a766",
+  "revisao_c07_documental": "2734febffdfc3a8a33f804cedbaa55617b9231ec",
+  "revisao_documental": "c0d683e07d3f04cc611dfaa9e6ef120105d6bfb7",
+  "distribuicao": {
+    "tag_prevista": "multilaser-tl042-candidato-01",
+    "arquivo_previsto": "NuvioTV-Plus-Multilaser-TL042-Candidato-01.apk",
+    "release_url": null,
+    "download_url": null,
+    "sha256_apk": null,
+    "bytes_apk": null,
+    "certificado_sha256_aprovado": "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209",
+    "applicationId": "com.nuvioplus.tv.multilasertl042",
+    "versionName": "1.2.0-beta.4-multilaser-c01",
+    "versionCode": 1091,
+    "minSdk": 24,
+    "targetSdk": 36,
+    "abis_previstas": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ]
+  },
+  "build_tools": {
+    "jdk": "Temurin 17.0.21+2",
+    "gradle": "8.13",
+    "agp": "8.13.2",
+    "kotlin": "2.3.0",
+    "sdk": "36",
+    "ndk": "29.0.14206865",
+    "android_build_tools_verificacao": "36.0.0",
+    "media3_dash": "1.8.0",
+    "coil": "3.3.0"
+  },
+  "testes": {
+    "baseline_c07": {
+      "falhas_esperadas_demonstradas": 2,
+      "github_actions": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47575316207"
+    },
+    "github_actions": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47581612530/job/145867106773",
+    "full_debug": {
+      "task": ":app:testFullDebugUnitTest",
+      "aprovados": 3859,
+      "falhas": 0,
+      "ignorados": 1,
+      "ignorado": "FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate",
+      "motivo": "Integração externa com credenciais de debrid ativas"
+    },
+    "full_release_dirigido": {
+      "task": ":app:testFullReleaseUnitTest",
+      "aprovados": 257,
+      "falhas": 0,
+      "ignorados": 0
+    },
+    "android": {
+      "task": ":app:assembleFullDebugAndroidTest",
+      "api": 34,
+      "abi": "x86_64",
+      "aprovados": 3,
+      "falhas": 0,
+      "grupos": [
+        "DashPreambleIntegrationTest",
+        "ContinueWatchingCoilTest"
+      ]
+    }
+  },
+  "full_release_intermediarios": {
+    "github_actions": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47581615109/job/145867189681",
+    "tasks": [
+      ":app:minifyFullReleaseWithR8",
+      ":app:convertShrunkResourcesToBinaryFullRelease",
+      ":app:optimizeFullReleaseResources"
+    ],
+    "mapping_sha256": "96e9d05f9da68da89f0d07cb78587016ba1f09faeddd50fef1b6ab884dc19d63",
+    "resources_report_sha256": "53f1bc8c196ce3369b260063a82427cbeda9fad96b65a0c9d344733b7f4bd586",
+    "comparacao_nativa_apk_c01": "pendente"
+  },
+  "bloqueio": {
+    "etapa": "assinatura permanente",
+    "segredos_ausentes": [
+      "NUVIO_RELEASE_KEYSTORE_BASE64",
+      "NUVIO_RELEASE_KEY_ALIAS",
+      "NUVIO_RELEASE_KEY_PASSWORD",
+      "NUVIO_RELEASE_STORE_PASSWORD"
+    ],
+    "api_segredos_http": 403,
+    "github_actions": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47581612530/job/145874821833"
+  },
+  "validacao_fisica_tl042": "pendente"
+}
