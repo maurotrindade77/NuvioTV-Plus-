@@ -162,6 +162,7 @@ jobs:
     name: Test, sign and publish Multilaser TL042 Candidate 01
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042'
     permissions:
+      actions: read
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 100

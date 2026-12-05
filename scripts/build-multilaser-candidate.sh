@@ -63,7 +63,7 @@ case "${1:?Build phase required}" in
         if [[ -n "${GH_TOKEN:-}" ]] && git diff --quiet "$evidence_revision" HEAD -- \
             app/src/test/java/com/nuvio/tv/core/network/CloudflareDnsClockTest.kt \
             app/src/test/java/com/nuvio/tv/ui/screens/player/ManifestPrefixDashTest.kt; then
-            recorded="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$evidence_run/jobs" --jq '[.jobs[].steps[] | select(.name == "Reproduce the DNS and DASH failures on C07" and .conclusion == "success")] | length')"
+            recorded="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$evidence_run/jobs" --jq '[.jobs[].steps[] | select(.name == "Reproduce the DNS and DASH failures on C07" and .conclusion == "success")] | length' || true)"
             if [[ "$recorded" == 1 ]]; then
                 printf 'C07 reproduced both expected failures in workflow %s with identical fixture files.\n' "$evidence_run" | tee -a "$GITHUB_STEP_SUMMARY"
                 exit 0
