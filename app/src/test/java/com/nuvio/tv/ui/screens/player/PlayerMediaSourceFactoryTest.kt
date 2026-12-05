@@ -1,7 +1,11 @@
 package com.nuvio.tv.ui.screens.player
 
+import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Util
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,6 +14,51 @@ import org.junit.Test
 import java.util.Base64
 
 class PlayerMediaSourceFactoryTest {
+
+    @Test
+    fun `RTSP and RTSP over TCP keep userinfo for the RTSP authenticator`() {
+        for (scheme in listOf("rtsp", "rtspt")) {
+            val url = "$scheme://fixture:p%40ss@camera.example:8554/live?channel=2"
+            val headers = mapOf("User-Agent" to "fixture")
+            val request = PlayerMediaSourceFactory.normalizePlaybackRequest(url, headers)
+            assertEquals(url, request.url)
+            assertEquals(headers, request.headers)
+            val uri = mockk<Uri> { every { this@mockk.scheme } returns scheme }
+            val mime = PlayerMediaSourceFactory.playbackMimeType(uri.scheme, "video/mp4")
+            assertEquals(C.CONTENT_TYPE_RTSP, Util.inferContentTypeForUriAndMimeType(uri, mime))
+        }
+    }
+
+    @Test
+    fun `parallel Range leaves local documents to Media3 data sources`() {
+        for (scheme in listOf(null, "file", "content", "asset", "udp", "rtsp")) {
+            val uri = mockk<Uri> { every { this@mockk.scheme } returns scheme }
+            assertFalse(PlayerMediaSourceFactory.shouldUseParallelHttpRanges(uri, null, enabled = true, nativeUsenet = false))
+        }
+    }
+
+    @Test
+    fun `parallel Range excludes SmoothStreaming from its progressive path`() {
+        val uri = mockk<Uri> {
+            every { scheme } returns "https"
+            every { lastPathSegment } returns "entry"
+        }
+        assertFalse(PlayerMediaSourceFactory.shouldUseParallelHttpRanges(uri, MimeTypes.APPLICATION_SS, enabled = true, nativeUsenet = false))
+    }
+
+    @Test
+    fun `HTTP byte ranges still serve progressive URLs and keep the native Usenet bridge separate`() {
+        val uri = mockk<Uri> {
+            every { scheme } returns "http"
+            every { lastPathSegment } returns "stream"
+            every { path } returns "/stream"
+        }
+        assertTrue(PlayerMediaSourceFactory.shouldUseParallelHttpRanges(uri, "video/mp4", enabled = true, nativeUsenet = false))
+        assertFalse(PlayerMediaSourceFactory.shouldUseParallelHttpRanges(uri, "video/mp4", enabled = true, nativeUsenet = true))
+        assertFalse(PlayerMediaSourceFactory.shouldUseParallelHttpRanges(uri, "video/mp4", enabled = false, nativeUsenet = false))
+        assertFalse(PlayerMediaSourceFactory.shouldUseParallelHttpRanges(uri, MimeTypes.APPLICATION_MPD, enabled = true, nativeUsenet = false))
+        assertFalse(PlayerMediaSourceFactory.shouldUseParallelHttpRanges(uri, MimeTypes.APPLICATION_M3U8, enabled = true, nativeUsenet = false))
+    }
 
     @Test
     fun `media segment 404 with an alternative prefers another HLS track`() {

@@ -23,6 +23,7 @@ import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.app
 import com.nuvio.tv.core.plugin.TestDiagnostics
 import com.nuvio.tv.core.plugin.matchPluginEpisodeIndex
+import com.nuvio.tv.core.runtime.withCloudstreamSourceResolution
 import com.nuvio.tv.core.tmdb.TmdbMetadataService
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.domain.model.ContentType
@@ -176,9 +177,8 @@ class ExternalExtensionRunner @Inject constructor(
         val extractorCalls = mutableListOf<ExtractorCall>()
 
         val success = try {
-            api.loadLinks(
+            api.loadPlaybackLinks(
                 data = data,
-                isCasting = false,
                 subtitleCallback = { subtitles.add(it) },
                 callback = { links.add(it) }
             )
@@ -324,9 +324,8 @@ class ExternalExtensionRunner @Inject constructor(
         val links = mutableListOf<ExtractorLink>()
         val subtitles = mutableListOf<SubtitleFile>()
 
-        val success = api.loadLinks(
+        val success = api.loadPlaybackLinks(
             data = data,
-            isCasting = false,
             subtitleCallback = { subtitles.add(it) },
             callback = { links.add(it) }
         )
@@ -334,6 +333,14 @@ class ExternalExtensionRunner @Inject constructor(
         diagnostics.addStep("loadLinks returned: success=$success, ${links.size} links, ${subtitles.size} subs")
         val domainSubtitles = subtitles.toDomainSubtitles(api.name)
         return links.filterValid().map { it.toLocalScraperResult(api.name, domainSubtitles) }
+    }
+
+    private suspend fun MainAPI.loadPlaybackLinks(
+        data: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+    ): Boolean = withCloudstreamSourceResolution {
+        loadLinks(data = data, isCasting = false, subtitleCallback = subtitleCallback, callback = callback)
     }
 
     private fun extractMissingClass(e: Error): String? {
@@ -360,7 +367,7 @@ class ExternalExtensionRunner @Inject constructor(
      * 1. Construct the JSON that the extension's load() expects
      * 2. Call api.load(json) → extension fetches metadata, constructs its internal LinkData
      * 3. Extract the data string from the LoadResponse
-     * 4. Call api.loadLinks(data, ...) → extension resolves streams
+     * 4. Call api.loadPlaybackLinks(data, ...) → extension resolves streams
      *
      * TmdbProvider extensions (StreamPlay, Ultima, etc.) override load() to accept
      * JSON like {"id":803796,"type":"movie"}, NOT a TMDB URL. They then construct
@@ -444,9 +451,8 @@ class ExternalExtensionRunner @Inject constructor(
         // trick that lets us return partial results from mega-aggregators.
         val completed = withTimeoutOrNull(LOADLINKS_TIMEOUT_MS) {
             try {
-                api.loadLinks(
+                api.loadPlaybackLinks(
                     data = data,
-                    isCasting = false,
                     subtitleCallback = { subtitles.add(it) },
                     callback = { links.add(it) }
                 )
@@ -599,9 +605,8 @@ class ExternalExtensionRunner @Inject constructor(
 
         val success = withTimeoutOrNull(LOADLINKS_TIMEOUT_MS) {
             try {
-                api.loadLinks(
+                api.loadPlaybackLinks(
                     data = data,
-                    isCasting = false,
                     subtitleCallback = { subtitles.add(it) },
                     callback = { links.add(it) }
                 )

@@ -2,6 +2,16 @@ package com.nuvio.tv.core.runtime
 
 import com.lagradost.cloudstream3.app
 import com.nuvio.tv.NuvioApplication
+import com.nuvio.tv.core.network.MediaRedirectFailure
+import com.nuvio.tv.core.network.MediaRedirectStop
+import com.nuvio.tv.core.network.validatedMediaRedirects
+import com.nuvio.tv.data.local.PlaybackHttpMode
+import com.nuvio.tv.data.local.PlaybackHttpModeFixture
+import com.nuvio.tv.data.remote.api.AddonApi
+import com.nuvio.tv.data.remote.api.createPlaybackAddonApi
+import com.nuvio.tv.data.remote.api.getStreamsForPlayback
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import java.io.File
 import java.net.InetAddress
 import java.net.Proxy
@@ -14,6 +24,11 @@ import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
 import okhttp3.Cache
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -130,6 +145,119 @@ class ManagedCloudstreamHttpTest {
             assertEquals(302, app.get(plain.toString(), allowRedirects = true).code)
             assertEquals(1, https.requestCount)
         } }
+    }
+
+    @Test(timeout = 20_000)
+    fun `only scoped CloudStream NiceHttp source requests can upgrade and follow multiple origins`() = runBlocking {
+        val tls = localTls()
+        tls.https().use { secure -> tls.https().use { cdn -> MockWebServer().use { http ->
+            http.start(loopback, 0)
+            val entry = url(http).resolve("/extract?sig=fixture%2B1")!!
+            val a = url(secure).resolve("/one")!!
+            val b = url(cdn).resolve("/two")!!
+            val back = a.resolve("/back")!!
+            installManagedCloudstreamHttp(tmp.root, CookieJar.NO_COOKIES, tls.client())
+            http.enqueue(redirect(a))
+            secure.enqueue(redirect(b))
+            cdn.enqueue(redirect(back))
+            secure.enqueue(MockResponse().setResponseCode(206).setBody("fixture"))
+            val response = withCloudstreamSourceResolution {
+                coroutineScope {
+                    async(Dispatchers.IO) { app.get(entry.toString(), headers = auth, verify = false) }.await()
+                }
+            }
+            assertEquals(206, response.code)
+            val initial = http.takeRequest(2, TimeUnit.SECONDS)!!
+            assertEquals("/extract?sig=fixture%2B1", initial.path)
+            assertEquals("Bearer test-only", initial.getHeader("Authorization"))
+            assertRangeOnly(secure, a.encodedPath)
+            assertRangeOnly(cdn, b.encodedPath)
+            assertRangeOnly(secure, back.encodedPath)
+
+            http.enqueue(redirect(a))
+            assertEquals(302, app.get(entry.toString()).code)
+            assertEquals(2, secure.requestCount)
+
+            http.enqueue(redirect(a))
+            val manual = withCloudstreamSourceResolution { app.get(entry.toString(), allowRedirects = false) }
+            assertEquals(302, manual.code)
+            assertEquals(2, secure.requestCount)
+
+            secure.enqueue(redirect(entry))
+            val blocked = withCloudstreamSourceResolution { app.get(a.toString()) }
+            assertEquals(302, blocked.code)
+            assertNull(blocked.headers["Location"])
+            assertEquals(3, http.requestCount)
+
+            val invalid = url(secure, "wrong.fixture.invalid").resolve("/invalid-host")!!
+            http.enqueue(redirect(invalid))
+            val badTls = runCatching { withCloudstreamSourceResolution { app.get(entry.toString(), verify = false) } }.exceptionOrNull()
+            assertEquals(SSLPeerUnverifiedException::class.java, badTls?.javaClass)
+            assertEquals(3, secure.requestCount)
+
+            http.enqueue(redirect(a))
+            secure.enqueue(redirect(entry.resolve("/downgrade-after-upgrade")!!))
+            val afterUpgrade = withCloudstreamSourceResolution { app.get(entry.toString()) }
+            assertEquals(302, afterUpgrade.code)
+            assertNull(afterUpgrade.headers["Location"])
+            assertEquals(5, http.requestCount)
+            assertEquals(4, secure.requestCount)
+        } } }
+    }
+
+    @Test(timeout = 20_000)
+    fun `saved ALLOW applies to the Retrofit stream endpoint while catalog stays strict`() = runBlocking {
+        val tls = localTls()
+        PlaybackHttpModeFixture().use { settings ->
+            settings.save(PlaybackHttpMode.ALLOW)
+            settings.reopen()
+            tls.https().use { main -> tls.https().use { cdn -> MockWebServer().use { http ->
+                http.start(loopback, 0)
+                val origin = url(main).resolve("/stream/movie/tt0000001.json?sig=fixture%2B1")!!
+                val plain = url(http).resolve("/lookup")!!
+                val secure = url(cdn).resolve("/resolve")!!
+                val returning = origin.resolve("/new-stream")!!
+                val client = tls.client().addInterceptor { chain ->
+                    chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer test-only")
+                        .header("X-Media-Key", "fixture").build())
+                }.validatedMediaRedirects().build()
+                val retrofit = Retrofit.Builder().baseUrl(url(main).resolve("/")!!).client(client)
+                    .addConverterFactory(MoshiConverterFactory.create(Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()))
+                    .build()
+                val streams = createPlaybackAddonApi(retrofit, client)
+                main.enqueue(redirect(plain))
+                http.enqueue(redirect(secure))
+                cdn.enqueue(redirect(returning))
+                main.enqueue(MockResponse().setBody("{\"streams\":[{\"name\":\"fixture\",\"url\":\"https://media.example/video.m3u8\"}]}"))
+                val result = streams.getStreamsForPlayback(origin.toString(), settings.preferences)
+                assertEquals("fixture", result.body()?.streams?.single()?.name)
+                val first = main.takeRequest(2, TimeUnit.SECONDS)!!
+                assertEquals("/stream/movie/tt0000001.json?sig=fixture%2B1", first.path)
+                assertEquals("Bearer test-only", first.getHeader("Authorization"))
+                for (edge in listOf(http, cdn)) {
+                    val received = edge.takeRequest(2, TimeUnit.SECONDS)!!
+                    assertNull(received.getHeader("Authorization"))
+                    assertNull(received.getHeader("X-Media-Key"))
+                }
+                assertEquals("/new-stream", main.takeRequest(2, TimeUnit.SECONDS)?.path)
+
+                main.enqueue(redirect(plain))
+                val catalog = retrofit.create(AddonApi::class.java).getCatalog(origin.resolve("/catalog/movie/test.json")!!.toString())
+                assertEquals(302, catalog.code())
+                assertEquals(1, http.requestCount)
+
+                for (mode in listOf(PlaybackHttpMode.ASK, PlaybackHttpMode.BLOCK)) {
+                    settings.save(mode)
+                    main.enqueue(redirect(plain))
+                    val blocked = runCatching { streams.getStreamsForPlayback(origin.toString(), settings.preferences) }.exceptionOrNull()
+                    assertEquals(MediaRedirectStop.DOWNGRADE, (blocked as MediaRedirectFailure).reason)
+                    assertEquals(1, http.requestCount)
+                }
+                http.enqueue(redirect(secure))
+                cdn.enqueue(MockResponse().setBody("{\"streams\":[]}"))
+                assertEquals(200, streams.getStreamsForPlayback(plain.toString(), settings.preferences).code())
+            } } }
+        }
     }
 
     @Test fun cachedResponseFromOldDirectoryNeverReachesTheManagedClient() {

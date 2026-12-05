@@ -32,12 +32,19 @@ internal class MediaRedirectFailure(
     (httpAccess?.let { " ${it.safeDetails()}" } ?: ""))
 
 internal fun OkHttpClient.Builder.followPlaybackRedirects(httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT): OkHttpClient.Builder =
-    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(httpAccess))
+    followRedirects(false).addInterceptor(PlaybackRedirectPolicy { httpAccess })
 
-private class PlaybackRedirectPolicy(private val httpAccess: MediaHttpAccess) : Interceptor {
+/** Source lookups bind authorization to a single Retrofit call through an OkHttp request tag. */
+internal fun OkHttpClient.Builder.followSourceLookupRedirects(): OkHttpClient.Builder =
+    followRedirects(false).addInterceptor(PlaybackRedirectPolicy { request ->
+        request.tag(MediaHttpAccess::class.java) ?: MediaHttpAccess.STRICT
+    })
+
+private class PlaybackRedirectPolicy(private val accessForRequest: (Request) -> MediaHttpAccess) : Interceptor {
     private companion object { const val MAX_HOPS = 8 }
 
     override fun intercept(chain: Interceptor.Chain): Response {
+        val httpAccess = accessForRequest(chain.request())
         val httpPermit = httpAccess.permit
         var response = chain.proceed(chain.request())
         if (!response.isRedirect) return response

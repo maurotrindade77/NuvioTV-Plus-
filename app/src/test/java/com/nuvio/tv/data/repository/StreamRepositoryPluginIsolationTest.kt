@@ -20,6 +20,7 @@ import com.nuvio.tv.core.usenet.UsenetRelease
 import com.nuvio.tv.data.mediaserver.ServerStreamSource
 import com.nuvio.tv.data.local.DebridSettingsDataStore
 import com.nuvio.tv.data.remote.api.AddonApi
+import com.nuvio.tv.data.remote.api.PlaybackAddonStreams
 import com.nuvio.tv.data.remote.dto.StreamDto
 import com.nuvio.tv.data.remote.dto.StreamResponseDto
 import com.nuvio.tv.domain.model.Addon
@@ -75,7 +76,7 @@ class StreamRepositoryPluginIsolationTest {
         assertEquals(listOf("Fast Addon"), groups.map { it.addonName })
         assertEquals(1, groups.single().streams.size)
         assertTrue(tmdbResult.isActive)
-        coVerify(exactly = 1) { harness.api.getStreams(any()) }
+        coVerify(exactly = 1) { harness.playbackAddonStreams.getStreams(any()) }
         tmdbResult.complete(null)
         Unit
     }
@@ -93,7 +94,7 @@ class StreamRepositoryPluginIsolationTest {
 
         assertTrue(results.last() is NetworkResult.Success)
         coVerify(exactly = 0) { harness.tmdbService.ensureTmdbId(any(), any()) }
-        coVerify(exactly = 1) { harness.api.getStreams(any()) }
+        coVerify(exactly = 1) { harness.playbackAddonStreams.getStreams(any()) }
     }
 
     /**
@@ -116,7 +117,7 @@ class StreamRepositoryPluginIsolationTest {
         assertEquals(listOf("Fast Addon"), success.data.map { it.addonName })
         // Pins the URL too: the regression is not merely "one call happened", it is that the
         // stream request is the only request, built from the addon's own baseUrl.
-        coVerify(exactly = 1) { harness.api.getStreams("https://addon.example/stream/movie/tt1341338.json") }
+        coVerify(exactly = 1) { harness.playbackAddonStreams.getStreams("https://addon.example/stream/movie/tt1341338.json") }
         coVerify(exactly = 0) { harness.addonRepository.fetchAddon(any()) }
     }
 
@@ -172,7 +173,7 @@ class StreamRepositoryPluginIsolationTest {
         source.value = source.value.copy(sort = UsenetSort.NEWEST)
         load()
         assertEquals(2, searches)
-        coVerify(exactly = 0) { harness.api.getStreams(any()) }
+        coVerify(exactly = 0) { harness.playbackAddonStreams.getStreams(any()) }
     }
 
     @Test fun `failing built in search does not cancel addon results`() = runTest {
@@ -209,7 +210,7 @@ class StreamRepositoryPluginIsolationTest {
         val harness = newHarness(emptyList(), source, nativeResults,
             serverSources = listOf(ServerStreamSource("Server", preferred = false) { serverStreams }))
         // Even addon-provided NZBs stay in the addon's order; only the native source is ranked.
-        coEvery { harness.api.getStreams(any()) } returns Response.success(StreamResponseDto(streams = listOf(
+        coEvery { harness.playbackAddonStreams.getStreams(any()) } returns Response.success(StreamResponseDto(streams = listOf(
             StreamDto(name = "Addon 720p", nzbUrl = "https://addon.test/low"),
             StreamDto(name = "Addon 2160p", nzbUrl = "https://addon.test/high"))))
         suspend fun load() = (harness.repository.getStreamsFromAllAddons("movie", "tt123", null, null)
@@ -261,7 +262,7 @@ class StreamRepositoryPluginIsolationTest {
 
         val groups = (results.last() as NetworkResult.Success).data
         assertEquals(listOf("Plugin"), groups.map { it.addonName })
-        coVerify(exactly = 0) { harness.api.getStreams(any()) }
+        coVerify(exactly = 0) { harness.playbackAddonStreams.getStreams(any()) }
     }
 
     @Test
@@ -281,7 +282,7 @@ class StreamRepositoryPluginIsolationTest {
 
         val groups = (results.last() as NetworkResult.Success).data
         assertEquals(listOf("Fast Addon"), groups.map { it.addonName })
-        coVerify(exactly = 1) { harness.api.getStreams(any()) }
+        coVerify(exactly = 1) { harness.playbackAddonStreams.getStreams(any()) }
     }
 
     @Test
@@ -319,7 +320,7 @@ class StreamRepositoryPluginIsolationTest {
 
         val groups = (results.last() as NetworkResult.Success).data
         assertEquals(setOf("Fast Addon", "Plugin"), groups.map { it.addonName }.toSet())
-        coVerify(exactly = 1) { harness.api.getStreams(any()) }
+        coVerify(exactly = 1) { harness.playbackAddonStreams.getStreams(any()) }
     }
 
     @Test
@@ -380,7 +381,8 @@ class StreamRepositoryPluginIsolationTest {
     ): Harness {
         val addon = compatibleAddon()
         val api = mockk<AddonApi>()
-        coEvery { api.getStreams(any()) } returns Response.success(
+        val playbackAddonStreams = mockk<PlaybackAddonStreams>()
+        coEvery { playbackAddonStreams.getStreams(any()) } returns Response.success(
             StreamResponseDto(
                 streams = listOf(
                     StreamDto(
@@ -423,6 +425,7 @@ class StreamRepositoryPluginIsolationTest {
             repository = StreamRepositoryImpl(
                 context = mockk<Context>(relaxed = true),
                 api = api,
+                playbackAddonStreams = playbackAddonStreams,
                 addonRepository = addonRepository,
                 pluginManager = pluginManager,
                 profileManager = profileManager,
@@ -442,7 +445,7 @@ class StreamRepositoryPluginIsolationTest {
                     every { sources(any(), any(), any(), any(), any()) } returns serverSources
                 }
             ),
-            api = api,
+            playbackAddonStreams = playbackAddonStreams,
             tmdbService = tmdbService,
             addonRepository = addonRepository,
             pluginManager = pluginManager
@@ -489,7 +492,7 @@ class StreamRepositoryPluginIsolationTest {
 
     private data class Harness(
         val repository: StreamRepositoryImpl,
-        val api: AddonApi,
+        val playbackAddonStreams: PlaybackAddonStreams,
         val tmdbService: TmdbService,
         val addonRepository: AddonRepository,
         val pluginManager: PluginManager

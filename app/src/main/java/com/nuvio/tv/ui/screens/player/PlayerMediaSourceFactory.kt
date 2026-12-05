@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Util
 import androidx.media3.common.NuvioEngineConfig
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSink
@@ -181,8 +182,10 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                                 mimeTypeOverride: String?, bluray: BlurayPlaylistResolver.RemoteLayout?) {
         if (!vodCacheEnabled || isVodCacheDisabled || sharedSimpleCache != null ||
             bluray is BlurayPlaylistResolver.RemoteLayout.Playlist) return
-        val mime = mimeTypeOverride ?: inferMimeType(url, filename, responseHeaders)
-        if (mime == MimeTypes.APPLICATION_M3U8 || mime == MimeTypes.APPLICATION_MPD || !shouldUseVodCache(url)) return
+        if (!shouldUseVodCache(url)) return
+        val uri = Uri.parse(url)
+        val mime = playbackMimeType(uri.scheme, mimeTypeOverride ?: inferMimeType(url, filename, responseHeaders))
+        if (Util.inferContentTypeForUriAndMimeType(uri, mime) != C.CONTENT_TYPE_OTHER) return
         val mode = vodCacheSizeMode
         val sizeMb = vodCacheSizeMb
         cachePreparation.await {
@@ -237,25 +240,29 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             )
         }
 
-        val resolvedMimeType = mimeTypeOverride ?: inferMimeType(
-            url = url,
-            filename = filename,
-            responseHeaders = responseHeaders
-        )
-        val isHls = resolvedMimeType == MimeTypes.APPLICATION_M3U8
-        val isDash = resolvedMimeType == MimeTypes.APPLICATION_MPD
-        val mediaAccess = httpAccess.copy(resource = if (isHls) "HLS" else if (isDash) "DASH" else "progressive")
-        val httpDataSourceFactory = if (isHls || isDash) {
+        val mediaUri = Uri.parse(url)
+        val resolvedMimeType = playbackMimeType(mediaUri.scheme, mimeTypeOverride ?: inferMimeType(url, filename, responseHeaders))
+        val contentType = Util.inferContentTypeForUriAndMimeType(mediaUri, resolvedMimeType)
+        val isHls = contentType == C.CONTENT_TYPE_HLS
+        val isDash = contentType == C.CONTENT_TYPE_DASH
+        val isAdaptive = isHls || isDash || contentType == C.CONTENT_TYPE_SS
+        val mediaAccess = httpAccess.copy(resource = when (contentType) {
+            C.CONTENT_TYPE_HLS -> "HLS"
+            C.CONTENT_TYPE_DASH -> "DASH"
+            C.CONTENT_TYPE_SS -> "SmoothStreaming"
+            else -> "progressive"
+        })
+        val httpDataSourceFactory = if (isAdaptive) {
             createAdaptiveDataSourceFactory(context, url, sanitizedHeaders, isHls, mediaAccess)
         } else {
             PlayerPlaybackNetworking.createDataSourceFactory(context, sanitizedHeaders, sourceUrl = url, httpAccess = mediaAccess)
         }
 
-        val mediaItemBuilder = MediaItem.Builder().setUri(url)
+        val mediaItemBuilder = MediaItem.Builder().setUri(mediaUri)
         resolvedMimeType?.let(mediaItemBuilder::setMimeType)
         filename?.takeIf { it.isNotBlank() }?.let(mediaItemBuilder::setMediaId)
         // Adaptive sources index their own segments, so a custom key only applies to progressive.
-        if (!isHls && !isDash) {
+        if (contentType == C.CONTENT_TYPE_OTHER) {
             cacheKey?.takeIf { it.isNotBlank() }?.let(mediaItemBuilder::setCustomCacheKey)
         }
         mediaMetadata?.let(mediaItemBuilder::setMediaMetadata)
@@ -285,7 +292,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 "safeNativeMb=${NuvioExoPlayerPerformanceHelper.getSafeNativeMemoryLimitMb(context)} " +
                 "parallel=${if (useParallelConnections) parallelConnectionCount else 0} chunkKb=$parallelChunkSizeKb"
         )
-        val useChunkSessionSource = !nativeUsenet && useParallelConnections && !isHls && !isDash
+        val useChunkSessionSource = shouldUseParallelHttpRanges(mediaUri = mediaUri, mimeType = resolvedMimeType,
+            enabled = useParallelConnections, nativeUsenet = nativeUsenet)
         parallelStartupPrefetchUnlocked.set(!useChunkSessionSource)
         val networkProgressiveFactory: DataSource.Factory = if (useChunkSessionSource) {
             val sessionConnections = parallelConnectionCount
@@ -313,7 +321,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 shouldAllowBackgroundPrefetch = { parallelStartupPrefetchUnlocked.get() },
                 onResolvedUri = { resolved -> currentVodCacheResolvedUrl = resolved?.toString() }
             )
-        } else if (directLoopback) {
+        } else if (directLoopback && !isAdaptive) {
             PlayerPlaybackNetworking.createHttpDataSourceFactory(sanitizedHeaders, useLongReadTimeout = true, sourceUrl = url,
                 httpAccess = mediaAccess)
         } else {
@@ -325,7 +333,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             }
 
         // 2. VOD disk cache (opt-in).
-        val useVodCache = ENABLE_VOD_CACHE && vodCacheEnabled && !isHls && !isDash && shouldUseVodCache(url)
+        val useVodCache = ENABLE_VOD_CACHE && vodCacheEnabled && contentType == C.CONTENT_TYPE_OTHER && shouldUseVodCache(url)
         // A playback started inside the delay window would have its own data swept out from under it.
         pendingEvictionJob?.cancel()
         pendingEvictionJob = null
@@ -355,7 +363,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
 
         // Blu-ray clips (BDAV) put a 4-byte header before every 188-byte TS packet, which
         // TsExtractor cannot read. Strip it above the cache, which keeps the source's offsets.
-        val bdav = !isHls && !isDash &&
+        val bdav = contentType == C.CONTENT_TYPE_OTHER &&
             (bluray == BlurayPlaylistResolver.RemoteLayout.BdavClip || BlurayPlaylistResolver.isLikelyBdavM2tsUrl(url))
         val mediaDataFactory = if (bdav) BdavM2tsDataSourceFactory(progressiveFactory) else progressiveFactory
         val extractorsFactory = if (bdav) {
@@ -547,6 +555,17 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     }
 
     companion object {
+        internal fun shouldUseParallelHttpRanges(mediaUri: Uri, mimeType: String?, enabled: Boolean, nativeUsenet: Boolean): Boolean =
+            enabled && !nativeUsenet && isHttpScheme(mediaUri.scheme) &&
+                Util.inferContentTypeForUriAndMimeType(mediaUri, mimeType) == C.CONTENT_TYPE_OTHER &&
+                Util.inferContentType(mediaUri) == C.CONTENT_TYPE_OTHER
+
+        internal fun playbackMimeType(scheme: String?, hintedMimeType: String?): String? =
+            if (scheme.equals("rtsp", ignoreCase = true) || scheme.equals("rtspt", ignoreCase = true)) MimeTypes.APPLICATION_RTSP
+            else hintedMimeType
+
+        private fun isHttpScheme(scheme: String?): Boolean =
+            scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)
         internal fun createAdaptiveDataSourceFactory(
             context: Context,
             url: String,
@@ -1296,7 +1315,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
          * to a Basic Auth header. Returns the cleaned URL (without userinfo) and
          * merged headers. If the URL has no userinfo, returns the original URL and headers unchanged.
          *
-         * The returned URL has no userinfo, and the returned headers carry Basic auth.
+         * Other transports retain their URI and handle their own credentials.
          */
         fun extractUserInfoAuth(
             url: String,
@@ -1304,6 +1323,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         ): Pair<String, Map<String, String>> {
             if (url.isBlank()) return url to headers
             val uri = try { java.net.URI(url) } catch (_: Exception) { return url to headers }
+            if (!isHttpScheme(uri.scheme)) return url to headers
             val rawUserInfo = uri.rawAuthority
                 ?.substringBeforeLast('@', missingDelimiterValue = "")
                 ?.takeIf { it.isNotBlank() }
