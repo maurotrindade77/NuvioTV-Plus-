@@ -107,7 +107,6 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.CachePolicy
 import coil3.request.crossfade
-import coil3.request.transformations
 import com.nuvio.tv.core.image.collectionCover
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.FocusedPosterTrailerPlaybackTarget
@@ -118,7 +117,8 @@ import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.ContinueWatchingCard
 import com.nuvio.tv.ui.components.continueWatchingArtworkWidth
-import com.nuvio.tv.ui.components.continueWatchingImageCacheKey
+import com.nuvio.tv.ui.components.ContinueWatchingArtworkRequest
+import com.nuvio.tv.ui.components.continueWatchingOriginalPoster
 import com.nuvio.tv.ui.components.posterTitleStyle
 import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
@@ -687,45 +687,45 @@ internal fun ModernRowSection(
                 }
             }.collectSettledPosterPrefetch(ROW_POSTER_PREFETCH_SETTLE_MS) { item ->
                 val payload = item.payload
-                val isCollection = payload is ModernPayload.CollectionFolder
-                val widthPx: Int
-                val heightPx: Int
-                val url: String
-                val cacheKey: MemoryCache.Key
-                val blur: Boolean
                 if (payload is ModernPayload.ContinueWatching) {
                     val useThumbnails = continueWatchingUsesEpisodeThumbnails(
                         continueWatchingCardStyle, useEpisodeThumbnails
                     )
                     val useBackdrop = continueWatchingCardStyle != ContinueWatchingCardStyle.CARD
-                    url = continueWatchingImageModel(payload.item, useThumbnails, useBackdrop)
+                    val url = continueWatchingImageModel(payload.item, useThumbnails, useBackdrop)
                         ?: return@collectSettledPosterPrefetch
-                    widthPx = with(density) {
+                    val widthPx = with(density) {
                         continueWatchingArtworkWidth(
                             continueWatchingCardStyle, continueWatchingCardWidth, continueWatchingCardHeight
                         ).roundToPx()
                     }
-                    heightPx = with(density) { continueWatchingCardHeight.roundToPx() }
-                    blur = continueWatchingShouldBlur(payload.item, blurUnwatchedEpisodes, useThumbnails, useBackdrop)
-                    cacheKey = MemoryCache.Key(continueWatchingImageCacheKey(url, widthPx, heightPx, blur))
-                } else {
-                    url = item.imageUrl?.takeUnless { it.isBlank() || it.isPlaceholder() }
-                        ?: return@collectSettledPosterPrefetch
-                    val metrics = item.catalogCardMetrics(
-                        useLandscapePosters = useLandscapePosters,
-                        portraitCardWidth = portraitCatalogCardWidth,
-                        portraitCardHeight = portraitCatalogCardHeight,
-                        landscapeCardWidth = landscapeCatalogCardWidth,
-                        landscapeCardHeight = landscapeCatalogCardHeight
+                    val heightPx = with(density) { continueWatchingCardHeight.roundToPx() }
+                    if (widthPx <= 0 || heightPx <= 0) return@collectSettledPosterPrefetch
+                    val artwork = ContinueWatchingArtworkRequest(
+                        url, widthPx, heightPx,
+                        continueWatchingShouldBlur(payload.item, blurUnwatchedEpisodes, useThumbnails, useBackdrop),
+                        payload.item.continueWatchingOriginalPoster(),
                     )
-                    widthPx = with(density) { metrics.width.roundToPx() }
-                    heightPx = with(density) { metrics.height.roundToPx() }
-                    val customPoster = useLandscapePosters && !alwaysShowLandscapeClearlogo &&
-                        !item.metaPreview?.landscapePoster.isNullOrBlank()
-                    cacheKey = cardImageMemoryCacheKey(url, widthPx, heightPx, item.cardImageFallbackUrl(customPoster))
-                    blur = false
+                    if (imageLoader.memoryCache?.get(artwork.cacheKey) == null) {
+                        imageLoader.execute(artwork.build(context))
+                    }
+                    return@collectSettledPosterPrefetch
                 }
 
+                val url = item.imageUrl?.takeUnless { it.isBlank() || it.isPlaceholder() }
+                    ?: return@collectSettledPosterPrefetch
+                val metrics = item.catalogCardMetrics(
+                    useLandscapePosters = useLandscapePosters,
+                    portraitCardWidth = portraitCatalogCardWidth,
+                    portraitCardHeight = portraitCatalogCardHeight,
+                    landscapeCardWidth = landscapeCatalogCardWidth,
+                    landscapeCardHeight = landscapeCatalogCardHeight
+                )
+                val widthPx = with(density) { metrics.width.roundToPx() }
+                val heightPx = with(density) { metrics.height.roundToPx() }
+                val customPoster = useLandscapePosters && !alwaysShowLandscapeClearlogo &&
+                    !item.metaPreview?.landscapePoster.isNullOrBlank()
+                val cacheKey = cardImageMemoryCacheKey(url, widthPx, heightPx, item.cardImageFallbackUrl(customPoster))
                 if (widthPx <= 0 || heightPx <= 0 || imageLoader.memoryCache?.get(cacheKey) != null) {
                     return@collectSettledPosterPrefetch
                 }
@@ -736,8 +736,7 @@ internal fun ModernRowSection(
                         .memoryCacheKey(cacheKey)
                         .size(widthPx, heightPx)
                         .apply {
-                            if (blur) transformations(com.nuvio.tv.ui.util.BlurTransformation())
-                            if (isCollection) collectionCover()
+                            if (payload is ModernPayload.CollectionFolder) collectionCover()
                         }
                         .build()
                 )
