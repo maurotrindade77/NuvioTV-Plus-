@@ -122,6 +122,13 @@ case "${1:?Build phase required}" in
         grep -q '^INSTRUMENTATION_CODE: -1' "$stage/instrumentation.log"
         printf '\nAndroid instrumentation executed successfully.\n' >> "$GITHUB_STEP_SUMMARY"
         ;;
+    release-code)
+        # These tasks stop at build intermediates. Packaging still requires the distribution key.
+        run_gradle :app:minifyFullReleaseWithR8 :app:shrinkFullReleaseRes
+        test -s app/build/outputs/mapping/fullRelease/mapping.txt
+        printf 'FullRelease compilation, R8 and resource shrinking completed for %s.\n' "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+        sha256sum app/build/outputs/mapping/fullRelease/mapping.txt | tee -a "$GITHUB_STEP_SUMMARY"
+        ;;
     signed-release)
         required=(NUVIO_RELEASE_KEYSTORE_BASE64 NUVIO_RELEASE_KEY_ALIAS NUVIO_RELEASE_KEY_PASSWORD NUVIO_RELEASE_STORE_PASSWORD)
         missing=()

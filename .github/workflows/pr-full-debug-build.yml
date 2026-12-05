@@ -8,6 +8,10 @@ on:
     branches: [nuviotv-cloudflare-dns]
   workflow_dispatch:
     inputs:
+      multilaser_release_checks:
+        description: Compile and shrink the Multilaser FullRelease without packaging
+        type: boolean
+        default: false
       playstore_debug:
         description: Build and test PlaystoreDebug too
         type: boolean
@@ -25,7 +29,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_candidate_manifest && '-tcl-candidate' || '' }}
+  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_candidate_manifest && '-tcl-candidate' || '' }}${{ inputs.multilaser_release_checks && '-release-checks' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -160,7 +164,7 @@ jobs:
 
   multilaser-signing-inputs:
     name: Check Multilaser distribution inputs
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && !inputs.multilaser_release_checks
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -183,7 +187,7 @@ jobs:
 
   multilaser-candidate:
     name: Test, sign and publish Multilaser TL042 Candidate 01
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && !inputs.multilaser_release_checks
     permissions:
       actions: read
       contents: write
@@ -258,3 +262,30 @@ jobs:
           if [[ -f "$RUNNER_TEMP/multilaser-receipt.json" ]]; then
             tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/multilaser-receipt.json"
           fi
+
+  multilaser-release-checks:
+    name: Compile and shrink Multilaser FullRelease before packaging
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && inputs.multilaser_release_checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Check out the Multilaser revision
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 17 and the Gradle cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Prepare the Android SDK and pinned build inputs
+        env:
+          TMDB_PUBLIC_CLIENT_KEY: ${{ secrets.TMDB_PUBLIC_CLIENT_KEY }}
+          LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
+        run: bash scripts/build-multilaser-candidate.sh prepare
+
+      - name: Compile and minify the FullRelease DEX and resources
+        run: bash scripts/build-multilaser-candidate.sh release-code
