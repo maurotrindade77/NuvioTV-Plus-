@@ -869,14 +869,20 @@ fun PlayerScreen(
                 if (panelOrDialogOpen) return@onKeyEvent false
 
                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
-                    when (keyEvent.nativeKeyEvent.keyCode) {
+                if (panelOrDialogOpen) {
+                    viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
+                    return@onKeyEvent false
+                }
                         KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             if (!uiState.showControls) {
                                 viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
                                 return@onKeyEvent true
                             }
-                        }
+                                viewModel.onEvent(
+                                    if (keyEvent.nativeKeyEvent.isCanceled) PlayerEvent.OnCancelPreviewSeek
+                                    else PlayerEvent.OnCommitPreviewSeek
+                                )
                     }
                     return@onKeyEvent false
                 }
@@ -893,7 +899,9 @@ fun PlayerScreen(
                                 viewModel.onEvent(PlayerEvent.OnPlayPause)
                             }
                             KeyEvent.KEYCODE_MEDIA_PAUSE,
-                            KeyEvent.KEYCODE_MEDIA_STOP -> {
+                                if (keyEvent.nativeKeyEvent.repeatCount == 0) {
+                                    viewModel.onEvent(PlayerEvent.OnSetPaused(false))
+                                }
                             }
                             else -> {
                                 viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
@@ -919,6 +927,9 @@ fun PlayerScreen(
                                 val isLeft =
                                     keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
                                 val deltaMs = PlayerScrubRates.deltaMsForKeyRepeat(
+                                if (keyEvent.nativeKeyEvent.repeatCount == 0) {
+                                    viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
+                                }
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
                                     forward = !isLeft
                                 )
@@ -968,19 +979,15 @@ fun PlayerScreen(
                             viewModel.onEvent(PlayerEvent.OnPlayPause)
                             true
                         }
-                        KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                            if (keyEvent.nativeKeyEvent.repeatCount == 0) viewModel.onEvent(PlayerEvent.OnPlayPause)
                             if (!uiState.isPlaying) {
                                 viewModel.onEvent(PlayerEvent.OnPlayPause)
                             }
-                            true
-                        }
-                        KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                            viewModel.onEvent(PlayerEvent.OnSetPaused(false))
                             if (uiState.isPlaying) {
                                 viewModel.onEvent(PlayerEvent.OnPlayPause)
                             }
-                            true
-                        }
-                        KeyEvent.KEYCODE_MEDIA_STOP -> {
+                            viewModel.onEvent(PlayerEvent.OnSetPaused(true))
                             viewModel.onEvent(PlayerEvent.OnPlayPause)
                             true
                         }
@@ -2070,6 +2077,9 @@ fun PlayerScreen(
                     .background(Color.Black.copy(alpha = 0.35f))
             )
         }
+        onSeekCancel = {
+            viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
+        },
 
         // Subtitle style panel
         AnimatedVisibility(
@@ -2223,6 +2233,7 @@ fun PlayerScreen(
                 brightness = uiState.playerControlsBrightness
             )
         }
+    onSeekCancel: () -> Unit = {},
     }
 }
 
@@ -2275,6 +2286,7 @@ private fun MpvPlayerSurface(
 
     LaunchedEffect(mpvView, isPlaying, isBuffering) {
         val shouldKeepScreenOn = isPlaying || isBuffering
+                if (isFocused && !it.isFocused) onSeekCancel()
         if (mpvView.keepScreenOn != shouldKeepScreenOn) {
             mpvView.keepScreenOn = shouldKeepScreenOn
         }
@@ -2288,7 +2300,7 @@ private fun MpvPlayerSurface(
         val height = mpvView.height
         mpvView.subtitleLiftFraction = if (subtitleLiftPx > 0f && height > 0) {
             (subtitleLiftPx / height).toDouble()
-        } else {
+                            if (keyEvent.nativeKeyEvent.isCanceled) onSeekCancel() else onSeekCommit()
             0.0
         }
         mpvView.applySubtitleStyle(subtitleStyle, assSubtitleStyle)

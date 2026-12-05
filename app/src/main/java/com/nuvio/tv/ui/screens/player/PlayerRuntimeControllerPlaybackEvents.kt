@@ -1653,50 +1653,66 @@ fun PlayerRuntimeController.onEvent(
     event: PlayerEvent,
     showPlaybackControls: Boolean = true,
 ) {
-    if (showPlaybackControls && event != PlayerEvent.OnParentalGuideHide) {
+    if (showPlaybackControls && event != PlayerEvent.OnParentalGuideHide && event != PlayerEvent.OnCancelPreviewSeek) {
         onUserInteraction()
     }
     when (event) {
         is PlayerEvent.OnAllowHttpPlayback -> allowHttpForCurrentPlayback(event.offer)
-        PlayerEvent.OnPlayPause -> {
+        PlayerEvent.OnPlayPause, is PlayerEvent.OnSetPaused -> {
+            val player = _exoPlayer
+            val usingMpv = isUsingMpvEngine()
+            val activeIntent = if (usingMpv) {
+                hasActivePlayIntent()
+            } else {
+                hasExoUserPlayIntent(
+                    playWhenReady = player?.playWhenReady == true,
+                    playbackState = player?.playbackState,
+                    failed = player?.playerError != null || _uiState.value.error != null,
+                    awaitingAutoplay = currentStreamUrl.isNotBlank() && !hasRenderedFirstFrame &&
+                        shouldEnforceAutoplayOnFirstReady && !userPausedManually,
+                )
+            }
+            val paused = (event as? PlayerEvent.OnSetPaused)?.paused ?: activeIntent
             if (isPartyControlLocked) {
-                toggleOwnPlayback()
+                setOwnPlaybackPaused(paused, activeIntent)
                 return
             }
-            if (isUsingMpvEngine()) {
-                val playing = isPlaybackCurrentlyPlaying()
-                if (playing) {
-                    userPausedManually = true
+            if (paused && (activeIntent || !userPausedManually)) {
+                userPausedManually = true
+                if (usingMpv) {
                     setPlaybackPaused(true)
                     stopProgressUpdates()
                     stopWatchProgressSaving()
                     emitPauseScrobbleForCurrentProgress()
-                    // Same as Exo's pause: a paused player left alone can be killed by the system.
+                    // A paused player left alone can be killed by the system.
                     saveWatchProgress()
-                    schedulePauseOverlay()
-                } else {
-                    userPausedManually = false
-                    cancelPauseOverlay()
+                } else if (player != null) {
+                    val wasPresenting = player.isPlaying
+                    player.pause()
+                    if (!wasPresenting && hasRenderedFirstFrame) {
+                        stopWatchProgressSaving()
+                        emitPauseScrobbleForCurrentProgress()
+                        saveWatchProgress()
+                    }
+                }
+                schedulePauseOverlay()
+                if (usingMpv || player != null) publishPartyPlayback(paused = true)
+            } else if (!paused && (!activeIntent || userPausedManually)) {
+                userPausedManually = false
+                cancelPauseOverlay()
+                if (usingMpv) {
                     setPlaybackPaused(false)
                     startProgressUpdates()
                     startWatchProgressSaving()
                     scheduleHideControls()
                     emitScrobbleStart()
+                } else if (player != null) {
+                    player.play()
+                } else {
+                    // A pending player must pick up an explicit resume when it is created.
+                    shouldEnforceAutoplayOnFirstReady = true
                 }
-                publishPartyPlayback(paused = playing)
-            } else {
-                _exoPlayer?.let { player ->
-                    if (player.isPlaying) {
-                        userPausedManually = true
-                        player.pause()
-                        schedulePauseOverlay()
-                    } else {
-                        userPausedManually = false
-                        cancelPauseOverlay()
-                        player.play()
-                    }
-                    publishPartyPlayback(paused = !player.playWhenReady)
-                }
+                if (usingMpv || player != null) publishPartyPlayback(paused = false)
             }
             if (showPlaybackControls) showControlsTemporarily()
         }
@@ -1739,6 +1755,12 @@ fun PlayerRuntimeController.onEvent(
                 showControlsTemporarily()
             } else {
                 showSeekOverlayTemporarily()
+            }
+        }
+        PlayerEvent.OnCancelPreviewSeek -> {
+            if (pendingPreviewSeekPosition != null) {
+                pendingPreviewSeekPosition = null
+                updatePlaybackTimeline(currentPosition = currentPlaybackPositionMs() ?: 0L)
             }
         }
         PlayerEvent.OnCommitPreviewSeek -> {

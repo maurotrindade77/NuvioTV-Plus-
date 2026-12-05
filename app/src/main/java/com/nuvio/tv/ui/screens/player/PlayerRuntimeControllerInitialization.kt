@@ -31,7 +31,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
-import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -210,8 +209,13 @@ internal fun PlayerRuntimeController.initializePlayer(
     val httpAttempt = playbackHttpConsent.beginAttempt()
     _uiState.update { it.copy(httpPlaybackOffer = null) }
 
-    scope.launch {
-        try {
+    pendingPreviewSeekPosition = null
+    val httpAttempt = playbackHttpConsent.beginAttempt()
+    _uiState.update { it.copy(httpPlaybackOffer = null) }
+    if (startPaused) {
+        userPausedManually = true
+        shouldEnforceAutoplayOnFirstReady = false
+    }
             if (allowEngineFailover) {
                 startupEngineFailoverTriggered = false
             }
@@ -232,10 +236,6 @@ internal fun PlayerRuntimeController.initializePlayer(
             if (startPaused) {
                 userPausedManually = true
                 shouldEnforceAutoplayOnFirstReady = false
-            }
-            val applyPcmFallbackOnStartup = pendingAudioPcmFallbackRebuild
-            val applyDv7FallbackOnStartup = forceDv7ToHevc
-            if (!applyPcmFallbackOnStartup) {
                 hasTriedAudioPcmFallback = false
             }
             hasTriedDv7HevcFallback = false
@@ -1317,13 +1317,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (isScrubbingModeActive) {
                             isScrubbingModeActive = false
                             _exoPlayer?.setScrubbingModeParameters(
-                                ScrubbingModeParameters.Builder().build()
-                            )
-                        }
-
-                        if (playbackState == Player.STATE_BUFFERING && !hasRenderedFirstFrame) {
-                            _uiState.update { state ->
-                                if (state.loadingOverlayEnabled && !state.showLoadingOverlay) {
                                     recordLoadingDiagnosticEvent(
                                         phase = "buffering_before_first_frame",
                                         message = context.getString(R.string.player_loading_buffering),
@@ -1371,7 +1364,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     startPaused = startPaused,
                                     isTunneledPlayback = isTunneledPlayback,
                                 )
-                            )
                             shouldEnforceAutoplayOnFirstReady =
                                 readyTransition.nextState.shouldEnforceAutoplayOnFirstReady
                             val firstFrameAlreadyRendered = hasRenderedFirstFrame
@@ -1445,6 +1437,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     }
                                 }
                                 _uiState.update { it.copy(pendingSeekPosition = null) }
+                        if (_exoPlayer !== this@apply || isReleasingPlayer ||
+                            !playbackHttpConsent.isCurrent(exoAttempt) || this@apply.isPlaying != isPlaying) return
                             }
                             tryAutoSelectPreferredSubtitleFromAvailableTracks()
                             if (!NuvioExoPlayerPerformanceHelper.shouldGuardTrackRebuild() || !hasRenderedFirstFrame) {
@@ -1505,7 +1499,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                             stopWatchProgressSaving()
                             if (playbackState == Player.STATE_BUFFERING) {
-                                saveWatchProgressIfNeeded()
+                        if (!userPausedManually &&
                             } else {
                                 when (trackingActionForNonPlayingState(playbackState)) {
                                     TrackingScrobbleAction.PAUSE -> emitPauseScrobbleForCurrentProgress()
@@ -1538,6 +1532,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (isFirstFrame) recordPlayedRelease()
                         tunneledFirstFrameAssumed = false
                         mediaSourceFactory.unlockStartupPrefetch()
+                        onEvent(PlayerEvent.OnCancelPreviewSeek, showPlaybackControls = false)
                         if (isFirstFrame && _uiState.value.postPlayDismissedForCurrentEpisode) {
                             _uiState.update { it.copy(postPlayDismissedForCurrentEpisode = false) }
                         }
