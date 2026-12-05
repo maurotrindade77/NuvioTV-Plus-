@@ -204,7 +204,6 @@ internal fun PlayerRuntimeController.initializePlayer(
     styledSubtitles.clear()
     val afrPreflightToken = afrPreflightGate.token()
     val httpAttempt = playbackHttpConsent.beginAttempt()
-    val httpPermit = playbackHttpConsent.permit.takeIf { url == currentStreamUrl && headers == currentHeaders }
     _uiState.update { it.copy(httpPlaybackOffer = null) }
 
     scope.launch {
@@ -244,6 +243,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             configuredBackBufferMs = 0
 
             val playerSettings = playerSettingsDataStore.playerSettings.first()
+            if (httpAttempt != playbackHttpConsent.generation) return@launch
             currentPlayerSettingsForReport = playerSettings
             rememberAudioDelayPerDeviceEnabled = playerSettings.rememberAudioDelayPerDevice
             // Always watch output-device changes so Bluetooth connect/disconnect can switch
@@ -280,6 +280,12 @@ internal fun PlayerRuntimeController.initializePlayer(
             if (effectiveInternalPlayerEngine == InternalPlayerEngine.AUTO) {
                 effectiveInternalPlayerEngine = resolveAutoInternalPlayerEngine()
             }
+            val mediaHttp = if (effectiveInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) {
+                playbackHttpConsent.openAttempt(httpAttempt, deviceLocalPlayerPreferences.playbackHttpMode) {
+                    url == currentStreamUrl && headers == currentHeaders
+                } ?: return@launch
+            } else null
+            val httpPermit = mediaHttp?.permit
             runtimeInternalPlayerEngineOverride = overrideInternalPlayerEngine
             if (overrideInternalPlayerEngine == null && playerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
                 resolvedAutoPlayerEngine = effectiveInternalPlayerEngine
@@ -1552,20 +1558,25 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
+                        if (httpAttempt != playbackHttpConsent.generation || _exoPlayer !== this@apply || isReleasingPlayer) return
                         val redirect = error.findCause<MediaRedirectFailure>()
-                        if (redirect != null && (httpAttempt != playbackHttpConsent.generation ||
-                            _exoPlayer !== this@apply || isReleasingPlayer)) return
-                        if (streamFallbackSession != null &&
-                            (_exoPlayer !== this@apply || streamFallbackJob?.isActive == true)) return
-                        if (isReleasingPlayer && error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT) return
+                        if (streamFallbackSession != null && streamFallbackJob?.isActive == true) return
                         cancelFirstFrameWatchdog()
                         val detailedError = error.toDisplayMessage(context)
                         if (returnToFeatureAfterExtraFailure(detailedError)) return
                         if (redirect != null) {
                             cancelStableProgressReset()
                             errorRetryJob?.cancel()
+                            playbackHttpConsent.recordHttpBlock(httpAttempt, redirect.reason)
+                            val effectivePolicy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy
+                            if (playbackHttpConsent.blockedByHttp && mediaHttp?.policy !== effectivePolicy &&
+                                effectivePolicy?.mode == com.nuvio.tv.data.local.PlaybackHttpMode.ALLOW
+                            ) {
+                                restartForHttpPolicy()
+                                return
+                            }
                             presentTerminalPlaybackError(detailedError,
-                                httpPlaybackOffer = playbackHttpConsent.offer(httpAttempt, redirect.reason))
+                                httpPlaybackOffer = playbackHttpConsent.currentOffer().takeIf { playbackHttpConsent.policy === effectivePolicy })
                             return
                         }
                         val usenetResponse = error.findInvalidResponseCodeException()
@@ -2016,6 +2027,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            if (httpAttempt != playbackHttpConsent.generation) return@launch
             if (e !is kotlinx.coroutines.CancellationException &&
                 returnToFeatureAfterExtraFailure(e.message ?: e.javaClass.simpleName)
             ) {

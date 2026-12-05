@@ -856,6 +856,7 @@ class PlayerRuntimeController(
         observeDeviceLocalTransparentLetterbox()
         observeDeviceLocalTunneledSurfaceFill()
         observeDeviceLocalReleaseDecoderOnBackground()
+        observePlaybackHttpMode()
         observePlayerStatsHud()
         observeStreamDelayTrackSelection()
     }

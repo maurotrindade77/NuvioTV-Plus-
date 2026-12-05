@@ -15,6 +15,8 @@ import com.nuvio.tv.core.network.MediaRedirectFailure
 import com.nuvio.tv.core.network.MediaRedirectStop
 import com.nuvio.tv.core.network.MediaHttpPermit
 import com.nuvio.tv.core.util.findCause
+import com.nuvio.tv.data.local.PlaybackHttpMode
+import com.nuvio.tv.data.local.PlaybackHttpModeFixture
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -30,6 +32,7 @@ import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -58,6 +61,116 @@ class PlaybackRedirectTest {
     }
 
     @After fun removeUriFixture() = unmockkStatic(Uri::class)
+
+    @Test(timeout = 20_000)
+    fun `persisted modes govern the first production data source and direct cleartext resources`() = runBlocking {
+        val tls = TlsFixture()
+        PlaybackHttpModeFixture().use { settings ->
+            settings.save(PlaybackHttpMode.ALLOW)
+            settings.reopen()
+            tls.server().use { secure -> server().use { cleartext ->
+                val entry = secure.url("/episode").newBuilder().host("127.0.0.1").toString()
+                val resource = cleartext.url("/media?sig=sample%2B1")
+                val consent = PlaybackHttpConsent()
+                val attempt = consent.beginAttempt()
+                val initial = requireNotNull(consent.openAttempt(attempt, settings.preferences) { true })
+                assertEquals(PlaybackHttpMode.ALLOW, initial.policy.mode)
+                val allowed = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
+                    baseClient = tls.client(), httpPermit = initial.permit)
+                secure.enqueue(redirect(307, resource.toString()))
+                cleartext.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 4-7/10").setBody("4567"))
+                cleartext.enqueue(MockResponse().setBody("direct"))
+                assertEquals("4567", read(allowed, entry, 4, 4).first.toString(Charsets.UTF_8))
+                assertEquals("direct", read(allowed, resource.toString()).first.toString(Charsets.UTF_8))
+                assertNull(consent.currentOffer())
+                assertEquals("bytes=4-7", cleartext.takeRequest(2, SECONDS)!!.getHeader("Range"))
+
+                repeat(3) { index ->
+                    // Manual source, episode and the next title all use the same end/begin boundary.
+                    val previous = requireNotNull(consent.permit)
+                    consent.endSource()
+                    assertFalse(previous.active)
+                    val next = requireNotNull(consent.openAttempt(consent.beginAttempt(), settings.preferences) { true })
+                    assertTrue(requireNotNull(next.permit).active)
+                    assertNull(consent.currentOffer())
+                    val nextFactory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
+                        baseClient = tls.client(), httpPermit = next.permit)
+                    cleartext.enqueue(MockResponse().setBody("next$index"))
+                    assertEquals("next$index", read(nextFactory, resource.toString()).first.toString(Charsets.UTF_8))
+                }
+
+                for (mode in listOf(PlaybackHttpMode.BLOCK, PlaybackHttpMode.ASK)) {
+                    consent.endSource()
+                    settings.save(mode)
+                    val strictAttempt = consent.beginAttempt()
+                    val strict = requireNotNull(consent.openAttempt(strictAttempt, settings.preferences) { true })
+                    assertNull(strict.permit)
+                    val strictFactory = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry, baseClient = tls.client())
+                    secure.enqueue(redirect(307, resource.toString()))
+                    for ((url, reason) in listOf(entry to MediaRedirectStop.DOWNGRADE,
+                        resource.toString() to MediaRedirectStop.INSECURE_RESOURCE)) {
+                        failure(strictFactory, url, reason)
+                        consent.recordHttpBlock(strictAttempt, reason)
+                        assertEquals(mode == PlaybackHttpMode.ASK, consent.currentOffer() != null)
+                    }
+                    assertEquals(5, cleartext.requestCount)
+                }
+            } }
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun `a saved revocation stops a pending load and old factories stay revoked on subsequent saves`() = runBlocking {
+        val tls = TlsFixture()
+        PlaybackHttpModeFixture().use { settings ->
+            tls.server().use { secure -> server().use { cleartext ->
+                val entry = secure.url("/episode").newBuilder().host("127.0.0.1").toString()
+                val resource = cleartext.url("/segment")
+                for ((index, nextMode) in listOf(PlaybackHttpMode.BLOCK, PlaybackHttpMode.ASK).withIndex()) {
+                    settings.save(PlaybackHttpMode.ALLOW)
+                    val consent = PlaybackHttpConsent()
+                    val attempt = requireNotNull(consent.openAttempt(consent.beginAttempt(), settings.preferences) { true })
+                    val old = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
+                        baseClient = tls.client(), httpPermit = attempt.permit)
+                    cleartext.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+                    val executor = Executors.newSingleThreadExecutor()
+                    try {
+                        val result = executor.submit<Throwable?> { runCatching { read(old, resource.toString()) }.exceptionOrNull() }
+                        assertNotNull(cleartext.takeRequest(4, SECONDS))
+                        settings.save(nextMode)
+                        assertFalse(requireNotNull(attempt.permit).active)
+                        // Before the player handles the mode event, this grant already refuses HTTP.
+                        failure(old, resource.toString(), MediaRedirectStop.INSECURE_RESOURCE)
+                        assertTrue(consent.updatePolicy(settings.preferences.awaitPolicy()))
+                        assertTrue(result.get(3, SECONDS) is IOException)
+                        settings.save(PlaybackHttpMode.ALLOW)
+                        assertThrows(IOException::class.java) { read(old, resource.toString()) }
+                        assertEquals(index + 1, cleartext.requestCount)
+                    } finally {
+                        consent.endSource()
+                        executor.shutdownNow()
+                    }
+                }
+
+                val secureOnly = PlaybackHttpConsent()
+                val initial = requireNotNull(secureOnly.openAttempt(secureOnly.beginAttempt(), settings.preferences) { true })
+                val stillPlaying = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = entry,
+                    baseClient = tls.client(), httpPermit = initial.permit)
+                settings.save(PlaybackHttpMode.BLOCK)
+                assertFalse(secureOnly.updatePolicy(settings.preferences.awaitPolicy()))
+                secure.enqueue(MockResponse().setBody("secure"))
+                assertEquals("secure", read(stillPlaying, entry).first.toString(Charsets.UTF_8))
+                failure(stillPlaying, resource.toString(), MediaRedirectStop.INSECURE_RESOURCE)
+
+                val directLoopback = PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl = resource.toString(),
+                    baseClient = tls.client())
+                cleartext.enqueue(MockResponse().setBody("local"))
+                assertEquals("local", read(directLoopback, resource.toString()).first.toString(Charsets.UTF_8))
+                assertEquals(3, cleartext.requestCount)
+
+            } }
+        }
+    }
 
     @Test(timeout = 15_000)
     fun `production data source reads byte range after a 307 upgrade`() {

@@ -10,6 +10,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.nuvio.tv.ui.screens.player.AspectMode
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -47,6 +50,10 @@ class DeviceLocalPlayerPreferences @Inject constructor(
     private val playerStatsHudButtonEnabledKey = booleanPreferencesKey("player_stats_hud_enabled")
     private val playerStatsHudActiveKey = booleanPreferencesKey("player_stats_hud_active")
     private val releaseDecoderOnBackgroundKey = booleanPreferencesKey("release_decoder_on_background")
+
+    internal val playbackHttpMode by lazy {
+        PlaybackHttpModePreference(store, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+    }
 
     val aspectMode: Flow<AspectMode> = store.data.map { prefs ->
         prefs[aspectModeKey]?.let {

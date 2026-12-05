@@ -59,6 +59,9 @@ private class PlaybackRedirectPolicy(private val httpPermit: MediaHttpPermit?) :
                     ?: throw stop(MediaRedirectStop.UNSAFE_METHOD)
                 if (!visited.add(request.redirectKey())) throw stop(MediaRedirectStop.LOOP)
                 if (followedHops == MAX_HOPS) throw stop(MediaRedirectStop.LIMIT)
+                if (source.isHttps && !destination.isHttps && httpPermit?.authorizeHttp() != true) {
+                    throw stop(MediaRedirectStop.DOWNGRADE)
+                }
                 request
             }
             if (chain.call().isCanceled()) throw IOException("Canceled")

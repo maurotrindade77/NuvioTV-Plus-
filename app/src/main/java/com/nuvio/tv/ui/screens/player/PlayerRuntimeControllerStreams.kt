@@ -1059,62 +1059,16 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     showStreamSourceIndicator(stream)
     resetPostPlayOverlayState(clearEpisode = false)
 
-    _exoPlayer?.let { player ->
-        val token = afrPreflightGate.token()
-        scope.launch {
-            try {
-                val playerSettings = playerSettingsDataStore.playerSettings.first()
-                runAfrPreflightIfEnabled(
-                    url = playbackUrl,
-                    headers = playbackHeaders,
-                    frameRateMatchingMode = playerSettings.frameRateMatchingMode,
-                    resolutionMatchingEnabled = playerSettings.resolutionMatchingEnabled,
-                    mimeType = currentStreamMimeType
-                )
-                mediaSourceFactory.prepareVodCache(playbackUrl, currentFilename, currentStreamResponseHeaders,
-                    currentStreamMimeType, currentStreamBluray)
-                if (!afrPreflightGate.isCurrent(token) || _exoPlayer !== player) return@launch
-                player.setMediaSource(
-                    mediaSourceFactory.createMediaSource(
-                        context = context,
-                        url = playbackUrl,
-                        headers = playbackHeaders,
-                        filename = currentFilename,
-                        responseHeaders = currentStreamResponseHeaders,
-                        mimeTypeOverride = currentStreamMimeType,
-                        audioDelayUsProvider = audioDelayUs::get,
-                        cacheKey = currentStreamCacheKey,
-                        bluray = currentStreamBluray,
-                        clearKeys = currentClearKeys
-                    )
-                )
-                player.playWhenReady = true
-                com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.mark(playbackUrl, "prepare")
-                player.prepare()
-                recordDistinctPluginPlay(
-                    bingeGroup = stream.behaviorHints?.bingeGroup,
-                    playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
-                )
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.message ?: context.getString(com.nuvio.tv.R.string.player_error_play_stream_failed)) }
-            }
-        }
-    } ?: run {
-        val fallbackPosition = streamFallbackResumePosition
-        if (fallbackPosition != null) {
-            pendingResumeProgress = null
-            _uiState.update { it.copy(pendingSeekPosition = fallbackPosition) }
-        }
-        initializePlayer(playbackUrl, playbackHeaders, startPaused = fallbackPosition != null && streamFallbackStartPaused)
-        if (playbackUrl.isNotEmpty()) {
-            recordDistinctPluginPlay(
-                bingeGroup = stream.behaviorHints?.bingeGroup,
-                playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
-            )
-        }
+    val fallbackPosition = streamFallbackResumePosition
+    if (fallbackPosition != null) {
+        pendingResumeProgress = null
+        _uiState.update { it.copy(pendingSeekPosition = fallbackPosition) }
     }
+    initializePlayer(playbackUrl, playbackHeaders, startPaused = fallbackPosition != null && streamFallbackStartPaused)
+    recordDistinctPluginPlay(
+        bingeGroup = stream.behaviorHints?.bingeGroup,
+        playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
+    )
 
     if (streamFallbackResumePosition == null) loadSavedProgressFor(currentSeason, currentEpisode)
 }

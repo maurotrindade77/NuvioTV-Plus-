@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_http_group">Reprodução</string>
+    <string name="media_http_policy_title">Compatibilidade HTTP da reprodução</string>
+    <string name="media_http_policy_scope">Controla quando uma fonte HTTPS pode continuar por HTTP, inclusive nos arquivos usados na reprodução.</string>
+    <string name="media_http_block">Bloquear</string>
+    <string name="media_http_ask">Perguntar a cada reprodução</string>
+    <string name="media_http_always_allow">Sempre permitir</string>
+    <string name="media_http_confirm_warning">A reprodução poderá usar HTTP sem criptografia. Endereços de mídia podem conter dados de acesso visíveis na rede. A escolha vale para as reproduções deste aplicativo nesta TV até você alterá-la.</string>
+    <string name="media_http_cancel">Cancelar</string>
+    <string name="media_http_reading">Carregando…</string>
+    <string name="media_http_saving">Salvando…</string>
+    <string name="media_http_read_failed">Não foi possível ler o modo salvo. Selecione para tentar novamente.</string>
+    <string name="media_http_save_failed">Não foi possível salvar. O modo anterior continua ativo. Selecione para tentar novamente.</string>
+</resources>

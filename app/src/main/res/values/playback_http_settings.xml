@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_http_group">Playback</string>
+    <string name="media_http_policy_title">Playback HTTP compatibility</string>
+    <string name="media_http_policy_scope">Controls when an HTTPS source can continue over HTTP, including the files it uses for playback.</string>
+    <string name="media_http_block">Block</string>
+    <string name="media_http_ask">Ask for each playback</string>
+    <string name="media_http_always_allow">Always allow</string>
+    <string name="media_http_confirm_warning">Playback can use unencrypted HTTP. Media addresses may contain access details visible on the network. Your choice applies to playback in this app on this TV until you change it.</string>
+    <string name="media_http_cancel">Cancel</string>
+    <string name="media_http_reading">Loading…</string>
+    <string name="media_http_saving">Saving…</string>
+    <string name="media_http_read_failed">Could not load the saved mode. Select to try again.</string>
+    <string name="media_http_save_failed">Could not save. The active mode is unchanged. Select to try again.</string>
+</resources>

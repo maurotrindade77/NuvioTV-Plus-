@@ -36,6 +36,7 @@
     <application
         android:name=".NuvioApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/device_local_data_extraction"
         android:banner="${nuvioDefaultBanner}"
         android:icon="${nuvioDefaultIcon}"
         android:label="${nuvioLauncherLabel}"

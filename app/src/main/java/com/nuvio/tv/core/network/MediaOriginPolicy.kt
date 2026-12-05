@@ -51,7 +51,8 @@ internal fun OkHttpClient.Builder.bindMediaOrigin(
                 val stop = when {
                     httpPermit?.active != true -> MediaRedirectStop.INSECURE_RESOURCE
                     request.method != "GET" && request.method != "HEAD" -> MediaRedirectStop.UNSAFE_METHOD
-                    else -> null
+                    httpPermit.authorizeHttp() -> null
+                    else -> MediaRedirectStop.INSECURE_RESOURCE
                 }
                 if (stop != null) throw MediaRedirectFailure(stop, null, false, origin.scheme, target.scheme, true, 0)
             }

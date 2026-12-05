@@ -90,6 +90,7 @@ internal fun DnsSettingsContent(initialFocusRequester: FocusRequester?) {
                 }
             )
         }
+        PlaybackHttpSettings()
     }
 
     if (showDiagnostic) {
