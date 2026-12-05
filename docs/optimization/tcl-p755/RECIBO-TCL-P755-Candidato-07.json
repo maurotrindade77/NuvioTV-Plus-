@@ -1,0 +1,342 @@
+{
+  "etapa": "07",
+  "branch": "nuviotv-tv-p755",
+  "tag": "tcl-p755-candidato-07",
+  "repositorio": "https://github.com/maurotrindade77/NuvioTV-Plus-",
+  "head_inicial": "42842fda3902358e285865290ee602d0f8e64838",
+  "compilado_candidato_06": "c6f5c7e32dd4e3c8483a0d38bfec570525b0ddf8",
+  "sha256_candidato_06": "0f3f111f79bf80297f6fec6d57b61976405a6e762aad91bee632cb481c8b2593",
+  "apk": {
+    "variante": "FullRelease",
+    "applicationId": "com.nuvioplus.tv.tclp755",
+    "namespace": "com.nuvio.tv",
+    "revisao_compilada": "6712857c614ee663afadf2bfafec404d75e3a766",
+    "arvore_raiz": "85398ca1eff569b2c003643030e97b9dba71c6c9",
+    "versionName": "1.2.0-beta.4-tcl-c07",
+    "versionCode": 1090,
+    "sha256": "c46ed491604843b7e002b6036fd88a303e05206dbb5896a1b1a3468726d48499",
+    "bytes": 212751752,
+    "certificado_sha256": "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209",
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "minSdk": 24,
+    "targetSdk": 36,
+    "minificado": true,
+    "resource_shrinking": true,
+    "debuggable": false,
+    "perfil_art_presente": true,
+    "autoridades_do_apk": [
+      "com.nuvioplus.tv.tclp755.SentryInitProvider",
+      "com.nuvioplus.tv.tclp755.SentryNdkPreloadProvider",
+      "com.nuvioplus.tv.tclp755.SentryPerformanceProvider",
+      "com.nuvioplus.tv.tclp755.androidx-startup",
+      "com.nuvioplus.tv.tclp755.fileprovider"
+    ],
+    "atualizador_removido": true,
+    "sha256_cacert": "796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe",
+    "bibliotecas_nativas_iguais_ao_candidato_06": 112,
+    "preferencia_excluida_de_backup_e_transferencia": true,
+    "certificado_igual_ao_02_e_06": true,
+    "config_publica_aprovada": true,
+    "tmdb_smoke_aprovado": true,
+    "a08_no_dex": true,
+    "transportes_classes_dex": {
+      "com.nuvio.tv.data.remote.api.PlaybackAddonApi": "com.nuvio.tv.data.remote.api.PlaybackAddonApi",
+      "androidx.media3.exoplayer.rtsp.RtspMediaSource$Factory": "androidx.media3.exoplayer.rtsp.RtspMediaSource$Factory",
+      "androidx.media3.exoplayer.smoothstreaming.SsMediaSource$Factory": "androidx.media3.exoplayer.smoothstreaming.SsMediaSource$Factory",
+      "androidx.media3.exoplayer.dash.DashMediaSource$Factory": "androidx.media3.exoplayer.dash.DashMediaSource$Factory",
+      "androidx.media3.exoplayer.hls.HlsMediaSource$Factory": "androidx.media3.exoplayer.hls.HlsMediaSource$Factory",
+      "androidx.media3.datasource.DefaultDataSource": "androidx.media3.datasource.DefaultDataSource",
+      "androidx.media3.datasource.FileDataSource": "androidx.media3.datasource.FileDataSource",
+      "androidx.media3.datasource.ContentDataSource": "androidx.media3.datasource.ContentDataSource",
+      "androidx.media3.datasource.UdpDataSource": "androidx.media3.datasource.UdpDataSource",
+      "com.nuvio.tv.ui.screens.player.HlsParameterSetInitDataSource": "ua.b3",
+      "androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser": "androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser",
+      "com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecovery": "ua.h3",
+      "com.nuvio.tv.data.repository.StreamSearchSessionCache": "u9.i6"
+    },
+    "r8_mapping_sha256": "97e92ce0bd9c990c77190860157be28067a6f059dcecd6cca1131a02d3eac71d",
+    "r8_resources_sha256": "6014bef80937d4ae51a9f23b807447e6a17703cdcc6f84cb8c439cffac247e7f",
+    "arquivo": "NuvioTV-Plus-TCL-P755-Candidato-07.apk",
+    "apk_avulso": true,
+    "url": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-07/NuvioTV-Plus-TCL-P755-Candidato-07.apk"
+  },
+  "testes": {
+    "fullDebug": {
+      "aprovados": 3849,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest · live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "casos_dirigidos": {
+        "ManagedCloudstreamHttpTest": [
+          "anotherHostOrPortGetsRangeWithoutCredentialsOnRedirectOrSegment",
+          "cachedResponseFromOldDirectoryNeverReachesTheManagedClient",
+          "clonesCannotFollowHttpsToHttpOrHttpToHttps",
+          "only scoped CloudStream NiceHttp source requests can upgrade and follow multiple origins",
+          "sameOriginKeepsCredentialsAndManualRedirectStaysUnfollowed",
+          "saved ALLOW applies to the Retrofit stream endpoint while catalog stays strict",
+          "trustedCertificateStillRequiresCorrectHostname",
+          "untrustedCertificateFailsThroughNiceHttpEvenWithVerifyFalse"
+        ],
+        "DeviceLocalPlayerPreferencesTest": [
+          "defaultValuesAreFalse",
+          "disablingButtonDisablesHudActiveState",
+          "enablingButtonDoesNotAutoEnableHud",
+          "reEnablingButtonKeepsHudDisabled",
+          "togglingHudActivePersists",
+          "transparentLetterboxPersistsOnDevice",
+          "zeroDoviLevel5PersistsOnDevice"
+        ],
+        "PlaybackHttpModePreferenceTest": [
+          "an absent or invalid key opens in ASK without deleting other player settings",
+          "failed saves preserve the active policy and another tap cannot overtake a pending write",
+          "read failures permit only ASK and a later successful read restores the saved mode"
+        ],
+        "StreamRepositoryPluginIsolationTest": [
+          "TMDB lookup is skipped when no compatible plugin is enabled",
+          "a binge group priority alone reuses the finished search",
+          "a full search does not reuse a plugin continuation",
+          "addon results arrive while plugin TMDB lookup is pending",
+          "an in-flight ALLOW search cannot publish after BLOCK then a new ALLOW",
+          "built in and server sources complete without addons and replace sorted incremental results",
+          "changing native ranking preserves addon NZB and media server stream order",
+          "failing built in search does not cancel addon results",
+          "plugin continuation does not query addons",
+          "repository grouping preserves each plugin provider name",
+          "saving ALLOW invalidates partial search results before their TTL",
+          "stream lookup issues no manifest request",
+          "streams carry the installed addon name and logo",
+          "ungrouped plugins retain their existing group names"
+        ],
+        "StreamSearchSessionCacheTest": [
+          "a different plugin priority starts its own search",
+          "full search leaves an in-flight plugin continuation running",
+          "peek finds a plugin continuation stored under another search mode",
+          "peek keeps the requested plugin when another priority is cached"
+        ],
+        "LiveWindowPlaybackRecoveryTest": [
+          "a paused live player seeks and prepares in place and READY cancels the deadline",
+          "a stuck prepare times out once while stale timers leave replacement untouched",
+          "only a typed reset on confirmed live media can start the live recovery",
+          "repeat failures exhaust the budget and late READY cannot restart the stopped player"
+        ],
+        "PlaybackHttpConsentTest": [
+          "ASK preserves a confirmed grant on rebuild and revokes it on every source boundary",
+          "changing source while waiting for storage rejects the older initialization",
+          "mode changes invalidate pending clicks even when the same attempt returns to ASK"
+        ],
+        "PlaybackRedirectTest": [
+          "308 retains method and private headers at the same TLS origin",
+          "DASH manifest and ranged resource use the same per playback grant",
+          "HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media",
+          "a rejected source or episode selection leaves the current live transport authorized",
+          "a remembered link never gives its entry credentials to a redirected origin",
+          "a saved revocation stops a pending load and old factories stay revoked on subsequent saves",
+          "an opaque signed HLS redirect is probed and then parsed using the final manifest base",
+          "cancel interrupts a request waiting at the redirected destination",
+          "cancelling recovery cancels the HTTP call while its prefix is still being read",
+          "consent does not authorize userinfo non HTTP locations or a cross origin POST",
+          "format recovery recognizes a fragmented UTF-8 HLS playlist served as text",
+          "format recovery rejects non manifests and preserves DASH inference",
+          "live HLS playlist uses its redirected URI and its segment follows HTTPS 308",
+          "lost context diagnostics identify the factory and grant one recovery on the current source",
+          "missing invalid and cyclic redirects stop without a load retry",
+          "one permit follows GET and HEAD while keeping private headers at the TLS origin",
+          "persisted modes govern the first production data source and direct cleartext resources",
+          "production data source reads byte range after a 307 upgrade",
+          "redirect limit is independent of the server choosing a new URL at each step",
+          "redirected bad certificate and bad hostname are both refused",
+          "revoking a playback permit interrupts a stalled load and blocks reuse by the old factory",
+          "saved ALLOW covers live HLS refreshes with late moves between three origins",
+          "transient network errors are still retryable",
+          "upgrade then TLS hop never sends a final downgrade request"
+        ],
+        "PlayerMediaSourceFactoryTest": [
+          "HTTP byte ranges still serve progressive URLs and keep the native Usenet bridge separate",
+          "RTSP and RTSP over TCP keep userinfo for the RTSP authenticator",
+          "inferMimeType ignores declared types it does not know",
+          "inferMimeType ignores generic playlist path without manifest evidence",
+          "inferMimeType prefers URL extension for adaptive formats even if headers specify different type",
+          "inferMimeType prefers filename extension for adaptive formats even if headers specify different type",
+          "inferMimeType prefers response content type for manifest urls without extension",
+          "inferMimeType preserves literal MIME plus signs and tolerates invalid escapes",
+          "inferMimeType recognizes explicit format query values",
+          "inferMimeType recognizes percent encoded DASH MIME query values",
+          "inferMimeType recognizes playlist endpoints with numeric or token ids as HLS",
+          "inferMimeType trusts declared hls type over a generic content type",
+          "inferMimeType uses content disposition filename when content type is missing",
+          "inferMimeType uses filename star content disposition for octet stream responses",
+          "isLoopbackUrl returns false for external and non-loopback urls",
+          "isLoopbackUrl returns true for engine and local proxy loopback streams",
+          "manifest errors and missing alternatives do not trigger rendition fallback",
+          "media segment 404 with an alternative prefers another HLS track",
+          "normalizeMimeType recognizes redirected matroska file responses",
+          "normalizePlaybackRequest converts URL userinfo to authorization header",
+          "normalizePlaybackRequest preserves encoded path query and fragment when stripping userinfo",
+          "normalizePlaybackRequest strips URL userinfo without replacing explicit authorization",
+          "normalizePlaybackRequest strips userinfo containing a literal at sign",
+          "parallel Range excludes SmoothStreaming from its progressive path",
+          "parallel Range leaves local documents to Media3 data sources"
+        ],
+        "PlayerScrubRatesTest": [
+          "deltaMsForKeyRepeat_appliesDirection",
+          "stepMsForKeyRepeat_clampsNegativeRepeatCount",
+          "stepMsForKeyRepeat_rampsWithHold"
+        ],
+        "RelativeSeekTargetTest": [
+          "discrete commands accumulate their targets with direction changes and at the ends",
+          "holding the key accumulates the existing accelerated preview steps"
+        ]
+      }
+    },
+    "fullRelease_dirigidos": {
+      "aprovados": 275,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": [],
+      "casos_dirigidos": {
+        "ManagedCloudstreamHttpTest": [
+          "anotherHostOrPortGetsRangeWithoutCredentialsOnRedirectOrSegment",
+          "cachedResponseFromOldDirectoryNeverReachesTheManagedClient",
+          "clonesCannotFollowHttpsToHttpOrHttpToHttps",
+          "only scoped CloudStream NiceHttp source requests can upgrade and follow multiple origins",
+          "sameOriginKeepsCredentialsAndManualRedirectStaysUnfollowed",
+          "saved ALLOW applies to the Retrofit stream endpoint while catalog stays strict",
+          "trustedCertificateStillRequiresCorrectHostname",
+          "untrustedCertificateFailsThroughNiceHttpEvenWithVerifyFalse"
+        ],
+        "DeviceLocalPlayerPreferencesTest": [
+          "defaultValuesAreFalse",
+          "disablingButtonDisablesHudActiveState",
+          "enablingButtonDoesNotAutoEnableHud",
+          "reEnablingButtonKeepsHudDisabled",
+          "togglingHudActivePersists",
+          "transparentLetterboxPersistsOnDevice",
+          "zeroDoviLevel5PersistsOnDevice"
+        ],
+        "PlaybackHttpModePreferenceTest": [
+          "an absent or invalid key opens in ASK without deleting other player settings",
+          "failed saves preserve the active policy and another tap cannot overtake a pending write",
+          "read failures permit only ASK and a later successful read restores the saved mode"
+        ],
+        "StreamRepositoryPluginIsolationTest": [
+          "TMDB lookup is skipped when no compatible plugin is enabled",
+          "a binge group priority alone reuses the finished search",
+          "a full search does not reuse a plugin continuation",
+          "addon results arrive while plugin TMDB lookup is pending",
+          "an in-flight ALLOW search cannot publish after BLOCK then a new ALLOW",
+          "built in and server sources complete without addons and replace sorted incremental results",
+          "changing native ranking preserves addon NZB and media server stream order",
+          "failing built in search does not cancel addon results",
+          "plugin continuation does not query addons",
+          "repository grouping preserves each plugin provider name",
+          "saving ALLOW invalidates partial search results before their TTL",
+          "stream lookup issues no manifest request",
+          "streams carry the installed addon name and logo",
+          "ungrouped plugins retain their existing group names"
+        ],
+        "StreamSearchSessionCacheTest": [
+          "a different plugin priority starts its own search",
+          "full search leaves an in-flight plugin continuation running",
+          "peek finds a plugin continuation stored under another search mode",
+          "peek keeps the requested plugin when another priority is cached"
+        ],
+        "LiveWindowPlaybackRecoveryTest": [
+          "a paused live player seeks and prepares in place and READY cancels the deadline",
+          "a stuck prepare times out once while stale timers leave replacement untouched",
+          "only a typed reset on confirmed live media can start the live recovery",
+          "repeat failures exhaust the budget and late READY cannot restart the stopped player"
+        ],
+        "PlaybackHttpConsentTest": [
+          "ASK preserves a confirmed grant on rebuild and revokes it on every source boundary",
+          "changing source while waiting for storage rejects the older initialization",
+          "mode changes invalidate pending clicks even when the same attempt returns to ASK"
+        ],
+        "PlaybackRedirectTest": [
+          "308 retains method and private headers at the same TLS origin",
+          "DASH manifest and ranged resource use the same per playback grant",
+          "HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media",
+          "a rejected source or episode selection leaves the current live transport authorized",
+          "a remembered link never gives its entry credentials to a redirected origin",
+          "a saved revocation stops a pending load and old factories stay revoked on subsequent saves",
+          "an opaque signed HLS redirect is probed and then parsed using the final manifest base",
+          "cancel interrupts a request waiting at the redirected destination",
+          "cancelling recovery cancels the HTTP call while its prefix is still being read",
+          "consent does not authorize userinfo non HTTP locations or a cross origin POST",
+          "format recovery recognizes a fragmented UTF-8 HLS playlist served as text",
+          "format recovery rejects non manifests and preserves DASH inference",
+          "live HLS playlist uses its redirected URI and its segment follows HTTPS 308",
+          "lost context diagnostics identify the factory and grant one recovery on the current source",
+          "missing invalid and cyclic redirects stop without a load retry",
+          "one permit follows GET and HEAD while keeping private headers at the TLS origin",
+          "persisted modes govern the first production data source and direct cleartext resources",
+          "production data source reads byte range after a 307 upgrade",
+          "redirect limit is independent of the server choosing a new URL at each step",
+          "redirected bad certificate and bad hostname are both refused",
+          "revoking a playback permit interrupts a stalled load and blocks reuse by the old factory",
+          "saved ALLOW covers live HLS refreshes with late moves between three origins",
+          "transient network errors are still retryable",
+          "upgrade then TLS hop never sends a final downgrade request"
+        ],
+        "PlayerMediaSourceFactoryTest": [
+          "HTTP byte ranges still serve progressive URLs and keep the native Usenet bridge separate",
+          "RTSP and RTSP over TCP keep userinfo for the RTSP authenticator",
+          "inferMimeType ignores declared types it does not know",
+          "inferMimeType ignores generic playlist path without manifest evidence",
+          "inferMimeType prefers URL extension for adaptive formats even if headers specify different type",
+          "inferMimeType prefers filename extension for adaptive formats even if headers specify different type",
+          "inferMimeType prefers response content type for manifest urls without extension",
+          "inferMimeType preserves literal MIME plus signs and tolerates invalid escapes",
+          "inferMimeType recognizes explicit format query values",
+          "inferMimeType recognizes percent encoded DASH MIME query values",
+          "inferMimeType recognizes playlist endpoints with numeric or token ids as HLS",
+          "inferMimeType trusts declared hls type over a generic content type",
+          "inferMimeType uses content disposition filename when content type is missing",
+          "inferMimeType uses filename star content disposition for octet stream responses",
+          "isLoopbackUrl returns false for external and non-loopback urls",
+          "isLoopbackUrl returns true for engine and local proxy loopback streams",
+          "manifest errors and missing alternatives do not trigger rendition fallback",
+          "media segment 404 with an alternative prefers another HLS track",
+          "normalizeMimeType recognizes redirected matroska file responses",
+          "normalizePlaybackRequest converts URL userinfo to authorization header",
+          "normalizePlaybackRequest preserves encoded path query and fragment when stripping userinfo",
+          "normalizePlaybackRequest strips URL userinfo without replacing explicit authorization",
+          "normalizePlaybackRequest strips userinfo containing a literal at sign",
+          "parallel Range excludes SmoothStreaming from its progressive path",
+          "parallel Range leaves local documents to Media3 data sources"
+        ],
+        "PlayerScrubRatesTest": [
+          "deltaMsForKeyRepeat_appliesDirection",
+          "stepMsForKeyRepeat_clampsNegativeRepeatCount",
+          "stepMsForKeyRepeat_rampsWithHold"
+        ],
+        "RelativeSeekTargetTest": [
+          "discrete commands accumulate their targets with direction changes and at the ends",
+          "holding the key accumulates the existing accelerated preview steps"
+        ]
+      }
+    },
+    "instrumentacao": "APK de instrumentação empacotado com PlaybackHttpSettingsTest. Execução em Android pendente.",
+    "okhttp_debug_jvm": "5.3.2",
+    "okhttp_fullRelease_android": "5.3.2",
+    "testes_fisicos_TCL": "Pendentes",
+    "regressoes_antes": [
+      "HLS UTF-8 fragmentado retornava MIME nulo",
+      "peek devolvia resultado parcial do ASK após ALLOW"
+    ],
+    "github_actions": "Verificação e anexação do APK compilado e assinado localmente.",
+    "causa_exata_307_tcl": "Pendente de confirmação física.",
+    "sincronismo_de_seeks_rapidos": "Investigação separada."
+  },
+  "aar_sha256": {
+    "lib-datasource-okhttp-release.aar": "ba71ce4326b6bab3b06991ef1bbf50dd2205e5f65ae72fed1802858a99b10617",
+    "lib-exoplayer-release.aar": "d8c5a4357c4672c289164597d0eb1a5088daffdb1b1bdb94fcf5899fc4ad4a95",
+    "lib-exoplayer-hls-release.aar": "826cbaddd86d9ff5165db4bbf7e0951490533351152bfff34e98e61b9b5f5119"
+  }
+}
