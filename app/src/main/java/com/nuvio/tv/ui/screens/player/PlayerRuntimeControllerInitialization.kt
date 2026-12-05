@@ -207,6 +207,7 @@ internal fun PlayerRuntimeController.initializePlayer(
     styledSubtitles.clear()
     val afrPreflightToken = afrPreflightGate.token()
     clearLiveWindowRecovery()
+    cancelPlaybackSourceRenewal()
     val httpAttempt = playbackHttpConsent.beginAttempt()
     _uiState.update { it.copy(httpPlaybackOffer = null) }
 
@@ -1233,6 +1234,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (isReleasingPlayer || _exoPlayer !== this@apply ||
                             httpAttempt != playbackHttpConsent.generation || reason != Player.DISCONTINUITY_REASON_SEEK
                         ) return
+                        sourceRenewalBudget.seek()
+                        cancelStableProgressReset()
+                        refreshStableProgressResetGate()
                         // Holding the seek button emits a discontinuity per step, and reading the
                         // span set on each one is real work on a cache holding thousands of spans.
                         val seekedToMs = newPosition.positionMs
@@ -1631,6 +1635,15 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                         }
                         if (permanentUsenetFailure && tryNextStream(detailedError)) return
+
+                        if (usenetResponse?.responseCode == 404 && !permanentUsenetFailure) {
+                            val live = isCurrentMediaItemLive || _playbackTimeline.value.isLive
+                            val adaptive = live || currentStreamMimeType in listOf(MimeTypes.APPLICATION_M3U8,
+                                MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS)
+                            val resource = mediaSourceFactory.loadFailures.classify(usenetResponse, currentStreamUrl, adaptive)
+                            if (handlePlaybackNotFound(resource, userPausedManually || (hasRenderedFirstFrame && !playWhenReady),
+                                    currentPosition, live)) return
+                        }
 
                         if (Vc1VideoFormatHeuristics.isVc1PlaybackFailure(
                                 error = error,

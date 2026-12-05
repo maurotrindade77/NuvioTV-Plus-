@@ -1658,6 +1658,7 @@ fun PlayerRuntimeController.onEvent(
     }
     when (event) {
         is PlayerEvent.OnAllowHttpPlayback -> allowHttpForCurrentPlayback(event.offer)
+        PlayerEvent.OnRetryPlaybackNotFound -> retryPlaybackNotFound()
         PlayerEvent.OnPlayPause -> {
             if (isPartyControlLocked) {
                 toggleOwnPlayback()

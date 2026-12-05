@@ -6,6 +6,16 @@ import com.nuvio.tv.domain.model.AddonStreams
 import com.nuvio.tv.domain.model.Stream
 import kotlinx.coroutines.flow.Flow
 
+data class RejectedAddonSource(
+    val profileId: Int, val type: String, val videoId: String, val season: Int?, val episode: Int?,
+    val addonName: String, val addonSourceKey: String?, val url: String,
+)
+
+data class AddonSourceRenewal(
+    val streams: List<Stream> = emptyList(), val httpStatus: Int? = null,
+    val retryAfterMs: Long? = null, val networkResponse: Boolean? = null,
+)
+
 interface StreamRepository {
     /** Suspends local plugin work while playback owns the device, then resumes the same search. */
     fun setLocalPluginSearchPaused(paused: Boolean)
@@ -59,4 +69,6 @@ interface StreamRepository {
         type: String,
         videoId: String
     ): NetworkResult<List<Stream>>
+
+    suspend fun renewRejectedSource(source: RejectedAddonSource): AddonSourceRenewal
 }

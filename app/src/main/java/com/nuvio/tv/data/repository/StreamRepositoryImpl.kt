@@ -38,16 +38,22 @@ import com.nuvio.tv.core.streams.supportsStreamResource
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.StreamRepository
+import com.nuvio.tv.domain.repository.AddonSourceRenewal
+import com.nuvio.tv.domain.repository.RejectedAddonSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformLatest
@@ -56,10 +62,20 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.net.URLEncoder
+import java.io.IOException
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.security.MessageDigest
 import javax.inject.Inject
 
 private const val TAG = "StreamRepositoryImpl"
+
+internal fun sourceRetryAfterMs(value: String?, nowMs: Long = System.currentTimeMillis()): Long? {
+    val text = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+    text.toLongOrNull()?.let { return it.takeIf { seconds -> seconds >= 0 }?.coerceAtMost(Long.MAX_VALUE / 1000)?.times(1000) }
+    return runCatching { ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }
+        .getOrNull()?.let { (it - nowMs).coerceAtLeast(0L) }
+}
 
 class StreamRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -117,7 +133,6 @@ class StreamRepositoryImpl @Inject constructor(
         continuePluginOnly: Boolean,
         contentId: String?
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
-        var refresh = forceRefresh
         do {
             val sourceConfiguration = captureSourceConfiguration()
             val isNativeServerRequest = serverStreams.isNativeRequest(videoId)
@@ -126,7 +141,7 @@ class StreamRepositoryImpl @Inject constructor(
             val baseKey = buildStreamSearchRequestKey(sourceConfiguration, type, videoId, season, episode,
                 preferredPluginOnly, continuePluginOnly, priorityBingeGroup)
             val policy = if (streamAddons.isEmpty()) null else httpMode.awaitPolicy()
-            val refreshThisSearch = refresh
+            val refreshThisSearch = forceRefresh
             emitAll(
                 streamSearchSessions.observe(baseKey.copy(httpPolicy = policy), refreshThisSearch) {
                     fetchStreamsFromAllSources(
@@ -136,6 +151,7 @@ class StreamRepositoryImpl @Inject constructor(
                         episode = episode,
                         streamAddons = streamAddons,
                         httpPolicy = policy,
+                        forceRefresh = refreshThisSearch,
                         debridSettings = sourceConfiguration.debridSettings,
                         usenetSources = if (isNativeServerRequest) UsenetSourceConfiguration() else sourceConfiguration.usenetSources,
                         hasCompatiblePlugins = !isNativeServerRequest &&
@@ -156,7 +172,6 @@ class StreamRepositoryImpl @Inject constructor(
                 }
             )
             // Rejoin a search under the current saved policy. Other collectors can already have started it.
-            refresh = false
         } while (policy != null && httpMode.state.value.policy !== policy)
     }
 
@@ -249,6 +264,7 @@ class StreamRepositoryImpl @Inject constructor(
         episode: Int?,
         streamAddons: List<Addon>,
         httpPolicy: PlaybackHttpPolicy?,
+        forceRefresh: Boolean,
         debridSettings: DebridSettings,
         usenetSources: UsenetSourceConfiguration,
         hasCompatiblePlugins: Boolean,
@@ -304,7 +320,7 @@ class StreamRepositoryImpl @Inject constructor(
                 streamAddons.forEach { addon ->
                     launch {
                         try {
-                            val streamsResult = getStreamsFromAddon(addon, type, videoId, httpPolicy)
+                            val streamsResult = getStreamsFromAddon(addon, type, videoId, httpPolicy, forceRefresh)
                             when (streamsResult) {
                                 is NetworkResult.Success -> {
                                     if (streamsResult.data.isNotEmpty()) {
@@ -739,19 +755,62 @@ class StreamRepositoryImpl @Inject constructor(
         videoId: String
     ): NetworkResult<List<Stream>> = getStreamsFromAddon(addon, type, videoId, httpPolicy = null)
 
+    override suspend fun renewRejectedSource(source: RejectedAddonSource): AddonSourceRenewal = coroutineScope {
+        val config = captureSourceConfiguration()
+        if (config.profileId != source.profileId) return@coroutineScope AddonSourceRenewal()
+        val addon = config.addons.singleOrNull {
+            it.supportsStreamResource(source.type, source.videoId) &&
+                if (source.addonSourceKey == null) it.displayName == source.addonName
+                else it.baseUrl.sha256() == source.addonSourceKey
+        } ?: return@coroutineScope AddonSourceRenewal()
+        val policy = httpMode.awaitPolicy()
+        fun current() = httpMode.state.value.policy === policy && profileManager.activeProfileId.value == source.profileId
+        if (!current()) return@coroutineScope AddonSourceRenewal()
+        val key = buildStreamSearchRequestKey(config, source.type, source.videoId, source.season, source.episode)
+            .copy(httpPolicy = policy)
+        streamSearchSessions.rejectLink(key, addon.baseUrl.sha256(), source.url)
+        if (!current()) return@coroutineScope AddonSourceRenewal()
+
+        val lookup = async(start = CoroutineStart.LAZY) {
+            playbackAddonStreams.getStreams(addonStreamUrl(addon, source.type, source.videoId), policy, forceRefresh = true)
+        }
+        val watch = launch(start = CoroutineStart.UNDISPATCHED) {
+            combine(httpMode.state, profileManager.activeProfileId) { mode, profile ->
+                mode.policy === policy && profile == source.profileId
+            }.first { !it }
+            lookup.cancel()
+        }
+        try {
+            val response = lookup.await()
+            response.errorBody()?.close()
+            if (!current()) return@coroutineScope AddonSourceRenewal()
+            AddonSourceRenewal(
+                streams = response.body()?.streams.orEmpty().map { dto ->
+                    dto.toDomain(addon.displayName, addon.logo).copy(addonSourceKey = addon.baseUrl.sha256())
+                },
+                httpStatus = response.code(),
+                retryAfterMs = if (response.code() in setOf(429, 503)) sourceRetryAfterMs(response.headers()["Retry-After"]) else null,
+                networkResponse = response.raw().networkResponse != null,
+            )
+        } catch (error: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            if (current()) throw error
+            AddonSourceRenewal()
+        } catch (_: Exception) {
+            AddonSourceRenewal()
+        } finally {
+            watch.cancel()
+        }
+    }
+
     private suspend fun getStreamsFromAddon(
         addon: Addon,
         type: String,
         videoId: String,
         httpPolicy: PlaybackHttpPolicy?,
+        forceRefresh: Boolean = false,
     ): NetworkResult<List<Stream>> {
-        val cleanBaseUrl = addon.baseUrl.trimEnd('/')
-        val queryStart = cleanBaseUrl.indexOf('?')
-        val basePath = if (queryStart >= 0) cleanBaseUrl.substring(0, queryStart).trimEnd('/') else cleanBaseUrl
-        val baseQuery = if (queryStart >= 0) cleanBaseUrl.substring(queryStart) else ""
-        val encodedType = encodePathSegment(type)
-        val encodedVideoId = encodePathSegment(videoId)
-        val streamUrl = "$basePath/stream/$encodedType/$encodedVideoId.json$baseQuery"
+        val streamUrl = addonStreamUrl(addon, type, videoId)
 
         // Display info comes from the installed addon the caller already holds. Calling
         // addonRepository.fetchAddon() here caused an unconditional manifest GET ahead of every
@@ -759,11 +818,12 @@ class StreamRepositoryImpl @Inject constructor(
         // the cache, so this sidestepped the manifest-cache policy in AddonRepositoryImpl.
         val addonName = addon.displayName
         val addonLogo = addon.logo
+        val addonKey = addon.baseUrl.sha256()
 
-        return when (val result = safeApiCall(context) { playbackAddonStreams.getStreams(streamUrl, httpPolicy) }) {
+        return when (val result = safeApiCall(context) { playbackAddonStreams.getStreams(streamUrl, httpPolicy, forceRefresh) }) {
             is NetworkResult.Success -> {
                 val streams = result.data.streams?.map { 
-                    it.toDomain(addonName, addonLogo) 
+                    it.toDomain(addonName, addonLogo).copy(addonSourceKey = addonKey)
                 } ?: emptyList()
                 Log.d(TAG, "Streams success addon=$addonName count=${streams.size}")
                 NetworkResult.Success(streams)
@@ -777,6 +837,13 @@ class StreamRepositoryImpl @Inject constructor(
             }
             NetworkResult.Loading -> NetworkResult.Loading
         }
+    }
+
+    private fun addonStreamUrl(addon: Addon, type: String, videoId: String): String {
+        val cleanBaseUrl = addon.baseUrl.trimEnd('/')
+        val basePath = cleanBaseUrl.substringBefore('?').trimEnd('/')
+        val query = cleanBaseUrl.substringAfter('?', "").takeIf(String::isNotEmpty)?.let { "?$it" }.orEmpty()
+        return "$basePath/stream/${encodePathSegment(type)}/${encodePathSegment(videoId)}.json$query"
     }
 
     /**

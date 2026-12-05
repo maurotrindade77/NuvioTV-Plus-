@@ -689,6 +689,7 @@ private fun PlayerRuntimeController.applyStreamMetadata(stream: Stream) {
     currentVideoSize = stream.behaviorHints?.videoSize
     streamSubtitles = stream.subtitles
     currentAddonName = stream.addonName
+    currentAddonSourceKey = stream.addonSourceKey
     currentAddonLogo = stream.addonLogo
     currentStreamDescription = stream.description
     currentVideoCodec = null
@@ -717,9 +718,9 @@ private fun PlayerRuntimeController.persistBingeGroup(bingeGroup: String?, filen
  * keep describing the stream that never opened. The target is looked up
  * only among streams already in memory: a search started here would compete with playback.
  */
-internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, resolvedUrl: String) {
+internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, resolvedUrl: String, generation: Long) {
     scope.launch {
-        if (requestedUrl != currentStreamUrl) return@launch
+        if (generation != playbackHttpConsent.generation || requestedUrl != currentStreamUrl) return@launch
         val addonName = currentAddonName
         val target = findRedirectTargetStream(_uiState.value.sourceAllStreams, addonName, requestedUrl, resolvedUrl)
             ?: currentSourceStreamsRequest()?.let { request ->
@@ -737,7 +738,7 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
             return@launch
         }
         // The lookup suspends, so the user may have switched streams meanwhile.
-        if (requestedUrl != currentStreamUrl) return@launch
+        if (generation != playbackHttpConsent.generation || requestedUrl != currentStreamUrl) return@launch
         Log.i(
             PlayerRuntimeController.TAG,
             "Stream redirected to another listed release, now showing ${target.name ?: target.addonName}"
@@ -747,6 +748,7 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
         currentVideoSize = target.behaviorHints?.videoSize
         currentStreamBingeGroup = target.behaviorHints?.bingeGroup
         currentAddonName = target.addonName
+        currentAddonSourceKey = target.addonSourceKey
         currentAddonLogo = target.addonLogo
         currentStreamDescription = target.description
         persistBingeGroup(currentStreamBingeGroup)
@@ -894,7 +896,8 @@ private fun PlayerRuntimeController.openExternalStreamInBrowser(
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun PlayerRuntimeController.switchToSourceStream(
-    stream: Stream
+    stream: Stream,
+    renewalResume: RenewalResume? = null,
 ) {
     if (resolveUsenetForSwitch(stream, fromEpisodePanel = false)) return
     sourceStreamsScope?.cancel()
@@ -995,7 +998,8 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
 
-    val resumePositionMs = currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
+    val resumePositionMs = if (renewalResume == null) currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
+        else renewalResume.position ?: 0L
     flushPlaybackSnapshotForSwitchOrExit()
 
     val newHeaders = PlayerMediaSourceFactory.sanitizeHeaders(
@@ -1003,7 +1007,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     )
 
     resetLoadingOverlayForNewStream()
-    endHttpPlaybackSource()
+    if (renewalResume == null) endHttpPlaybackSource()
     releasePlayer(flushPlaybackState = false)
 
     applySelectedStreamState(
@@ -1050,27 +1054,27 @@ internal fun PlayerRuntimeController.switchToSourceStream(
             isTorrentStream = false
         )
     }
-    if (resumePositionMs > 0L) {
+    if (renewalResume != null || resumePositionMs > 0L) {
         pendingResumeProgress = null
-        _uiState.update { it.copy(pendingSeekPosition = resumePositionMs) }
+        _uiState.update { it.copy(pendingSeekPosition = resumePositionMs.takeIf { position -> position > 0L }) }
     }
     clearChapterSkipState()
     recomputeMergedSkipIntervals()
     showStreamSourceIndicator(stream)
     resetPostPlayOverlayState(clearEpisode = false)
 
-    val fallbackPosition = streamFallbackResumePosition
+    val fallbackPosition = streamFallbackResumePosition.takeIf { renewalResume == null }
     if (fallbackPosition != null) {
         pendingResumeProgress = null
         _uiState.update { it.copy(pendingSeekPosition = fallbackPosition) }
     }
-    initializePlayer(playbackUrl, playbackHeaders, startPaused = fallbackPosition != null && streamFallbackStartPaused)
+    initializePlayer(playbackUrl, playbackHeaders, startPaused = renewalResume?.paused ?: (fallbackPosition != null && streamFallbackStartPaused))
     recordDistinctPluginPlay(
         bingeGroup = stream.behaviorHints?.bingeGroup,
         playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
     )
 
-    if (streamFallbackResumePosition == null) loadSavedProgressFor(currentSeason, currentEpisode)
+    if (renewalResume == null && streamFallbackResumePosition == null) loadSavedProgressFor(currentSeason, currentEpisode)
 }
 
 internal fun PlayerRuntimeController.dismissEpisodesPanel() {

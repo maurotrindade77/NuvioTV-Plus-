@@ -157,7 +157,7 @@ internal fun isAudioTrackFailure(errorCode: Int, combinedMessage: String): Boole
 internal fun httpStatusExplanation(context: android.content.Context, code: Int): String {
     return when (code) {
         401, 410 -> context.getString(com.nuvio.tv.R.string.player_error_stream_expired)
-        404 -> context.getString(com.nuvio.tv.R.string.player_error_stream_removed)
+        404 -> "\n\n" + context.getString(R.string.player_404_unknown)
         429 -> context.getString(com.nuvio.tv.R.string.player_error_stream_rate_limited)
         in 500..599 -> context.getString(com.nuvio.tv.R.string.player_error_stream_unavailable)
         in 400..499 -> context.getString(com.nuvio.tv.R.string.player_error_stream_blocked)
@@ -262,12 +262,15 @@ internal fun PlayerRuntimeController.presentTerminalPlaybackError(
     message: String,
     offerMpv: Boolean = false,
     httpPlaybackOffer: Long? = null,
+    retryPlaybackNotFound: Boolean = false,
 ) {
     cancelNextEpisodeAutoPlayOnFatalError()
     _uiState.update {
         it.copy(
             error = message,
             httpPlaybackOffer = httpPlaybackOffer,
+            canRetryPlaybackNotFound = retryPlaybackNotFound,
+            isRenewingPlaybackSource = false,
             isBuffering = false,
             showSwitchToMpvErrorAction = offerMpv,
             showLoadingOverlay = false,
@@ -400,12 +403,15 @@ internal fun PlayerRuntimeController.resetErrorRetryState() {
 
 internal fun PlayerRuntimeController.scheduleStableProgressReset() {
     stableProgressResetJob?.cancel()
+    val observedPlayer = _exoPlayer ?: return
+    val progress = sourceRenewalBudget.progressMark(observedPlayer.currentPosition)
     stableProgressResetJob = scope.launch {
         delay(STABLE_PROGRESS_RESET_DELAY_MS)
         val player = _exoPlayer ?: return@launch
-        if (player.playbackState == Player.STATE_READY && player.isPlaying) {
+        if (player === observedPlayer && player.playbackState == Player.STATE_READY && player.isPlaying) {
             // Seconds of steady playback confirm a tunneled stream really decodes.
             tunneledFirstFrameAssumed = false
+            sourceRenewalBudget.observeStableProgress(progress, player.currentPosition)
             resetErrorRetryState()
         }
     }

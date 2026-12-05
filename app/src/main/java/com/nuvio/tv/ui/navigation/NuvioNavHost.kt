@@ -685,6 +685,7 @@ private fun PlaybackNavHost(
                                 videoSize = playbackInfo.videoSize,
                                 startFromBeginning = startFromBeginning,
                                 addonName = playbackInfo.addonName,
+                                addonSourceKey = playbackInfo.addonSourceKey,
                                 addonLogo = playbackInfo.addonLogo,
                                 streamDescription = playbackInfo.streamDescription,
                                 infoHash = playbackInfo.infoHash,
@@ -730,6 +731,7 @@ private fun PlaybackNavHost(
                                 videoSize = playbackInfo.videoSize,
                                 startFromBeginning = startFromBeginning,
                                 addonName = playbackInfo.addonName,
+                                addonSourceKey = playbackInfo.addonSourceKey,
                                 addonLogo = playbackInfo.addonLogo,
                                 streamDescription = playbackInfo.streamDescription,
                                 infoHash = playbackInfo.infoHash,
@@ -873,6 +875,10 @@ private fun PlaybackNavHost(
                     type = NavType.StringType
                     nullable = true
                     defaultValue = "false"
+                },
+                navArgument("addonSourceKey") {
+                    type = NavType.StringType
+                    defaultValue = ""
                 },
                 navArgument("addonName") {
                     type = NavType.StringType

@@ -17,7 +17,8 @@ internal fun PlayerRuntimeController.releasePlayer(
 ) {
     playbackHttpConsent.beginAttempt()
     clearLiveWindowRecovery()
-    _uiState.update { it.copy(httpPlaybackOffer = null) }
+    cancelPlaybackSourceRenewal()
+    _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false) }
     if (flushPlaybackState) cancelStreamFallback()
     logScrobbleDiagnostic("release_player", "flushPlaybackState=$flushPlaybackState")
 

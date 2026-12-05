@@ -126,7 +126,9 @@ internal fun PlayerRuntimeController.observePlaybackHttpMode() {
 internal fun PlayerRuntimeController.endHttpPlaybackSource() {
     playbackHttpConsent.endSource()
     clearLiveWindowRecovery()
-    _uiState.update { it.copy(httpPlaybackOffer = null) }
+    cancelPlaybackSourceRenewal()
+    sourceRenewalBudget.reset()
+    _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false) }
 }
 
 internal fun PlayerRuntimeController.allowHttpForCurrentPlayback(offer: Long) {

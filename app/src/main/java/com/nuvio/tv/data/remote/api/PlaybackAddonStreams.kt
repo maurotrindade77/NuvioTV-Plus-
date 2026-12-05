@@ -2,6 +2,7 @@ package com.nuvio.tv.data.remote.api
 
 import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.MediaHttpPermit
+import com.nuvio.tv.core.network.SourceCacheRevalidation
 import com.nuvio.tv.core.network.followSourceLookupRedirects
 import com.nuvio.tv.data.local.DeviceLocalPlayerPreferences
 import com.nuvio.tv.data.local.PlaybackHttpMode
@@ -16,6 +17,7 @@ import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.Tag
 import retrofit2.http.Url
 
@@ -29,13 +31,14 @@ class PlaybackAddonStreams @Inject constructor(
     private val api = createPlaybackAddonApi(retrofit, validatedClient)
     internal val httpMode = preferences.playbackHttpMode
 
-    internal suspend fun getStreams(url: String, policy: PlaybackHttpPolicy? = null): Response<StreamResponseDto> =
-        api.getStreamsForPlayback(url, httpMode, policy)
+    internal suspend fun getStreams(url: String, policy: PlaybackHttpPolicy? = null, forceRefresh: Boolean = false): Response<StreamResponseDto> =
+        api.getStreamsForPlayback(url, httpMode, policy, forceRefresh)
 }
 
 internal interface PlaybackAddonApi {
     @GET
-    suspend fun getStreams(@Url url: String, @Tag access: MediaHttpAccess): Response<StreamResponseDto>
+    suspend fun getStreams(@Url url: String, @Tag access: MediaHttpAccess,
+        @Header("Cache-Control") cacheControl: String?): Response<StreamResponseDto>
 }
 
 internal fun createPlaybackAddonApi(retrofit: Retrofit, validatedClient: OkHttpClient): PlaybackAddonApi =
@@ -48,6 +51,7 @@ internal suspend fun PlaybackAddonApi.getStreamsForPlayback(
     url: String,
     preferences: PlaybackHttpModePreference,
     searchPolicy: PlaybackHttpPolicy? = null,
+    forceRefresh: Boolean = false,
 ): Response<StreamResponseDto> {
     val policy = searchPolicy ?: preferences.awaitPolicy()
     fun isCurrent() = preferences.state.value.policy === policy
@@ -57,7 +61,9 @@ internal suspend fun PlaybackAddonApi.getStreamsForPlayback(
         MediaHttpPermit(::isCurrent)
     } else null
     return try {
-        getStreams(url, MediaHttpAccess(permit, capturedMode = policy.mode.name, resource = "add-on stream")).also {
+        // Unlike no-cache, max-age=0 lets OkHttp revalidate with its cached ETag or Last-Modified.
+        getStreams(url, MediaHttpAccess(permit, capturedMode = policy.mode.name, resource = "add-on stream"),
+            if (forceRefresh) SourceCacheRevalidation.VALUE else null).also {
             if (searchPolicy != null && !isCurrent()) throw CancellationException("Source search HTTP policy changed")
         }
     } finally {

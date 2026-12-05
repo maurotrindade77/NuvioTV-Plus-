@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.util.Log
+import android.os.SystemClock
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.domain.model.Stream
 import kotlinx.coroutines.delay
@@ -17,8 +18,17 @@ internal data class CachedSourceIdentity(
     val infoHash: String?,
     val filename: String?,
     val bingeGroup: String?,
-    val fileIdx: Int? = null
+    val fileIdx: Int? = null,
+    val addonKey: String? = null,
+    val description: String? = null,
 )
+
+internal fun PlayerRuntimeController.currentCachedSourceIdentity(addonName: String): CachedSourceIdentity {
+    val state = _uiState.value
+    return CachedSourceIdentity(addonName, state.currentStreamName ?: streamName,
+        state.currentStreamInfoHash ?: navigationArgs.infoHash, currentFilename, currentStreamBingeGroup,
+        state.currentStreamFileIdx, currentAddonSourceKey, currentStreamDescription)
+}
 
 internal fun shouldRefreshPlaybackLink(
     httpStatus: Int?,
@@ -42,30 +52,23 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(
     if (failedUrl.toHttpUrlOrNull() == null || PlayerMediaSourceFactory.isLoopbackUrl(failedUrl)) return false
     val hasExpiryHint = failedUrl == linkCacheSourceUrl || failedUrl.hasLikelyExpiringPlaybackCredentials()
     if (!shouldRefreshPlaybackLink(httpStatus, hasRenderedFirstFrame, hasExpiryHint)) return false
-    if (failedUrl == linkRefreshAttemptedUrl) return false
     val request = currentSourceStreamsRequest() ?: return false
     val addonName = currentAddonName?.takeIf(String::isNotBlank) ?: return false
     val httpGeneration = playbackHttpConsent.generation
     fun isCurrent() = playbackHttpConsent.generation == httpGeneration && currentStreamUrl == failedUrl &&
         currentSourceStreamsRequest() == request
 
-    val state = _uiState.value
-    val expected = CachedSourceIdentity(
-        addonName = addonName,
-        streamName = state.currentStreamName ?: streamName,
-        infoHash = state.currentStreamInfoHash ?: navigationArgs.infoHash,
-        filename = currentFilename,
-        bingeGroup = currentStreamBingeGroup,
-        fileIdx = state.currentStreamFileIdx
-    )
-    linkRefreshAttemptedUrl = failedUrl
+    if (!sourceRenewalBudget.reserve(manual = false, now = SystemClock.elapsedRealtime())) return false
+    val expected = currentCachedSourceIdentity(addonName)
+    val resume = RenewalResume(currentPlaybackPositionMs()?.takeUnless { _playbackTimeline.value.isLive }, userPausedManually)
+    val rejectedAt = System.currentTimeMillis()
     linkCacheSourceUrl = null
     Log.i(PlayerRuntimeController.TAG, "Refreshing rejected playback link (HTTP status=$httpStatus)")
 
     errorRetryJob?.cancel()
     errorRetryJob = scope.launch {
         showRecoveryOverlay()
-        streamCacheKey?.let { streamLinkCacheDataStore.remove(it) }
+        streamCacheKey?.let { streamLinkCacheDataStore.removeRejected(profileId, it, failedUrl, rejectedAt) }
         if (!isCurrent()) return@launch
         loadSourceStreams(forceRefresh = true)
 
@@ -104,8 +107,7 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(
             return@launch
         }
         val wasAutoSelected = failedUrl == autoSelectedSourceUrl
-        linkRefreshAttemptedUrl = refreshedUrl
-        switchToSourceStream(refreshed)
+        switchToSourceStream(refreshed, renewalResume = resume)
         if (wasAutoSelected) autoSelectedSourceUrl = currentStreamUrl
     }
     return true
@@ -119,7 +121,7 @@ internal fun findCachedSourceRefreshCandidate(
     val addonName = expected.addonName?.takeIf(String::isNotBlank) ?: return null
     val knownHash = expected.infoHash?.takeIf(String::isNotBlank)
     val candidates = streams.asSequence()
-        .filter { it.addonName == addonName && !it.isExternal() }
+        .filter { !it.isExternal() && if (expected.addonKey == null) it.addonName == addonName else it.addonSourceKey == expected.addonKey }
         .mapNotNull { stream ->
             val url = stream.getStreamUrl()
             val hasFreshUrl = !url.isNullOrBlank() && url != failedUrl
@@ -143,6 +145,8 @@ internal fun findCachedSourceRefreshCandidate(
                 return@mapNotNull null
             }
             if (!hashMatches && !filenameMatches && !nameMatches) return@mapNotNull null
+            if (expected.description != null && stream.description != null && stream.description != expected.description &&
+                !hashMatches && !filenameMatches) return@mapNotNull null
 
             var score = 0
             if (hashMatches) score += 60

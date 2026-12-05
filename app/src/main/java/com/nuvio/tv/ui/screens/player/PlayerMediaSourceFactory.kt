@@ -82,14 +82,15 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     // Blu-ray clips use their own extractors instead of customExtractorsFactory; this lets the
     // player wrap them too, given the stream url.
     @Volatile private var bdavExtractorsWrapper: ((ExtractorsFactory, String) -> ExtractorsFactory)? = null
-    private val loadErrorHandlingPolicy = PlayerLoadErrorHandlingPolicy()
+    internal val loadFailures = PlaybackLoadFailures()
+    private val loadErrorHandlingPolicy = PlayerLoadErrorHandlingPolicy(loadFailures)
 
     @Volatile private var currentVodCacheUrl: String? = null
     @Volatile private var currentVodCacheResolvedUrl: String? = null
     @Volatile private var currentVodCacheActive: Boolean = false
 
     // Called on a loader thread with the url a progressive stream opened at after a redirect.
-    @Volatile var onStreamRedirected: ((requestedUrl: String, resolvedUrl: String) -> Unit)? = null
+    @Volatile var onStreamRedirected: ((requestedUrl: String, resolvedUrl: String, generation: Long) -> Unit)? = null
 
     // Takes the caller's context because this factory only holds the application one, which ignores the in-app language.
     fun vodCacheStateLabel(context: Context): String = when {
@@ -335,7 +336,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         }
         val progressiveUpstreamFactory: DataSource.Factory =
             RedirectReportingDataSource.Factory(networkProgressiveFactory, url) { resolvedUrl ->
-                onStreamRedirected?.invoke(url, resolvedUrl)
+                mediaAccess.generation?.let { onStreamRedirected?.invoke(url, resolvedUrl, it) }
             }
 
         // 2. VOD disk cache (opt-in).
@@ -1362,14 +1363,15 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     }
 }
 
-internal class PlayerLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(6) {
+internal class PlayerLoadErrorHandlingPolicy(private val loadFailures: PlaybackLoadFailures? = null) : DefaultLoadErrorHandlingPolicy(6) {
     override fun getFallbackSelectionFor(
         fallbackOptions: LoadErrorHandlingPolicy.FallbackOptions,
         loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo
     ): LoadErrorHandlingPolicy.FallbackSelection? {
-        val responseCode = loadErrorInfo.exception
+        val httpException = loadErrorInfo.exception
             .findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
-            ?.responseCode
+        httpException?.let { loadFailures?.record(it, loadErrorInfo.mediaLoadData.dataType) }
+        val responseCode = httpException?.responseCode
         if (
             shouldPreferAlternativeHlsTrack(
                 responseCode = responseCode,
@@ -1393,6 +1395,7 @@ internal class PlayerLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(6)
         if (loadErrorInfo.exception.findCause<MediaRedirectFailure>() != null) return C.TIME_UNSET
         val httpException = loadErrorInfo.exception.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
         if (httpException != null) {
+            loadFailures?.record(httpException, loadErrorInfo.mediaLoadData.dataType)
             if (isPermanentHttpStatus(httpException.responseCode)) {
                 return androidx.media3.common.C.TIME_UNSET
             }

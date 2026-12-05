@@ -4,6 +4,7 @@ import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.local.PlaybackHttpModeState
 import com.nuvio.tv.data.local.PlaybackHttpPolicy
 import com.nuvio.tv.domain.model.AddonStreams
+import com.nuvio.tv.domain.model.Stream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.coroutines.withContext
 
 internal data class StreamSearchRequestKey(
@@ -57,12 +59,20 @@ internal class StreamSearchSessionCache(
     )
 
     private class Session(
-        val state: MutableStateFlow<Snapshot>
+        val state: MutableStateFlow<Snapshot>,
+        val refreshing: Boolean,
     ) {
         lateinit var job: Job
         @Volatile var invalidated: Boolean = false
+        @Volatile var replacement: Session? = null
         var completedAtMs: Long? = null
         var lastSuccessfulResult: NetworkResult.Success<List<AddonStreams>>? = null
+        val rejected = mutableSetOf<RejectedStreamLink>()
+    }
+
+    private data class RejectedStreamLink(val addonKey: String, val url: String) {
+        fun matches(stream: Stream): Boolean = stream.addonSourceKey == addonKey &&
+            stream.getStreamUrl()?.toHttpUrlOrNull()?.newBuilder()?.username("")?.password("")?.build()?.toString() == url
     }
 
     private val mutex = Mutex()
@@ -73,18 +83,44 @@ internal class StreamSearchSessionCache(
         forceRefresh: Boolean,
         producer: () -> Flow<NetworkResult<List<AddonStreams>>>
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
-        val session = acquireSession(key, forceRefresh, producer) ?: return@flow
-        var emittedVersion = -1L
-        emitAll(
-            session.state.transformWhile { snapshot ->
-                if (!isCurrent(key)) return@transformWhile false
-                if (snapshot.version != emittedVersion) {
-                    emittedVersion = snapshot.version
-                    emit(snapshot.result)
+        var next = acquireSession(key, forceRefresh, producer)
+        while (next != null) {
+            val session = next
+            var emittedVersion = -1L
+            emitAll(
+                session.state.transformWhile { snapshot ->
+                    if (!isCurrent(key) || session.replacement != null) return@transformWhile false
+                    if (snapshot.version != emittedVersion) {
+                        emittedVersion = snapshot.version
+                        emit(snapshot.result)
+                    }
+                    !snapshot.isComplete
                 }
-                !snapshot.isComplete
+            )
+            next = session.replacement
+        }
+    }
+
+    /** Completed entries containing the rejected URL are evicted. An active shared search keeps its other results. */
+    suspend fun rejectLink(key: StreamSearchRequestKey, addonKey: String, url: String) = mutex.withLock {
+        if (!isCurrent(key)) return@withLock
+        val rejection = RejectedStreamLink(addonKey, url)
+        val iterator = sessions.iterator()
+        while (iterator.hasNext()) {
+            val (cachedKey, session) = iterator.next()
+            if (!cachedKey.matchesCachedRequest(key) || cachedKey.httpPolicy !== key.httpPolicy) continue
+            val containsLink = snapshotData(session).orEmpty().any { group -> group.streams.any(rejection::matches) }
+            if (session.state.value.isComplete) {
+                if (containsLink) iterator.remove()
+            } else {
+                session.rejected += rejection
+                val current = session.state.value
+                val sanitized = sanitize(session, current.result)
+                session.lastSuccessfulResult = (session.lastSuccessfulResult?.let { sanitize(session, it) } as? NetworkResult.Success)
+                    ?.takeIf { it.data.isNotEmpty() }
+                if (sanitized != current.result) session.state.value = current.copy(result = sanitized, version = current.version + 1)
             }
-        )
+        }
     }
 
     /**
@@ -126,14 +162,20 @@ internal class StreamSearchSessionCache(
             removeExpiredLocked()
             removeObsoleteSessionsLocked(key)
 
-            if (forceRefresh) {
-                sessions.remove(key)?.cancelAndComplete()
+            val superseded = if (forceRefresh) {
+                sessions[key]?.takeIf { it.refreshing && !it.state.value.isComplete }?.let { return@withLock it }
+                sessions.remove(key)
             } else {
                 sessions[key]?.let { return@withLock it }
+                null
             }
 
-            createSession(key, producer).also { session ->
+            createSession(key, forceRefresh, producer).also { session ->
                 sessions[key] = session
+                superseded?.let { previous ->
+                    if (!previous.state.value.isComplete) previous.replacement = session
+                    previous.cancelAndComplete()
+                }
                 trimToSizeLocked()
                 created = session
             }
@@ -146,6 +188,7 @@ internal class StreamSearchSessionCache(
 
     private fun createSession(
         key: StreamSearchRequestKey,
+        forceRefresh: Boolean,
         producer: () -> Flow<NetworkResult<List<AddonStreams>>>
     ): Session {
         val session = Session(
@@ -155,7 +198,8 @@ internal class StreamSearchSessionCache(
                     version = 0L,
                     isComplete = false
                 )
-            )
+            ),
+            refreshing = forceRefresh,
         )
         session.job = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -170,9 +214,6 @@ internal class StreamSearchSessionCache(
                     try {
                         if (isCurrent(key)) producer().collect { result ->
                             if (isCurrent(key) && !session.invalidated) {
-                                if (result is NetworkResult.Success && result.data.isNotEmpty()) {
-                                    session.lastSuccessfulResult = result
-                                }
                                 publish(key, session, result)
                             }
                         }
@@ -191,30 +232,34 @@ internal class StreamSearchSessionCache(
         return session
     }
 
-    private fun publish(key: StreamSearchRequestKey, session: Session, result: NetworkResult<List<AddonStreams>>) {
-        session.state.update { current ->
-            if (current.isComplete || !isCurrent(key)) current
-            else Snapshot(result, current.version + 1, isComplete = false)
-        }
+    private suspend fun publish(key: StreamSearchRequestKey, session: Session, result: NetworkResult<List<AddonStreams>>) = mutex.withLock {
+        val current = session.state.value
+        if (current.isComplete || !isCurrent(key)) return@withLock
+        val accepted = sanitize(session, result)
+        if (accepted is NetworkResult.Success && accepted.data.isNotEmpty()) session.lastSuccessfulResult = accepted
+        session.state.value = Snapshot(accepted, current.version + 1, isComplete = false)
+    }
+
+    private fun sanitize(session: Session, result: NetworkResult<List<AddonStreams>>): NetworkResult<List<AddonStreams>> {
+        if (session.rejected.isEmpty() || result !is NetworkResult.Success) return result
+        return NetworkResult.Success(result.data.mapNotNull { group ->
+            val usable = group.streams.filterNot { stream -> session.rejected.any { it.matches(stream) } }
+            group.copy(streams = usable).takeIf { usable.isNotEmpty() }
+        })
     }
 
     private suspend fun completeSession(key: StreamSearchRequestKey, session: Session) {
-        if (session.invalidated) return
-        session.state.update { current ->
-            val lastSuccess = session.lastSuccessfulResult
-            if (isCurrent(key) && lastSuccess != null && current.result !is NetworkResult.Success) {
-                Snapshot(
-                    result = lastSuccess,
-                    version = current.version + 1,
-                    isComplete = true
-                )
-            } else {
-                current.copy(isComplete = true)
-            }
-        }
         mutex.withLock {
-            if (sessions[key] !== session) return@withLock
-            if (isCurrent(key) && session.lastSuccessfulResult != null) {
+            if (session.invalidated || sessions[key] !== session) return@withLock
+            session.state.update { current ->
+                val lastSuccess = session.lastSuccessfulResult
+                if (isCurrent(key) && lastSuccess != null && current.result !is NetworkResult.Success) {
+                    Snapshot(result = lastSuccess, version = current.version + 1, isComplete = true)
+                } else {
+                    current.copy(isComplete = true)
+                }
+            }
+            if (isCurrent(key) && session.lastSuccessfulResult != null && session.rejected.isEmpty()) {
                 session.completedAtMs = nowMs()
             } else {
                 sessions.remove(key)

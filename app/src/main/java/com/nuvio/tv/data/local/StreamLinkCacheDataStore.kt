@@ -119,6 +119,14 @@ class StreamLinkCacheDataStore @Inject constructor(
         }
     }
 
+    suspend fun removeRejected(profileId: Int, contentKey: String, url: String, beforeMs: Long) {
+        val key = cachePrefKey(contentKey)
+        store(profileId).edit { prefs ->
+            val current = prefs[key]?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@edit
+            if (current.optString("url") == url && current.optLong("cachedAtMs") <= beforeMs) prefs.remove(key)
+        }
+    }
+
     suspend fun getValid(contentKey: String, maxAgeMs: Long): CachedStreamLink? {
         if (maxAgeMs <= 0L) return null
 

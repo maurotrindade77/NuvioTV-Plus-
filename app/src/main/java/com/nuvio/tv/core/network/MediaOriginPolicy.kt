@@ -26,8 +26,13 @@ private val redirectOriginGuard = Interceptor { chain ->
         chain.proceed(request)
     } else {
         val scoped = request.newBuilder()
-        initial.headers.names().filterNot { it.lowercase() in crossOriginMediaHeaders }
-            .forEach { scoped.removeHeader(it) }
+        for (name in initial.headers.names()) {
+            if (name.lowercase() in crossOriginMediaHeaders) continue
+            if (name.equals("Cache-Control", ignoreCase = true) &&
+                request.tag(SourceCacheRevalidation::class.java) === SourceCacheRevalidation &&
+                request.header(name) == SourceCacheRevalidation.VALUE) continue
+            scoped.removeHeader(name)
+        }
         chain.proceed(scoped.build())
     }
 }

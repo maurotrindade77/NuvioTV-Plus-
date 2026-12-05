@@ -200,7 +200,7 @@ class PlayerRuntimeController(
     internal val rememberedAudioName: String? = navigationArgs.rememberedAudioName
     internal val cloudSessionToken: String? = navigationArgs.cloudSessionToken
     internal val mediaSourceFactory = PlayerMediaSourceFactory(context.applicationContext).apply {
-        onStreamRedirected = { requestedUrl, resolvedUrl -> handleStreamRedirect(requestedUrl, resolvedUrl) }
+        onStreamRedirected = ::handleStreamRedirect
     }
     internal val playbackHttpConsent = PlaybackHttpConsent()
     internal var exoHttpAttempt: PlaybackHttpAttempt? = null
@@ -230,6 +230,7 @@ class PlayerRuntimeController(
     internal var currentFilename: String? = navigationArgs.filename
         ?: streamFilenameFromUrl(initialStreamUrl)
     internal var currentAddonName: String? = navigationArgs.addonName
+    internal var currentAddonSourceKey: String? = navigationArgs.addonSourceKey
     internal var currentAddonLogo: String? = navigationArgs.addonLogo
     internal var currentStreamDescription: String? = navigationArgs.streamDescription
     internal var contentLanguage: String? = navigationArgs.contentLanguage
@@ -274,8 +275,9 @@ class PlayerRuntimeController(
         navigationArgs.fromLinkCache && it.isNotBlank() && !it.startsWith("torrent://")
     }
 
-    /** Rejected link, or its replacement once tried, to stop repeated automatic refreshes. */
-    internal var linkRefreshAttemptedUrl: String? = null
+    internal val sourceRenewalBudget = SourceRenewalBudget()
+    internal var playbackNotFound: PlaybackNotFound? = null
+    internal var sourceRenewalJob: Job? = null
 
     /** URL picked by auto source selection; only this source falls back to the next match on failure. */
     internal var autoSelectedSourceUrl: String? = currentStreamUrl.takeIf {

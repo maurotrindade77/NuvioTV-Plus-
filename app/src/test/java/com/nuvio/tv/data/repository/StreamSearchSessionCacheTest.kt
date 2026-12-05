@@ -7,11 +7,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -21,6 +24,30 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StreamSearchSessionCacheTest {
+
+    @Test
+    fun `a forced refresh takes over a pending search and both consumers get the new result`() = runTest {
+        val cache = StreamSearchSessionCache(MutableStateFlow(PlaybackHttpModeState()))
+        val key = mediaKey(searchMode = "", priorityBingeGroup = "")
+        val finished = CompletableDeferred<Unit>()
+        val loading = CompletableDeferred<Unit>()
+        val old = async {
+            cache.observe(key, forceRefresh = false) {
+                flow {
+                    try {
+                        loading.complete(Unit)
+                        awaitCancellation()
+                    } finally { finished.complete(Unit) }
+                }
+            }.toList()
+        }
+        loading.await()
+        val producers = AtomicInteger()
+        val fresh = cache.observe(key, forceRefresh = true) { countedResult(producers, "Refreshed") }.toList()
+        finished.await()
+        assertEquals(fresh.last(), old.await().last())
+        assertEquals(1, producers.get())
+    }
 
     @Test
     fun `full search leaves an in-flight plugin continuation running`() = runTest {

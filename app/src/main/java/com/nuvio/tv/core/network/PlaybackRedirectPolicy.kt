@@ -34,17 +34,25 @@ internal class MediaRedirectFailure(
 internal fun OkHttpClient.Builder.followPlaybackRedirects(httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT): OkHttpClient.Builder =
     followRedirects(false).addInterceptor(PlaybackRedirectPolicy { httpAccess })
 
+internal object SourceCacheRevalidation {
+    const val VALUE = "max-age=0"
+}
+
 /** Source lookups bind authorization to a single Retrofit call through an OkHttp request tag. */
 internal fun OkHttpClient.Builder.followSourceLookupRedirects(): OkHttpClient.Builder =
-    followRedirects(false).addInterceptor(PlaybackRedirectPolicy { request ->
+    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(revalidateSource = true) { request ->
         request.tag(MediaHttpAccess::class.java) ?: MediaHttpAccess.STRICT
     })
 
-private class PlaybackRedirectPolicy(private val accessForRequest: (Request) -> MediaHttpAccess) : Interceptor {
+private class PlaybackRedirectPolicy(
+    private val revalidateSource: Boolean = false,
+    private val accessForRequest: (Request) -> MediaHttpAccess,
+) : Interceptor {
     private companion object { const val MAX_HOPS = 8 }
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val httpAccess = accessForRequest(chain.request())
+        val revalidation = revalidateSource && chain.request().header("Cache-Control") == SourceCacheRevalidation.VALUE
         val httpPermit = httpAccess.permit
         var response = chain.proceed(chain.request())
         if (!response.isRedirect) return response
@@ -76,7 +84,10 @@ private class PlaybackRedirectPolicy(private val accessForRequest: (Request) -> 
                 if (source.isHttps && !destination.isHttps && httpPermit?.authorizeHttp() != true) {
                     throw stop(MediaRedirectStop.DOWNGRADE)
                 }
-                request
+                if (!revalidation) request else request.newBuilder()
+                    .removeHeader("If-None-Match").removeHeader("If-Modified-Since")
+                    .tag(SourceCacheRevalidation::class.java, SourceCacheRevalidation)
+                    .header("Cache-Control", SourceCacheRevalidation.VALUE).build()
             }
             if (chain.call().isCanceled()) throw IOException("Canceled")
             response = try {

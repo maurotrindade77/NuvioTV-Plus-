@@ -358,7 +358,9 @@ fun PlayerScreen(
 
     val handleBackPress = handleBackPress@{
         if (externalHandoffInProgress) return@handleBackPress
-        if (postPlayRecommendationState.canReturnToPlayer && !uiState.playbackEnded) {
+        if (uiState.isRenewingPlaybackSource) {
+            exitPlayerFromError()
+        } else if (postPlayRecommendationState.canReturnToPlayer && !uiState.playbackEnded) {
             returnToPlayerFromPostPlay()
             viewModel.hideControls()
         } else if (postPlayRecommendationState.isVisible || postPlayRecommendationState.isLoadingRecommendation) {
@@ -1489,6 +1491,7 @@ fun PlayerScreen(
                     uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER,
                 onSwitchToMpv = { viewModel.onEvent(PlayerEvent.OnSwitchToMpvPlayer) },
                 onAllowHttp = httpOffer?.let { offer -> { viewModel.onEvent(PlayerEvent.OnAllowHttpPlayback(offer)) } },
+                onRetry = if (uiState.canRetryPlaybackNotFound) ({ viewModel.onEvent(PlayerEvent.OnRetryPlaybackNotFound) }) else null,
                 showReportAction = uiState.playbackIssueReportsEnabled && httpOffer == null,
                 reportStatus = uiState.playbackIssueReportStatus,
                 reportId = uiState.playbackIssueReportId,
@@ -4146,6 +4149,7 @@ private fun ErrorOverlay(
     showSwitchToMpvAction: Boolean = false,
     onSwitchToMpv: (() -> Unit)? = null,
     onAllowHttp: (() -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
     showReportAction: Boolean,
     reportStatus: PlaybackIssueReportStatus,
     reportId: String?,
@@ -4156,7 +4160,7 @@ private fun ErrorOverlay(
     val exitFocusRequester = remember { FocusRequester() }
     val reportFocusRequester = remember { FocusRequester() }
     val alternativeFocusRequester = remember { FocusRequester() }
-    val alternative = onAllowHttp ?: onSwitchToMpv.takeIf { showSwitchToMpvAction }
+    val alternative = onAllowHttp ?: onRetry ?: onSwitchToMpv.takeIf { showSwitchToMpvAction }
     val focusAlternativeOnOpen = onAllowHttp == null && alternative != null
     val targetFocusRequester = if (focusAlternativeOnOpen) alternativeFocusRequester else exitFocusRequester
 
@@ -4254,7 +4258,11 @@ private fun ErrorOverlay(
             ) {
                 if (alternative != null) {
                     PlayerOverlayButton(
-                        text = stringResource(if (onAllowHttp != null) R.string.player_http_playback_allow else R.string.player_switch_to_mpv),
+                        text = stringResource(when {
+                            onAllowHttp != null -> R.string.player_http_playback_allow
+                            onRetry != null -> R.string.action_retry
+                            else -> R.string.player_switch_to_mpv
+                        }),
                         onClick = alternative,
                         primary = focusAlternativeOnOpen,
                         modifier = Modifier
