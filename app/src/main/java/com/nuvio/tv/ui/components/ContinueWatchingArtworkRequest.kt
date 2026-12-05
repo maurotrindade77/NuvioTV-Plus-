@@ -21,7 +21,7 @@ internal class ContinueWatchingArtworkRequest(
     private val shouldBlur: Boolean,
     fallbackUrl: String?,
 ) {
-    val cacheKey = MemoryCache.Key(
+    private val cacheKey = MemoryCache.Key(
         continueWatchingImageCacheKey(model, widthPx, heightPx, shouldBlur),
         if (fallbackUrl.isNullOrBlank() || fallbackUrl == model) emptyMap()
         else mapOf(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackUrl),
@@ -37,3 +37,7 @@ internal class ContinueWatchingArtworkRequest(
         }
         .build()
 }
+
+/** The built request contains the key extras contributed by Coil transformations. */
+internal fun ImageRequest.continueWatchingMemoryCacheKey(): MemoryCache.Key =
+    MemoryCache.Key(checkNotNull(memoryCacheKey), memoryCacheKeyExtras)

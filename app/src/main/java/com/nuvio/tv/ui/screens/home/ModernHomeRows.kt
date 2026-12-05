@@ -118,6 +118,7 @@ import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.ContinueWatchingCard
 import com.nuvio.tv.ui.components.continueWatchingArtworkWidth
 import com.nuvio.tv.ui.components.ContinueWatchingArtworkRequest
+import com.nuvio.tv.ui.components.continueWatchingMemoryCacheKey
 import com.nuvio.tv.ui.components.continueWatchingOriginalPoster
 import com.nuvio.tv.ui.components.posterTitleStyle
 import com.nuvio.tv.ui.components.continueWatchingImageModel
@@ -706,8 +707,9 @@ internal fun ModernRowSection(
                         continueWatchingShouldBlur(payload.item, blurUnwatchedEpisodes, useThumbnails, useBackdrop),
                         payload.item.continueWatchingOriginalPoster(),
                     )
-                    if (imageLoader.memoryCache?.get(artwork.cacheKey) == null) {
-                        imageLoader.execute(artwork.build(context))
+                    val request = artwork.build(context)
+                    if (imageLoader.memoryCache?.get(request.continueWatchingMemoryCacheKey()) == null) {
+                        imageLoader.execute(request)
                     }
                     return@collectSettledPosterPrefetch
                 }

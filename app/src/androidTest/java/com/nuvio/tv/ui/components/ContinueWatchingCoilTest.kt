@@ -15,6 +15,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,9 +34,11 @@ class ContinueWatchingCoilTest {
                     val thumbnail = "fixture://thumb/$blur"
                     val post = "fixture://poster/$blur"
                     val artwork = ContinueWatchingArtworkRequest(thumbnail, 64, 64, blur, post)
-                    val prefetched = loader.execute(artwork.build(context)) as SuccessResult
-                    assertEquals(artwork.cacheKey, prefetched.memoryCacheKey)
-                    assertNotNull(loader.memoryCache?.get(artwork.cacheKey))
+                    val prefetchRequest = artwork.build(context)
+                    val prefetched = loader.execute(prefetchRequest) as SuccessResult
+                    val prefetchKey = prefetchRequest.continueWatchingMemoryCacheKey()
+                    assertEquals(prefetchKey, prefetched.memoryCacheKey)
+                    assertNotNull(loader.memoryCache?.get(prefetchKey))
                     val visible = loader.execute(artwork.build(context, enableCrossfade = true)) as SuccessResult
                     assertEquals(DataSource.MEMORY_CACHE, visible.dataSource)
 
@@ -45,8 +48,9 @@ class ContinueWatchingCoilTest {
 
                     val noFallback = ContinueWatchingArtworkRequest(thumbnail, 64, 64, blur, "")
                     val selfFallback = ContinueWatchingArtworkRequest(thumbnail, 64, 64, blur, thumbnail)
-                    assertEquals(noFallback.cacheKey, selfFallback.cacheKey)
-                    assertEquals(emptyMap<String, String>(), noFallback.cacheKey.extras)
+                    val noFallbackKey = noFallback.build(context).continueWatchingMemoryCacheKey()
+                    assertEquals(noFallbackKey, selfFallback.build(context).continueWatchingMemoryCacheKey())
+                    assertFalse(noFallbackKey.extras.containsKey(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY))
                 }
             } finally {
                 loader.shutdown()
