@@ -2913,6 +2913,7 @@
     <string name="player_error_mpv_playback_failed">Falha ao inicializar reprodução libmpv</string>
     <string name="player_error_torrent">Erro de torrent: %1$s</string>
     <string name="player_error_playback_fallback">Erro de reprodução</string>
+    <string name="player_error_live_window_recovery">Não foi possível voltar à transmissão ao vivo. Abra o canal novamente ou escolha outra fonte.</string>
     <!-- Subtitle timing recovery -->
     <string name="subtitle_timing_file_no_lines">Nenhum texto encontrado nesta legenda</string>
     <string name="subtitle_timing_load_lines_failed">Falha ao carregar os textos da legenda</string>

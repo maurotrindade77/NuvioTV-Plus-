@@ -48,18 +48,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import com.nuvio.tv.core.network.IPv4FirstDns
 import com.nuvio.tv.core.network.NoDelaySocketFactory
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.VodCacheSizeMode
 import okhttp3.ConnectionPool
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URLDecoder
 import java.security.SecureRandom
@@ -1053,20 +1059,6 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             }
         }
 
-        internal fun sniffManifestMimeType(snippet: String?): String? {
-            val normalized = snippet
-                ?.trimStart()
-                ?.lowercase(Locale.US)
-                ?: return null
-
-            return when {
-                normalized.startsWith("#extm3u") -> MimeTypes.APPLICATION_M3U8
-                normalized.startsWith("<?xml") && normalized.contains("<mpd") -> MimeTypes.APPLICATION_MPD
-                normalized.startsWith("<mpd") -> MimeTypes.APPLICATION_MPD
-                else -> null
-            }
-        }
-
         suspend fun probeMimeType(
             url: String,
             headers: Map<String, String>,
@@ -1109,60 +1101,63 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             url: String,
             headers: Map<String, String> = emptyMap(),
             httpAccess: MediaHttpAccess,
-        ): String? = withContext(Dispatchers.IO) {
-            if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-                return@withContext null
-            }
+            baseClient: OkHttpClient = PlayerPlaybackNetworking.playbackHttpClient,
+        ): String? = withTimeoutOrNull(MIME_PROBE_TIMEOUT_MS) {
+            if (url.toHttpUrlOrNull() == null) return@withTimeoutOrNull null
             val sanitizedHeaders = sanitizeHeaders(headers)
             val probeClient = PlayerPlaybackNetworking.createHttpClient(defaultHeaders = sanitizedHeaders, sourceUrl = url,
-                httpAccess = httpAccess.copy(resource = "MIME probe"))
-            val methods = listOf("HEAD", "GET")
-            for (method in methods) {
-                runCatching {
-                    val requestBuilder = Request.Builder().url(url)
-                    if (method == "GET") {
-                        requestBuilder.header("Range", "bytes=0-2048")
-                    }
-                    sanitizedHeaders.forEach { (key, value) ->
-                        if (!key.equals("Range", ignoreCase = true)) {
-                            requestBuilder.header(key, value)
-                        }
-                    }
-                    if (sanitizedHeaders.none { it.key.equals("User-Agent", ignoreCase = true) }) {
-                        requestBuilder.header("User-Agent", DEFAULT_USER_AGENT)
-                    }
-
-                    probeClient.newCall(requestBuilder.build()).execute().use { response ->
-                        if (!response.isSuccessful && response.code !in 200..308) {
-                            return@use null
-                        }
-
-                        val finalUrl = response.request.url.toString()
-                        inferAdaptiveMimeTypeFromPath(finalUrl)?.let { return@withContext it }
-
-                        val contentType = response.header("Content-Type")
-                        normalizeMimeType(contentType)?.let { return@withContext it }
-
-                        val responseHeadersMap = response.headers.names().associateWith { response.header(it).orEmpty() }
-                        inferMimeTypeFromResponseHeaders(responseHeadersMap)?.let { return@withContext it }
-
-                        if (method == "GET") {
-                            val snippet = response.body?.byteStream()?.use { stream ->
-                                val bytes = ByteArray(512)
-                                val read = stream.read(bytes)
-                                if (read > 0) String(bytes, 0, read, Charsets.UTF_8) else null
-                            }
-                            sniffManifestMimeType(snippet)?.let { return@withContext it }
-                        }
-
-                        inferMimeTypeFromPath(finalUrl)?.let { return@withContext it }
-                    }
-                }.onFailure { failure ->
-                    if (failure is kotlinx.coroutines.CancellationException) throw failure
-                    if (failure.findCause<MediaRedirectFailure>() != null) return@withContext null
-                }.getOrNull()?.let { return@withContext it }
+                baseClient = baseClient, httpAccess = httpAccess.copy(resource = "MIME probe"))
+            val request = Request.Builder().url(url).header("User-Agent", DEFAULT_USER_AGENT)
+            sanitizedHeaders.forEach { (name, value) ->
+                if (!name.equals("Range", ignoreCase = true)) request.header(name, value)
+            }
+            for (candidate in listOf(request.head().build(), request.get().header("Range", "bytes=0-2048").build())) {
+                try {
+                    val call = probeClient.newCall(candidate)
+                    val detected = if (candidate.method == "HEAD") {
+                        withTimeoutOrNull(MIME_PROBE_HEAD_TIMEOUT_MS) { call.readMimeType() }
+                    } else call.readMimeType()
+                    detected?.let { return@withTimeoutOrNull it }
+                } catch (failure: IOException) {
+                    if (failure.findCause<MediaRedirectFailure>() != null) return@withTimeoutOrNull null
+                }
             }
             null
+        }
+
+        private const val MIME_PROBE_TIMEOUT_MS = 8_000L
+        private const val MIME_PROBE_HEAD_TIMEOUT_MS = 2_000L
+
+        private suspend fun Call.readMimeType(): String? = suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { cancel() }
+            enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    continuation.resumeWith(Result.failure(e))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    continuation.resumeWith(runCatching {
+                        response.use {
+                            if (continuation.isActive) responseMimeType(response) else null
+                        }
+                    })
+                }
+            })
+        }
+
+        private fun responseMimeType(response: Response): String? {
+            if (!response.isSuccessful) return null
+            val finalUrl = response.request.url.toString()
+            inferAdaptiveMimeTypeFromPath(finalUrl)?.let { return it }
+            normalizeMimeType(response.header("Content-Type"))?.let { return it }
+            val headers = response.headers.names().associateWith { response.header(it).orEmpty() }
+            inferMimeTypeFromResponseHeaders(headers)?.let { return it }
+            if (response.request.method == "GET") {
+                response.body?.byteStream()?.let { stream ->
+                    ManifestPrefix().probeMimeType(stream::read)?.let { return it }
+                }
+            }
+            return inferMimeTypeFromPath(finalUrl)
         }
 
         private fun inferMimeTypeFromResponseHeaders(headers: Map<String, String>?): String? {

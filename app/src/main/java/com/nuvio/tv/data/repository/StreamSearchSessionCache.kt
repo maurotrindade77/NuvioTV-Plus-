@@ -1,6 +1,8 @@
 package com.nuvio.tv.data.repository
 
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.data.local.PlaybackHttpModeState
+import com.nuvio.tv.data.local.PlaybackHttpPolicy
 import com.nuvio.tv.domain.model.AddonStreams
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -9,13 +11,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,7 +34,9 @@ internal data class StreamSearchRequestKey(
     val episode: Int?,
     val sourceConfiguration: String,
     val searchMode: String = "",
-    val priorityBingeGroup: String = ""
+    val priorityBingeGroup: String = "",
+    // A search with no typed add-on request is independent of the playback HTTP setting.
+    val httpPolicy: PlaybackHttpPolicy? = null,
 )
 
 /**
@@ -36,6 +44,7 @@ internal data class StreamSearchRequestKey(
  * Completed results are memory-only and short-lived because addon URLs may expire.
  */
 internal class StreamSearchSessionCache(
+    private val policyState: StateFlow<PlaybackHttpModeState>,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val completedTtlMs: Long = DEFAULT_COMPLETED_TTL_MS,
@@ -64,10 +73,11 @@ internal class StreamSearchSessionCache(
         forceRefresh: Boolean,
         producer: () -> Flow<NetworkResult<List<AddonStreams>>>
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
-        val session = acquireSession(key, forceRefresh, producer)
+        val session = acquireSession(key, forceRefresh, producer) ?: return@flow
         var emittedVersion = -1L
         emitAll(
             session.state.transformWhile { snapshot ->
+                if (!isCurrent(key)) return@transformWhile false
                 if (snapshot.version != emittedVersion) {
                     emittedVersion = snapshot.version
                     emit(snapshot.result)
@@ -85,8 +95,9 @@ internal class StreamSearchSessionCache(
      * cached priority is used; several competing priorities are left unresolved.
      */
     suspend fun peek(key: StreamSearchRequestKey): List<AddonStreams>? = mutex.withLock {
+        if (!isCurrent(key)) return@withLock null
         removeExpiredLocked()
-        val matches = sessions.filterKeys { it.matchesCachedRequest(key) }
+        val matches = sessions.filterKeys { isCurrent(it) && it.matchesCachedRequest(key) }
         if (matches.isEmpty()) return@withLock null
         val samePriority = matches.filterKeys { it.priorityBingeGroup == key.priorityBingeGroup }
         val candidates = when {
@@ -99,17 +110,19 @@ internal class StreamSearchSessionCache(
             compareByDescending<Map.Entry<StreamSearchRequestKey, Session>> { it.key == key }
                 .thenByDescending { it.key.searchMode.isEmpty() }
         )
-        ordered.firstNotNullOfOrNull { snapshotData(it.value)?.takeIf { streams -> streams.isNotEmpty() } }
-            ?: ordered.firstNotNullOfOrNull { snapshotData(it.value) }
+        val current = ordered.filter { isCurrent(it.key) }
+        current.firstNotNullOfOrNull { snapshotData(it.value)?.takeIf { streams -> streams.isNotEmpty() } }
+            ?: current.firstNotNullOfOrNull { snapshotData(it.value) }
     }
 
     private suspend fun acquireSession(
         key: StreamSearchRequestKey,
         forceRefresh: Boolean,
         producer: () -> Flow<NetworkResult<List<AddonStreams>>>
-    ): Session {
+    ): Session? {
         var created: Session? = null
         val selected = mutex.withLock {
+            if (!isCurrent(key)) return@withLock null
             removeExpiredLocked()
             removeObsoleteSessionsLocked(key)
 
@@ -146,40 +159,50 @@ internal class StreamSearchSessionCache(
         )
         session.job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                producer().collect { result ->
-                    if (result is NetworkResult.Success && result.data.isNotEmpty()) {
-                        session.lastSuccessfulResult = result
+                coroutineScope {
+                    val search = coroutineContext.job
+                    val watcher = key.httpPolicy?.let { policy ->
+                        launch(start = CoroutineStart.UNDISPATCHED) {
+                            policyState.first { it.policy !== policy }
+                            search.cancel()
+                        }
                     }
-                    session.state.update { current ->
-                        Snapshot(
-                            result = result,
-                            version = current.version + 1,
-                            isComplete = false
-                        )
+                    try {
+                        if (isCurrent(key)) producer().collect { result ->
+                            if (isCurrent(key) && !session.invalidated) {
+                                if (result is NetworkResult.Success && result.data.isNotEmpty()) {
+                                    session.lastSuccessfulResult = result
+                                }
+                                publish(key, session, result)
+                            }
+                        }
+                    } finally {
+                        watcher?.cancel()
                     }
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                session.state.update { current ->
-                    Snapshot(
-                        result = NetworkResult.Error(error.message ?: "Failed to fetch streams"),
-                        version = current.version + 1,
-                        isComplete = false
-                    )
-                }
+                publish(key, session, NetworkResult.Error(error.message ?: "Failed to fetch streams"))
             } finally {
-                completeSession(key, session)
+                withContext(NonCancellable) { completeSession(key, session) }
             }
         }
         return session
+    }
+
+    private fun publish(key: StreamSearchRequestKey, session: Session, result: NetworkResult<List<AddonStreams>>) {
+        session.state.update { current ->
+            if (current.isComplete || !isCurrent(key)) current
+            else Snapshot(result, current.version + 1, isComplete = false)
+        }
     }
 
     private suspend fun completeSession(key: StreamSearchRequestKey, session: Session) {
         if (session.invalidated) return
         session.state.update { current ->
             val lastSuccess = session.lastSuccessfulResult
-            if (lastSuccess != null && current.result !is NetworkResult.Success) {
+            if (isCurrent(key) && lastSuccess != null && current.result !is NetworkResult.Success) {
                 Snapshot(
                     result = lastSuccess,
                     version = current.version + 1,
@@ -191,7 +214,7 @@ internal class StreamSearchSessionCache(
         }
         mutex.withLock {
             if (sessions[key] !== session) return@withLock
-            if (session.lastSuccessfulResult != null) {
+            if (isCurrent(key) && session.lastSuccessfulResult != null) {
                 session.completedAtMs = nowMs()
             } else {
                 sessions.remove(key)
@@ -208,7 +231,7 @@ internal class StreamSearchSessionCache(
             // episode, not a new addon setup. Replacing one must not abort the other.
             val sourceConfigurationChanged = existingKey.matchesMediaRequest(requestedKey) &&
                 existingKey.sourceConfiguration != requestedKey.sourceConfiguration
-            if (belongsToAnotherProfile || sourceConfigurationChanged) {
+            if (belongsToAnotherProfile || sourceConfigurationChanged || !isCurrent(existingKey)) {
                 iterator.remove()
                 session.cancelAndComplete()
             }
@@ -256,7 +279,11 @@ internal class StreamSearchSessionCache(
             episode == other.episode
 
     private fun StreamSearchRequestKey.matchesCachedRequest(other: StreamSearchRequestKey): Boolean =
-        matchesMediaRequest(other) && sourceConfiguration == other.sourceConfiguration
+        matchesMediaRequest(other) && sourceConfiguration == other.sourceConfiguration &&
+            (httpPolicy == null || httpPolicy === other.httpPolicy)
+
+    private fun isCurrent(key: StreamSearchRequestKey): Boolean =
+        key.httpPolicy == null || policyState.value.policy === key.httpPolicy
 
     private companion object {
         const val DEFAULT_COMPLETED_TTL_MS = 15 * 60 * 1_000L

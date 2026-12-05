@@ -1,6 +1,7 @@
 package com.nuvio.tv.data.repository
 
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.data.local.PlaybackHttpModeState
 import com.nuvio.tv.domain.model.AddonStreams
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -8,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -22,7 +24,7 @@ class StreamSearchSessionCacheTest {
 
     @Test
     fun `full search leaves an in-flight plugin continuation running`() = runTest {
-        val cache = StreamSearchSessionCache()
+        val cache = StreamSearchSessionCache(MutableStateFlow(PlaybackHttpModeState()))
         val pluginCancelled = AtomicBoolean(false)
         val pluginStarted = CompletableDeferred<Unit>()
         val releasePlugin = CompletableDeferred<Unit>()
@@ -65,7 +67,7 @@ class StreamSearchSessionCacheTest {
 
     @Test
     fun `a different plugin priority starts its own search`() = runTest {
-        val cache = StreamSearchSessionCache()
+        val cache = StreamSearchSessionCache(MutableStateFlow(PlaybackHttpModeState()))
         val producers = AtomicInteger(0)
         val key = mediaKey(searchMode = "preferredPluginOnly", priorityBingeGroup = "local-plugin-a")
 
@@ -82,7 +84,7 @@ class StreamSearchSessionCacheTest {
 
     @Test
     fun `peek finds a plugin continuation stored under another search mode`() = runTest {
-        val cache = StreamSearchSessionCache()
+        val cache = StreamSearchSessionCache(MutableStateFlow(PlaybackHttpModeState()))
         val key = mediaKey(searchMode = "continuePluginOnly", priorityBingeGroup = "local-plugin-a")
 
         cache.observe(key, forceRefresh = false) {
@@ -101,7 +103,7 @@ class StreamSearchSessionCacheTest {
 
     @Test
     fun `peek keeps the requested plugin when another priority is cached`() = runTest {
-        val cache = StreamSearchSessionCache()
+        val cache = StreamSearchSessionCache(MutableStateFlow(PlaybackHttpModeState()))
         cache.observe(mediaKey(searchMode = "continuePluginOnly", priorityBingeGroup = "local-plugin-a"), forceRefresh = false) {
             flow { emit(NetworkResult.Success(listOf(AddonStreams("A", null, emptyList())))) }
         }.first { it is NetworkResult.Success }

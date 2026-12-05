@@ -849,7 +849,7 @@ private val STALL_WATCHDOG_SKIP_PAST_BUFFERED_MS = PlayerStallWatchdogPolicy.SKI
 
 /** Re-seeks past the buffered edge when bufferedPosition stops advancing during buffering. */
 internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
-    if (stallWatchdogJob?.isActive == true) return
+    if (stallWatchdogJob?.isActive == true || liveWindowRecovery?.isRecovering == true) return
     val player = _exoPlayer ?: return
     if (player.playbackState != Player.STATE_BUFFERING) return
 

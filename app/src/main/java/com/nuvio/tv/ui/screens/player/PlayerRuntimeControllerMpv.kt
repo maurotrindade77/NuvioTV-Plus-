@@ -97,6 +97,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
 ) {
     mpvMediaLoadPrepared = true
     prefetchAutoSyncIndex(url, headers) // AutoSync hook
+    clearLiveWindowRecovery()
     _exoPlayer?.release()
     _exoPlayer = null
     trackSelector = null

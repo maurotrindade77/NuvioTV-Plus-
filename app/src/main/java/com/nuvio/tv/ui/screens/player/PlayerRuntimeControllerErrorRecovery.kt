@@ -2,9 +2,11 @@ package com.nuvio.tv.ui.screens.player
 
 import android.util.Log
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import com.nuvio.tv.R
 import com.nuvio.tv.core.player.usenetFailureExplanation
@@ -560,11 +562,11 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
     ) {
         return false
     }
+    if (error.findCause<HlsPlaylistTracker.PlaylistResetException>() != null) return false
     val isSourceOrParsingError = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
         error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
         error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
         error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED ||
-        error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
         error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
         error.findCause<androidx.media3.exoplayer.source.UnrecognizedInputFormatException>() != null ||
         error.cause?.toString()?.contains("UnrecognizedInputFormatException") == true
@@ -584,10 +586,19 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
 
     errorRetryJob?.cancel()
     errorRetryJob = scope.launch {
+        if (httpAttempt != playbackHttpConsent.generation) return@launch
         showRecoveryOverlay()
-        // A Blu-ray clip under another name, or a web listing of a disc folder. Probed only now,
-        // so streams that play never pay for it.
-        if (currentStreamBluray == null && !BlurayPlaylistResolver.isLikelyBdavM2tsUrl(currentStreamUrl)) {
+        val probedMime = PlayerMediaSourceFactory.probeNetworkMimeType(
+            url = currentStreamUrl,
+            headers = currentHeaders,
+            httpAccess = mediaHttp.access,
+        )
+        if (httpAttempt != playbackHttpConsent.generation) return@launch
+
+        // Skip the larger Blu-ray probe once MIME recovery has identified an adaptive manifest.
+        val adaptiveManifest = probedMime == MimeTypes.APPLICATION_M3U8 || probedMime == MimeTypes.APPLICATION_MPD ||
+            probedMime == MimeTypes.APPLICATION_SS
+        if (!adaptiveManifest && currentStreamBluray == null && !BlurayPlaylistResolver.isLikelyBdavM2tsUrl(currentStreamUrl)) {
             val bluray = PlayerMediaSourceFactory.probeBlurayLayout(url = currentStreamUrl, headers = currentHeaders)
             if (httpAttempt != playbackHttpConsent.generation) return@launch
             if (bluray != null) {
@@ -606,13 +617,6 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
                 return@launch
             }
         }
-        val probedMime = PlayerMediaSourceFactory.probeNetworkMimeType(
-            url = currentStreamUrl,
-            headers = currentHeaders,
-            httpAccess = mediaHttp.access,
-        )
-        if (httpAttempt != playbackHttpConsent.generation) return@launch
-
         if (probedMime != null && probedMime != previousMimeType) {
             Log.i(
                 PlayerRuntimeController.TAG,
@@ -625,7 +629,7 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
                 _uiState.update { it.copy(pendingSeekPosition = savedPosition) }
             }
             reinitializeCurrentStream(startPaused = paused)
-        } else if (previousMimeType == androidx.media3.common.MimeTypes.APPLICATION_M3U8) {
+        } else if (probedMime == null && previousMimeType == MimeTypes.APPLICATION_M3U8) {
             currentStreamMimeType = null
             currentStreamResponseHeaders = emptyMap()
             releasePlayer(flushPlaybackState = false)

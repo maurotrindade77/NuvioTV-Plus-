@@ -6,10 +6,12 @@ import com.nuvio.tv.core.network.followSourceLookupRedirects
 import com.nuvio.tv.data.local.DeviceLocalPlayerPreferences
 import com.nuvio.tv.data.local.PlaybackHttpMode
 import com.nuvio.tv.data.local.PlaybackHttpModePreference
+import com.nuvio.tv.data.local.PlaybackHttpPolicy
 import com.nuvio.tv.data.remote.dto.StreamResponseDto
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -22,12 +24,13 @@ import retrofit2.http.Url
 class PlaybackAddonStreams @Inject constructor(
     retrofit: Retrofit,
     @Named("addonValidated") validatedClient: OkHttpClient,
-    private val preferences: DeviceLocalPlayerPreferences,
+    preferences: DeviceLocalPlayerPreferences,
 ) {
     private val api = createPlaybackAddonApi(retrofit, validatedClient)
+    internal val httpMode = preferences.playbackHttpMode
 
-    suspend fun getStreams(url: String): Response<StreamResponseDto> =
-        api.getStreamsForPlayback(url, preferences.playbackHttpMode)
+    internal suspend fun getStreams(url: String, policy: PlaybackHttpPolicy? = null): Response<StreamResponseDto> =
+        api.getStreamsForPlayback(url, httpMode, policy)
 }
 
 internal interface PlaybackAddonApi {
@@ -44,14 +47,19 @@ internal fun createPlaybackAddonApi(retrofit: Retrofit, validatedClient: OkHttpC
 internal suspend fun PlaybackAddonApi.getStreamsForPlayback(
     url: String,
     preferences: PlaybackHttpModePreference,
+    searchPolicy: PlaybackHttpPolicy? = null,
 ): Response<StreamResponseDto> {
-    val policy = preferences.awaitPolicy()
+    val policy = searchPolicy ?: preferences.awaitPolicy()
+    fun isCurrent() = preferences.state.value.policy === policy
+    if (searchPolicy != null && !isCurrent()) throw CancellationException("Source search HTTP policy changed")
     // A source search precedes playback. It can use saved ALLOW, never a player's temporary consent.
     val permit = if (policy.mode == PlaybackHttpMode.ALLOW) {
-        MediaHttpPermit { preferences.state.value.policy === policy }
+        MediaHttpPermit(::isCurrent)
     } else null
     return try {
-        getStreams(url, MediaHttpAccess(permit, capturedMode = policy.mode.name, resource = "add-on stream"))
+        getStreams(url, MediaHttpAccess(permit, capturedMode = policy.mode.name, resource = "add-on stream")).also {
+            if (searchPolicy != null && !isCurrent()) throw CancellationException("Source search HTTP policy changed")
+        }
     } finally {
         permit?.revoke()
     }

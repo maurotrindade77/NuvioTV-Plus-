@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.text.TextUtils
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.ParserException
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -12,6 +14,7 @@ import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
+import androidx.media3.exoplayer.upstream.ParsingLoadable
 import com.nuvio.tv.core.network.MediaRedirectFailure
 import com.nuvio.tv.core.network.MediaRedirectStop
 import com.nuvio.tv.core.network.MediaHttpAccess
@@ -37,16 +40,25 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.Request
+import okhttp3.ResponseBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -75,6 +87,131 @@ class PlaybackRedirectTest {
     }
 
     @After fun removeUriFixture() = unmockkStatic(Uri::class)
+
+    @Test(timeout = 15_000)
+    fun `format recovery recognizes a fragmented UTF-8 HLS playlist served as text`() = runBlocking {
+        server().use { server ->
+            val entry = server.url("/entry.txt?sig=test%2B1").toString()
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/plain"))
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/plain")
+                .setChunkedBody(Buffer().writeUtf8("\uFEFF \t\r\n#EXTM3U\n#EXT-X-VERSION:3\n"), 1)
+                .throttleBody(1, 2, java.util.concurrent.TimeUnit.MILLISECONDS))
+            assertEquals(MimeTypes.APPLICATION_M3U8, PlayerMediaSourceFactory.probeNetworkMimeType(
+                entry, httpAccess = MediaHttpAccess(MediaHttpPermit()),
+            ))
+            listOf("HEAD", "GET").forEach { method ->
+                val request = server.takeRequest(2, SECONDS)!!
+                assertEquals(method, request.method)
+                assertEquals("/entry.txt?sig=test%2B1", request.path)
+                assertEquals(if (method == "GET") "bytes=0-2048" else null, request.getHeader("Range"))
+            }
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun `an opaque signed HLS redirect is probed and then parsed using the final manifest base`() = runBlocking {
+        val tls = TlsFixture()
+        val manifest = "\uFEFF \r\n #EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\npart.ts?sig=part%2B1\n#EXT-X-ENDLIST\n"
+        tls.server().use { source -> server().use { edge ->
+            val entry = source.url("/live?sig=original%2B1").newBuilder().host("127.0.0.1").build()
+            val destination = edge.url("/session/entry?sig=edge%2B2")
+            val headers = mapOf("Authorization" to "Bearer fixture", "User-Agent" to "fixture-player")
+            val access = MediaHttpAccess(MediaHttpPermit())
+            val androidContext = mockk<Context>(relaxed = true) { every { applicationContext } returns this }
+            repeat(3) { source.enqueue(redirect(307, destination.toString())) }
+            edge.enqueue(MockResponse().setHeader("Content-Type", "application/octet-stream"))
+            repeat(2) { edge.enqueue(MockResponse().setHeader("Content-Type", "text/plain")
+                .setChunkedBody(Buffer().writeUtf8(manifest), 2)) }
+
+            val rawParser = HlsPlaylistParser()
+            assertThrows(ParserException::class.java) { rawParser.parse(Uri.parse(destination.toString()), manifest.byteInputStream()) }
+            assertEquals(MimeTypes.APPLICATION_M3U8,
+                PlayerMediaSourceFactory.probeNetworkMimeType(entry.toString(), headers, access, tls.client()))
+            val factory = PlayerMediaSourceFactory.createAdaptiveDataSourceFactory(androidContext, entry.toString(), headers,
+                true, access, tls.client())
+            assertEquals(2, source.requestCount)
+            val result = ParsingLoadable.load(factory.createDataSource(), HlsPlaylistParser(), Uri.parse(entry.toString()),
+                C.DATA_TYPE_MANIFEST) as HlsMediaPlaylist
+            assertEquals(destination.toString(), result.baseUri)
+            assertEquals(edge.url("/session/part.ts?sig=part%2B1"), destination.resolve(result.segments.single().url))
+            repeat(3) {
+                val original = source.takeRequest(2, SECONDS)!!
+                assertEquals("/live?sig=original%2B1", original.path)
+                assertEquals("Bearer fixture", original.getHeader("Authorization"))
+                val forwarded = edge.takeRequest(2, SECONDS)!!
+                assertEquals("/session/entry?sig=edge%2B2", forwarded.path)
+                assertEquals("fixture-player", forwarded.getHeader("User-Agent"))
+                assertNull(forwarded.getHeader("Authorization"))
+            }
+            val key = "\uFEFF#EXTM3U\n01234".toByteArray()
+            assertEquals(16, key.size)
+            edge.enqueue(MockResponse().setChunkedBody(Buffer().write(key), 2))
+            // Keys use the same Media3 gzip flag. An encrypted resource is not a playlist.
+            val data = factory.createDataSource()
+            try {
+                data.open(DataSpec.Builder().setUri(Uri.parse(edge.url("/key").toString()))
+                    .setFlags(DataSpec.FLAG_ALLOW_GZIP).build())
+                assertArrayEquals(key, androidx.media3.datasource.DataSourceUtil.readToEnd(data))
+            } finally {
+                data.close()
+            }
+        } }
+    }
+
+    @Test(timeout = 15_000)
+    fun `format recovery rejects non manifests and preserves DASH inference`() = runBlocking {
+        server().use { server ->
+            val entry = server.url("/resource").toString()
+            val cases = listOf("\uFEFF #EXTM3" to null, "<html>Service unavailable</html>" to null,
+                "{\"result\":\"#EXTM3U\"}" to null, "" to null,
+                "<?xml version=\"1.0\"?>\n<!-- fixture -->\n<MPD xmlns=\"urn:test\">" to MimeTypes.APPLICATION_MPD)
+            for ((body, expected) in cases) {
+                server.enqueue(MockResponse().setHeader("Content-Type", "text/plain"))
+                server.enqueue(MockResponse().setHeader("Content-Type", "text/plain").setChunkedBody(body, 1))
+                assertEquals(expected, PlayerMediaSourceFactory.probeNetworkMimeType(entry, httpAccess = MediaHttpAccess.STRICT))
+            }
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun `cancelling recovery cancels the HTTP call while its prefix is still being read`() = runBlocking {
+        server().use { server ->
+            val reading = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val baseClient = PlayerPlaybackNetworking.playbackHttpClient.newBuilder()
+                .eventListener(object : EventListener() {
+                    override fun canceled(call: Call) { cancelled.complete(Unit) }
+                })
+                .addNetworkInterceptor { chain ->
+                    val response = chain.proceed(chain.request())
+                    val original = response.body
+                    if (response.request.method != "GET" || original == null) response
+                    else response.newBuilder().body(object : ResponseBody() {
+                        private val source = object : ForwardingSource(original.source()) {
+                            override fun read(sink: Buffer, byteCount: Long): Long {
+                                reading.complete(Unit)
+                                return super.read(sink, byteCount)
+                            }
+                        }.buffer()
+
+                        override fun contentType() = original.contentType()
+                        override fun contentLength() = original.contentLength()
+                        override fun source() = source
+                    }).build()
+                }.build()
+            server.enqueue(MockResponse())
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/plain")
+                .setChunkedBody(Buffer().writeUtf8("#EXTM3U\n"), 1).throttleBody(1, 250, java.util.concurrent.TimeUnit.MILLISECONDS))
+            val probe = launch {
+                PlayerMediaSourceFactory.probeNetworkMimeType(server.url("/resource").toString(),
+                    httpAccess = MediaHttpAccess.STRICT, baseClient = baseClient)
+            }
+            withTimeout(4_000) { reading.await() }
+            probe.cancelAndJoin()
+            withTimeout(1_000) { cancelled.await() }
+            assertEquals(2, server.requestCount)
+        }
+    }
 
     @Test(timeout = 20_000)
     fun `a rejected source or episode selection leaves the current live transport authorized`() = runBlocking {
@@ -735,7 +872,7 @@ class PlaybackRedirectTest {
 
     private fun server() = MockWebServer().apply { start(InetAddress.getByName("127.0.0.1"), 0) }
 
-    private class TlsFixture {
+    internal class TlsFixture {
         private val password = "changeit".toCharArray()
         private val keys = KeyStore.getInstance("PKCS12").apply {
             requireNotNull(TlsFixture::class.java.getResourceAsStream("/subtitle-redirect-test.p12"))

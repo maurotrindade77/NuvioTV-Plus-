@@ -17,6 +17,7 @@ import com.nuvio.tv.core.usenet.UnplayableReleases
 import com.nuvio.tv.core.usenet.UsenetSourceConfiguration
 import com.nuvio.tv.core.usenet.UsenetSourceSettings
 import com.nuvio.tv.data.local.DebridSettingsDataStore
+import com.nuvio.tv.data.local.PlaybackHttpPolicy
 import com.nuvio.tv.data.mapper.toDomain
 import com.nuvio.tv.data.mediaserver.ServerStreamSource
 import com.nuvio.tv.data.mediaserver.ServerStreams
@@ -75,7 +76,8 @@ class StreamRepositoryImpl @Inject constructor(
     private val builtInUsenetService: BuiltInUsenetService,
     private val serverStreams: ServerStreams
 ) : StreamRepository {
-    private val streamSearchSessions = StreamSearchSessionCache()
+    private val httpMode = playbackAddonStreams.httpMode
+    private val streamSearchSessions = StreamSearchSessionCache(httpMode.state)
     private val localPluginSearchPaused = MutableStateFlow(false)
 
     override fun setLocalPluginSearchPaused(paused: Boolean) {
@@ -115,52 +117,47 @@ class StreamRepositoryImpl @Inject constructor(
         continuePluginOnly: Boolean,
         contentId: String?
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
-        val sourceConfiguration = captureSourceConfiguration()
-        val isNativeServerRequest = serverStreams.isNativeRequest(videoId)
-        val requestKey = buildStreamSearchRequestKey(
-            sourceConfiguration,
-            type,
-            videoId,
-            season,
-            episode,
-            preferredPluginOnly,
-            continuePluginOnly,
-            priorityBingeGroup
-        )
-
-        emitAll(
-            streamSearchSessions.observe(
-                key = requestKey,
-                forceRefresh = forceRefresh
-            ) {
-                fetchStreamsFromAllSources(
-                    type = type,
-                    videoId = videoId,
-                    season = season,
-                    episode = episode,
-                    addons = if (isNativeServerRequest) emptyList() else sourceConfiguration.addons,
-                    debridSettings = sourceConfiguration.debridSettings,
-                    usenetSources = if (isNativeServerRequest) UsenetSourceConfiguration() else sourceConfiguration.usenetSources,
-                    hasCompatiblePlugins = !isNativeServerRequest &&
-                        sourceConfiguration.pluginsEnabled &&
-                        sourceConfiguration.enabledScrapers.any { scraper -> scraper.supportsType(type) },
-                    serverSources = if (continuePluginOnly) {
-                        emptyList()
-                    } else {
-                        serverStreams.sources(type, videoId, season, episode, forceRefresh)
-                    },
-                    priorityBingeGroup = priorityBingeGroup,
-                    preferredPluginOnly = preferredPluginOnly,
-                    continuePluginOnly = continuePluginOnly,
-                    contentId = contentId
-                )
-            }.map { result ->
-                // Cached results predate releases tried since: label and arrange them on every delivery.
-                if (result !is NetworkResult.Success) result
-                else NetworkResult.Success(BuiltInUsenetService.arrangeOutcomes(result.data, unplayable::contains, unplayable::played,
-                    sourceConfiguration.usenetSources.availableFirst, unplayable::sibling))
-            }
-        )
+        var refresh = forceRefresh
+        do {
+            val sourceConfiguration = captureSourceConfiguration()
+            val isNativeServerRequest = serverStreams.isNativeRequest(videoId)
+            val streamAddons = if (isNativeServerRequest || continuePluginOnly) emptyList()
+                else sourceConfiguration.addons.filter { it.supportsStreamResource(type, videoId) }
+            val baseKey = buildStreamSearchRequestKey(sourceConfiguration, type, videoId, season, episode,
+                preferredPluginOnly, continuePluginOnly, priorityBingeGroup)
+            val policy = if (streamAddons.isEmpty()) null else httpMode.awaitPolicy()
+            val refreshThisSearch = refresh
+            emitAll(
+                streamSearchSessions.observe(baseKey.copy(httpPolicy = policy), refreshThisSearch) {
+                    fetchStreamsFromAllSources(
+                        type = type,
+                        videoId = videoId,
+                        season = season,
+                        episode = episode,
+                        streamAddons = streamAddons,
+                        httpPolicy = policy,
+                        debridSettings = sourceConfiguration.debridSettings,
+                        usenetSources = if (isNativeServerRequest) UsenetSourceConfiguration() else sourceConfiguration.usenetSources,
+                        hasCompatiblePlugins = !isNativeServerRequest &&
+                            sourceConfiguration.pluginsEnabled &&
+                            sourceConfiguration.enabledScrapers.any { scraper -> scraper.supportsType(type) },
+                        serverSources = if (continuePluginOnly) emptyList()
+                            else serverStreams.sources(type, videoId, season, episode, refreshThisSearch),
+                        priorityBingeGroup = priorityBingeGroup,
+                        preferredPluginOnly = preferredPluginOnly,
+                        continuePluginOnly = continuePluginOnly,
+                        contentId = contentId
+                    )
+                }.map { result ->
+                    // Cached results predate releases tried since: label and arrange them on every delivery.
+                    if (result !is NetworkResult.Success) result
+                    else NetworkResult.Success(BuiltInUsenetService.arrangeOutcomes(result.data, unplayable::contains, unplayable::played,
+                        sourceConfiguration.usenetSources.availableFirst, unplayable::sibling))
+                }
+            )
+            // Rejoin a search under the current saved policy. Other collectors can already have started it.
+            refresh = false
+        } while (policy != null && httpMode.state.value.policy !== policy)
     }
 
     private val unplayable by lazy { UnplayableReleases.get(context) }
@@ -169,9 +166,10 @@ class StreamRepositoryImpl @Inject constructor(
         videoId: String,
         season: Int?,
         episode: Int?
-    ): List<AddonStreams>? = streamSearchSessions.peek(
-        buildStreamSearchRequestKey(captureSourceConfiguration(), type, videoId, season, episode)
-    )
+    ): List<AddonStreams>? {
+        val key = buildStreamSearchRequestKey(captureSourceConfiguration(), type, videoId, season, episode)
+        return streamSearchSessions.peek(key.copy(httpPolicy = httpMode.state.value.policy))
+    }
 
     private fun buildStreamSearchRequestKey(
         sourceConfiguration: StreamSourceConfigurationSnapshot,
@@ -249,7 +247,8 @@ class StreamRepositoryImpl @Inject constructor(
         videoId: String,
         season: Int?,
         episode: Int?,
-        addons: List<Addon>,
+        streamAddons: List<Addon>,
+        httpPolicy: PlaybackHttpPolicy?,
         debridSettings: DebridSettings,
         usenetSources: UsenetSourceConfiguration,
         hasCompatiblePlugins: Boolean,
@@ -262,16 +261,6 @@ class StreamRepositoryImpl @Inject constructor(
         emit(NetworkResult.Loading)
 
         try {
-            // A series started from a plugin keeps the next episode on that plugin.
-            // Addon and server results are what the prefetch was selecting instead.
-            val streamAddons = if (continuePluginOnly) {
-                emptyList()
-            } else {
-                addons.filter { addon ->
-                    addon.supportsStreamResource(type, videoId)
-                }
-            }
-
             val attemptedAddonNames = streamAddons.map { it.displayName } + serverSources.map { it.name } +
                 if (usenetSources.ready) listOf(BuiltInUsenetService.GROUP_NAME) else emptyList()
             val attemptedFailures = java.util.Collections.synchronizedList(
@@ -315,7 +304,7 @@ class StreamRepositoryImpl @Inject constructor(
                 streamAddons.forEach { addon ->
                     launch {
                         try {
-                            val streamsResult = getStreamsFromAddon(addon, type, videoId)
+                            val streamsResult = getStreamsFromAddon(addon, type, videoId, httpPolicy)
                             when (streamsResult) {
                                 is NetworkResult.Success -> {
                                     if (streamsResult.data.isNotEmpty()) {
@@ -748,6 +737,13 @@ class StreamRepositoryImpl @Inject constructor(
         addon: Addon,
         type: String,
         videoId: String
+    ): NetworkResult<List<Stream>> = getStreamsFromAddon(addon, type, videoId, httpPolicy = null)
+
+    private suspend fun getStreamsFromAddon(
+        addon: Addon,
+        type: String,
+        videoId: String,
+        httpPolicy: PlaybackHttpPolicy?,
     ): NetworkResult<List<Stream>> {
         val cleanBaseUrl = addon.baseUrl.trimEnd('/')
         val queryStart = cleanBaseUrl.indexOf('?')
@@ -756,7 +752,6 @@ class StreamRepositoryImpl @Inject constructor(
         val encodedType = encodePathSegment(type)
         val encodedVideoId = encodePathSegment(videoId)
         val streamUrl = "$basePath/stream/$encodedType/$encodedVideoId.json$baseQuery"
-        Log.d(TAG, "Fetching streams type=$type videoId=$videoId url=$streamUrl")
 
         // Display info comes from the installed addon the caller already holds. Calling
         // addonRepository.fetchAddon() here caused an unconditional manifest GET ahead of every
@@ -765,7 +760,7 @@ class StreamRepositoryImpl @Inject constructor(
         val addonName = addon.displayName
         val addonLogo = addon.logo
 
-        return when (val result = safeApiCall(context) { playbackAddonStreams.getStreams(streamUrl) }) {
+        return when (val result = safeApiCall(context) { playbackAddonStreams.getStreams(streamUrl, httpPolicy) }) {
             is NetworkResult.Success -> {
                 val streams = result.data.streams?.map { 
                     it.toDomain(addonName, addonLogo) 

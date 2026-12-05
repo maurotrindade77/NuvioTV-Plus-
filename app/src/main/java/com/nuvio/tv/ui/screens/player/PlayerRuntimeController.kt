@@ -204,6 +204,7 @@ class PlayerRuntimeController(
     }
     internal val playbackHttpConsent = PlaybackHttpConsent()
     internal var exoHttpAttempt: PlaybackHttpAttempt? = null
+    internal var liveWindowRecovery: LiveWindowPlaybackRecovery? = null
 
     // The file rate is the only one every container reports, so the playhead is placed in the
     // file by how far through it is rather than by any declared bitrate.

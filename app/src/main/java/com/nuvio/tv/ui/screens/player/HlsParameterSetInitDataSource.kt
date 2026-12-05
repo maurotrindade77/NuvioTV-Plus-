@@ -32,6 +32,8 @@ internal class HlsParameterSetInitDataSource(
 
     private var playlist: ByteArray? = null
     private var playlistReadPosition = 0
+    private var prefix: ManifestPrefix? = null
+    private var prefixReadPosition = 0
 
     override fun addTransferListener(transferListener: TransferListener) {
         upstream.addTransferListener(transferListener)
@@ -40,10 +42,30 @@ internal class HlsParameterSetInitDataSource(
     override fun open(dataSpec: DataSpec): Long {
         playlist = null
         playlistReadPosition = 0
+        prefix = null
+        prefixReadPosition = 0
         val length = upstream.open(dataSpec)
-        if (dataSpec.position != 0L || !isPlaylist(dataSpec.uri, upstream.responseHeaders)) return length
+        if (dataSpec.position != 0L) return length
+        // Media3 marks initial and refreshed manifests ALLOW_GZIP, even for .txt and opaque URLs.
+        // AES keys can share the flag. Replay everything unless the full HLS header is verified.
+        if (dataSpec.isFlagSet(DataSpec.FLAG_ALLOW_GZIP) && dataSpec.length == C.LENGTH_UNSET.toLong() && length != AES_KEY_BYTES.toLong()) {
+            val header = ManifestPrefix()
+            var offset = ManifestPrefix.NEED_MORE
+            while (offset == ManifestPrefix.NEED_MORE && header.readFrom(upstream::read)) {
+                offset = header.hlsHeaderOffset()
+            }
+            prefix = header
+            if (offset > 0) {
+                // The length of a chunked AES-128 key may be unknown when the connection opens.
+                while (header.size <= AES_KEY_BYTES && header.readFrom(upstream::read)) Unit
+                if (header.size > AES_KEY_BYTES) prefixReadPosition = offset
+            }
+        }
+        if (!isPlaylist(dataSpec.uri, upstream.responseHeaders)) {
+            return if (length == C.LENGTH_UNSET.toLong()) length else length - prefixReadPosition
+        }
 
-        val body = readAll(upstream)
+        val body = readAll(this)
         val baseUri = (upstream.uri ?: dataSpec.uri).toString()
         // Healthy streams pay for this check too, so a slow segment host must not hold up the start.
         val rewritten = resultWithin(CHECK_TIMEOUT_MS) {
@@ -56,8 +78,19 @@ internal class HlsParameterSetInitDataSource(
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        val data = playlist ?: return upstream.read(buffer, offset, length)
         if (length == 0) return 0
+        val data = playlist
+        if (data == null) {
+            val inspected = prefix
+            if (inspected != null && prefixReadPosition < inspected.size) {
+                val count = minOf(length, inspected.size - prefixReadPosition)
+                inspected.bytes.copyInto(buffer, offset, prefixReadPosition, prefixReadPosition + count)
+                prefixReadPosition += count
+                return count
+            }
+            prefix = null
+            return upstream.read(buffer, offset, length)
+        }
         val remaining = data.size - playlistReadPosition
         if (remaining <= 0) return C.RESULT_END_OF_INPUT
         val count = minOf(length, remaining)
@@ -72,6 +105,7 @@ internal class HlsParameterSetInitDataSource(
 
     override fun close() {
         playlist = null
+        prefix = null
         upstream.close()
     }
 
@@ -110,6 +144,7 @@ internal class HlsParameterSetInitDataSource(
 
     private companion object {
         const val CHECK_TIMEOUT_MS = 3_000L
+        const val AES_KEY_BYTES = 16
         const val SEGMENT_HEAD_STEP_BYTES = 4 * 1024
 
         fun isPlaylist(uri: Uri, headers: Map<String, List<String>>): Boolean {

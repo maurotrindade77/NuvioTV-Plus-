@@ -206,6 +206,7 @@ internal fun PlayerRuntimeController.initializePlayer(
     mpvMediaLoadPrepared = false
     styledSubtitles.clear()
     val afrPreflightToken = afrPreflightGate.token()
+    clearLiveWindowRecovery()
     val httpAttempt = playbackHttpConsent.beginAttempt()
     _uiState.update { it.copy(httpPlaybackOffer = null) }
 
@@ -1219,6 +1220,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.mark(currentStreamUrl, "prepare")
                 prepare()
 
+                val windowRecovery = LiveWindowPlaybackRecovery(scope, this, isCurrent = {
+                    _exoPlayer === this && !isReleasingPlayer && playbackHttpConsent.isCurrent(exoAttempt)
+                })
+                liveWindowRecovery = windowRecovery
                 addListener(object : Player.Listener {
                     override fun onPositionDiscontinuity(
                         oldPosition: Player.PositionInfo,
@@ -1252,7 +1257,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
-                        if (isReleasingPlayer) return
+                        if (!windowRecovery.onPlaybackStateChanged(playbackState)) return
                         logScrobbleDiagnostic(
                             "exo_playback_state",
                             "playbackState=$playbackState playWhenReady=$playWhenReady isPlaying=$isPlaying " +
@@ -1526,6 +1531,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onRenderedFirstFrame() {
+                        if (windowRecovery.failed || _exoPlayer !== this@apply ||
+                            !playbackHttpConsent.isCurrent(exoAttempt)) return
                         val isFirstFrame = !hasRenderedFirstFrame  // capture BEFORE flipping
                         hasRenderedFirstFrame = true
                         if (isFirstFrame) recordPlayedRelease()
@@ -1537,7 +1544,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                         updateAudioControlAvailability()
                         // Start playback now that the first video frame is
                         // visible: audio and video begin in sync.
-                        if (!startPaused && !userPausedManually) {
+                        if (!startPaused && !userPausedManually &&
+                            (isFirstFrame || !windowRecovery.hasAttempted || playWhenReady)) {
                             playWhenReady = true
                             play()
                         }
@@ -1562,18 +1570,23 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        if (!playbackHttpConsent.isCurrent(exoAttempt) || _exoPlayer !== this@apply || isReleasingPlayer ||
+                        if (windowRecovery.failed || !playbackHttpConsent.isCurrent(exoAttempt) ||
+                            _exoPlayer !== this@apply || isReleasingPlayer ||
                             url != currentStreamUrl || headers != currentHeaders) return
                         val redirect = error.findCause<MediaRedirectFailure>()
                         val failedGeneration = redirect?.httpAccess?.generation
                         if (failedGeneration != null && failedGeneration != httpAttempt) return
                         if (streamFallbackSession != null && streamFallbackJob?.isActive == true) return
                         cancelFirstFrameWatchdog()
-                        val effectivePolicy = if (redirect != null) deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy else null
+                        val effectivePolicy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy
                         val detailedError = redirect?.toDisplayMessage(context, effectivePolicy?.mode, httpAttempt)
                             ?: error.toDisplayMessage(context)
-                        if (returnToFeatureAfterExtraFailure(detailedError)) return
+                        if (returnToFeatureAfterExtraFailure(detailedError)) {
+                            windowRecovery.cancel()
+                            return
+                        }
                         if (redirect != null) {
+                            windowRecovery.cancel()
                             cancelStableProgressReset()
                             errorRetryJob?.cancel()
                             playbackHttpConsent.recordHttpBlock(httpAttempt, redirect.reason)
@@ -1586,6 +1599,20 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 httpPlaybackOffer = playbackHttpConsent.currentOffer().takeIf { playbackHttpConsent.policy === effectivePolicy })
                             return
                         }
+                        if (windowRecovery.handle(
+                                error = error,
+                                knownLive = isCurrentMediaItemLive || _playbackTimeline.value.isLive,
+                                isPolicyCurrent = { deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy === effectivePolicy },
+                                onStart = {
+                                    errorRetryJob?.cancel()
+                                    cancelStableProgressReset()
+                                    cancelStallWatchdog()
+                                    showRecoveryOverlay()
+                                },
+                                onFailure = {
+                                    presentTerminalPlaybackError(context.getString(R.string.player_error_live_window_recovery))
+                                },
+                            )) return
                         val usenetResponse = error.findInvalidResponseCodeException()
                         val permanentUsenetFailure = com.nuvio.tv.core.player.isPermanentUsenetHttpFailure(
                             com.nuvio.tv.core.usenet.UsenetSidecar.isSessionUrl(currentStreamUrl),

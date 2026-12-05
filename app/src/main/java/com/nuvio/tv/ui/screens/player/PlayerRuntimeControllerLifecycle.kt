@@ -16,6 +16,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     keepTorrentStream: Boolean = false
 ) {
     playbackHttpConsent.beginAttempt()
+    clearLiveWindowRecovery()
     _uiState.update { it.copy(httpPlaybackOffer = null) }
     if (flushPlaybackState) cancelStreamFallback()
     logScrobbleDiagnostic("release_player", "flushPlaybackState=$flushPlaybackState")
