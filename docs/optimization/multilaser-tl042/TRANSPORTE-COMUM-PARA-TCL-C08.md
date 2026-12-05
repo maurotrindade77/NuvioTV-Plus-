@@ -18,6 +18,12 @@ A ordem reproduz o histórico da Multilaser. Os quatro primeiros commits tratam 
 
 A correção da fixture faz parte do recorte compartilhável. A identidade, os recursos de launcher, o painel da Multilaser, o gate de assinatura e o fluxo de publicação pertencem ao candidato TL042.
 
+## Situação do TCL C08 no encerramento
+
+A branch TCL avançou separadamente para `2896ea90204341470549852f869a733625841833`. O commit `2ab3c6bd40ae9d8294f3e75f69cc3d185931a65b` já usa `elapsedRealtime()` e reconhece instruções de processamento e DOCTYPE local simples no DASH. Para o DNS, compare as fixtures e reaproveite apenas a cobertura que faltar. Para o DASH, avalie separadamente as variantes aceitas pela instrumentação Android da Multilaser com aspas e subconjunto interno. [Correções que já chegaram ao TCL](https://github.com/maurotrindade77/NuvioTV-Plus-/commit/2ab3c6bd40ae9d8294f3e75f69cc3d185931a65b)
+
+A pausa, o scrubbing, o prefetch e a classificação de memória seguem como candidatos ao aproveitamento. Compare os hunks de reprodução com os filtros, o estado de busca e a recuperação HTTP 404 já adicionados ao C08. A lista acima registra a origem das correções e a ordem usada na Multilaser. [Estado do TCL C08](https://github.com/maurotrindade77/NuvioTV-Plus-/commit/2896ea90204341470549852f869a733625841833)
+
 ## Validação no C08
 
 - Repita a contraprova DNS pelo relógio Android controlado, a suíte de cache, prazos e geração de rede e a comparação do APK produzido.
