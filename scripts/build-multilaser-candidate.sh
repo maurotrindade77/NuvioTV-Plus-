@@ -132,13 +132,8 @@ case "${1:?Build phase required}" in
             selected+=(:app:shrinkFullReleaseRes)
         fi
         run_gradle "${selected[@]}"
-        mapping=app/build/outputs/mapping/fullRelease
-        test -s "$mapping/mapping.txt"
+        python3 scripts/publish-multilaser-candidate.py r8-report | tee -a "$GITHUB_STEP_SUMMARY"
         printf 'FullRelease compilation and R8 completed for %s.\n' "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
-        sha256sum "$mapping/mapping.txt" | tee -a "$GITHUB_STEP_SUMMARY"
-        if [[ -s "$mapping/resources.txt" ]]; then
-            sha256sum "$mapping/resources.txt" | tee -a "$GITHUB_STEP_SUMMARY"
-        fi
         ;;
     signed-release)
         required=(NUVIO_RELEASE_KEYSTORE_BASE64 NUVIO_RELEASE_KEY_ALIAS NUVIO_RELEASE_KEY_PASSWORD NUVIO_RELEASE_STORE_PASSWORD)

@@ -48,6 +48,18 @@ def inventory(package):
     }
 
 
+def release_mapping():
+    mappings = {}
+    for candidate in Path("app/build").rglob("mapping.txt"):
+        if candidate.is_file():
+            with candidate.open("rb") as source:
+                is_r8 = source.readline().startswith(b"# compiler: R8")
+            if is_r8:
+                mappings[digest(candidate)] = candidate
+    require(len(mappings) == 1, "Expected one distinct R8 mapping from the FullRelease build")
+    return next(iter(mappings.items()))
+
+
 def inspect(apk, baseline_apk, tools, analyzer, sha):
     signing = run(tools / "apksigner", "verify", "--verbose", "--print-certs", apk)
     fingerprints = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})", signing)
@@ -103,8 +115,7 @@ def inspect(apk, baseline_apk, tools, analyzer, sha):
             if cls == "androidx/media3/datasource/OkHttpDataSource$Factory":
                 cls = "androidx/media3/datasource/okhttp/OkHttpDataSource$Factory"
             require(f"L{cls};".encode() in dex, f"Factory or data source missing from the APK: {cls}")
-    mapping = Path("app/build/outputs/mapping/fullRelease/mapping.txt")
-    require(mapping.is_file(), "The FullRelease R8 mapping was not produced")
+    mapping_sha256, _ = release_mapping()
     return {
         "branch": BRANCH,
         "compiled_revision": sha,
@@ -120,7 +131,7 @@ def inspect(apk, baseline_apk, tools, analyzer, sha):
         "bytes": apk.stat().st_size,
         "sha256": digest(apk),
         "signing_certificate_sha256": CERTIFICATE,
-        "r8_mapping_sha256": digest(mapping),
+        "r8_mapping_sha256": mapping_sha256,
         "native_libraries_byte_identical_to_c07": len(native),
         "asset": NAME,
         "physical_tv_test": "pending",
@@ -253,6 +264,7 @@ if __name__ == "__main__":
     baseline = commands.add_parser("baseline")
     baseline.add_argument("reports", type=Path)
     commands.add_parser("report")
+    commands.add_parser("r8-report")
     release = commands.add_parser("publish")
     for parameter in ("apk", "baseline_apk", "build_tools", "apkanalyzer"):
         release.add_argument(parameter, type=Path)
@@ -261,5 +273,11 @@ if __name__ == "__main__":
         verify_baseline(args.reports)
     elif args.action == "report":
         report()
+    elif args.action == "r8-report":
+        mapping_sha256, mapping = release_mapping()
+        print(f"{mapping_sha256}  {mapping}")
+        resources = mapping.with_name("resources.txt")
+        if resources.is_file() and resources.stat().st_size:
+            print(f"{digest(resources)}  {resources}")
     else:
         publish(args.apk, args.baseline_apk, args.build_tools, args.apkanalyzer)
