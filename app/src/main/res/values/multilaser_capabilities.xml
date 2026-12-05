@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="multilaser_capabilities">Device capabilities</string>
+    <string name="multilaser_capabilities_subtitle">Hardware and last playback</string>
+    <string name="multilaser_capability_unknown">Unknown</string>
+    <string name="multilaser_capability_yes">Yes</string>
+    <string name="multilaser_capability_no">No</string>
+    <string name="multilaser_capability_loading">Reading device capabilities…</string>
+    <string name="multilaser_memory_conservative">Conservative</string>
+    <string name="multilaser_memory_standard">Standard</string>
+    <string name="multilaser_buffer_custom">Custom</string>
+    <string name="multilaser_buffer_native">Native performance</string>
+    <string name="multilaser_system_dns">System</string>
+    <string name="multilaser_device">%1$s · Android API %2$d</string>
+    <string name="multilaser_architecture">System ABIs %1$s · App process %2$d-bit</string>
+    <string name="multilaser_memory_values">System RAM %1$s MiB · Heap class %2$s MiB · Large heap class %3$s MiB · VM limit %4$d MiB</string>
+    <string name="multilaser_display">Interface %1$s · Display modes %2$s · HDR %3$s</string>
+    <string name="multilaser_memory_policy">Android low-RAM %1$s · App memory tier %2$s · Budget heap %3$d MiB</string>
+    <string name="multilaser_playback_path">Last playback · Engine %1$s · Decoder %2$s · Buffer %3$s</string>
+    <string name="multilaser_dns_state">DNS selected %1$s · Active %2$s</string>
+    <string name="multilaser_dns_restart">Restart the app process to apply the selected DNS.</string>
+</resources>

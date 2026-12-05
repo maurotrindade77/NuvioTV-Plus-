@@ -62,7 +62,9 @@ import androidx.media3.ui.PlayerView
 import com.nuvio.tv.R
 import com.nuvio.tv.core.player.DolbyVisionCodecFallback
 import com.nuvio.tv.core.player.DolbyVisionBaseLayerPolicy
-import com.nuvio.tv.core.player.BitrateAwareLoadControl
+import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.R
+import com.nuvio.tv.core.player.LocalPlaybackCapabilities
 import com.nuvio.tv.core.player.DolbyVisionConversionConfig
 import com.nuvio.tv.core.player.DolbyVisionConversionStats
 import com.nuvio.tv.core.player.DolbyVisionExtractorsFactory
@@ -210,6 +212,7 @@ internal fun PlayerRuntimeController.initializePlayer(
     _uiState.update { it.copy(httpPlaybackOffer = null) }
 
     pendingPreviewSeekPosition = null
+    val capabilityAttempt = Any()
     val httpAttempt = playbackHttpConsent.beginAttempt()
     _uiState.update { it.copy(httpPlaybackOffer = null) }
     if (startPaused) {
@@ -368,6 +371,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                     fetchAddonSubtitles()
                 } finally {
                     mpvInitializationInProgress = false
+                    if (BuildConfig.MULTILASER_EDITION) {
+                        LocalPlaybackCapabilities.record(capabilityAttempt, LocalPlaybackCapabilities.Path.MPV)
+                    }
                 }
                 return@launch
             }
@@ -1112,6 +1118,14 @@ internal fun PlayerRuntimeController.initializePlayer(
             nativeTargetAtBuild = nativeTarget
             activePlayerUsesLibass = useLibass
             libassPipelineSwitchInFlight = false
+            if (BuildConfig.MULTILASER_EDITION) {
+                val path = when {
+                    playerSettings.nuvioPerformanceModeEnabled -> LocalPlaybackCapabilities.Path.EXO_NATIVE
+                    playerSettings.bufferEngineEnabled -> LocalPlaybackCapabilities.Path.EXO_CUSTOM
+                    else -> LocalPlaybackCapabilities.Path.EXO_DEFAULT
+                }
+                LocalPlaybackCapabilities.record(capabilityAttempt, path)
+            }
 
             if (useLibass) {
                 _exoPlayer?.getAssHandlerCompat()?.let { handler ->
@@ -1856,6 +1870,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                     override fun onPlayWhenReadyChanged(
                         eventTime: AnalyticsListener.EventTime,
                         playWhenReady: Boolean,
+                        if (BuildConfig.MULTILASER_EDITION && playbackHttpConsent.isCurrent(exoAttempt)) {
+                            LocalPlaybackCapabilities.recordDecoder(capabilityAttempt, decoderName)
+                        }
                         reason: Int
                     ) {
                         playbackAnalyticsDiagnostics.onPlayWhenReadyChanged(eventTime, playWhenReady, reason)

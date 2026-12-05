@@ -129,6 +129,14 @@ fun AboutSettingsContent(
                                 textAlign = TextAlign.Center
                             )
 
+                            if (BuildConfig.MULTILASER_EDITION) {
+                                Text(
+                                    text = context.applicationInfo.loadLabel(context.packageManager).toString(),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = NuvioTheme.colors.TextPrimary,
+                                )
+                            }
+
                             Text(
                                 text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
                                 style = MaterialTheme.typography.labelSmall,
@@ -170,6 +178,8 @@ fun AboutSettingsContent(
                                 trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 onClick = onNavigateToLicensesAttributions
                             )
+
+                            if (BuildConfig.MULTILASER_EDITION) MultilaserDeviceCapabilities()
                         }
                     }
                 }

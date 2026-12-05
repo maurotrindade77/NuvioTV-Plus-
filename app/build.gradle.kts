@@ -95,32 +95,32 @@ val useLocalFfmpegDecoder = truthy(
 val releaseStoreFilePath = env("NUVIO_RELEASE_STORE_FILE")
     ?: localProperties.getProperty("NUVIO_RELEASE_STORE_FILE")
 val releaseKeyAliasValue = env("NUVIO_RELEASE_KEY_ALIAS")
-    ?: localProperties.getProperty("NUVIO_RELEASE_KEY_ALIAS", "nuviotv")
+    ?: localProperties.getProperty("NUVIO_RELEASE_KEY_ALIAS")
 val releaseKeyPasswordValue = env("NUVIO_RELEASE_KEY_PASSWORD")
-    ?: localProperties.getProperty("NUVIO_RELEASE_KEY_PASSWORD", "815787")
+    ?: localProperties.getProperty("NUVIO_RELEASE_KEY_PASSWORD")
 val releaseStorePasswordValue = env("NUVIO_RELEASE_STORE_PASSWORD")
-    ?: localProperties.getProperty("NUVIO_RELEASE_STORE_PASSWORD", "815787")
-val tclCertificateSha256 = "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209"
+    ?: localProperties.getProperty("NUVIO_RELEASE_STORE_PASSWORD")
+val multilaserCertificateSha256 = "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209"
 
-val verifyTclReleaseSigning = tasks.register("verifyTclReleaseSigning") {
+val verifyMultilaserReleaseSigning = tasks.register("verifyMultilaserReleaseSigning") {
     doLast {
-        check(!truthy(env("CI_USE_DEBUG_SIGNING"))) { "The TCL FullRelease requires its distribution signing key." }
-        val storePath = checkNotNull(env("NUVIO_RELEASE_STORE_FILE")) { "Set NUVIO_RELEASE_STORE_FILE for TCL FullRelease." }
-        val alias = checkNotNull(env("NUVIO_RELEASE_KEY_ALIAS")) { "Set NUVIO_RELEASE_KEY_ALIAS for TCL FullRelease." }
-        val password = checkNotNull(env("NUVIO_RELEASE_STORE_PASSWORD")) { "Set NUVIO_RELEASE_STORE_PASSWORD for TCL FullRelease." }
-        val keyPassword = checkNotNull(env("NUVIO_RELEASE_KEY_PASSWORD")) { "Set NUVIO_RELEASE_KEY_PASSWORD for TCL FullRelease." }
+        check(!truthy(env("CI_USE_DEBUG_SIGNING"))) { "The Multilaser FullRelease requires its distribution signing key." }
+        val storePath = checkNotNull(env("NUVIO_RELEASE_STORE_FILE")) { "Set NUVIO_RELEASE_STORE_FILE for Multilaser FullRelease." }
+        val alias = checkNotNull(env("NUVIO_RELEASE_KEY_ALIAS")) { "Set NUVIO_RELEASE_KEY_ALIAS for Multilaser FullRelease." }
+        val password = checkNotNull(env("NUVIO_RELEASE_STORE_PASSWORD")) { "Set NUVIO_RELEASE_STORE_PASSWORD for Multilaser FullRelease." }
+        val keyPassword = checkNotNull(env("NUVIO_RELEASE_KEY_PASSWORD")) { "Set NUVIO_RELEASE_KEY_PASSWORD for Multilaser FullRelease." }
         val matches = runCatching {
             val store = KeyStore.getInstance(file(storePath), password.toCharArray())
             val encoded = store.getCertificate(alias).encoded
             val digest = MessageDigest.getInstance("SHA-256").digest(encoded)
                 .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-            digest == tclCertificateSha256 && store.getKey(alias, keyPassword.toCharArray()) is java.security.PrivateKey
+            digest == multilaserCertificateSha256 && store.getKey(alias, keyPassword.toCharArray()) is java.security.PrivateKey
         }.getOrDefault(false)
-        check(matches) { "The configured key does not match the published TCL P755 signing certificate." }
+        check(matches) { "The configured key does not match the published Multilaser TL042 signing certificate." }
     }
 }
 tasks.matching { it.name in setOf("validateSigningFullRelease", "packageFullRelease", "signFullReleaseBundle") }
-    .configureEach { dependsOn(verifyTclReleaseSigning) }
+    .configureEach { dependsOn(verifyMultilaserReleaseSigning) }
 
 android {
     namespace = "com.nuvio.tv"
@@ -134,6 +134,7 @@ android {
         targetSdk = 36
         versionCode = 1083
         versionName = "1.2.0-beta.4"
+        buildConfigField("boolean", "MULTILASER_EDITION", "false")
         manifestPlaceholders["nuvioLauncherLabel"] = "@string/app_name"
         manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher"
         manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner"
@@ -176,19 +177,19 @@ android {
         buildConfigField("String", "SPONSOR_NAMES", buildConfigString(sponsorNames))
         buildConfigField("String", "SENTRY_DSN", buildConfigString(sentryDsn))
 
-        // In-app updater (GitHub Releases)
     }
 
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
             dimension = "distribution"
-            applicationId = "com.nuvioplus.tv.tclp755"
-            versionCode = 1090
-            versionNameSuffix = "-tcl-c07"
-            manifestPlaceholders["nuvioLauncherLabel"] = "@string/tcl_app_name"
-            manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher_tcl"
-            manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner_tcl"
+            applicationId = "com.nuvioplus.tv.multilasertl042"
+            versionCode = 1091
+            versionNameSuffix = "-multilaser-c01"
+            buildConfigField("boolean", "MULTILASER_EDITION", "true")
+            manifestPlaceholders["nuvioLauncherLabel"] = "@string/multilaser_app_name"
+            manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher_multilaser"
+            manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner_multilaser"
             buildConfigField("boolean", "FEATURE_PLUGINS_ENABLED", "true")
             buildConfigField("boolean", "FEATURE_IN_APP_TRAILERS_ENABLED", "true")
             buildConfigField("boolean", "FEATURE_EXTERNAL_TRAILERS_ENABLED", "true")
@@ -374,9 +375,14 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("benchmark")) { variant ->
+        if (variant.productFlavors.any { it.second == "full" }) {
+            variant.applicationId.set("com.nuvioplus.tv.multilasertl042.benchmark")
+        }
+    }
     onVariants(selector().withBuildType("debug")) { variant ->
         val isPlaystore = variant.productFlavors.any { it.second == "playstore" }
-        variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "com.nuviodebug.com")
+        variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "com.nuvioplus.tv.multilasertl042.debug")
     }
 }
 
