@@ -24,6 +24,7 @@ class PlayerPlaybackCommandTest {
         every { player.playWhenReady } answers { playIntent }
         every { player.playbackState } returns Player.STATE_BUFFERING
         every { player.isPlaying } returns false
+        every { player.playerError } returns null
         every { player.pause() } answers { playIntent = false }
         every { player.play() } answers { playIntent = true }
         every { controller._exoPlayer } returns player
