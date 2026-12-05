@@ -15,11 +15,14 @@ import okhttp3.mockwebserver.RecordedRequest
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.xbill.DNS.Message
 import org.xbill.DNS.Type
 
 class CloudflareDnsHttpTest {
+    @get:Rule val dnsClock = DnsElapsedClockRule()
+
     @Test fun partialReturnCancelsTheActualOkhttpCallWithoutAffectingOtherNamesOrRouteHealth() {
         val slowHeaders = CountDownLatch(1)
         val slowFailed = CountDownLatch(1)

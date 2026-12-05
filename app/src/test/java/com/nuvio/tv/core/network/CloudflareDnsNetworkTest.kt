@@ -16,11 +16,14 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.xbill.DNS.Message
 import org.xbill.DNS.Rcode
 
 class CloudflareDnsNetworkTest {
+    @get:Rule val dnsClock = DnsElapsedClockRule()
+
     @Test fun queuedAndSharedLookupsMoveToTheNewGenerationAndIgnoreLateAnswers() {
         val oldStarted = CountDownLatch(2)
         val oldRelease = CountDownLatch(1)

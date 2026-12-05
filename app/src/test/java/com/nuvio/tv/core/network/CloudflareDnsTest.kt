@@ -23,6 +23,49 @@ import org.xbill.DNS.Rcode
 import org.xbill.DNS.Type
 
 class CloudflareDnsTest {
+    @get:Rule val dnsClock = DnsElapsedClockRule()
+
+    @Test fun elapsedRealtimeExpiresCachedFamiliesAndCooldownAcrossSuspend() {
+        val elapsed = AtomicLong(50_000)
+        dnsClock.elapsed = elapsed::get
+        assertEquals(50_000L, monotonicDnsMs())
+        val routes = ConcurrentLinkedQueue<Pair<Int, Int>>()
+        val dns = CloudflareDns({ route, wire, _, _ ->
+            val family = dnsFamily(wire)
+            routes += route to family
+            val host = Message(wire).question.name.toString()
+            if (host == "partial.example." && family == Type.AAAA) return@CloudflareDns dnsReply(wire, Rcode.SERVFAIL)
+            if (host == "cooldown.example." && family == Type.AAAA) throw ConnectException()
+            dnsReply(wire, if (host == "negative.example.") Rcode.NXDOMAIN else Rcode.NOERROR, ttl = 2)
+        })
+        fun verifyAnswers() {
+            assertEquals(2, dns.lookup("positive.example").size)
+            assertThrows(UnknownHostException::class.java) { dns.lookup("negative.example") }
+            assertEquals(1, dns.lookup("partial.example").size)
+        }
+        try {
+            verifyAnswers()
+            val first = routes.size
+            assertTrue(routes.contains(0 to Type.AAAA))
+            elapsed.addAndGet(1_999)
+            verifyAnswers()
+            assertEquals(first, routes.size)
+            elapsed.incrementAndGet()
+            verifyAnswers()
+            assertTrue(routes.size > first)
+            assertEquals(1, dns.lookup("cooldown.example").size)
+            routes.clear()
+            assertEquals(1, dns.lookup("new.example").size)
+            assertFalse(routes.contains(0 to Type.AAAA))
+            routes.clear()
+            elapsed.addAndGet(20_000)
+            assertEquals(2, dns.lookup("positive.example").size)
+            assertTrue(routes.contains(0 to Type.AAAA))
+        } finally {
+            dns.close()
+        }
+    }
+
     @get:Rule val timeout: Timeout = Timeout.seconds(15)
 
     @Test fun primaryProvidesBothFamiliesWithIpv4FirstAndCacheExpires() {

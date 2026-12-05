@@ -22,6 +22,8 @@ import org.xbill.DNS.Message
 import org.xbill.DNS.Type
 
 class CloudflareDnsConcurrencyTest {
+    @get:Rule val dnsClock = DnsElapsedClockRule()
+
     @get:Rule val timeout: Timeout = Timeout.seconds(15)
 
     @Test fun aFastFamilyReturnsAfterTheGracePeriodAndCancelsOnlyTheSlowFamily() {

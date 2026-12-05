@@ -42,27 +42,28 @@ internal class ManifestPrefix {
             val xml = bytes.decodeToString(start, size)
             val root = xmlRoot(xml) ?: continue
             if (MPD_START.containsMatchIn(root)) return MimeTypes.APPLICATION_MPD
-            if ("<mpd".startsWith(root, ignoreCase = true) || "<!--".startsWith(root)) continue
+            if ("<MPD".startsWith(root)) continue
             return null
         }
         return null
     }
 
     private fun xmlRoot(prefix: String): String? {
-        val declaration = "<?xml"
-        if (declaration.startsWith(prefix, ignoreCase = true)) return null
         var root = prefix
-        if (root.startsWith(declaration, ignoreCase = true)) {
-            val end = root.indexOf("?>")
-            if (end < 0) return null
-            root = root.substring(end + 2).trimStart()
+        while (true) {
+            val consumed = when {
+                root.startsWith("<?") -> root.indexOf("?>", startIndex = 2).takeIf { it >= 0 }?.plus(2) ?: return null
+                root.startsWith("<!--") -> root.indexOf("-->", startIndex = 4).takeIf { it >= 0 }?.plus(3) ?: return null
+                root.startsWith("<!DOCTYPE") -> {
+                    if ('>' !in root) return null
+                    // Only the inert root declaration. Never interpret entities, SYSTEM, PUBLIC or internal subsets.
+                    INERT_DOCTYPE.find(root)?.value?.length ?: return root
+                }
+                "<?".startsWith(root) || "<!--".startsWith(root) || "<!DOCTYPE".startsWith(root) -> return null
+                else -> return root
+            }
+            root = root.substring(consumed).trimStart()
         }
-        while (root.startsWith("<!--")) {
-            val end = root.indexOf("-->", startIndex = 4)
-            if (end < 0) return null
-            root = root.substring(end + 3).trimStart()
-        }
-        return root
     }
 
     private fun contentOffset(): Int {
@@ -89,6 +90,7 @@ internal class ManifestPrefix {
         private const val HLS_HEADER = "#EXTM3U"
         private val UTF8_BOM = byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte())
         private val WHITESPACE = setOf(' '.code, '\t'.code, '\r'.code, '\n'.code)
-        private val MPD_START = Regex("^<mpd(?=[\\s>/])", RegexOption.IGNORE_CASE)
+        private val MPD_START = Regex("^<MPD(?=[\\s>/])")
+        private val INERT_DOCTYPE = Regex("^<!DOCTYPE\\s+MPD\\s*>")
     }
 }

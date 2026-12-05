@@ -1,5 +1,9 @@
 package com.nuvio.tv.core.network
 
+import android.os.SystemClock
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -9,6 +13,7 @@ import java.util.concurrent.locks.LockSupport
 import kotlin.concurrent.thread
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.rules.ExternalResource
 import org.xbill.DNS.AAAARecord
 import org.xbill.DNS.ARecord
 import org.xbill.DNS.CNAMERecord
@@ -22,6 +27,17 @@ import org.xbill.DNS.Section
 import org.xbill.DNS.Type
 
 internal const val DNS_TEST_HOST = "stream.example"
+
+class DnsElapsedClockRule : ExternalResource() {
+    var elapsed: () -> Long = { System.nanoTime() / 1_000_000L }
+
+    override fun before() {
+        mockkStatic(SystemClock::class)
+        every { SystemClock.elapsedRealtime() } answers { elapsed() }
+    }
+
+    override fun after() = unmockkStatic(SystemClock::class)
+}
 private val zone = Name.fromString("example.")
 
 internal fun dnsReply(

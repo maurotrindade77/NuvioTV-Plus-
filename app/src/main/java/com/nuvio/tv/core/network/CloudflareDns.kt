@@ -3,6 +3,7 @@ package com.nuvio.tv.core.network
 // Adapted from Nuvio Native Legacy by Mauro Trindade (GPL-3.0).
 // https://github.com/maurotrindade77/nuvio-plus/tree/8425838a2331fac9e5008087f24946d2f23cd23e/docs/features/dns-cloudflare
 
+import android.os.SystemClock
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.InetAddress
@@ -456,4 +457,4 @@ internal class CloudflareDns(
     }
 }
 
-internal fun monotonicDnsMs(): Long = System.nanoTime() / 1_000_000
+internal fun monotonicDnsMs(): Long = SystemClock.elapsedRealtime()
