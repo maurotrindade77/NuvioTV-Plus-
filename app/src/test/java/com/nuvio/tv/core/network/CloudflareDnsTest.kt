@@ -236,7 +236,7 @@ class CloudflareDnsTest {
     }
 
     @Test fun literalsAndLoopbackSkipDnsQueries() {
-        val dns = CloudflareDns({ _, _, _, _ -> throw AssertionError("Unexpected DoH request") })
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, _, _, _ -> throw AssertionError("Unexpected DoH request") })
         assertEquals(1, dns.lookup("127.0.0.1").size)
         assertEquals(1, dns.lookup("[::1]").size)
         assertEquals(2, dns.lookup("localhost.").size)

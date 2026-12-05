@@ -26,18 +26,18 @@ class CloudflareDnsNetworkTest {
         val oldRelease = CountDownLatch(1)
         val newQueries = ConcurrentLinkedQueue<String>()
         val oldCalls = ConcurrentLinkedQueue<DohCancellation>()
-        val old = CloudflareDns({ _, wire, _, cancel ->
+        val old = CloudflareDns(now = ::testDnsTimeMs, send = { _, wire, _, cancel ->
             oldCalls += cancel
             oldStarted.countDown()
             oldRelease.awaitDns()
             dnsReply(wire, lastOctet = 5)
         }, limits = Limits(activeNames = 1))
-        val next = CloudflareDns({ _, wire, _, _ ->
+        val next = CloudflareDns(now = ::testDnsTimeMs, send = { _, wire, _, _ ->
             newQueries += Message(wire).question.name.toString()
             dnsReply(wire, lastOctet = 9)
         })
         val generations = AtomicInteger()
-        val session = AppDns.Session(true, createResolver = { if (generations.incrementAndGet() == 1) old else next })
+        val session = AppDns.Session(true, now = ::testDnsTimeMs, createResolver = { if (generations.incrementAndGet() == 1) old else next })
         try {
             val a = dnsCaller { session.dns.lookup(DNS_TEST_HOST) }
             oldStarted.awaitDns()
@@ -65,10 +65,10 @@ class CloudflareDnsNetworkTest {
     @Test fun aSecondChangeDuringRetryDoesNotCreateAThirdGeneration() {
         lateinit var session: AppDns.Session
         val instances = AtomicInteger()
-        session = AppDns.Session(true, createResolver = {
+        session = AppDns.Session(true, now = ::testDnsTimeMs, createResolver = {
             val instance = instances.incrementAndGet()
             val switched = AtomicInteger()
-            CloudflareDns({ _, _, _, _ ->
+            CloudflareDns(now = ::testDnsTimeMs, send = { _, _, _, _ ->
                 if (switched.incrementAndGet() == 1) session.networkChanged()
                 throw ConnectException("generation $instance expired")
             })
@@ -83,12 +83,12 @@ class CloudflareDnsNetworkTest {
         val newStarted = CountDownLatch(2)
         val newRelease = CountDownLatch(1)
         val perRoute = ConcurrentLinkedQueue<Long>()
-        val old = CloudflareDns({ _, query, _, _ ->
+        val old = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, _ ->
             occupied.countDown()
             oldRelease.awaitDns()
             dnsReply(query)
         }, limits = Limits(activeNames = 1))
-        val next = CloudflareDns({ _, query, timeout, _ ->
+        val next = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, timeout, _ ->
             perRoute += timeout
             newStarted.countDown()
             newRelease.awaitDns()
@@ -96,12 +96,12 @@ class CloudflareDnsNetworkTest {
         })
         val generations = AtomicInteger()
         val session = AppDns.Session(
-            true, lookupMs = 850, createResolver = { if (generations.incrementAndGet() == 1) old else next },
+            true, now = ::testDnsTimeMs, lookupMs = 850, createResolver = { if (generations.incrementAndGet() == 1) old else next },
         )
         try {
             val active = dnsCaller { old.lookup("held.example") }
             occupied.awaitDns()
-            val start = monotonicDnsMs()
+            val start = testDnsTimeMs()
             val lookup = dnsCaller { session.dns.lookup(DNS_TEST_HOST) }
             waitForDns { old.load() == Load(1, 1, 2) }
             assertThrows(TimeoutException::class.java) { lookup.get(120, TimeUnit.MILLISECONDS) }
@@ -111,7 +111,7 @@ class CloudflareDnsNetworkTest {
             session.networkChanged()
             newStarted.awaitDns()
             assertTrue(lookup.dnsFailure() is CloudflareDns.Unavailable)
-            val elapsed = monotonicDnsMs() - start
+            val elapsed = testDnsTimeMs() - start
             println("JVM queue + network wait + retry: $elapsed ms, retry route budgets $perRoute (850 ms logical)")
             assertTrue("Wall time: $elapsed ms", elapsed in 810..1400)
             assertTrue("Route budgets: $perRoute", perRoute.all { it in 1..650 })
@@ -127,23 +127,23 @@ class CloudflareDnsNetworkTest {
     @Test fun lostNetworkWithoutReplacementDoesNotStartANewResolver() {
         val started = CountDownLatch(2)
         val release = CountDownLatch(1)
-        val dns = CloudflareDns({ _, query, _, _ ->
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, _ ->
             started.countDown()
             release.awaitDns()
             dnsReply(query)
         })
         val generations = AtomicInteger()
-        val session = AppDns.Session(true, lookupMs = 350, createResolver = {
+        val session = AppDns.Session(true, now = ::testDnsTimeMs, lookupMs = 350, createResolver = {
             generations.incrementAndGet()
             dns
         })
         try {
-            val start = monotonicDnsMs()
+            val start = testDnsTimeMs()
             val lookup = dnsCaller { session.dns.lookup(DNS_TEST_HOST) }
             started.awaitDns()
             session.networkChanged(available = false)
             assertTrue(lookup.dnsFailure() is CloudflareDns.GenerationLost)
-            assertTrue(monotonicDnsMs() - start in 310..1000)
+            assertTrue(testDnsTimeMs() - start in 310..1000)
             assertEquals(1, generations.get())
         } finally {
             release.countDown()
@@ -154,9 +154,9 @@ class CloudflareDnsNetworkTest {
     @Test fun sameGenerationFailuresAndValidNxdomainDoNotTriggerRecovery() {
         for (negative in listOf(true, false)) {
             val instances = AtomicInteger()
-            val session = AppDns.Session(true, createResolver = {
+            val session = AppDns.Session(true, now = ::testDnsTimeMs, createResolver = {
                 instances.incrementAndGet()
-                CloudflareDns({ _, wire, _, _ ->
+                CloudflareDns(now = ::testDnsTimeMs, send = { _, wire, _, _ ->
                     if (negative) dnsReply(wire, Rcode.NXDOMAIN) else throw ConnectException()
                 })
             })
@@ -174,9 +174,9 @@ class CloudflareDnsNetworkTest {
             systemCalls.incrementAndGet()
             listOf(InetAddress.getByName("::1"), InetAddress.getByName("127.0.0.1"))
         }
-        val session = AppDns.Session(false, systemDns, createResolver = {
+        val session = AppDns.Session(false, systemDns, now = ::testDnsTimeMs, createResolver = {
             instances.incrementAndGet()
-            CloudflareDns({ _, query, _, _ ->
+            CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, _ ->
                 wireCalls.incrementAndGet()
                 dnsReply(query)
             })

@@ -68,9 +68,11 @@ internal fun FutureTask<*>.dnsFailure(): Throwable =
     assertThrows(ExecutionException::class.java) { dnsResult() }.cause!!
 
 internal fun waitForDns(condition: () -> Boolean) {
-    val deadline = monotonicDnsMs() + 5000
+    val deadline = testDnsTimeMs() + 5000
     while (!condition()) {
-        assertTrue("Timed out waiting for DNS state", monotonicDnsMs() < deadline)
+        assertTrue("Timed out waiting for DNS state", testDnsTimeMs() < deadline)
         LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1))
     }
 }
+
+internal fun testDnsTimeMs(): Long = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())

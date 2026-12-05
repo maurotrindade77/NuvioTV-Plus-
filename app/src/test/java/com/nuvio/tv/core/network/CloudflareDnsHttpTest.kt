@@ -60,7 +60,7 @@ class CloudflareDnsHttpTest {
                     return response
                 }
             }
-            val dns = CloudflareDns({ route, wire, timeout, cancellation ->
+            val dns = CloudflareDns(now = ::testDnsTimeMs, send = { route, wire, timeout, cancellation ->
                 val query = Message(wire).question
                 val path = when (query.name.toString()) {
                     "$DNS_TEST_HOST." -> if (query.type == Type.AAAA) "slow" else "fast"
@@ -107,11 +107,11 @@ class CloudflareDnsHttpTest {
                     server.enqueue(MockResponse().setHeader("Content-Type", "application/dns-message")
                         .setBody("unread response").setBodyDelay(2, TimeUnit.SECONDS))
                 }
-                val dns = CloudflareDns({ _, wire, timeout, cancellation ->
+                val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, wire, timeout, cancellation ->
                     CloudflareDohTransport.executeDoh(client, server.url("/dns-query").toString(), wire, timeout, cancellation)
                 })
                 try {
-                    val lookup = dnsCaller { dns.lookup(DNS_TEST_HOST, monotonicDnsMs() + 700) }
+                    val lookup = dnsCaller { dns.lookup(DNS_TEST_HOST, testDnsTimeMs() + 700) }
                     headers.awaitDns()
                     if (invalidate) dns.close()
                     val failure = lookup.dnsFailure()

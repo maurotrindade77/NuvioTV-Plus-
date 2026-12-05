@@ -30,7 +30,7 @@ class CloudflareDnsConcurrencyTest {
             val fast = CountDownLatch(1)
             val slow = CountDownLatch(1)
             val cancellations = ConcurrentLinkedQueue<Pair<Int, DohCancellation>>()
-            val dns = CloudflareDns({ _, query, _, cancel ->
+            val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, cancel ->
                 val type = dnsFamily(query)
                 cancellations += type to cancel
                 started.countDown()
@@ -40,10 +40,10 @@ class CloudflareDnsConcurrencyTest {
             val lookup = dnsCaller { dns.lookup(DNS_TEST_HOST) }
             try {
                 started.awaitDns()
-                val start = monotonicDnsMs()
+                val start = testDnsTimeMs()
                 fast.countDown()
                 assertEquals(if (fastType == Type.A) 4 else 16, lookup.dnsResult().single().address.size)
-                val elapsed = monotonicDnsMs() - start
+                val elapsed = testDnsTimeMs() - start
                 println("JVM partial return, DNS type ${fastType}: ${elapsed} ms after releasing its response")
                 assertTrue("Expected the 300 ms grace, recorded $elapsed ms", elapsed in 270..1300)
                 assertEquals(listOf(fastType != Type.A, fastType != Type.AAAA),
@@ -60,7 +60,7 @@ class CloudflareDnsConcurrencyTest {
     @Test fun anEmptyFamilyDoesNotStartTheEarlyReturnWindow() {
         val empty = CountDownLatch(1)
         val address = CountDownLatch(1)
-        val dns = CloudflareDns({ _, query, _, _ ->
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, _ ->
             if (dnsFamily(query) == Type.A) {
                 empty.countDown()
                 dnsReply(query, empty = true)
@@ -85,18 +85,18 @@ class CloudflareDnsConcurrencyTest {
         val started = CountDownLatch(2)
         val unblock = CountDownLatch(1)
         val cancellations = ConcurrentLinkedQueue<DohCancellation>()
-        val dns = CloudflareDns({ _, query, _, cancel ->
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, cancel ->
             cancellations += cancel
             started.countDown()
             unblock.awaitDns()
             dnsReply(query)
         })
         try {
-            val start = monotonicDnsMs()
+            val start = testDnsTimeMs()
             val lookup = dnsCaller { dns.lookup(DNS_TEST_HOST, start + 500) }
             started.awaitDns()
             assertTrue(lookup.dnsFailure() is CloudflareDns.Unavailable)
-            val elapsed = monotonicDnsMs() - start
+            val elapsed = testDnsTimeMs() - start
             println("JVM logical deadline with two blocked families: $elapsed ms (configured 500 ms)")
             assertTrue(elapsed in 470..1300)
             assertTrue(cancellations.all { it.cancelled })
@@ -111,13 +111,13 @@ class CloudflareDnsConcurrencyTest {
         val release = CountDownLatch(1)
         val started = CountDownLatch(2)
         val slow = CountDownLatch(1)
-        val dns = CloudflareDns({ _, query, _, _ ->
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, _ ->
             started.countDown()
             if (dnsFamily(query) == Type.A) release.awaitDns() else slow.awaitDns()
             dnsReply(query)
         })
         try {
-            val deadline = monotonicDnsMs() + 240
+            val deadline = testDnsTimeMs() + 240
             val lookup = dnsCaller { dns.lookup(DNS_TEST_HOST, deadline) }
             started.awaitDns()
             release.countDown()
@@ -133,7 +133,7 @@ class CloudflareDnsConcurrencyTest {
         val started = CountDownLatch(2)
         val letARespond = CountDownLatch(1)
         val letAaaaRespond = CountDownLatch(1)
-        val dns = CloudflareDns({ _, query, _, _ ->
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, _ ->
             started.countDown()
             (if (dnsFamily(query) == Type.A) letARespond else letAaaaRespond).awaitDns()
             dnsReply(query)
@@ -197,7 +197,7 @@ class CloudflareDnsConcurrencyTest {
         val release = CountDownLatch(1)
         val started = CountDownLatch(2)
         val attempts = ConcurrentLinkedQueue<String>()
-        val dns = CloudflareDns({ _, query, _, _ ->
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, _ ->
             val name = Message(query).question.name.toString()
             attempts += name
             if (name.startsWith("held")) {
@@ -209,15 +209,15 @@ class CloudflareDnsConcurrencyTest {
         try {
             val active = dnsCaller { dns.lookup("held.example") }
             started.awaitDns()
-            val start = monotonicDnsMs()
+            val start = testDnsTimeMs()
             assertThrows(CloudflareDns.Busy::class.java) { dns.lookup(DNS_TEST_HOST, start + 140) }
-            val elapsed = monotonicDnsMs() - start
+            val elapsed = testDnsTimeMs() - start
             assertTrue(elapsed in 110..700)
             assertEquals(Load(1, 0, 1), dns.load())
             assertTrue(attempts.none { it == "$DNS_TEST_HOST." })
-            val queueStart = monotonicDnsMs()
+            val queueStart = testDnsTimeMs()
             assertThrows(CloudflareDns.Busy::class.java) { dns.lookup(DNS_TEST_HOST) }
-            val waited = monotonicDnsMs() - queueStart
+            val waited = testDnsTimeMs() - queueStart
             println("JVM queue timeout: $waited ms (750 ms queue limit)")
             assertTrue(waited in 720..1300)
             assertEquals(Load(1, 0, 1), dns.load())
@@ -234,7 +234,7 @@ class CloudflareDnsConcurrencyTest {
         val started = CountDownLatch(2)
         val release = CountDownLatch(1)
         val requests = ConcurrentLinkedQueue<DohCancellation>()
-        val dns = CloudflareDns({ _, query, _, cancel ->
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, cancel ->
             requests += cancel
             started.countDown()
             release.awaitDns()
@@ -271,7 +271,7 @@ class CloudflareDnsConcurrencyTest {
         workers.execute(Family.AAAA, blocked)
         started.awaitDns()
         workers.execute(Family.AAAA, queued)
-        val dns = CloudflareDns({ _, wire, _, _ -> dnsReply(wire) }, workers = workers)
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, wire, _, _ -> dnsReply(wire) }, workers = workers)
         try {
             assertThrows(CloudflareDns.Busy::class.java) { dns.lookup(DNS_TEST_HOST) }
             assertEquals(Load(0, 0, 0), dns.load())
@@ -297,7 +297,7 @@ class CloudflareDnsConcurrencyTest {
             }
             Thread(task).apply { isDaemon = true }
         })
-        val dns = CloudflareDns({ _, wire, _, _ ->
+        val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, wire, _, _ ->
             releaseTransport.awaitDns()
             dnsReply(wire)
         }, workers = workers)
@@ -329,7 +329,7 @@ class CloudflareDnsConcurrencyTest {
             repeat(16) {
                 val started = CountDownLatch(2)
                 val release = CountDownLatch(1)
-                val dns = CloudflareDns({ _, query, _, _ ->
+                val dns = CloudflareDns(now = ::testDnsTimeMs, send = { _, query, _, _ ->
                     started.countDown()
                     release.awaitDns()
                     dnsReply(query)
