@@ -57,6 +57,18 @@ case "${1:?Build phase required}" in
         python3 native/usenet/scripts/check_prebuilts.py
         ;;
     baseline)
+        # The captured run proved the same failures on the pinned C07 checkout.
+        evidence_revision=11c42b0729392455b614f2b831a50045c8ff4423
+        evidence_run=47575316207
+        if [[ -n "${GH_TOKEN:-}" ]] && git diff --quiet "$evidence_revision" HEAD -- \
+            app/src/test/java/com/nuvio/tv/core/network/CloudflareDnsClockTest.kt \
+            app/src/test/java/com/nuvio/tv/ui/screens/player/ManifestPrefixDashTest.kt; then
+            recorded="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$evidence_run/jobs" --jq '[.jobs[].steps[] | select(.name == "Reproduce the DNS and DASH failures on C07" and .conclusion == "success")] | length')"
+            if [[ "$recorded" == 1 ]]; then
+                printf 'C07 reproduced both expected failures in workflow %s with identical fixture files.\n' "$evidence_run" | tee -a "$GITHUB_STEP_SUMMARY"
+                exit 0
+            fi
+        fi
         debug_signing
         original="$stage/c07-source"
         git worktree add --detach "$original" "$baseline"

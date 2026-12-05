@@ -866,23 +866,23 @@ fun PlayerScreen(
                         uiState.postPlayMode is PostPlayMode.StillWatching ||
                         postPlayRecommendationState.isVisible ||
                         uiState.error != null
-                if (panelOrDialogOpen) return@onKeyEvent false
-
-                if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
                 if (panelOrDialogOpen) {
                     viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
                     return@onKeyEvent false
                 }
+
+                if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
+                    when (keyEvent.nativeKeyEvent.keyCode) {
                         KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             if (!uiState.showControls) {
-                                viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
-                                return@onKeyEvent true
-                            }
                                 viewModel.onEvent(
                                     if (keyEvent.nativeKeyEvent.isCanceled) PlayerEvent.OnCancelPreviewSeek
                                     else PlayerEvent.OnCommitPreviewSeek
                                 )
+                                return@onKeyEvent true
+                            }
+                        }
                     }
                     return@onKeyEvent false
                 }
@@ -896,12 +896,12 @@ fun PlayerScreen(
                             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
                             KeyEvent.KEYCODE_MEDIA_PLAY -> {
                                 // Resume directly from pause overlay in one click.
-                                viewModel.onEvent(PlayerEvent.OnPlayPause)
-                            }
-                            KeyEvent.KEYCODE_MEDIA_PAUSE,
                                 if (keyEvent.nativeKeyEvent.repeatCount == 0) {
                                     viewModel.onEvent(PlayerEvent.OnSetPaused(false))
                                 }
+                            }
+                            KeyEvent.KEYCODE_MEDIA_PAUSE,
+                            KeyEvent.KEYCODE_MEDIA_STOP -> {
                             }
                             else -> {
                                 viewModel.onEvent(PlayerEvent.OnDismissPauseOverlay)
@@ -924,12 +924,12 @@ fun PlayerScreen(
                             val overlayButtonsCoexist = skipButtonActuallyVisible &&
                                 uiState.postPlayMode is PostPlayMode.AutoPlay
                             if (!uiState.showControls && !overlayButtonsCoexist) {
-                                val isLeft =
-                                    keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
-                                val deltaMs = PlayerScrubRates.deltaMsForKeyRepeat(
                                 if (keyEvent.nativeKeyEvent.repeatCount == 0) {
                                     viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
                                 }
+                                val isLeft =
+                                    keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                                val deltaMs = PlayerScrubRates.deltaMsForKeyRepeat(
                                     repeatCount = keyEvent.nativeKeyEvent.repeatCount,
                                     forward = !isLeft
                                 )
@@ -976,18 +976,18 @@ fun PlayerScreen(
                             }
                         }
                         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                            viewModel.onEvent(PlayerEvent.OnPlayPause)
+                            if (keyEvent.nativeKeyEvent.repeatCount == 0) viewModel.onEvent(PlayerEvent.OnPlayPause)
                             true
                         }
-                            if (keyEvent.nativeKeyEvent.repeatCount == 0) viewModel.onEvent(PlayerEvent.OnPlayPause)
-                            if (!uiState.isPlaying) {
-                                viewModel.onEvent(PlayerEvent.OnPlayPause)
-                            }
+                        KeyEvent.KEYCODE_MEDIA_PLAY -> {
                             viewModel.onEvent(PlayerEvent.OnSetPaused(false))
-                            if (uiState.isPlaying) {
-                                viewModel.onEvent(PlayerEvent.OnPlayPause)
-                            }
+                            true
+                        }
+                        KeyEvent.KEYCODE_MEDIA_PAUSE -> {
                             viewModel.onEvent(PlayerEvent.OnSetPaused(true))
+                            true
+                        }
+                        KeyEvent.KEYCODE_MEDIA_STOP -> {
                             viewModel.onEvent(PlayerEvent.OnPlayPause)
                             true
                         }
@@ -2077,9 +2077,6 @@ fun PlayerScreen(
                     .background(Color.Black.copy(alpha = 0.35f))
             )
         }
-        onSeekCancel = {
-            viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
-        },
 
         // Subtitle style panel
         AnimatedVisibility(
@@ -2233,7 +2230,6 @@ fun PlayerScreen(
                 brightness = uiState.playerControlsBrightness
             )
         }
-    onSeekCancel: () -> Unit = {},
     }
 }
 
@@ -2286,7 +2282,6 @@ private fun MpvPlayerSurface(
 
     LaunchedEffect(mpvView, isPlaying, isBuffering) {
         val shouldKeepScreenOn = isPlaying || isBuffering
-                if (isFocused && !it.isFocused) onSeekCancel()
         if (mpvView.keepScreenOn != shouldKeepScreenOn) {
             mpvView.keepScreenOn = shouldKeepScreenOn
         }
@@ -2300,7 +2295,7 @@ private fun MpvPlayerSurface(
         val height = mpvView.height
         mpvView.subtitleLiftFraction = if (subtitleLiftPx > 0f && height > 0) {
             (subtitleLiftPx / height).toDouble()
-                            if (keyEvent.nativeKeyEvent.isCanceled) onSeekCancel() else onSeekCommit()
+        } else {
             0.0
         }
         mpvView.applySubtitleStyle(subtitleStyle, assSubtitleStyle)
@@ -3314,6 +3309,9 @@ private fun PlayerControlsProgressBarHost(
         onSeekCommit = {
             viewModel.onEvent(PlayerEvent.OnCommitPreviewSeek)
         },
+        onSeekCancel = {
+            viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
+        },
         focusRequester = focusRequester,
         upFocusRequester = upFocusRequester,
         downFocusRequester = downFocusRequester,
@@ -3467,6 +3465,7 @@ private fun ProgressBar(
     duration: Long,
     onSeekPreview: (Long) -> Unit,
     onSeekCommit: () -> Unit,
+    onSeekCancel: () -> Unit = {},
     focusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
@@ -3519,6 +3518,7 @@ private fun ProgressBar(
                 }
             )
             .onFocusChanged {
+                if (isFocused && !it.isFocused) onSeekCancel()
                 isFocused = it.isFocused
                 if (it.isFocused) onFocused?.invoke()
             }
@@ -3532,7 +3532,7 @@ private fun ProgressBar(
                     when (keyEvent.nativeKeyEvent.keyCode) {
                         KeyEvent.KEYCODE_DPAD_LEFT,
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            onSeekCommit()
+                            if (keyEvent.nativeKeyEvent.isCanceled) onSeekCancel() else onSeekCommit()
                             return@onPreviewKeyEvent true
                         }
                         KeyEvent.KEYCODE_DPAD_CENTER,

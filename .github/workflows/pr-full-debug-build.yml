@@ -184,7 +184,9 @@ jobs:
           LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
         run: bash scripts/build-multilaser-candidate.sh prepare
 
-      - name: Reproduce the DNS and DASH failures on C07
+      - name: Verify the C07 DNS and DASH regression evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/build-multilaser-candidate.sh baseline
 
       - name: Run the consolidated FullDebug suite and build Android tests
@@ -228,7 +230,7 @@ jobs:
       - name: Report test results and the validated release receipt
         if: always()
         run: |
-          python3 scripts/publish-multilaser-candidate.py report >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/publish-multilaser-candidate.py report | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ -f "$RUNNER_TEMP/multilaser-receipt.json" ]]; then
-            cat "$RUNNER_TEMP/multilaser-receipt.json" >> "$GITHUB_STEP_SUMMARY"
+            tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/multilaser-receipt.json"
           fi

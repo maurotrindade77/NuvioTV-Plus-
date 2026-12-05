@@ -28,9 +28,9 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -59,12 +59,12 @@ import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.nuvio.tv.R
-import com.nuvio.tv.core.player.DolbyVisionCodecFallback
-import com.nuvio.tv.core.player.DolbyVisionBaseLayerPolicy
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.R
 import com.nuvio.tv.core.player.LocalPlaybackCapabilities
+import com.nuvio.tv.core.player.DolbyVisionCodecFallback
+import com.nuvio.tv.core.player.DolbyVisionBaseLayerPolicy
+import com.nuvio.tv.core.player.BitrateAwareLoadControl
 import com.nuvio.tv.core.player.DolbyVisionConversionConfig
 import com.nuvio.tv.core.player.DolbyVisionConversionStats
 import com.nuvio.tv.core.player.DolbyVisionExtractorsFactory
@@ -208,9 +208,6 @@ internal fun PlayerRuntimeController.initializePlayer(
     styledSubtitles.clear()
     val afrPreflightToken = afrPreflightGate.token()
     clearLiveWindowRecovery()
-    val httpAttempt = playbackHttpConsent.beginAttempt()
-    _uiState.update { it.copy(httpPlaybackOffer = null) }
-
     pendingPreviewSeekPosition = null
     val capabilityAttempt = Any()
     val httpAttempt = playbackHttpConsent.beginAttempt()
@@ -219,6 +216,9 @@ internal fun PlayerRuntimeController.initializePlayer(
         userPausedManually = true
         shouldEnforceAutoplayOnFirstReady = false
     }
+
+    scope.launch {
+        try {
             if (allowEngineFailover) {
                 startupEngineFailoverTriggered = false
             }
@@ -236,9 +236,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                 )
             }
             resetLoadingOverlayForNewStream()
-            if (startPaused) {
-                userPausedManually = true
-                shouldEnforceAutoplayOnFirstReady = false
+            val applyPcmFallbackOnStartup = pendingAudioPcmFallbackRebuild
+            val applyDv7FallbackOnStartup = forceDv7ToHevc
+            if (!applyPcmFallbackOnStartup) {
                 hasTriedAudioPcmFallback = false
             }
             hasTriedDv7HevcFallback = false
@@ -368,12 +368,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                     )
                     if (!afrPreflightGate.isCurrent(afrPreflightToken)) return@launch
                     initializeMpvPlayer(url = url, headers = headers, allowEngineFailover = allowEngineFailover)
-                    fetchAddonSubtitles()
-                } finally {
-                    mpvInitializationInProgress = false
                     if (BuildConfig.MULTILASER_EDITION) {
                         LocalPlaybackCapabilities.record(capabilityAttempt, LocalPlaybackCapabilities.Path.MPV)
                     }
+                    fetchAddonSubtitles()
+                } finally {
+                    mpvInitializationInProgress = false
                 }
                 return@launch
             }
@@ -1115,9 +1115,6 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
             exoHttpAttempt = exoAttempt
             _loadControl = loadControl
-            nativeTargetAtBuild = nativeTarget
-            activePlayerUsesLibass = useLibass
-            libassPipelineSwitchInFlight = false
             if (BuildConfig.MULTILASER_EDITION) {
                 val path = when {
                     playerSettings.nuvioPerformanceModeEnabled -> LocalPlaybackCapabilities.Path.EXO_NATIVE
@@ -1126,6 +1123,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                 }
                 LocalPlaybackCapabilities.record(capabilityAttempt, path)
             }
+            nativeTargetAtBuild = nativeTarget
+            activePlayerUsesLibass = useLibass
+            libassPipelineSwitchInFlight = false
 
             if (useLibass) {
                 _exoPlayer?.getAssHandlerCompat()?.let { handler ->
@@ -1328,9 +1328,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                             playbackAnalyticsDiagnostics.onRebufferEnded(this@apply, rebufferTotalMs, lastRebufferMs)
                         }
 
-                        if (isScrubbingModeActive) {
-                            isScrubbingModeActive = false
-                            _exoPlayer?.setScrubbingModeParameters(
+                        if (playbackState == Player.STATE_BUFFERING && !hasRenderedFirstFrame) {
+                            _uiState.update { state ->
+                                if (state.loadingOverlayEnabled && !state.showLoadingOverlay) {
                                     recordLoadingDiagnosticEvent(
                                         phase = "buffering_before_first_frame",
                                         message = context.getString(R.string.player_loading_buffering),
@@ -1375,9 +1375,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     shouldEnforceAutoplayOnFirstReady = shouldEnforceAutoplayOnFirstReady,
                                     hasRenderedFirstFrame = hasRenderedFirstFrame,
                                     userPausedManually = userPausedManually,
-                                    startPaused = startPaused,
                                     isTunneledPlayback = isTunneledPlayback,
                                 )
+                            )
                             shouldEnforceAutoplayOnFirstReady =
                                 readyTransition.nextState.shouldEnforceAutoplayOnFirstReady
                             val firstFrameAlreadyRendered = hasRenderedFirstFrame
@@ -1451,8 +1451,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     }
                                 }
                                 _uiState.update { it.copy(pendingSeekPosition = null) }
-                        if (_exoPlayer !== this@apply || isReleasingPlayer ||
-                            !playbackHttpConsent.isCurrent(exoAttempt) || this@apply.isPlaying != isPlaying) return
                             }
                             tryAutoSelectPreferredSubtitleFromAvailableTracks()
                             if (!NuvioExoPlayerPerformanceHelper.shouldGuardTrackRebuild() || !hasRenderedFirstFrame) {
@@ -1492,6 +1490,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (_exoPlayer !== this@apply || isReleasingPlayer ||
+                            !playbackHttpConsent.isCurrent(exoAttempt) || this@apply.isPlaying != isPlaying) return
                         logScrobbleDiagnostic(
                             "exo_is_playing_changed",
                             "isPlaying=$isPlaying playbackState=$playbackState playWhenReady=$playWhenReady " +
@@ -1513,7 +1513,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                             stopWatchProgressSaving()
                             if (playbackState == Player.STATE_BUFFERING) {
-                        if (!userPausedManually &&
+                                saveWatchProgressIfNeeded()
                             } else {
                                 when (trackingActionForNonPlayingState(playbackState)) {
                                     TrackingScrobbleAction.PAUSE -> emitPauseScrobbleForCurrentProgress()
@@ -1546,14 +1546,13 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (isFirstFrame) recordPlayedRelease()
                         tunneledFirstFrameAssumed = false
                         mediaSourceFactory.unlockStartupPrefetch()
-                        onEvent(PlayerEvent.OnCancelPreviewSeek, showPlaybackControls = false)
                         if (isFirstFrame && _uiState.value.postPlayDismissedForCurrentEpisode) {
                             _uiState.update { it.copy(postPlayDismissedForCurrentEpisode = false) }
                         }
                         updateAudioControlAvailability()
                         // Start playback now that the first video frame is
                         // visible: audio and video begin in sync.
-                        if (!startPaused && !userPausedManually &&
+                        if (!userPausedManually &&
                             (isFirstFrame || !windowRecovery.hasAttempted || playWhenReady)) {
                             playWhenReady = true
                             play()
@@ -1586,6 +1585,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val failedGeneration = redirect?.httpAccess?.generation
                         if (failedGeneration != null && failedGeneration != httpAttempt) return
                         if (streamFallbackSession != null && streamFallbackJob?.isActive == true) return
+                        onEvent(PlayerEvent.OnCancelPreviewSeek, showPlaybackControls = false)
                         cancelFirstFrameWatchdog()
                         val effectivePolicy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy
                         val detailedError = redirect?.toDisplayMessage(context, effectivePolicy?.mode, httpAttempt)
@@ -1870,9 +1870,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                     override fun onPlayWhenReadyChanged(
                         eventTime: AnalyticsListener.EventTime,
                         playWhenReady: Boolean,
-                        if (BuildConfig.MULTILASER_EDITION && playbackHttpConsent.isCurrent(exoAttempt)) {
-                            LocalPlaybackCapabilities.recordDecoder(capabilityAttempt, decoderName)
-                        }
                         reason: Int
                     ) {
                         playbackAnalyticsDiagnostics.onPlayWhenReadyChanged(eventTime, playWhenReady, reason)
@@ -1912,6 +1909,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                         initializationDurationMs: Long
                     ) {
                         currentDiagnostics = currentDiagnostics.copy(dv81DecoderName = decoderName)
+                        if (BuildConfig.MULTILASER_EDITION && playbackHttpConsent.isCurrent(exoAttempt)) {
+                            LocalPlaybackCapabilities.recordDecoder(capabilityAttempt, decoderName)
+                        }
                         playbackAnalyticsDiagnostics.onVideoDecoderInitialized(
                             eventTime = eventTime,
                             decoderName = decoderName,
