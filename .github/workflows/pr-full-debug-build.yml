@@ -158,6 +158,29 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  multilaser-signing-inputs:
+    name: Check Multilaser distribution inputs
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check that the approved signing inputs are configured
+        env:
+          NUVIO_RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+          NUVIO_RELEASE_KEY_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
+          NUVIO_RELEASE_KEY_PASSWORD: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
+          NUVIO_RELEASE_STORE_PASSWORD: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
+          TMDB_PUBLIC_CLIENT_KEY: ${{ secrets.TMDB_PUBLIC_CLIENT_KEY }}
+        run: |
+          missing=()
+          for setting in NUVIO_RELEASE_KEYSTORE_BASE64 NUVIO_RELEASE_KEY_ALIAS NUVIO_RELEASE_KEY_PASSWORD NUVIO_RELEASE_STORE_PASSWORD TMDB_PUBLIC_CLIENT_KEY; do
+            if [[ -z "${!setting:-}" ]]; then missing+=("$setting"); fi
+          done
+          if (( ${#missing[@]} )); then
+            printf '::error::Missing repository secrets %s\n' "${missing[*]}"
+            exit 1
+          fi
+
   multilaser-candidate:
     name: Test, sign and publish Multilaser TL042 Candidate 01
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042'

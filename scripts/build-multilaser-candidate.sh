@@ -91,6 +91,7 @@ case "${1:?Build phase required}" in
         ;;
     debug)
         debug_signing
+        run_gradle :app:testFullDebugUnitTest --tests '*PlayerPlaybackCommandTest' --tests '*CloudflareDnsClockTest' --tests '*ManifestPrefixDashTest'
         run_gradle :app:testFullDebugUnitTest :app:assembleFullDebug :app:assembleFullDebugAndroidTest
         ;;
     release-tests)
