@@ -141,6 +141,9 @@ case "${1:?Build phase required}" in
             exit 1
         fi
         umask 077
+        set -E
+        phase='assembleFullRelease'
+        trap 'printf "::error::Unsigned FullRelease failed during %s.\n" "$phase"' ERR
         if ! run_gradle -PmultilaserUnsignedRelease=true :app:assembleFullRelease > "$stage/gradle-package.log" 2>&1; then
             tail -n 200 "$stage/gradle-package.log"
             python3 - "$stage/gradle-package.log" <<'PY'
@@ -157,6 +160,8 @@ with open(sys.argv[1], encoding="utf-8", errors="replace") as log:
 PY
             exit 1
         fi
+        echo "::notice::assembleFullRelease completed."
+        phase='locating the universal FullRelease APK'
         shopt -s nullglob
         output=(app/build/outputs/apk/full/release/app-full-universal-release*.apk)
         if (( ${#output[@]} != 1 )); then
@@ -166,10 +171,15 @@ PY
         target="$RUNNER_TEMP/multilaser-unsigned"
         mkdir -p "$target"
         unsigned="$target/multilaser-full-release-unsigned.apk"
+        phase='copying the unsigned APK'
         cp "${output[0]}" "$unsigned"
-        read -r mapping_digest mapping_path < <(python3 scripts/publish-multilaser-candidate.py r8-report | sed -n '1p')
+        phase='locating the R8 mapping'
+        mapping_report=$(python3 scripts/publish-multilaser-candidate.py r8-report)
+        read -r mapping_digest mapping_path <<< "${mapping_report%%$'\n'*}"
+        phase='verifying the R8 mapping'
         cp "$mapping_path" "$target/mapping.txt"
         printf '%s  mapping.txt\n' "$mapping_digest" | (cd "$target" && sha256sum --check --status)
+        phase='recording the build checksums'
         printf '%s\n' "$GITHUB_SHA" > "$target/revision.txt"
         (cd "$target" && sha256sum multilaser-full-release-unsigned.apk mapping.txt revision.txt > sha256.txt)
         ;;

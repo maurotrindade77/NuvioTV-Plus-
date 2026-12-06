@@ -49,6 +49,11 @@ def inventory(package):
 
 
 def release_mapping():
+    canonical = Path("app/build/outputs/mapping/fullRelease/mapping.txt")
+    if canonical.is_file():
+        with canonical.open("rb") as source:
+            require(source.readline().startswith(b"# compiler: R8"), "Invalid FullRelease R8 mapping")
+        return digest(canonical), canonical
     mappings = {}
     for candidate in Path("app/build").rglob("mapping.txt"):
         if candidate.is_file():
