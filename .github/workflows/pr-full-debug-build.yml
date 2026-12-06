@@ -257,7 +257,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MULTILASER_CANDIDATE_MANIFEST: ${{ inputs.multilaser_candidate_manifest }}
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          if ! "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"; then
+            echo "::error::Could not install Android Build Tools 36.0.0 for Multilaser upload."
+            exit 1
+          fi
           python3 scripts/upload-tcl-candidate.py
 
   multilaser-release-checks:

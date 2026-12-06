@@ -99,4 +99,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        print(f"::error::Candidate transfer command {Path(error.cmd[0]).name} {error.cmd[1]} "
+              f"failed with exit code {error.returncode}.")
+        raise
+    except (ValueError, OSError) as error:
+        print(f"::error::Candidate transfer verification failed: {error}")
+        raise

@@ -22,6 +22,10 @@ PACKAGE = "com.nuvioplus.tv.multilasertl042"
 CERTIFICATE_FILE = Path(__file__).resolve().parents[1] / "gradle/multilaser-signing.sha256"
 ABIS = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+LAUNCHER_ACTIVITIES = {
+    f"com.nuvio.tv.launcher.AppIcon{variant}"
+    for variant in ("Default", "ArcticBlue", "Emerald", "RoseGold", "Copper", "Graphite")
+}
 VERSION = "1.2.0-beta.4-multilaser-c01"
 TITLE = "NuvioTV Plus Multilaser TL042 — Candidato 01"
 
@@ -85,12 +89,15 @@ def inspect(apk, baseline_apk, tools, analyzer, sha, mapping=None):
     app = manifest.find("application")
     require(app is not None and app.get(ANDROID + "icon") and app.get(ANDROID + "banner"),
             "Missing application icon or banner")
-    aliases = app.findall("activity-alias")
-    require(len(aliases) == 6 and all(
-        alias.get(ANDROID + "label") == app.get(ANDROID + "label")
-        and alias.get(ANDROID + "icon") and alias.get(ANDROID + "banner")
-        for alias in aliases
-    ), "Invalid label or artwork on the six launcher aliases")
+    launchers = [activity for activity in app.findall("activity")
+                 if activity.get(ANDROID + "name") in LAUNCHER_ACTIVITIES]
+    require(len(launchers) == len(LAUNCHER_ACTIVITIES)
+            and {activity.get(ANDROID + "name") for activity in launchers} == LAUNCHER_ACTIVITIES
+            and all(
+                activity.get(ANDROID + "label") == app.get(ANDROID + "label")
+                and activity.get(ANDROID + "icon") and activity.get(ANDROID + "banner")
+                for activity in launchers
+            ), "Missing launcher activity, label or artwork")
     require(any(authority == f"{PACKAGE}.fileprovider" for authority in (
         provider.get(ANDROID + "authorities") for provider in app.findall("provider")
     )), "Missing edition-scoped FileProvider")
@@ -98,6 +105,8 @@ def inspect(apk, baseline_apk, tools, analyzer, sha, mapping=None):
                 for item in manifest.findall("uses-permission")), "Found an installer permission")
     badging = run(tools / "aapt", "dump", "badging", apk)
     require("application-label:'NuvioTV Plus Multilaser'" in badging, "Unexpected launcher label")
+    require(set(re.findall(r"(?m)^leanback-launchable-activity: name='([^']+)'", badging))
+            == LAUNCHER_ACTIVITIES, "Missing or unexpected Android TV launcher activity")
 
     with ZipFile(apk) as package, ZipFile(baseline_apk) as baseline:
         provenance = [name for name in package.namelist() if name.endswith("version-control-info.textproto")]
