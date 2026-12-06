@@ -17,6 +17,7 @@ import com.nuvio.tv.data.remote.dto.trakt.TraktPlaybackItemDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktShowDto
 import com.nuvio.tv.domain.repository.MetaRepository
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -57,24 +58,21 @@ class TraktProgressServiceFailureTest {
 
     @Test
     fun `failed dropped-shows fetch keeps shows hidden from progress`() = runBlocking {
-        val service = createService()
-        withTimeout(TIMEOUT_MS) {
-            while (!service.isShowHiddenFromProgress(DROPPED_SHOW_ID)) delay(20)
-        }
+        // Drive the refresh directly so the initial poll cannot consume the test's signal.
+        val service = createService(authenticatedPolling = false)
+        service.refreshRemoteSnapshot()
+        assertTrue(service.isShowHiddenFromProgress(DROPPED_SHOW_ID))
 
-        val failed = CompletableDeferred<Unit>()
-        coEvery { traktApi.getHiddenItems(any(), any(), any(), any(), any()) } answers {
-            failed.complete(Unit)
+        coEvery { traktApi.getHiddenItems(any(), any(), any(), any(), any()) } returns
             Response.error(503, "".toResponseBody())
-        }
         service.refreshNow()
-        withTimeout(TIMEOUT_MS) { failed.await() }
-        delay(SETTLE_MS)
+        service.refreshRemoteSnapshot()
 
+        coVerify(exactly = 2) { traktApi.getHiddenItems(any(), any(), any(), any(), any()) }
         assertTrue(service.isShowHiddenFromProgress(DROPPED_SHOW_ID))
     }
 
-    private fun createService(): TraktProgressService {
+    private fun createService(authenticatedPolling: Boolean = true): TraktProgressService {
         coEvery { traktApi.getLastActivities(any()) } returns Response.success(
             TraktLastActivitiesResponseDto(
                 movies = TraktLastActivitiesMediaDto(watchedAt = "2026-01-01T00:00:00.000Z"),
@@ -102,7 +100,11 @@ class TraktProgressServiceFailureTest {
 
         val authService = mockk<TraktAuthService>()
         every { authService.isCircuitClosed() } returns true
-        coEvery { authService.getCurrentAuthState() } returns TraktAuthState(accessToken = "access", refreshToken = "refresh")
+        coEvery { authService.getCurrentAuthState() } returns if (authenticatedPolling) {
+            TraktAuthState(accessToken = "access", refreshToken = "refresh")
+        } else {
+            TraktAuthState()
+        }
         coEvery { authService.executeAuthorizedRequest<Any?>(any()) } coAnswers {
             firstArg<suspend (String) -> Response<Any?>>().invoke("Bearer test")
         }
