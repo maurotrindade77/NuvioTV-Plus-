@@ -1,0 +1,399 @@
+{
+  "etapa": "TCL P755 Candidato 08A",
+  "repositorio": "https://github.com/maurotrindade77/NuvioTV-Plus-",
+  "branch": "nuviotv-tv-p755",
+  "tag": "tcl-p755-candidato-08a",
+  "base_documental_c08": "2896ea90204341470549852f869a733625841833",
+  "c07": "6712857c614ee663afadf2bfafec404d75e3a766",
+  "c08": "db1498f3374ce982ddf23aa212c438fe13031ede",
+  "commits": [
+    {
+      "sha": "3b022fcc17d1490db2b7a43f3bb5153905bc3266",
+      "titulo": "Preserve source results across renewal and release unowned searches"
+    },
+    {
+      "sha": "2f12ec765ed8a002fd1fd4bf3b07bbd2c5f91ba7",
+      "titulo": "Restore source selection parity and cancel retired player requests"
+    },
+    {
+      "sha": "2c3e829941b666ce4bd6e10f648e8b82d7f62d05",
+      "titulo": "Identify TCL candidate 08A in builds and release validation"
+    },
+    {
+      "sha": "79ceaf481d10544a8a2165fc1e9ebd9eb3212a71",
+      "titulo": "Verify the renewal resume arguments at the player boundary"
+    }
+  ],
+  "apk": {
+    "variante": "FullRelease",
+    "applicationId": "com.nuvioplus.tv.tclp755",
+    "namespace": "com.nuvio.tv",
+    "revisao_compilada": "79ceaf481d10544a8a2165fc1e9ebd9eb3212a71",
+    "arvore_raiz": "142120952fb2d1b63ab6e9f8f9f86d984ad13052",
+    "versionName": "1.2.0-beta.4-tcl-c08a",
+    "versionCode": 1092,
+    "sha256": "430c55b686c45ff5383092dbcc96b95a38970b5739f2e9266c137868160cae54",
+    "bytes": 212792488,
+    "certificado_sha256": "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209",
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "minSdk": 24,
+    "targetSdk": 36,
+    "minificado": true,
+    "resource_shrinking": true,
+    "debuggable": false,
+    "perfil_art_presente": true,
+    "autoridades_do_apk": [
+      "com.nuvioplus.tv.tclp755.SentryInitProvider",
+      "com.nuvioplus.tv.tclp755.SentryNdkPreloadProvider",
+      "com.nuvioplus.tv.tclp755.SentryPerformanceProvider",
+      "com.nuvioplus.tv.tclp755.androidx-startup",
+      "com.nuvioplus.tv.tclp755.fileprovider"
+    ],
+    "atualizador_removido": true,
+    "sha256_cacert": "796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe",
+    "bibliotecas_nativas_iguais_ao_candidato_07": 112,
+    "preferencia_excluida_de_backup_e_transferencia": true,
+    "certificado_igual_ao_02_e_07": true,
+    "config_publica_aprovada": true,
+    "tmdb_smoke_aprovado": true,
+    "a08_no_dex": true,
+    "transportes_classes_dex": {
+      "com.nuvio.tv.data.remote.api.PlaybackAddonApi": "com.nuvio.tv.data.remote.api.PlaybackAddonApi",
+      "androidx.media3.exoplayer.rtsp.RtspMediaSource$Factory": "androidx.media3.exoplayer.rtsp.RtspMediaSource$Factory",
+      "androidx.media3.exoplayer.smoothstreaming.SsMediaSource$Factory": "androidx.media3.exoplayer.smoothstreaming.SsMediaSource$Factory",
+      "androidx.media3.exoplayer.dash.DashMediaSource$Factory": "androidx.media3.exoplayer.dash.DashMediaSource$Factory",
+      "androidx.media3.exoplayer.hls.HlsMediaSource$Factory": "androidx.media3.exoplayer.hls.HlsMediaSource$Factory",
+      "androidx.media3.datasource.DefaultDataSource": "androidx.media3.datasource.DefaultDataSource",
+      "androidx.media3.datasource.FileDataSource": "androidx.media3.datasource.FileDataSource",
+      "androidx.media3.datasource.ContentDataSource": "androidx.media3.datasource.ContentDataSource",
+      "androidx.media3.datasource.UdpDataSource": "androidx.media3.datasource.UdpDataSource",
+      "com.nuvio.tv.ui.screens.player.HlsParameterSetInitDataSource": "ua.a3",
+      "androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser": "androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser",
+      "com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecovery": "ua.g3",
+      "com.nuvio.tv.data.repository.StreamSearchSessionCache": "u9.x6",
+      "androidx.media3.exoplayer.dash.manifest.DashManifestParser": "androidx.media3.exoplayer.dash.manifest.DashManifestParser",
+      "com.nuvio.tv.ui.screens.player.ManifestPrefix": "ua.m3",
+      "com.nuvio.tv.ui.screens.player.SourceRenewalBudget": "ua.mn",
+      "com.nuvio.tv.ui.screens.stream.ManualStreamFilters": "cb.g",
+      "com.nuvio.tv.core.network.CloudflareDns": "t8.e0"
+    },
+    "r8_mapping_sha256": "e5340485e7837bd9c61e2f1a8a160d0dbb38fae402bdc36ca251c0e76faa861c",
+    "r8_resources_sha256": "66ca3dae370f740c59a569429be6662cc4f34edcfe0fbf2e495e62d205d3d9c2",
+    "arquivo": "NuvioTV-Plus-TCL-P755-Candidato-08A.apk",
+    "download": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-08a/NuvioTV-Plus-TCL-P755-Candidato-08A.apk"
+  },
+  "testes": {
+    "jvm_full_debug": {
+      "aprovados": 3877,
+      "falhas": 0,
+      "ignorados": [
+        "FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "casos_dirigidos": {
+        "CloudflareDnsTest": [
+          "aPositiveFamilyWinsOverContradictoryNxdomainRegardlessOfFamily",
+          "cacheEvictsTheLeastRecentlyUsedNameAbove256Entries",
+          "cnameTtlBoundsTheResultLifetime",
+          "elapsedRealtimeExpiresCachedFamiliesAndCooldownAcrossSuspend",
+          "emptyAnswersAreValidAndDoNotRetryAlternateRoutes",
+          "emptyWithTimeoutOrTransportErrorDiffersFromAConfirmedNegative",
+          "literalsAndLoopbackSkipDnsQueries",
+          "neitherFamilyRespondingCannotFallbackToSystemDns",
+          "positiveAndNegativeTtlRespectMaximums",
+          "primaryProvidesBothFamiliesWithIpv4FirstAndCacheExpires",
+          "repeatedDiagnosticIgnoresTheNameCache",
+          "routesAreTriedInOrderPerFamilyAndReportTheRespondingIp",
+          "transportFailuresAndCooldownDoNotSuppressTheOtherFamily",
+          "wireValidationRejectsWrongIdAndServfailAndTriesTheNextRoute"
+        ],
+        "LiveWindowPlaybackRecoveryTest": [
+          "a paused live player seeks and prepares in place and READY cancels the deadline",
+          "a stuck prepare times out once while stale timers leave replacement untouched",
+          "only a typed reset on confirmed live media can start the live recovery",
+          "repeat failures exhaust the budget and late READY cannot restart the stopped player"
+        ],
+        "ManifestPrefixDashTest": [
+          "a long incomplete XML preamble consumes only the probe budget",
+          "the packaged DASH parser accepts a fragmented detector fixture with XML instructions"
+        ],
+        "ManualStreamFiltersTest": [
+          "common addon text distinguishes explicit audio labels from languages and resolutions",
+          "counts use the other selection and matching occurs before view pagination",
+          "late badge results keep new source metadata and the selected projection",
+          "structured language and resolution take precedence over conflicting release text",
+          "subtitle language and negated labels do not claim an audio language or dubbing"
+        ],
+        "PlaybackRedirectTest": [
+          "308 retains method and private headers at the same TLS origin",
+          "DASH manifest and ranged resource use the same per playback grant",
+          "HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media",
+          "a rejected source or episode selection leaves the current live transport authorized",
+          "a remembered link never gives its entry credentials to a redirected origin",
+          "a saved revocation stops a pending load and old factories stay revoked on subsequent saves",
+          "an opaque signed HLS redirect is probed and then parsed using the final manifest base",
+          "cancel interrupts a request waiting at the redirected destination",
+          "cancelling recovery cancels the HTTP call while its prefix is still being read",
+          "consent does not authorize userinfo non HTTP locations or a cross origin POST",
+          "every playback mode retires late media bodies while the next source can load",
+          "format recovery recognizes a fragmented UTF-8 HLS playlist served as text",
+          "format recovery rejects non manifests and preserves DASH inference",
+          "live HLS playlist uses its redirected URI and its segment follows HTTPS 308",
+          "lost context diagnostics identify the factory and grant one recovery on the current source",
+          "missing invalid and cyclic redirects stop without a load retry",
+          "one permit follows GET and HEAD while keeping private headers at the TLS origin",
+          "persisted modes govern the first production data source and direct cleartext resources",
+          "production data source reads byte range after a 307 upgrade",
+          "redirect limit is independent of the server choosing a new URL at each step",
+          "redirected bad certificate and bad hostname are both refused",
+          "revoking a playback permit interrupts a stalled load and blocks reuse by the old factory",
+          "saved ALLOW covers live HLS refreshes with late moves between three origins",
+          "transient network errors are still retryable",
+          "upgrade then TLS hop never sends a final downgrade request"
+        ],
+        "PlaybackSourceRenewalControllerTest": [
+          "an exhausted renewal budget invalidates the rejected URL without a network lookup",
+          "manifest renewal hands the same episode to the replacement with VOD or live position rules",
+          "repeated retry shares one operation and cancellation prevents a subsequent source switch",
+          "segment and key 404 reports never launch a source search"
+        ],
+        "PlaybackSourceRenewalTest": [
+          "a new URL or a seek does not refill the budget and Retry-After gates manual requests",
+          "absent ambiguous and unchanged URLs never produce a replacement",
+          "numeric and dated Retry-After values are interpreted without premature retries"
+        ],
+        "StreamFallbackSessionTest": [
+          "Usenet fallback skips torrents and HTTP sources in mixed results",
+          "a resolver returning after cancellation cannot start playback",
+          "an exhausted preparation chain stays exhausted",
+          "attempt budget survives successful preparation and later playback failure",
+          "attempt limits above fifty are capped",
+          "cached selection missing from results starts at first candidate",
+          "cancellation stops immediately without trying another stream",
+          "configured limit allows fifty fallback resolutions and stops at the limit",
+          "disabling fallback during resolution prevents replacement playback",
+          "duplicates across addons do not consume attempts",
+          "engine failure stops futile fallback and preserves the explanation",
+          "external youtube and unusable entries are skipped",
+          "failed preparations advance until a working candidate is found",
+          "fallback is disabled by default",
+          "fallback skips releases that already failed for good",
+          "five automatic attempts is the default even with hundreds of results",
+          "handoff keeps attempt history and is scoped to profile content and URL",
+          "playback fallback requires the resolved Usenet URL and live toggle",
+          "preparation has one cumulative budget across initial and fallback attempts",
+          "provider failures skip the same account but allow a different provider",
+          "resolved URL aliases cannot be retried as another addon result",
+          "selecting a duplicate in a later addon does not go backwards",
+          "starts after selected stream and never wraps",
+          "the next attempt says why the last source failed",
+          "torrent and HTTP selections cannot fall back even when enabled",
+          "usenet identity includes file selection and survives local URL resolution",
+          "watching time does not consume preparation budget"
+        ],
+        "StreamLinkCacheDataStoreTest": [
+          "reuse respects its setting and rejection only removes the matching old profile link"
+        ],
+        "StreamRepositoryPluginIsolationTest": [
+          "TMDB lookup is skipped when no compatible plugin is enabled",
+          "a binge group priority alone reuses the finished search",
+          "a full search does not reuse a plugin continuation",
+          "a live playlist 404 renews only its add-on and reopening uses the refreshed link",
+          "a targeted renewal cancels the old addon body and keeps the shared search current",
+          "addon results arrive while plugin TMDB lookup is pending",
+          "an in-flight ALLOW search cannot publish after BLOCK then a new ALLOW",
+          "built in and server sources complete without addons and replace sorted incremental results",
+          "changing native ranking preserves addon NZB and media server stream order",
+          "changing policy cancels the forced transport and rate limiting sends no hidden retry",
+          "failing built in search does not cancel addon results",
+          "forced source search revalidates a fresh HTTP cache entry",
+          "leaving the last search consumer cancels its in progress response body",
+          "plugin continuation does not query addons",
+          "repository grouping preserves each plugin provider name",
+          "saving ALLOW invalidates partial search results before their TTL",
+          "stream lookup issues no manifest request",
+          "streams carry the installed addon name and logo",
+          "switching profiles closes an old episode lookup before accepting the new profile results",
+          "ungrouped plugins retain their existing group names"
+        ],
+        "StreamSearchSessionCacheTest": [
+          "a different plugin priority starts its own search",
+          "a forced refresh takes over a pending search and both consumers get the new result",
+          "a second subscriber keeps the producer alive until it also leaves",
+          "full search leaves an in-flight plugin continuation running",
+          "peek finds a plugin continuation stored under another search mode",
+          "peek keeps the requested plugin when another priority is cached",
+          "renewal preserves other results without extending their original lifetime"
+        ],
+        "UsenetFallbackPageTest": [
+          "C07 restricts fallback to the selected addon page until expansion",
+          "visual projection does not change the historical grouping or outcomes ordering"
+        ]
+      }
+    },
+    "jvm_full_release_dirigido": {
+      "aprovados": 470,
+      "falhas": 0,
+      "ignorados": [],
+      "casos_dirigidos": {
+        "CloudflareDnsTest": [
+          "aPositiveFamilyWinsOverContradictoryNxdomainRegardlessOfFamily",
+          "cacheEvictsTheLeastRecentlyUsedNameAbove256Entries",
+          "cnameTtlBoundsTheResultLifetime",
+          "elapsedRealtimeExpiresCachedFamiliesAndCooldownAcrossSuspend",
+          "emptyAnswersAreValidAndDoNotRetryAlternateRoutes",
+          "emptyWithTimeoutOrTransportErrorDiffersFromAConfirmedNegative",
+          "literalsAndLoopbackSkipDnsQueries",
+          "neitherFamilyRespondingCannotFallbackToSystemDns",
+          "positiveAndNegativeTtlRespectMaximums",
+          "primaryProvidesBothFamiliesWithIpv4FirstAndCacheExpires",
+          "repeatedDiagnosticIgnoresTheNameCache",
+          "routesAreTriedInOrderPerFamilyAndReportTheRespondingIp",
+          "transportFailuresAndCooldownDoNotSuppressTheOtherFamily",
+          "wireValidationRejectsWrongIdAndServfailAndTriesTheNextRoute"
+        ],
+        "LiveWindowPlaybackRecoveryTest": [
+          "a paused live player seeks and prepares in place and READY cancels the deadline",
+          "a stuck prepare times out once while stale timers leave replacement untouched",
+          "only a typed reset on confirmed live media can start the live recovery",
+          "repeat failures exhaust the budget and late READY cannot restart the stopped player"
+        ],
+        "ManifestPrefixDashTest": [
+          "a long incomplete XML preamble consumes only the probe budget",
+          "the packaged DASH parser accepts a fragmented detector fixture with XML instructions"
+        ],
+        "ManualStreamFiltersTest": [
+          "common addon text distinguishes explicit audio labels from languages and resolutions",
+          "counts use the other selection and matching occurs before view pagination",
+          "late badge results keep new source metadata and the selected projection",
+          "structured language and resolution take precedence over conflicting release text",
+          "subtitle language and negated labels do not claim an audio language or dubbing"
+        ],
+        "PlaybackRedirectTest": [
+          "308 retains method and private headers at the same TLS origin",
+          "DASH manifest and ranged resource use the same per playback grant",
+          "HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media",
+          "a rejected source or episode selection leaves the current live transport authorized",
+          "a remembered link never gives its entry credentials to a redirected origin",
+          "a saved revocation stops a pending load and old factories stay revoked on subsequent saves",
+          "an opaque signed HLS redirect is probed and then parsed using the final manifest base",
+          "cancel interrupts a request waiting at the redirected destination",
+          "cancelling recovery cancels the HTTP call while its prefix is still being read",
+          "consent does not authorize userinfo non HTTP locations or a cross origin POST",
+          "every playback mode retires late media bodies while the next source can load",
+          "format recovery recognizes a fragmented UTF-8 HLS playlist served as text",
+          "format recovery rejects non manifests and preserves DASH inference",
+          "live HLS playlist uses its redirected URI and its segment follows HTTPS 308",
+          "lost context diagnostics identify the factory and grant one recovery on the current source",
+          "missing invalid and cyclic redirects stop without a load retry",
+          "one permit follows GET and HEAD while keeping private headers at the TLS origin",
+          "persisted modes govern the first production data source and direct cleartext resources",
+          "production data source reads byte range after a 307 upgrade",
+          "redirect limit is independent of the server choosing a new URL at each step",
+          "redirected bad certificate and bad hostname are both refused",
+          "revoking a playback permit interrupts a stalled load and blocks reuse by the old factory",
+          "saved ALLOW covers live HLS refreshes with late moves between three origins",
+          "transient network errors are still retryable",
+          "upgrade then TLS hop never sends a final downgrade request"
+        ],
+        "PlaybackSourceRenewalControllerTest": [
+          "an exhausted renewal budget invalidates the rejected URL without a network lookup",
+          "manifest renewal hands the same episode to the replacement with VOD or live position rules",
+          "repeated retry shares one operation and cancellation prevents a subsequent source switch",
+          "segment and key 404 reports never launch a source search"
+        ],
+        "PlaybackSourceRenewalTest": [
+          "a new URL or a seek does not refill the budget and Retry-After gates manual requests",
+          "absent ambiguous and unchanged URLs never produce a replacement",
+          "numeric and dated Retry-After values are interpreted without premature retries"
+        ],
+        "StreamFallbackSessionTest": [
+          "Usenet fallback skips torrents and HTTP sources in mixed results",
+          "a resolver returning after cancellation cannot start playback",
+          "an exhausted preparation chain stays exhausted",
+          "attempt budget survives successful preparation and later playback failure",
+          "attempt limits above fifty are capped",
+          "cached selection missing from results starts at first candidate",
+          "cancellation stops immediately without trying another stream",
+          "configured limit allows fifty fallback resolutions and stops at the limit",
+          "disabling fallback during resolution prevents replacement playback",
+          "duplicates across addons do not consume attempts",
+          "engine failure stops futile fallback and preserves the explanation",
+          "external youtube and unusable entries are skipped",
+          "failed preparations advance until a working candidate is found",
+          "fallback is disabled by default",
+          "fallback skips releases that already failed for good",
+          "five automatic attempts is the default even with hundreds of results",
+          "handoff keeps attempt history and is scoped to profile content and URL",
+          "playback fallback requires the resolved Usenet URL and live toggle",
+          "preparation has one cumulative budget across initial and fallback attempts",
+          "provider failures skip the same account but allow a different provider",
+          "resolved URL aliases cannot be retried as another addon result",
+          "selecting a duplicate in a later addon does not go backwards",
+          "starts after selected stream and never wraps",
+          "the next attempt says why the last source failed",
+          "torrent and HTTP selections cannot fall back even when enabled",
+          "usenet identity includes file selection and survives local URL resolution",
+          "watching time does not consume preparation budget"
+        ],
+        "StreamLinkCacheDataStoreTest": [
+          "reuse respects its setting and rejection only removes the matching old profile link"
+        ],
+        "StreamRepositoryPluginIsolationTest": [
+          "TMDB lookup is skipped when no compatible plugin is enabled",
+          "a binge group priority alone reuses the finished search",
+          "a full search does not reuse a plugin continuation",
+          "a live playlist 404 renews only its add-on and reopening uses the refreshed link",
+          "a targeted renewal cancels the old addon body and keeps the shared search current",
+          "addon results arrive while plugin TMDB lookup is pending",
+          "an in-flight ALLOW search cannot publish after BLOCK then a new ALLOW",
+          "built in and server sources complete without addons and replace sorted incremental results",
+          "changing native ranking preserves addon NZB and media server stream order",
+          "changing policy cancels the forced transport and rate limiting sends no hidden retry",
+          "failing built in search does not cancel addon results",
+          "forced source search revalidates a fresh HTTP cache entry",
+          "leaving the last search consumer cancels its in progress response body",
+          "plugin continuation does not query addons",
+          "repository grouping preserves each plugin provider name",
+          "saving ALLOW invalidates partial search results before their TTL",
+          "stream lookup issues no manifest request",
+          "streams carry the installed addon name and logo",
+          "switching profiles closes an old episode lookup before accepting the new profile results",
+          "ungrouped plugins retain their existing group names"
+        ],
+        "StreamSearchSessionCacheTest": [
+          "a different plugin priority starts its own search",
+          "a forced refresh takes over a pending search and both consumers get the new result",
+          "a second subscriber keeps the producer alive until it also leaves",
+          "full search leaves an in-flight plugin continuation running",
+          "peek finds a plugin continuation stored under another search mode",
+          "peek keeps the requested plugin when another priority is cached",
+          "renewal preserves other results without extending their original lifetime"
+        ],
+        "UsenetFallbackPageTest": [
+          "C07 restricts fallback to the selected addon page until expansion",
+          "visual projection does not change the historical grouping or outcomes ordering"
+        ]
+      }
+    },
+    "scripts_publicacao": 21,
+    "prebuilts_usenet": 6,
+    "instrumentacao_android": "empacotada, sem execução",
+    "tv_tcl_p755": "pendente"
+  },
+  "github_actions": {
+    "executou_build_android": false,
+    "executou_testes_android": false,
+    "funcao": "Verificação e anexação do FullRelease compilado e assinado no Cloud",
+    "run": 47651452418,
+    "url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47651452418",
+    "conclusao": "success",
+    "release": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/tag/tcl-p755-candidato-08a",
+    "id_release": 471181912,
+    "apk_publico_sha256_e_certificado_confirmados": true
+  }
+}
