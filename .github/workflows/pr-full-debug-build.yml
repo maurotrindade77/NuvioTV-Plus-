@@ -16,6 +16,10 @@ on:
         description: Build the Multilaser FullRelease for signing outside GitHub Actions
         type: boolean
         default: false
+      multilaser_build_draft:
+        description: Optional Multilaser release draft ID for private transfer to the signer
+        type: string
+        default: ''
       multilaser_candidate_manifest:
         description: Git blob SHA of the verified, signed Multilaser APK transfer manifest
         type: string
@@ -180,7 +184,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: false
 
       - name: Set up Java 17 and the Gradle cache
         uses: actions/setup-java@v4
@@ -206,6 +209,35 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  stage-multilaser-unsigned:
+    name: Make the unsigned APK available in the Multilaser release draft
+    needs: multilaser-unsigned-release
+    if: inputs.multilaser_build_draft != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: multilaser-full-release-unsigned
+          path: ${{ runner.temp }}/multilaser-unsigned/
+      - name: Transfer the build evidence to the authorized draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ inputs.multilaser_build_draft }}
+        run: |
+          [[ "$DRAFT_ID" =~ ^[0-9]+$ ]]
+          tag=multilaser-tl042-candidato-01
+          valid=$(gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" \
+            --jq ".draft and .prerelease and .tag_name == \"$tag\" and .target_commitish == \"$GITHUB_SHA\"")
+          [[ "$valid" == true ]]
+          cd "$RUNNER_TEMP/multilaser-unsigned"
+          [[ "$(cat revision.txt)" == "$GITHUB_SHA" ]]
+          sha256sum --check sha256.txt
+          tar -czf "$RUNNER_TEMP/multilaser-unsigned-transfer.tar.gz" -- \
+            multilaser-full-release-unsigned.apk mapping.txt revision.txt sha256.txt
+          gh release upload "$tag" "$RUNNER_TEMP/multilaser-unsigned-transfer.tar.gz" --repo "$GITHUB_REPOSITORY"
+
   upload-multilaser-candidate:
     name: Attach the externally signed Multilaser APK to its draft
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && inputs.multilaser_candidate_manifest != '' && !inputs.multilaser_unsigned_release && !inputs.multilaser_release_checks
@@ -214,8 +246,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - name: Verify the approved signer and upload the APK
         env:
           GH_TOKEN: ${{ github.token }}
