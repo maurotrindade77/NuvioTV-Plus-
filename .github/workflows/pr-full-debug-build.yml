@@ -20,6 +20,10 @@ on:
         description: Optional Multilaser release draft ID for private transfer to the signer
         type: string
         default: ''
+      multilaser_diagnose_run:
+        description: Read sanitized diagnostics from a previous Multilaser build
+        type: string
+        default: ''
       multilaser_candidate_manifest:
         description: Git blob SHA of the verified, signed Multilaser APK transfer manifest
         type: string
@@ -237,6 +241,36 @@ jobs:
           tar -czf "$RUNNER_TEMP/multilaser-unsigned-transfer.tar.gz" -- \
             multilaser-full-release-unsigned.apk mapping.txt revision.txt sha256.txt
           gh release upload "$tag" "$RUNNER_TEMP/multilaser-unsigned-transfer.tar.gz" --repo "$GITHUB_REPOSITORY"
+
+  diagnose-multilaser-build:
+    name: Diagnose a previous Multilaser build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && inputs.multilaser_diagnose_run != ''
+    permissions:
+      actions: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Return sanitized failure lines as check annotations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.multilaser_diagnose_run }}
+        run: |
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
+          [[ "$(gh api "$api" --jq .head_branch)" == nuviotv-tv-multilaser-tl042 ]]
+          job=$(gh api "$api/jobs" --jq '.jobs[] | select(.name == "Build the unsigned Multilaser FullRelease" and .conclusion == "failure") | .id')
+          [[ "$job" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" | python3 -c '
+          import re, sys
+          lines = []
+          relevant = r"BUILD (?:FAILED|SUCCESSFUL)|What went wrong|^> |Execution failed|OutOfMemoryError|No such file|TMDB|unsigned|error:|Exception"
+          for raw in sys.stdin:
+              line = re.sub(r"^\S+Z\s+", "", raw.strip())
+              if not re.search(relevant, line, re.I) or re.search(r"password|token|secret|authorization|[A-Za-z0-9_+=/-]{64,}", line, re.I):
+                  continue
+              line = re.sub(r"https?://\S+", "[URL omitted]", line)
+              lines.append(line[:350].replace("%", "%25"))
+          for line in lines[-18:]:
+              print(f"::notice::{line}")'
 
   upload-multilaser-candidate:
     name: Attach the externally signed Multilaser APK to its draft
