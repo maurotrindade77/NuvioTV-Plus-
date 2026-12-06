@@ -1,5 +1,7 @@
 # TCL P755 · identidade e receita de assinatura
 
+Para custódia da chave distribuída e publicação via ambiente protegido, siga o [roteiro de recuperação e distribuição](CUSTODIA-E-DISTRIBUICAO.md).
+
 ## Decisão dependente da instalação
 
 - Se a cópia instalada tiver um pacote que podemos preservar e houver acesso autorizado ao assinante correspondente, configure FullRelease com esse pacote, confirme certificado ou lineage na API da TV, e escolha versionCode superior ao instalado e coerente com o histórico daquele pacote. FullRelease pode preservar `com.nuviodebug.com` se essa for a instalação identificada. A escolha do tipo de build e a escolha de applicationId são independentes.

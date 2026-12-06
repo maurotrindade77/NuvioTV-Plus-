@@ -1,0 +1,27 @@
+{
+  "branch": "nuviotv-tv-p755",
+  "tag": "tcl-p755-candidato-09",
+  "compilacao_github_actions": 47674757179,
+  "sha256_sem_assinatura": "f3b5c5efa5e73c450816e87eed79f1586df9bb0225167eda0425eb069923e3b4",
+  "apk": {
+    "arquivo": "NuvioTV-Plus-TCL-P755-Candidato-09.apk",
+    "revisao_compilada": "fec0c8a6cac8bac5ef7cef52d56f3812ec6ef396",
+    "sha256": "e8d277c930acd3d01b8ed9956b196913b9b112b1a3a907f4532fb26afd455bcd",
+    "bytes": 212875743,
+    "certificado_sha256": "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209",
+    "download": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-09/NuvioTV-Plus-TCL-P755-Candidato-09.apk",
+    "package": "com.nuvioplus.tv.tclp755",
+    "versionCode": 1093,
+    "versionName": "1.2.0-beta.4-tcl-c09",
+    "variante": "FullRelease",
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ]
+  },
+  "validacao_fisica": "pendente",
+  "publicacao_github_actions": 47678245621,
+  "download_publico_verificado": true
+}
