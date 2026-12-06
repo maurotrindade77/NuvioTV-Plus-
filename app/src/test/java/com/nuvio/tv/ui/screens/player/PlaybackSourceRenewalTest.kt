@@ -1,5 +1,8 @@
 package com.nuvio.tv.ui.screens.player
 
+import androidx.media3.common.C
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import com.nuvio.tv.core.network.sourceRetryAfterMs
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.data.local.PlaybackHttpMode
@@ -55,6 +58,22 @@ class PlaybackSourceRenewalTest {
         assertEquals(100_000L, incident.delayMs(now + 80_000L))
     }
 
+    @Test fun `a rejected initialization load is distinct from a segment or playlist`() {
+        val failures = PlaybackLoadFailures()
+        val source = "https://fixture.example/manifest"
+        for ((type, resource) in listOf(
+            C.DATA_TYPE_MEDIA_INITIALIZATION to RejectedMediaResource.INITIALIZATION,
+            C.DATA_TYPE_MEDIA to RejectedMediaResource.SEGMENT,
+            C.DATA_TYPE_MANIFEST to RejectedMediaResource.MANIFEST,
+        )) {
+            val rejected = InvalidResponseCodeException(
+                404, "Not found", null, emptyMap(), DataSpec(mockk<android.net.Uri>()), byteArrayOf(),
+            )
+            failures.record(rejected, type)
+            assertEquals(resource, failures.classify(rejected, source, adaptive = true))
+        }
+    }
+
     @Test fun `absent ambiguous and unchanged URLs never produce a replacement`() = runTest {
         val link = "https://fixture.example/session"
         val first = Stream("Channel", null, null, link, null, null, null, null, null, "Addon", null,
@@ -70,6 +89,9 @@ class PlaybackSourceRenewalTest {
         }
         coEvery { repository.renewRejectedSource(request) } returns AddonSourceRenewal(listOf(second))
         assertNull(renewEquivalentPlaybackSource(repository, request, identity) { first }.replacement)
+        assertNull(renewEquivalentPlaybackSource(repository, request, identity) {
+            first.copy(url = "$link#fragment")
+        }.replacement)
     }
 
     @Test fun `numeric and dated Retry-After values are interpreted without premature retries`() {
