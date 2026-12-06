@@ -3,12 +3,15 @@ package com.nuvio.tv.data.repository
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.local.PlaybackHttpModeState
 import com.nuvio.tv.domain.model.AddonStreams
+import com.nuvio.tv.domain.model.Stream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +87,7 @@ class StreamSearchSessionCacheTest {
 
         cache.observe(key.copy(searchMode = ""), forceRefresh = false) {
             flow { emit(NetworkResult.Success(emptyList())) }
-        }.first { it is NetworkResult.Success }
+        }.toList()
 
         withContext(Dispatchers.IO) { delay(200) }
         assertFalse(pluginCancelled.get())
@@ -116,7 +119,7 @@ class StreamSearchSessionCacheTest {
 
         cache.observe(key, forceRefresh = false) {
             flow { emit(NetworkResult.Success(listOf(AddonStreams("Example", null, emptyList())))) }
-        }.first { it is NetworkResult.Success }
+        }.toList()
 
         val peeked = cache.peek(mediaKey(searchMode = "", priorityBingeGroup = ""))
         assertEquals("Example", peeked?.single()?.addonName)
@@ -133,10 +136,10 @@ class StreamSearchSessionCacheTest {
         val cache = StreamSearchSessionCache(MutableStateFlow(PlaybackHttpModeState()))
         cache.observe(mediaKey(searchMode = "continuePluginOnly", priorityBingeGroup = "local-plugin-a"), forceRefresh = false) {
             flow { emit(NetworkResult.Success(listOf(AddonStreams("A", null, emptyList())))) }
-        }.first { it is NetworkResult.Success }
+        }.toList()
         cache.observe(mediaKey(searchMode = "continuePluginOnly", priorityBingeGroup = "local-plugin-b"), forceRefresh = false) {
             flow { emit(NetworkResult.Success(listOf(AddonStreams("B", null, emptyList())))) }
-        }.first { it is NetworkResult.Success }
+        }.toList()
 
         assertNull(cache.peek(mediaKey(searchMode = "", priorityBingeGroup = "")))
         assertEquals(
@@ -144,6 +147,59 @@ class StreamSearchSessionCacheTest {
             cache.peek(mediaKey(searchMode = "", priorityBingeGroup = "local-plugin-a"))?.single()?.addonName
         )
     }
+
+    @Test
+    fun `a second subscriber keeps the producer alive until it also leaves`() = runTest {
+        val cache = StreamSearchSessionCache(MutableStateFlow(PlaybackHttpModeState()), scope = backgroundScope)
+        val key = mediaKey("", "")
+        val began = CompletableDeferred<Unit>()
+        val closed = CompletableDeferred<Unit>()
+        val first = launch(start = CoroutineStart.UNDISPATCHED) {
+            cache.observe(key, false) {
+                flow {
+                    try {
+                        began.complete(Unit)
+                        awaitCancellation()
+                    } finally { closed.complete(Unit) }
+                }
+            }.toList()
+        }
+        began.await()
+        val second = launch(start = CoroutineStart.UNDISPATCHED) {
+            cache.observe(key, false) { error("shared search started twice") }.toList()
+        }
+        first.cancelAndJoin()
+        assertFalse(closed.isCompleted)
+        second.cancelAndJoin()
+        closed.await()
+    }
+
+    @Test
+    fun `renewal preserves other results without extending their original lifetime`() = runTest {
+        var now = 100L
+        val cache = StreamSearchSessionCache(MutableStateFlow(PlaybackHttpModeState()), scope = backgroundScope,
+            nowMs = { now }, completedTtlMs = 50)
+        val key = mediaKey("", "")
+        val a = source("one", "a")
+        val b = source("one", "b")
+        val other = source("two", "other")
+        cache.observe(key, false) { flow { emit(NetworkResult.Success(listOf(a, other))) } }.toList()
+        now = 130
+        val old = cache.rejectLink(key, "one", a.streams.single().url!!)
+        assertEquals(listOf(other), cache.peek(key))
+        val latest = cache.rejectLink(key, "one", a.streams.single().url!!)
+        cache.publishRenewedAddon(latest, b)
+        cache.publishRenewedAddon(old, a)
+        assertEquals(listOf(b, other), cache.peek(key))
+        now = 150
+        assertNull(cache.peek(key))
+    }
+
+    private fun source(addon: String, file: String) = AddonStreams(addon, null, listOf(Stream(
+        name = file, title = null, description = null, url = "https://fixture.invalid/$file", ytId = null,
+        infoHash = null, fileIdx = null, externalUrl = null, behaviorHints = null, addonName = addon,
+        addonLogo = null, addonSourceKey = addon,
+    )))
 
     private fun mediaKey(searchMode: String, priorityBingeGroup: String) = StreamSearchRequestKey(
         profileId = 1,

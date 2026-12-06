@@ -69,6 +69,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -97,6 +98,124 @@ import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 
 class StreamRepositoryPluginIsolationTest {
+    @Test(timeout = 15_000)
+    fun `a targeted renewal cancels the old addon body and keeps the shared search current`() = runBlocking {
+        PlaybackHttpModeFixture().use { settings ->
+            settings.save(PlaybackHttpMode.ALLOW)
+            MockWebServer().use { server ->
+                val staleBody = CompletableDeferred<Unit>()
+                val staleClosed = CompletableDeferred<Unit>()
+                val fresh = java.util.concurrent.atomic.AtomicBoolean(false)
+                server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                    override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                        val target = request.path.orEmpty().startsWith("/target/")
+                        if (target && !fresh.get()) {
+                            return MockResponse().setHeader("Content-Type", "application/json")
+                                .setBody(" ".repeat(4096)).throttleBody(1, 1, java.util.concurrent.TimeUnit.SECONDS)
+                        }
+                        val name = if (target) "New source" else "Other"
+                        return MockResponse().setHeader("Content-Type", "application/json").setHeader("Cache-Control", "no-store")
+                            .setBody("""{"streams":[{"name":"$name","url":"https://fixture.invalid/${if (target) "b" else "other"}"}]}""")
+                    }
+                }
+                val client = OkHttpClient.Builder().eventListener(object : okhttp3.EventListener() {
+                    override fun responseHeadersEnd(call: okhttp3.Call, response: okhttp3.Response) {
+                        if (call.request().url.encodedPath.startsWith("/target/") && !fresh.get()) staleBody.complete(Unit)
+                    }
+                    override fun callFailed(call: okhttp3.Call, ioe: java.io.IOException) {
+                        if (call.request().url.encodedPath.startsWith("/target/")) staleClosed.complete(Unit)
+                    }
+                }).build()
+                val lookup = PlaybackAddonStreams(
+                    Retrofit.Builder().baseUrl(server.url("/")).addConverterFactory(MoshiConverterFactory.create()).build(),
+                    client, mockk<DeviceLocalPlayerPreferences> { every { playbackHttpMode } returns settings.preferences },
+                )
+                val target = compatibleAddon().copy(baseUrl = server.url("/target").toString(), displayName = "Target")
+                val other = target.copy(id = "other", baseUrl = server.url("/other").toString(), displayName = "Other")
+                val repository = newHarness(emptyList(), addons = listOf(target, other), suppliedPlaybackAddonStreams = lookup).repository
+                val waiting = async { repository.getStreamsFromAllAddons("movie", "tt7", null, null).toList() }
+                withTimeout(5_000) { staleBody.await() }
+                fresh.set(true)
+                val renewed = repository.renewRejectedSource(RejectedAddonSource(1, "movie", "tt7", null, null,
+                    "Target", null, "https://fixture.invalid/a"))
+                val completed = withTimeout(3_000) { staleClosed.await(); waiting.await().last() }
+                assertEquals("https://fixture.invalid/b", renewed.streams.single().url)
+                assertEquals(setOf("New source", "Other"),
+                    (completed as NetworkResult.Success).data.flatMap { it.streams }.map { it.name }.toSet())
+                val cached = repository.getStreamsFromAllAddons("movie", "tt7", null, null).toList().last()
+                assertEquals(setOf("New source", "Other"), (cached as NetworkResult.Success).data.flatMap { it.streams }.map { it.name }.toSet())
+                assertEquals(3, server.requestCount)
+            }
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun `leaving the last search consumer cancels its in progress response body`() = runBlocking {
+        PlaybackHttpModeFixture().use { settings ->
+            settings.save(PlaybackHttpMode.ALLOW)
+            MockWebServer().use { server ->
+                val headers = CompletableDeferred<Unit>()
+                val cancelled = CompletableDeferred<Unit>()
+                val finished = CompletableDeferred<Unit>()
+                val client = OkHttpClient.Builder().eventListener(object : okhttp3.EventListener() {
+                    override fun responseHeadersEnd(call: okhttp3.Call, response: okhttp3.Response) { headers.complete(Unit) }
+                    override fun canceled(call: okhttp3.Call) { cancelled.complete(Unit) }
+                    override fun callFailed(call: okhttp3.Call, ioe: java.io.IOException) { finished.complete(Unit) }
+                }).build()
+                val lookup = PlaybackAddonStreams(
+                    Retrofit.Builder().baseUrl(server.url("/")).addConverterFactory(MoshiConverterFactory.create()).build(),
+                    client, mockk<DeviceLocalPlayerPreferences> { every { playbackHttpMode } returns settings.preferences },
+                )
+                val addon = compatibleAddon().copy(baseUrl = server.url("/addon").toString())
+                val repository = newHarness(emptyList(), addons = listOf(addon), suppliedPlaybackAddonStreams = lookup).repository
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                    .setBody(" ".repeat(16_384)).throttleBody(1, 1, java.util.concurrent.TimeUnit.SECONDS))
+                val old = async { repository.getStreamsFromAllAddons("movie", "tt7", null, null).toList() }
+                withTimeout(5_000) { headers.await() }
+                old.cancelAndJoin()
+                withTimeout(2_000) { cancelled.await(); finished.await() }
+                assertEquals(1, server.requestCount)
+            }
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun `switching profiles closes an old episode lookup before accepting the new profile results`() = runBlocking {
+        PlaybackHttpModeFixture().use { settings ->
+            settings.save(PlaybackHttpMode.ALLOW)
+            MockWebServer().use { server ->
+                val profile = MutableStateFlow(1)
+                val receivedOldHeaders = CompletableDeferred<Unit>()
+                val oldCallClosed = CompletableDeferred<Unit>()
+                val client = OkHttpClient.Builder().eventListener(object : okhttp3.EventListener() {
+                    override fun responseHeadersEnd(call: okhttp3.Call, response: okhttp3.Response) {
+                        if (call.request().url.encodedPath.contains("tt7")) receivedOldHeaders.complete(Unit)
+                    }
+                    override fun callFailed(call: okhttp3.Call, ioe: java.io.IOException) { oldCallClosed.complete(Unit) }
+                }).build()
+                val lookup = PlaybackAddonStreams(
+                    Retrofit.Builder().baseUrl(server.url("/")).addConverterFactory(MoshiConverterFactory.create()).build(),
+                    client, mockk<DeviceLocalPlayerPreferences> { every { playbackHttpMode } returns settings.preferences },
+                )
+                val addon = compatibleAddon().copy(baseUrl = server.url("/addon").toString())
+                val repository = newHarness(emptyList(), addons = listOf(addon), suppliedPlaybackAddonStreams = lookup,
+                    activeProfile = profile).repository
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                    .setBody(" ".repeat(4096)).throttleBody(1, 1, java.util.concurrent.TimeUnit.SECONDS))
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/json")
+                    .setBody("""{"streams":[{"name":"New episode","url":"https://fixture.invalid/new"}]}"""))
+                val old = async { repository.getStreamsFromAllAddons("movie", "tt7", 1, 1).toList() }
+                withTimeout(4_000) { receivedOldHeaders.await() }
+                profile.value = 2
+                val new = repository.getStreamsFromAllAddons("movie", "tt8", 1, 2).toList().last()
+                withTimeout(3_000) { oldCallClosed.await() }
+                assertTrue(old.await().none { it is NetworkResult.Success })
+                assertEquals("New episode", (new as NetworkResult.Success).data.single().streams.single().name)
+                assertEquals(2, server.requestCount)
+            }
+        }
+    }
+
     @Test(timeout = 15_000)
     fun `changing policy cancels the forced transport and rate limiting sends no hidden retry`() = runBlocking {
         PlaybackHttpModeFixture().use { settings ->
@@ -177,7 +296,7 @@ class StreamRepositoryPluginIsolationTest {
                                     request.path == "/resolver" -> MockResponse().setHeader("Cache-Control", "max-age=600")
                                         .setHeader("ETag", "\"${rendition.get()}\"").setHeader("Content-Type", "application/json")
                                         .setBody("""{"streams":[{"name":"Channel","url":"${endpoints[rendition.get()]}"}]}""")
-                                    request.path?.startsWith("/other/") == true -> MockResponse().setHeader("Cache-Control", "max-age=600")
+                                    request.path?.startsWith("/other/") == true -> MockResponse().setHeader("Cache-Control", "no-store")
                                         .setHeader("Content-Type", "application/json")
                                         .setBody("""{"streams":[{"name":"Other","url":"https://fixture.example/other.m3u8"}]}""")
                                     unavailable.get() != -1 && request.path?.contains("/${'a' + unavailable.get()}.m3u8") == true ->
@@ -234,7 +353,10 @@ class StreamRepositoryPluginIsolationTest {
                                     addonKey = playing.addonSourceKey)) { it }
                             assertEquals(endpoints[incident + 1], renewed.replacement?.url)
                             assertFalse(budget.reserve(manual = false, now = incident.toLong()))
-                            assertNull(repository.getCachedStreamsFromAllAddons("movie", "tt7", null, null))
+                            val cached = repository.getCachedStreamsFromAllAddons("movie", "tt7", null, null)
+                                .orEmpty().flatMap { it.streams }
+                            assertEquals(renewed.replacement?.url, cached.singleOrNull { it.name == "Channel" }?.url)
+                            assertTrue(cached.any { it.name == "Other" })
                             playing = selected()
                             assertEquals(renewed.replacement?.url, playing.url)
                             val mark = budget.progressMark(0)
@@ -728,6 +850,7 @@ class StreamRepositoryPluginIsolationTest {
         addons: List<Addon> = listOf(compatibleAddon()),
         serverSources: List<ServerStreamSource> = emptyList(),
         suppliedPlaybackAddonStreams: PlaybackAddonStreams? = null,
+        activeProfile: MutableStateFlow<Int> = MutableStateFlow(1),
     ): Harness {
         val addon = compatibleAddon()
         val api = mockk<AddonApi>()
@@ -761,7 +884,7 @@ class StreamRepositoryPluginIsolationTest {
         every { pluginManager.repositories } returns flowOf(emptyList())
 
         val profileManager = mockk<ProfileManager>(relaxed = true)
-        every { profileManager.activeProfileId } returns MutableStateFlow(1)
+        every { profileManager.activeProfileId } returns activeProfile
 
         val tmdbService = mockk<TmdbService>(relaxed = true)
         val debridSettingsDataStore = mockk<DebridSettingsDataStore>()
