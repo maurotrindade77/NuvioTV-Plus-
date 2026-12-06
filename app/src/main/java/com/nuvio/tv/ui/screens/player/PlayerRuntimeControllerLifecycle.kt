@@ -14,11 +14,12 @@ internal fun PlayerRuntimeController.releasePlayer() {
 // engine's local url, which stops serving once the torrent stream is stopped.
 internal fun PlayerRuntimeController.releasePlayer(
     flushPlaybackState: Boolean,
-    keepTorrentStream: Boolean = false
+    keepTorrentStream: Boolean = false,
+    keepPlaybackRecovery: Boolean = false,
 ) {
     playbackHttpConsent.beginAttempt()
     clearLiveWindowRecovery()
-    cancelPlaybackSourceRenewal()
+    if (!keepPlaybackRecovery) cancelPlaybackSourceRenewal()
     _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false) }
     if (flushPlaybackState) {
         cancelStreamFallback()
@@ -35,6 +36,9 @@ internal fun PlayerRuntimeController.releasePlayer(
     // Preserve current subtitle selection across any rebuild. When the user explicitly
     // selected a track, persistedTrackPreference was nulled and the choice lives only
     // in the UI state. Capture it so applyPersistedTrackPreference restores it.
+    if (keepPlaybackRecovery) {
+        persistedTrackPreference = rememberedTrackPreference ?: persistedTrackPreference ?: loadedTrackPreference
+    }
     if (persistedTrackPreference == null) {
         val currentSubIdx = _uiState.value.selectedSubtitleTrackIndex
         val currentAddon = _uiState.value.selectedAddonSubtitle

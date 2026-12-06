@@ -46,7 +46,7 @@ class StreamFilterRemoteTest {
                     onQualitySelected = { selection = selection.copy(height = it) }, onClearFilters = { selection = ManualStreamSelection() },
                     showFileSizeBadges = false, showAddonLogo = false, badgePlacement = StreamBadgePlacement.entries.first(),
                     onAddonFilterSelected = {}, onRefresh = {}, sharedStream = null, partySource = null,
-                    onSharedStreamSelected = {}, onStreamSelected = {}, focusedStreamIndex = 0, savedStreamKey = null,
+                    onSharedStreamSelected = {}, onStreamSelected = { _, _ -> }, focusedStreamIndex = 0, savedStreamKey = null,
                     shouldRestoreFocusedStream = false, onRestoreFocusedStreamHandled = {}, onRetry = {}, hazeState = null,
                     modifier = Modifier.fillMaxSize())
             }
@@ -68,12 +68,41 @@ class StreamFilterRemoteTest {
         compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, allQuality, 1)).assertExists()
     }
 
+    @Test fun progressiveResultsKeepTheTopUntilTheRemoteMovesFocus() {
+        val b1 = source("B1", "")
+        val b2 = source("B2", "")
+        val prefix = listOf(source("A1", ""), source("A2", ""), source("A3", ""))
+        var sources by mutableStateOf(listOf(b1, b2))
+        compose.setContent {
+            NuvioTheme {
+                RightStreamSection(
+                    isLoading = false, resumeText = null, error = null, streams = sources,
+                    availableAddons = listOf("Fixture"), sourceChips = emptyList(), selectedAddonFilter = null,
+                    manualSelection = ManualStreamSelection(), languageOptions = emptyList(), qualityOptions = emptyList(),
+                    matchingCount = sources.size, onLanguageSelected = {}, onQualitySelected = {}, onClearFilters = {},
+                    showFileSizeBadges = false, showAddonLogo = false, badgePlacement = StreamBadgePlacement.BOTTOM,
+                    onAddonFilterSelected = {}, onRefresh = {}, sharedStream = null, partySource = null,
+                    onSharedStreamSelected = {}, onStreamSelected = { _, _ -> }, focusedStreamIndex = 0,
+                    savedStreamKey = null, shouldRestoreFocusedStream = false, onRestoreFocusedStreamHandled = {},
+                    onRetry = {}, hazeState = null, modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        compose.onNodeWithText("B1").assertIsFocused()
+        compose.runOnIdle { sources = prefix + sources }
+        compose.onNodeWithText("A1").assertIsFocused()
+        repeat(4) { press(Key.DirectionDown) }
+        compose.onNodeWithText("B2").assertIsFocused()
+        compose.runOnIdle { sources = listOf(source("New first", "")) + sources }
+        compose.onNodeWithText("B2").assertIsFocused()
+    }
+
     private fun press(key: Key) {
         compose.onNode(isFocused()).performKeyInput { pressKey(key) }
         compose.waitForIdle()
     }
 
     private fun source(name: String, description: String) = Stream(name = name, title = null, description = description,
-        url = "https://fixture.invalid", ytId = null, infoHash = null, fileIdx = null, externalUrl = null,
+        url = "https://fixture.invalid/${name.replace(" ", "-")}", ytId = null, infoHash = null, fileIdx = null, externalUrl = null,
         behaviorHints = null, addonName = "Fixture", addonLogo = null)
 }

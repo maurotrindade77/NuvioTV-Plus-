@@ -3563,5 +3563,6 @@
     <string name="player_404_segment">The server did not provide part of the video (HTTP 404).</string>
     <string name="player_404_key">The server did not provide a key or protected resource (HTTP 404).</string>
     <string name="player_404_unknown">The server did not provide this media or part of it (HTTP 404). The cause is unclear.</string>
+    <string name="player_loading_reconnecting">Reconnecting…</string>
     <string name="player_404_retry_after">Wait for the server before trying again.</string>
 </resources>

@@ -1,6 +1,9 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.content.Context
+import android.net.ConnectivityManager
+import androidx.media3.common.PlaybackException
+import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.core.debrid.DirectDebridResolver
 import com.nuvio.tv.data.local.DeviceLocalPlayerPreferences
@@ -17,12 +20,14 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -32,34 +37,35 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackSourceRenewalControllerTest {
-    @Test fun `manifest renewal hands the same episode to the replacement with VOD or live position rules`() = runTest {
+    @Test fun `manifest renewal keeps the selected episode and position after the reconnect delay`() = runTest {
         withMocks {
             for (live in listOf(false, true)) {
                 val harness = Harness(this)
                 coEvery { harness.repo.renewRejectedSource(harness.request) } returns AddonSourceRenewal(listOf(harness.next))
-                assertTrue(harness.controller.handlePlaybackNotFound(RejectedMediaResource.MANIFEST, paused = true,
-                    position = 42_000L, live = live))
+                assertTrue(harness.fail(live, RejectedMediaResource.MANIFEST, paused = true))
+                advanceTimeBy(1_999)
+                assertTrue(harness.switches.isEmpty())
+                advanceTimeBy(1)
                 runCurrent()
                 assertEquals(listOf(harness.next to RenewalResume(if (live) null else 42_000L, true)), harness.switches)
                 coVerify(exactly = 1) { harness.repo.renewRejectedSource(harness.request) }
+                harness.controller.cancelPlaybackSourceRenewal()
             }
         }
     }
 
-    @Test fun `repeated retry shares one operation and cancellation prevents a subsequent source switch`() = runTest {
+    @Test fun `duplicate errors and retries share one lookup and cancellation closes it`() = runTest {
         withMocks {
             val harness = Harness(this)
             val started = CompletableDeferred<Unit>()
             val closed = CompletableDeferred<Unit>()
-            coEvery { harness.repo.renewRejectedSource(harness.request) } returns AddonSourceRenewal()
-            harness.controller.handlePlaybackNotFound(RejectedMediaResource.MANIFEST, paused = false, position = 500, live = true)
-            runCurrent()
-            assertTrue(harness.state.value.canRetryPlaybackNotFound)
             coEvery { harness.repo.renewRejectedSource(harness.request) } coAnswers {
                 started.complete(Unit)
                 try { awaitCancellation() } finally { closed.complete(Unit) }
             }
+            repeat(5) { harness.fail(true, RejectedMediaResource.MANIFEST) }
             repeat(5) { harness.controller.retryPlaybackNotFound() }
+            advanceTimeBy(2_000)
             runCurrent()
             assertTrue(started.isCompleted)
             assertTrue(harness.state.value.isRenewingPlaybackSource)
@@ -69,32 +75,47 @@ class PlaybackSourceRenewalControllerTest {
             assertTrue(closed.isCompleted)
             assertFalse(harness.state.value.isRenewingPlaybackSource)
             assertTrue(harness.switches.isEmpty())
-            coVerify(exactly = 2) { harness.repo.renewRejectedSource(harness.request) }
+            coVerify(exactly = 1) { harness.repo.renewRejectedSource(harness.request) }
         }
     }
 
-    @Test fun `segment and key 404 reports never launch a source search`() = runTest {
+    @Test fun `segment rejection first retries the media item without a lookup after user pauses`() = runTest {
         withMocks {
             val harness = Harness(this)
-            for (resource in listOf(RejectedMediaResource.SEGMENT, RejectedMediaResource.KEY, RejectedMediaResource.UNKNOWN)) {
-                harness.controller.handlePlaybackNotFound(resource, paused = false, position = 1_001L, live = true)
-                runCurrent()
-                assertTrue(harness.state.value.canRetryPlaybackNotFound)
-            }
-            coVerify(exactly = 0) { harness.repo.renewRejectedSource(any()) }
-        }
-    }
-
-    @Test fun `an exhausted renewal budget invalidates the rejected URL without a network lookup`() = runTest {
-        withMocks {
-            val harness = Harness(this)
-            coEvery { harness.repo.invalidateRejectedSource(harness.request) } returns Unit
-            assertTrue(harness.controller.sourceRenewalBudget.reserve(manual = false, now = 0L))
-            harness.controller.handlePlaybackNotFound(RejectedMediaResource.ENTRY, paused = true, position = 1_000L, live = false)
+            val player = mockk<ExoPlayer>(relaxed = true)
+            every { harness.controller._exoPlayer } returns player
+            assertTrue(harness.fail(false, RejectedMediaResource.SEGMENT))
+            advanceTimeBy(1_500)
+            harness.controller.playbackRecovery!!.paused = true
+            advanceTimeBy(500)
             runCurrent()
-            assertTrue(harness.state.value.canRetryPlaybackNotFound)
-            coVerify(exactly = 1) { harness.repo.invalidateRejectedSource(harness.request) }
+            verify(exactly = 1) { player.prepare() }
+            verify { player.playWhenReady = false }
             coVerify(exactly = 0) { harness.repo.renewRejectedSource(any()) }
+            harness.controller.onPlaybackRecoveryReady()
+            assertFalse(harness.state.value.isRenewingPlaybackSource)
+            assertEquals(1, harness.controller.playbackRecovery?.attempts)
+            harness.controller.cancelPlaybackSourceRenewal()
+        }
+    }
+
+    @Test fun `a signed segment can renew after the same media item fails again`() = runTest {
+        withMocks {
+            val harness = Harness(this)
+            val player = mockk<ExoPlayer>(relaxed = true)
+            every { harness.controller._exoPlayer } returns player
+            every { harness.controller.linkCacheSourceUrl } returns harness.request.url
+            coEvery { harness.repo.renewRejectedSource(harness.request) } returns AddonSourceRenewal(listOf(harness.next))
+            assertTrue(harness.fail(false, RejectedMediaResource.SEGMENT))
+            advanceTimeBy(2_000)
+            runCurrent()
+            verify(exactly = 1) { player.prepare() }
+            coVerify(exactly = 0) { harness.repo.renewRejectedSource(any()) }
+            assertTrue(harness.fail(false, RejectedMediaResource.SEGMENT))
+            advanceTimeBy(5_000)
+            runCurrent()
+            assertEquals(listOf(harness.next to RenewalResume(42_000L, false)), harness.switches)
+            harness.controller.cancelPlaybackSourceRenewal()
         }
     }
 
@@ -102,6 +123,7 @@ class PlaybackSourceRenewalControllerTest {
         val targets = arrayOf(
             "com.nuvio.tv.ui.screens.player.PlayerRuntimeControllerStreamsKt",
             "com.nuvio.tv.ui.screens.player.PlayerLoadingDiagnosticsKt",
+            "com.nuvio.tv.ui.screens.player.PlayerRuntimeControllerErrorRecoveryKt",
         )
         mockkStatic(*targets)
         try { block() } finally { io.mockk.unmockkStatic(*targets) }
@@ -115,9 +137,20 @@ class PlaybackSourceRenewalControllerTest {
         val state = MutableStateFlow(PlayerUiState(currentStreamName = "Release"))
         val switches = mutableListOf<Pair<Stream, RenewalResume?>>()
         val repo = mockk<StreamRepository>()
-        private var pending: PlaybackNotFound? = null
+        private var pending: PlaybackRecoveryIncident? = null
         private var running: Job? = null
         val controller = mockk<PlayerRuntimeController>(relaxed = true)
+
+        fun fail(live: Boolean, resource: RejectedMediaResource, paused: Boolean = false): Boolean {
+            val error = mockk<PlaybackException>()
+            every { error.cause } returns null
+            // Media3 exposes these as Java fields, so supply the actual HTTP exception instead of mocking it.
+            val rejected = androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(
+                404, "Not found", null, emptyMap(),
+                androidx.media3.datasource.DataSpec(mockk<android.net.Uri>()), byteArrayOf(),
+            )
+            return controller.handleNetworkPlaybackFailure(error, "fixture", 42_000L, live, paused, rejected, resource)
+        }
 
         init {
             val consent = PlaybackHttpConsent().apply { beginAttempt() }
@@ -126,7 +159,9 @@ class PlaybackSourceRenewalControllerTest {
             val local = mockk<DeviceLocalPlayerPreferences> { every { playbackHttpMode } returns preference }
             val resolver = mockk<DirectDebridResolver>()
             coEvery { resolver.resolveToPlayableStream(next, 2, 3, forceRefresh = true) } returns DirectDebridPlayableResult.Success(next)
-            every { controller.context } returns mockk<Context>(relaxed = true)
+            val context = mockk<Context>(relaxed = true)
+            every { context.getSystemService(ConnectivityManager::class.java) } returns null
+            every { controller.context } returns context
             every { controller.scope } returns scope
             every { controller.streamRepository } returns repo
             every { controller.directDebridResolver } returns resolver
@@ -140,10 +175,12 @@ class PlaybackSourceRenewalControllerTest {
             every { controller.sourceRenewalBudget } returns SourceRenewalBudget()
             every { controller.sourceRenewalJob } answers { running }
             every { controller.sourceRenewalJob = any() } answers { running = firstArg() }
-            every { controller.playbackNotFound } answers { pending }
-            every { controller.playbackNotFound = any() } answers { pending = firstArg() }
+            every { controller.playbackRecovery } answers { pending }
+            every { controller.playbackRecovery = any() } answers { pending = firstArg() }
             every { controller.currentSourceStreamsRequest() } returns SourceStreamsRequest("series", "episode-3", 2, 3)
             every { controller.recordLoadingDiagnosticEvent(any(), any(), any(), any()) } returns Unit
+            every { controller.cancelStableProgressReset() } returns Unit
+            every { controller.showRecoveryOverlay() } returns Unit
             every { controller.switchToSourceStream(any(), any()) } answers { switches += arg<Stream>(1) to arg<RenewalResume?>(2) }
         }
     }

@@ -108,6 +108,7 @@ internal class LiveWindowPlaybackRecovery(
         fun isLiveWindowFailure(error: PlaybackException, knownLive: Boolean): Boolean =
             error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
                 (knownLive && error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED &&
-                    error.findCause<HlsPlaylistTracker.PlaylistResetException>() != null)
+                    (error.findCause<HlsPlaylistTracker.PlaylistResetException>() != null ||
+                        error.findCause<HlsPlaylistTracker.PlaylistStuckException>() != null))
     }
 }

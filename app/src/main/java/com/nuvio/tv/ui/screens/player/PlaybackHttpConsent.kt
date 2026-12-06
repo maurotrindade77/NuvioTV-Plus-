@@ -116,8 +116,10 @@ internal fun PlayerRuntimeController.observePlaybackHttpMode() {
             val policy = state.policy ?: return@collect
             if (playbackHttpConsent.policy === policy) return@collect
             liveWindowRecovery?.cancel()
+            val wasRecovering = _uiState.value.isRenewingPlaybackSource
+            cancelPlaybackSourceRenewal()
             val interrupted = playbackHttpConsent.updatePolicy(policy)
-            if (interrupted || (playbackHttpConsent.blockedByHttp && policy.mode == PlaybackHttpMode.ALLOW)) {
+            if (wasRecovering || interrupted || (playbackHttpConsent.blockedByHttp && policy.mode == PlaybackHttpMode.ALLOW)) {
                 restartForHttpPolicy()
             } else {
                 _uiState.update { it.copy(httpPlaybackOffer = playbackHttpConsent.currentOffer()) }

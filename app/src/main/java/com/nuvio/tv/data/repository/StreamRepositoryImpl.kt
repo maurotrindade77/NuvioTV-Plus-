@@ -3,6 +3,7 @@ package com.nuvio.tv.data.repository
 import android.content.Context
 import android.util.Log
 import com.nuvio.tv.R
+import com.nuvio.tv.core.network.sourceRetryAfterMs
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.network.safeApiCall
 import com.nuvio.tv.core.debrid.DebridStreamPresentation
@@ -65,19 +66,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.net.URLEncoder
 import java.io.IOException
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.security.MessageDigest
 import javax.inject.Inject
 
 private const val TAG = "StreamRepositoryImpl"
-
-internal fun sourceRetryAfterMs(value: String?, nowMs: Long = System.currentTimeMillis()): Long? {
-    val text = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
-    text.toLongOrNull()?.let { return it.takeIf { seconds -> seconds >= 0 }?.coerceAtMost(Long.MAX_VALUE / 1000)?.times(1000) }
-    return runCatching { ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }
-        .getOrNull()?.let { (it - nowMs).coerceAtLeast(0L) }
-}
 
 class StreamRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,

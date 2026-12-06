@@ -180,12 +180,16 @@ private fun PlayerRuntimeController.disposeExoPlayerBeforeRebuild() {
  * plays in: an engine chosen in the player, by hand or by a startup failover, holds until the
  * stream changes. Without it, the restart would fall back to the settings' engine.
  */
-internal fun PlayerRuntimeController.reinitializeCurrentStream(startPaused: Boolean = false) {
+internal fun PlayerRuntimeController.reinitializeCurrentStream(
+    startPaused: Boolean = false,
+    keepPlaybackRecovery: Boolean = false,
+) {
     initializePlayer(
         url = currentStreamUrl,
         headers = currentHeaders,
         overrideInternalPlayerEngine = runtimeInternalPlayerEngineOverride,
-        startPaused = startPaused
+        startPaused = startPaused,
+        keepPlaybackRecovery = keepPlaybackRecovery,
     )
 }
 
@@ -195,7 +199,8 @@ internal fun PlayerRuntimeController.initializePlayer(
     headers: Map<String, String>,
     overrideInternalPlayerEngine: InternalPlayerEngine? = null,
     allowEngineFailover: Boolean = true,
-    startPaused: Boolean = false
+    startPaused: Boolean = false,
+    keepPlaybackRecovery: Boolean = false,
 ) {
     // A delayed callback must not retire the grant of the replacement source.
     if (url != currentStreamUrl || headers != currentHeaders) return
@@ -207,7 +212,7 @@ internal fun PlayerRuntimeController.initializePlayer(
     styledSubtitles.clear()
     val afrPreflightToken = afrPreflightGate.token()
     clearLiveWindowRecovery()
-    cancelPlaybackSourceRenewal()
+    if (!keepPlaybackRecovery) cancelPlaybackSourceRenewal()
     val httpAttempt = playbackHttpConsent.beginAttempt()
     _uiState.update { it.copy(httpPlaybackOffer = null) }
 
@@ -1268,6 +1273,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 "userPaused=$userPausedManually"
                         )
                         if (playbackState == Player.STATE_READY) {
+                            onPlaybackRecoveryReady()
                             mediaSourceFactory.unlockStartupPrefetch()
                         }
                         val playerDuration = duration
@@ -1372,7 +1378,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     shouldEnforceAutoplayOnFirstReady = shouldEnforceAutoplayOnFirstReady,
                                     hasRenderedFirstFrame = hasRenderedFirstFrame,
                                     userPausedManually = userPausedManually,
-                                    startPaused = startPaused,
+                                    startPaused = playbackRecovery?.paused ?: startPaused,
                                     isTunneledPlayback = isTunneledPlayback,
                                 )
                             )
@@ -1548,7 +1554,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         updateAudioControlAvailability()
                         // Start playback now that the first video frame is
                         // visible: audio and video begin in sync.
-                        if (!startPaused && !userPausedManually &&
+                        if (!(playbackRecovery?.paused ?: startPaused) && !userPausedManually &&
                             (isFirstFrame || !windowRecovery.hasAttempted || playWhenReady)) {
                             playWhenReady = true
                             play()
@@ -1603,7 +1609,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 httpPlaybackOffer = playbackHttpConsent.currentOffer().takeIf { playbackHttpConsent.policy === effectivePolicy })
                             return
                         }
-                        if (windowRecovery.handle(
+                        if (playbackRecovery == null && windowRecovery.handle(
                                 error = error,
                                 knownLive = isCurrentMediaItemLive || _playbackTimeline.value.isLive,
                                 isPolicyCurrent = { deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy === effectivePolicy },
@@ -1614,7 +1620,13 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     showRecoveryOverlay()
                                 },
                                 onFailure = {
-                                    presentTerminalPlaybackError(context.getString(R.string.player_error_live_window_recovery))
+                                    val message = context.getString(R.string.player_error_live_window_recovery)
+                                    if (!startPlaybackRecovery(
+                                            PlaybackRecoveryFailure(message, null, null, renew = false,
+                                                renewBeforeReopening = false, canReopen = true),
+                                            RenewalResume(null, userPausedManually),
+                                        )
+                                    ) presentTerminalPlaybackError(message)
                                 },
                             )) return
                         val usenetResponse = error.findInvalidResponseCodeException()
@@ -1635,15 +1647,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                         }
                         if (permanentUsenetFailure && tryNextStream(detailedError)) return
-
-                        if (usenetResponse?.responseCode == 404 && !permanentUsenetFailure) {
-                            val live = isCurrentMediaItemLive || _playbackTimeline.value.isLive
-                            val adaptive = live || currentStreamMimeType in listOf(MimeTypes.APPLICATION_M3U8,
-                                MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS)
-                            val resource = mediaSourceFactory.loadFailures.classify(usenetResponse, currentStreamUrl, adaptive)
-                            if (handlePlaybackNotFound(resource, userPausedManually || (hasRenderedFirstFrame && !playWhenReady),
-                                    currentPosition, live)) return
-                        }
 
                         if (Vc1VideoFormatHeuristics.isVc1PlaybackFailure(
                                 error = error,
@@ -1768,6 +1771,19 @@ internal fun PlayerRuntimeController.initializePlayer(
                             if (tryNextAudioFallbackStep(currentPosition)) return
                         }
 
+                        val live = isCurrentMediaItemLive || _playbackTimeline.value.isLive
+                        val adaptive = live || currentStreamMimeType in listOf(
+                            MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS,
+                        )
+                        val resource = usenetResponse?.let {
+                            mediaSourceFactory.loadFailures.classify(it, currentStreamUrl, adaptive)
+                        }
+                        if (!permanentUsenetFailure && handleNetworkPlaybackFailure(
+                                error, detailedError, currentPosition, live,
+                                userPausedManually || (hasRenderedFirstFrame && !playWhenReady), usenetResponse, resource,
+                            )
+                        ) return
+
                         val timeoutError = error.findCause<SocketTimeoutException>()
                         if (timeoutError != null && timeoutRecoveryAttempts < PlayerRuntimeController.MAX_TIMEOUT_RECOVERY_ATTEMPTS) {
                             retryCurrentStreamAfterTimeout(currentPosition)
@@ -1802,10 +1818,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                             return
                         }
 
-                        // A link that has likely expired is fetched again before anything else is tried on it.
-                        if (tryRefreshExpiredLinkAfterError(detailedError, usenetResponse?.responseCode)) {
-                            return
-                        }
                         if (tryFallbackToNextSourceAfterError(detailedError)) {
                             return
                         }

@@ -3415,5 +3415,6 @@
     <string name="player_404_segment">O servidor não disponibilizou um trecho do vídeo (HTTP 404).</string>
     <string name="player_404_key">O servidor não disponibilizou uma chave ou um recurso protegido (HTTP 404).</string>
     <string name="player_404_unknown">O servidor não disponibilizou esta mídia ou parte dela (HTTP 404). A causa não foi identificada.</string>
+    <string name="player_loading_reconnecting">Reconectando…</string>
     <string name="player_404_retry_after">Aguarde o servidor antes de tentar novamente.</string>
 </resources>

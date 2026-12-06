@@ -1,7 +1,9 @@
 package com.nuvio.tv.ui.screens.player
 
-import com.nuvio.tv.data.repository.sourceRetryAfterMs
+import com.nuvio.tv.core.network.sourceRetryAfterMs
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.data.local.PlaybackHttpMode
+import com.nuvio.tv.data.local.PlaybackHttpPolicy
 import com.nuvio.tv.domain.repository.AddonSourceRenewal
 import com.nuvio.tv.domain.repository.RejectedAddonSource
 import com.nuvio.tv.domain.repository.StreamRepository
@@ -28,6 +30,29 @@ class PlaybackSourceRenewalTest {
         assertTrue(budget.reserve(manual = true, now = 18_000L))
         budget.observeStableProgress(budget.progressMark(12_000), 16_000)
         assertTrue(budget.reserve(manual = false, now = 23_000L))
+    }
+
+    @Test fun `incident cadence remains bounded after repeated failures and rejects URL cycles`() {
+        val failure = PlaybackRecoveryFailure("fixture", RejectedMediaResource.SEGMENT, 404,
+            renew = true, renewBeforeReopening = false, canReopen = true)
+        var now = 0L
+        val incident = PlaybackRecoveryIncident(PlaybackHttpPolicy(PlaybackHttpMode.ALLOW),
+            RenewalResume(42_000L, false), "https://fixture.invalid/a", failure)
+        for ((index, expected) in listOf(2_000L, 5_000L, 15_000L, 30_000L, 60_000L, 60_000L).withIndex()) {
+            assertEquals(expected, incident.delayMs(now))
+            now += expected
+            assertEquals(index + 1, incident.nextAttempt())
+        }
+        assertTrue(incident.reserveLookup(now))
+        assertFalse(incident.reserveLookup(now + 59_999))
+        assertTrue(incident.reserveLookup(now + 60_000))
+        assertTrue(incident.useReplacement("https://fixture.invalid/b"))
+        assertFalse(incident.useReplacement("https://fixture.invalid/a"))
+        assertTrue(incident.useReplacement("https://fixture.invalid/c"))
+        assertFalse(incident.useReplacement("https://fixture.invalid/b"))
+        incident.deferForServer(now, 180_000L)
+        assertEquals(180_000L, incident.delayMs(now))
+        assertEquals(100_000L, incident.delayMs(now + 80_000L))
     }
 
     @Test fun `absent ambiguous and unchanged URLs never produce a replacement`() = runTest {

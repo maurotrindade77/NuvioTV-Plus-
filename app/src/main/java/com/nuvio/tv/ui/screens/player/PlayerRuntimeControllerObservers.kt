@@ -53,8 +53,9 @@ internal suspend fun PlayerRuntimeController.fetchAddonSubtitlesNow(
     // Compute hash lazily for providers that support OpenSubtitles-style matching.
     if (currentVideoHash == null && currentStreamUrl.isNotBlank()) {
         val generation = playbackHttpConsent.generation
+        val recovery = playbackRecovery
         val result = OpenSubtitlesHasher.compute(currentStreamUrl, currentHeaders)
-        if (generation != playbackHttpConsent.generation || playbackNotFound != null) return emptyList()
+        if (generation != playbackHttpConsent.generation || playbackRecovery !== recovery) return emptyList()
         if (result != null) {
             currentVideoHash = result.hash
             if (currentVideoSize == null) currentVideoSize = result.fileSize
@@ -855,6 +856,7 @@ private val STALL_WATCHDOG_SKIP_PAST_BUFFERED_MS = PlayerStallWatchdogPolicy.SKI
 
 /** Re-seeks past the buffered edge when bufferedPosition stops advancing during buffering. */
 internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
+    if (_uiState.value.isRenewingPlaybackSource) return
     if (stallWatchdogJob?.isActive == true || liveWindowRecovery?.isRecovering == true) return
     val player = _exoPlayer ?: return
     if (player.playbackState != Player.STATE_BUFFERING) return

@@ -1396,7 +1396,9 @@ internal class PlayerLoadErrorHandlingPolicy(private val loadFailures: PlaybackL
         val httpException = loadErrorInfo.exception.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
         if (httpException != null) {
             loadFailures?.record(httpException, loadErrorInfo.mediaLoadData.dataType)
-            if (isPermanentHttpStatus(httpException.responseCode)) {
+            val serverWait = httpException.responseCode in setOf(429, 503) &&
+                httpException.headerFields.any { it.key.equals("Retry-After", ignoreCase = true) && it.value.isNotEmpty() }
+            if (serverWait || isPermanentHttpStatus(httpException.responseCode)) {
                 return androidx.media3.common.C.TIME_UNSET
             }
         }

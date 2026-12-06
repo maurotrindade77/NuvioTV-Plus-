@@ -1020,7 +1020,8 @@ internal fun PlayerRuntimeController.switchToSourceStream(
 
     resetLoadingOverlayForNewStream()
     if (renewalResume == null) endHttpPlaybackSource()
-    releasePlayer(flushPlaybackState = false)
+    val keepRecovery = renewalResume != null && playbackRecovery?.preparing == true
+    releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = keepRecovery)
 
     applySelectedStreamState(
         stream = stream,
@@ -1080,7 +1081,11 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         pendingResumeProgress = null
         _uiState.update { it.copy(pendingSeekPosition = fallbackPosition) }
     }
-    initializePlayer(playbackUrl, playbackHeaders, startPaused = renewalResume?.paused ?: (fallbackPosition != null && streamFallbackStartPaused))
+    initializePlayer(
+        playbackUrl, playbackHeaders,
+        startPaused = renewalResume?.paused ?: (fallbackPosition != null && streamFallbackStartPaused),
+        keepPlaybackRecovery = keepRecovery,
+    )
     recordDistinctPluginPlay(
         bingeGroup = stream.behaviorHints?.bingeGroup,
         playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl

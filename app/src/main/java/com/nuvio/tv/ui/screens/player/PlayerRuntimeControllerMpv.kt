@@ -246,6 +246,7 @@ internal fun PlayerRuntimeController.pauseForLifecycle() {
     // Release the session while backgrounded so Bluetooth controls cannot resume playback.
     releaseMediaSession()
 
+    playbackRecovery?.paused = true
     // Mark as user-paused so autoplay logic doesn't resume playback.
     userPausedManually = true
     shouldEnforceAutoplayOnFirstReady = false
@@ -280,6 +281,14 @@ internal fun PlayerRuntimeController.releaseForBackground() {
     if (!releaseDecoderOnBackground || isUsingMpvEngine() || pendingBackgroundCrashRecovery) return
     val player = _exoPlayer ?: return
     if (currentStreamUrl.isEmpty()) return
+    val recovery = playbackRecovery?.takeIf { _uiState.value.isRenewingPlaybackSource }
+    if (recovery != null) {
+        sourceRenewalJob?.cancel()
+        sourceRenewalJob = null
+        recovery.preparing = false
+        releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)
+        return
+    }
     backgroundCrashSavedPositionMs = if (_uiState.value.isLive) 0L else player.currentPosition.coerceAtLeast(0L)
     // Pausing while buffering fires no isPlaying change, so neither the pause save nor the pause
     // scrobble ran; do both while the player still reports a position.
@@ -301,6 +310,7 @@ internal fun isAppBackgroundStop(
 
 internal fun PlayerRuntimeController.resumeForLifecycle() {
     isInBackground = false
+    retryPlaybackNotFound()
 
     // If the codec crashed while in background, the player was released to free
     // resources. Rebuild it now with the saved position so the user comes back

@@ -31,8 +31,13 @@ internal class MediaRedirectFailure(
 ) : ProtocolException("Media request stopped: ${reason.name} (status=$status, hops=$followedHops)" +
     (httpAccess?.let { " ${it.safeDetails()}" } ?: ""))
 
-internal fun OkHttpClient.Builder.followPlaybackRedirects(httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT): OkHttpClient.Builder =
-    followRedirects(false).addInterceptor(PlaybackRedirectPolicy { httpAccess })
+private val mediaCooldowns = PlaybackOriginCooldowns()
+private val sourceLookupCooldowns = PlaybackOriginCooldowns()
+
+internal fun OkHttpClient.Builder.followPlaybackRedirects(
+    httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
+    cooldowns: PlaybackOriginCooldowns = mediaCooldowns,
+): OkHttpClient.Builder = followRedirects(false).addInterceptor(PlaybackRedirectPolicy(cooldowns) { httpAccess })
 
 internal object SourceCacheRevalidation {
     const val VALUE = "max-age=0"
@@ -40,11 +45,12 @@ internal object SourceCacheRevalidation {
 
 /** Source lookups bind authorization to a single Retrofit call through an OkHttp request tag. */
 internal fun OkHttpClient.Builder.followSourceLookupRedirects(): OkHttpClient.Builder =
-    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(revalidateSource = true) { request ->
+    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(sourceLookupCooldowns, revalidateSource = true) { request ->
         request.tag(MediaHttpAccess::class.java) ?: MediaHttpAccess.STRICT
     })
 
 private class PlaybackRedirectPolicy(
+    private val cooldowns: PlaybackOriginCooldowns,
     private val revalidateSource: Boolean = false,
     private val accessForRequest: (Request) -> MediaHttpAccess,
 ) : Interceptor {
@@ -54,7 +60,10 @@ private class PlaybackRedirectPolicy(
         val httpAccess = accessForRequest(chain.request())
         val revalidation = revalidateSource && chain.request().header("Cache-Control") == SourceCacheRevalidation.VALUE
         val httpPermit = httpAccess.permit
-        var response = chain.proceed(chain.request())
+        fun proceed(request: Request): Response =
+            cooldowns.throttledResponse(request) ?: cooldowns.record(chain.proceed(request))
+
+        var response = proceed(chain.request())
         if (!response.isRedirect) return response
 
         val visited = hashSetOf(response.request.redirectKey())
@@ -91,7 +100,7 @@ private class PlaybackRedirectPolicy(
             }
             if (chain.call().isCanceled()) throw IOException("Canceled")
             response = try {
-                chain.proceed(next)
+                proceed(next)
             } catch (failure: IOException) {
                 if (!chain.call().isCanceled() &&
                     (failure is SSLPeerUnverifiedException || failure.findCause<CertificateException>() != null)

@@ -1664,6 +1664,13 @@ fun PlayerRuntimeController.onEvent(
                 toggleOwnPlayback()
                 return
             }
+            val incident = playbackRecovery
+            if (incident != null && _uiState.value.isRenewingPlaybackSource) {
+                incident.paused = !incident.paused
+                userPausedManually = incident.paused
+                if (incident.preparing) _exoPlayer?.playWhenReady = !incident.paused
+                return
+            }
             if (isUsingMpvEngine()) {
                 val playing = isPlaybackCurrentlyPlaying()
                 if (playing) {

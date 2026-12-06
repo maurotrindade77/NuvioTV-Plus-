@@ -275,7 +275,7 @@ class PlayerRuntimeController(
     }
 
     internal val sourceRenewalBudget = SourceRenewalBudget()
-    internal var playbackNotFound: PlaybackNotFound? = null
+    internal var playbackRecovery: PlaybackRecoveryIncident? = null
     internal var sourceRenewalJob: Job? = null
 
     /** URL picked by auto source selection; only this source falls back to the next match on failure. */

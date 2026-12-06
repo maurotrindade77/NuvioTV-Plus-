@@ -412,6 +412,10 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
             // Seconds of steady playback confirm a tunneled stream really decodes.
             tunneledFirstFrameAssumed = false
             sourceRenewalBudget.observeStableProgress(progress, player.currentPosition)
+            if (sourceRenewalBudget.hasStableProgress(progress, player.currentPosition) && playbackRecovery != null) {
+                recordLoadingDiagnosticEvent("network_recovery", "stable_progress")
+                cancelPlaybackSourceRenewal()
+            }
             resetErrorRetryState()
         }
     }
@@ -644,9 +648,6 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
             }
             reinitializeCurrentStream(startPaused = paused)
         } else {
-            if (tryRefreshExpiredLinkAfterError(detailedError, error.findInvalidResponseCodeException()?.responseCode)) {
-                return@launch
-            }
             if (tryFallbackToNextSourceAfterError(detailedError)) {
                 return@launch
             }
