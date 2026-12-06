@@ -184,8 +184,8 @@ android {
         create("full") {
             dimension = "distribution"
             applicationId = "com.nuvioplus.tv.tclp755"
-            versionCode = 1091
-            versionNameSuffix = "-tcl-c08"
+            versionCode = 1092
+            versionNameSuffix = "-tcl-c08a"
             manifestPlaceholders["nuvioLauncherLabel"] = "@string/tcl_app_name"
             manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher_tcl"
             manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner_tcl"
@@ -637,6 +637,7 @@ dependencies {
     testImplementation("io.mockk:mockk:1.13.12")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.3.2")
     testImplementation("net.sf.kxml:kxml2:2.3.0")
+    testImplementation("org.json:json:20250517")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

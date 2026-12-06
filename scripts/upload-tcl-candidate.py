@@ -35,10 +35,10 @@ def main():
     repository = os.environ["GITHUB_REPOSITORY"]
     manifest = json.loads(git_blob(repository, os.environ["TCL_CANDIDATE_MANIFEST"]))
     tag, build_sha = manifest["tag"], manifest["build_sha"]
-    candidate = re.fullmatch(r"tcl-p755-candidato-(\d{2})", tag)
+    candidate = re.fullmatch(r"tcl-p755-candidato-(\d{2}[a-z]?)", tag)
     if candidate is None or not re.fullmatch(r"[0-9a-f]{40}", build_sha):
         raise ValueError("Invalid TCL candidate tag or build revision")
-    filename = f"NuvioTV-Plus-TCL-P755-Candidato-{candidate[1]}.apk"
+    filename = f"NuvioTV-Plus-TCL-P755-Candidato-{candidate[1].upper()}.apk"
     if manifest["asset"] != filename or not re.fullmatch(r"[0-9a-f]{64}", manifest["sha256"]):
         raise ValueError("Invalid TCL APK name or SHA-256")
     workflow_sha = os.environ["GITHUB_SHA"]
