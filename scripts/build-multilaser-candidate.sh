@@ -141,27 +141,53 @@ case "${1:?Build phase required}" in
             exit 1
         fi
         umask 077
-        run_gradle -PmultilaserUnsignedRelease=true :app:assembleFullRelease
+        if ! run_gradle -PmultilaserUnsignedRelease=true :app:assembleFullRelease > "$stage/gradle-package.log" 2>&1; then
+            tail -n 200 "$stage/gradle-package.log"
+            python3 - "$stage/gradle-package.log" <<'PY'
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8", errors="replace") as log:
+    for line in log:
+        text = line.strip()
+        if re.match(r"^> |^Execution failed|^e: |^Caused by:", text) and not re.search(
+            r"password|token|secret|authorization|https?://|[A-Za-z0-9_+=/-]{64,}", text, re.I
+        ):
+            print(f"::error::{text[:350].replace('%', '%25')}")
+PY
+            exit 1
+        fi
         shopt -s nullglob
         output=(app/build/outputs/apk/full/release/app-full-universal-release*.apk)
-        [[ "${#output[@]}" -eq 1 ]]
+        if (( ${#output[@]} != 1 )); then
+            echo "::error::Expected exactly one universal FullRelease APK; found ${#output[@]}."
+            exit 1
+        fi
         target="$RUNNER_TEMP/multilaser-unsigned"
         mkdir -p "$target"
         unsigned="$target/multilaser-full-release-unsigned.apk"
         cp "${output[0]}" "$unsigned"
-        analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-        [[ "$("$analyzer" manifest application-id "$unsigned")" == com.nuvioplus.tv.multilasertl042 ]]
-        if "$build_tools/apksigner" verify "$unsigned" >/dev/null 2>&1; then
-            echo "The artifact for external signing already has a valid signature." >&2
-            exit 1
-        fi
-        python3 scripts/full-debug-backend.py verify "$upstream" "$unsigned"
-        python3 scripts/verify-tmdb-collections.py "$analyzer" "$unsigned" --approved-client-key-file "$stage/tmdb-key"
         read -r mapping_digest mapping_path < <(python3 scripts/publish-multilaser-candidate.py r8-report | sed -n '1p')
         cp "$mapping_path" "$target/mapping.txt"
         printf '%s  mapping.txt\n' "$mapping_digest" | (cd "$target" && sha256sum --check --status)
         printf '%s\n' "$GITHUB_SHA" > "$target/revision.txt"
         (cd "$target" && sha256sum multilaser-full-release-unsigned.apk mapping.txt revision.txt > sha256.txt)
+        ;;
+    inspect-unsigned)
+        unsigned="$RUNNER_TEMP/multilaser-unsigned/multilaser-full-release-unsigned.apk"
+        analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+        if [[ "$("$analyzer" manifest application-id "$unsigned")" != com.nuvioplus.tv.multilasertl042 ]]; then
+            echo "::error::Unexpected Multilaser application ID in unsigned APK."
+            exit 1
+        fi
+        if "$build_tools/apksigner" verify "$unsigned" >/dev/null 2>&1; then
+            echo "::error::The artifact for external signing already has a valid signature."
+            exit 1
+        fi
+        python3 scripts/full-debug-backend.py verify "$upstream" "$unsigned" ||
+            { echo "::error::The unsigned APK failed the public backend or universal ABI check."; exit 1; }
+        python3 scripts/verify-tmdb-collections.py "$analyzer" "$unsigned" --approved-client-key-file "$stage/tmdb-key" ||
+            { echo "::error::The unsigned APK failed the approved TMDB configuration check."; exit 1; }
         ;;
     *)
         echo "Unknown candidate build phase: $1" >&2
