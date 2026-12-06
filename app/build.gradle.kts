@@ -87,6 +87,7 @@ fun truthy(value: String?): Boolean {
 
 val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 val useDebugReleaseSigning = env("CI_USE_DEBUG_SIGNING").equals("true", ignoreCase = true)
+val tclUnsignedRelease = providers.gradleProperty("tclUnsignedRelease").orNull == "true"
 val useLocalFfmpegDecoder = truthy(
     providers.gradleProperty("useLocalFfmpegDecoder").orNull
         ?: env("USE_LOCAL_FFMPEG_DECODER")
@@ -120,7 +121,7 @@ val verifyTclReleaseSigning = tasks.register("verifyTclReleaseSigning") {
     }
 }
 tasks.matching { it.name in setOf("validateSigningFullRelease", "packageFullRelease", "signFullReleaseBundle") }
-    .configureEach { dependsOn(verifyTclReleaseSigning) }
+    .configureEach { if (!tclUnsignedRelease) dependsOn(verifyTclReleaseSigning) }
 
 android {
     namespace = "com.nuvio.tv"
@@ -258,10 +259,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (useDebugReleaseSigning) {
-                signingConfigs.getByName("debug")
-            } else {
-                signingConfigs.getByName("release")
+            signingConfig = when {
+                tclUnsignedRelease -> null
+                useDebugReleaseSigning -> signingConfigs.getByName("debug")
+                else -> signingConfigs.getByName("release")
             }
 
             buildConfigField("boolean", "IS_DEBUG_BUILD", "false")
