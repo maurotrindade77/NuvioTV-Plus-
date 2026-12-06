@@ -1,11 +1,11 @@
 {
   "etapa": "Candidato 01 da Multilaser TL042",
-  "estado": "validado_ate_a_assinatura",
+  "estado": "apk_assinado_e_inspecionado_publicacao_pendente_custodia",
   "repositorio": "maurotrindade77/NuvioTV-Plus-",
   "branch": "nuviotv-tv-multilaser-tl042",
   "revisao_testada": "c77888f1fe6ec2bf40882afb5294aa7d3f7d39c7",
   "revisao_compilada_e_minificada": "c77888f1fe6ec2bf40882afb5294aa7d3f7d39c7",
-  "revisao_apk_assinado": null,
+  "revisao_apk_assinado": "7a467588b8f83af1acf73aea4075dc6213cd0b7a",
   "revisao_c07_compilada": "6712857c614ee663afadf2bfafec404d75e3a766",
   "revisao_c07_documental": "2734febffdfc3a8a33f804cedbaa55617b9231ec",
   "revisao_documental": "c0d683e07d3f04cc611dfaa9e6ef120105d6bfb7",
@@ -14,9 +14,9 @@
     "arquivo_previsto": "NuvioTV-Plus-Multilaser-TL042-Candidato-01.apk",
     "release_url": null,
     "download_url": null,
-    "sha256_apk": null,
-    "bytes_apk": null,
-    "certificado_sha256_aprovado": "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209",
+    "sha256_apk": "2559f72120719813b46c38fe50ea5fcd3110637dde57b192381933b5bca27a31",
+    "bytes_apk": 212847183,
+    "certificado_sha256_aprovado": "85f44a232246d4bfd6c9dfbd46fb0d39e6b01dd9fdac9f24bdecd72030aebfdf",
     "applicationId": "com.nuvioplus.tv.multilasertl042",
     "versionName": "1.2.0-beta.4-multilaser-c01",
     "versionCode": 1091,
@@ -83,7 +83,8 @@
     "resources_report_sha256": "53f1bc8c196ce3369b260063a82427cbeda9fad96b65a0c9d344733b7f4bd586",
     "comparacao_nativa_apk_c01": "pendente"
   },
-  "bloqueio": {
+  "validacao_fisica_tl042": "pendente",
+  "bloqueio_historico": {
     "etapa": "assinatura permanente",
     "segredos_ausentes": [
       "NUVIO_RELEASE_KEYSTORE_BASE64",
@@ -94,5 +95,15 @@
     "api_segredos_http": 403,
     "github_actions": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47581612530/job/145874821833"
   },
-  "validacao_fisica_tl042": "pendente"
+  "assinatura_full_release": {
+    "revisao_compilada": "7a467588b8f83af1acf73aea4075dc6213cd0b7a",
+    "github_actions_build": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47706510328",
+    "github_actions_upload": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47709060299",
+    "mapping_r8_sha256": "edc7c62d24c822010d0aaee40a51f4092063ec710b8f824a0829d7620b34a0dc",
+    "bibliotecas_nativas_identicas_ao_c07": 112,
+    "rascunho_github_id": 471535559,
+    "validacao_rascunho": "SHA-256 e tamanho conferidos após baixar o APK assinado do rascunho",
+    "backup": "Restauração validada com assinatura de prova e conferência do certificado",
+    "publicacao_pendente": "Confirmação de que o proprietário salvou o backup e a frase em armazenamento separado"
+  }
 }
