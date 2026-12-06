@@ -19,7 +19,7 @@ BASELINE = "6712857c614ee663afadf2bfafec404d75e3a766"
 TAG = "multilaser-tl042-candidato-01"
 NAME = "NuvioTV-Plus-Multilaser-TL042-Candidato-01.apk"
 PACKAGE = "com.nuvioplus.tv.multilasertl042"
-CERTIFICATE = "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209"
+CERTIFICATE_FILE = Path(__file__).resolve().parents[1] / "gradle/multilaser-signing.sha256"
 ABIS = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 VERSION = "1.2.0-beta.4-multilaser-c01"
@@ -60,10 +60,13 @@ def release_mapping():
     return next(iter(mappings.items()))
 
 
-def inspect(apk, baseline_apk, tools, analyzer, sha):
+def inspect(apk, baseline_apk, tools, analyzer, sha, mapping=None):
+    certificate = CERTIFICATE_FILE.read_text(encoding="ascii").strip()
+    require(re.fullmatch(r"[a-f0-9]{64}", certificate), "Invalid approved Multilaser certificate")
+    run(tools / "zipalign", "-c", "-P", "16", "4", apk)
     signing = run(tools / "apksigner", "verify", "--verbose", "--print-certs", apk)
     fingerprints = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})", signing)
-    require(fingerprints == [CERTIFICATE], "The APK is missing the approved distribution signature")
+    require(fingerprints == [certificate], "The APK is missing the approved distribution signature")
     require("Verified using v2 scheme (APK Signature Scheme v2): true" in signing,
             "The APK is missing its v2 signature")
     for command, expected in (
@@ -115,7 +118,12 @@ def inspect(apk, baseline_apk, tools, analyzer, sha):
             if cls == "androidx/media3/datasource/OkHttpDataSource$Factory":
                 cls = "androidx/media3/datasource/okhttp/OkHttpDataSource$Factory"
             require(f"L{cls};".encode() in dex, f"Factory or data source missing from the APK: {cls}")
-    mapping_sha256, _ = release_mapping()
+    if mapping is None:
+        mapping_sha256, _ = release_mapping()
+    else:
+        with mapping.open("rb") as source:
+            require(source.readline().startswith(b"# compiler: R8"), "Invalid R8 mapping from the build")
+        mapping_sha256 = digest(mapping)
     return {
         "branch": BRANCH,
         "compiled_revision": sha,
@@ -130,7 +138,7 @@ def inspect(apk, baseline_apk, tools, analyzer, sha):
         "abis": sorted(ABIS),
         "bytes": apk.stat().st_size,
         "sha256": digest(apk),
-        "signing_certificate_sha256": CERTIFICATE,
+        "signing_certificate_sha256": certificate,
         "r8_mapping_sha256": mapping_sha256,
         "native_libraries_byte_identical_to_c07": len(native),
         "asset": NAME,
@@ -162,13 +170,13 @@ def matching_asset(release, receipt):
     return asset
 
 
-def publish(apk, baseline_apk, tools, analyzer):
+def publish(apk, baseline_apk, tools, analyzer, mapping=None):
     sha = os.environ["GITHUB_SHA"]
     require(os.environ["GITHUB_REPOSITORY"] == REPOSITORY
             and os.environ["GITHUB_REF"] == f"refs/heads/{BRANCH}"
             and re.fullmatch(r"[0-9a-f]{40}", sha)
             and run("git", "rev-parse", "HEAD") == sha, "Unexpected publish context")
-    receipt = inspect(apk, baseline_apk, tools, analyzer, sha)
+    receipt = inspect(apk, baseline_apk, tools, analyzer, sha, mapping)
     temp = Path(os.environ["RUNNER_TEMP"])
     staged = temp / NAME
     shutil.copyfile(apk, staged)
@@ -190,9 +198,9 @@ def publish(apk, baseline_apk, tools, analyzer):
             "Pré-release para validação física na Multilaser TL042.\n\n"
             f"- Revisão compilada `{sha}`\n"
             f"- SHA-256 do APK `{receipt['sha256']}`\n"
-            f"- Certificado SHA-256 `{CERTIFICATE}`\n\n"
-            "Instale o APK avulso e use o app normalmente. A edição tem armazenamento próprio. "
-            "Pode ser necessário entrar na conta e ajustar as preferências locais.\n",
+            f"- Certificado SHA-256 `{receipt['signing_certificate_sha256']}`\n\n"
+            "Na primeira instalação, abra o APK na TV. Nas próximas versões, instale o novo APK "
+            "por cima da Multilaser existente, sem desinstalar nem limpar os dados.\n",
             encoding="utf-8",
         )
         run("gh", "release", "create", TAG, "--verify-tag", "--target", sha, "--repo", REPOSITORY,
@@ -218,8 +226,9 @@ def publish(apk, baseline_apk, tools, analyzer):
     run("curl", "--fail", "--silent", "--show-error", "--retry", "3", "--location", expected_url, "--output", staged)
     require(digest(staged) == receipt["sha256"] and staged.stat().st_size == receipt["bytes"],
             "The downloaded APK differs from the validated binary")
-    receipt.update(release_url=release["html_url"], download_url=expected_url,
-                   github_actions_run=os.environ["GITHUB_RUN_ID"])
+    receipt.update(release_url=release["html_url"], download_url=expected_url)
+    if workflow_run := os.environ.get("GITHUB_RUN_ID"):
+        receipt["github_actions_run"] = workflow_run
     (temp / "multilaser-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(f"Published and verified {expected_url}")
 
@@ -265,9 +274,11 @@ if __name__ == "__main__":
     baseline.add_argument("reports", type=Path)
     commands.add_parser("report")
     commands.add_parser("r8-report")
-    release = commands.add_parser("publish")
-    for parameter in ("apk", "baseline_apk", "build_tools", "apkanalyzer"):
-        release.add_argument(parameter, type=Path)
+    for action in ("inspect", "publish"):
+        release = commands.add_parser(action)
+        for parameter in ("apk", "baseline_apk", "build_tools", "apkanalyzer"):
+            release.add_argument(parameter, type=Path)
+        release.add_argument("--mapping", type=Path)
     args = parser.parse_args()
     if args.action == "baseline":
         verify_baseline(args.reports)
@@ -279,5 +290,8 @@ if __name__ == "__main__":
         resources = mapping.with_name("resources.txt")
         if resources.is_file() and resources.stat().st_size:
             print(f"{digest(resources)}  {resources}")
+    elif args.action == "inspect":
+        sha = run("git", "rev-parse", "HEAD")
+        print(json.dumps(inspect(args.apk, args.baseline_apk, args.build_tools, args.apkanalyzer, sha, args.mapping), indent=2))
     else:
-        publish(args.apk, args.baseline_apk, args.build_tools, args.apkanalyzer)
+        publish(args.apk, args.baseline_apk, args.build_tools, args.apkanalyzer, args.mapping)

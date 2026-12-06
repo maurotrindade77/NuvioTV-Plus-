@@ -12,6 +12,14 @@ on:
         description: Compile and shrink the Multilaser FullRelease without packaging
         type: boolean
         default: false
+      multilaser_unsigned_release:
+        description: Build the Multilaser FullRelease for signing outside GitHub Actions
+        type: boolean
+        default: false
+      multilaser_candidate_manifest:
+        description: Git blob SHA of the verified, signed Multilaser APK transfer manifest
+        type: string
+        default: ''
       playstore_debug:
         description: Build and test PlaystoreDebug too
         type: boolean
@@ -29,7 +37,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_candidate_manifest && '-tcl-candidate' || '' }}${{ inputs.multilaser_release_checks && '-release-checks' || '' }}
+  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_candidate_manifest && '-tcl-candidate' || '' }}${{ inputs.multilaser_candidate_manifest && '-multilaser-upload' || '' }}${{ inputs.multilaser_release_checks && '-release-checks' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -162,42 +170,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  multilaser-signing-inputs:
-    name: Check Multilaser distribution inputs
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && !inputs.multilaser_release_checks
+  multilaser-unsigned-release:
+    name: Build the unsigned Multilaser FullRelease
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && inputs.multilaser_unsigned_release && !inputs.multilaser_release_checks
     runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Check that the approved signing inputs are configured
-        env:
-          NUVIO_RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
-          NUVIO_RELEASE_KEY_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
-          NUVIO_RELEASE_KEY_PASSWORD: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
-          NUVIO_RELEASE_STORE_PASSWORD: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
-          TMDB_PUBLIC_CLIENT_KEY: ${{ secrets.TMDB_PUBLIC_CLIENT_KEY }}
-        run: |
-          missing=()
-          for setting in NUVIO_RELEASE_KEYSTORE_BASE64 NUVIO_RELEASE_KEY_ALIAS NUVIO_RELEASE_KEY_PASSWORD NUVIO_RELEASE_STORE_PASSWORD TMDB_PUBLIC_CLIENT_KEY; do
-            if [[ -z "${!setting:-}" ]]; then missing+=("$setting"); fi
-          done
-          if (( ${#missing[@]} )); then
-            printf '::error::Missing repository secrets %s\n' "${missing[*]}"
-            exit 1
-          fi
-
-  multilaser-candidate:
-    name: Test, sign and publish Multilaser TL042 Candidate 01
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && !inputs.multilaser_release_checks
-    permissions:
-      actions: read
-      contents: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 75
     steps:
       - name: Check out the Multilaser revision
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Java 17 and the Gradle cache
         uses: actions/setup-java@v4
@@ -207,63 +190,39 @@ jobs:
           cache: gradle
 
       - name: Prepare the Android SDK and pinned build inputs
-        id: prepared
         env:
           TMDB_PUBLIC_CLIENT_KEY: ${{ secrets.TMDB_PUBLIC_CLIENT_KEY }}
           LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
-        run: bash scripts/build-multilaser-candidate.sh prepare
+        run: bash scripts/build-multilaser-candidate.sh prepare-distribution
 
-      - name: Verify the C07 DNS and DASH regression evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/build-multilaser-candidate.sh baseline
+      - name: Package and inspect the unsigned APK
+        run: bash scripts/build-multilaser-candidate.sh unsigned-release
 
-      - name: Run the consolidated FullDebug suite and build Android tests
-        run: bash scripts/build-multilaser-candidate.sh debug
-
-      - name: Run the directed FullRelease suite
-        if: ${{ !cancelled() && steps.prepared.outcome == 'success' }}
-        run: bash scripts/build-multilaser-candidate.sh release-tests
-
-      - name: Detect the Android emulator capability
-        id: emulator
-        run: |
-          if [[ -e /dev/kvm ]]; then
-            sudo chmod a+rw /dev/kvm
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Android instrumentation assembled. Runtime execution awaits an emulator or Android device." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Run the DASH and Coil Android integration fixtures
-        if: steps.emulator.outputs.available == 'true'
-        uses: reactivecircus/android-emulator-runner@v2
+      - name: Store the APK and build evidence for external signing
+        uses: actions/upload-artifact@v7
         with:
-          api-level: 34
-          arch: x86_64
-          disable-animations: true
-          script: bash scripts/build-multilaser-candidate.sh instrumented
+          name: multilaser-full-release-unsigned
+          path: ${{ runner.temp }}/multilaser-unsigned/
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Build the FullRelease with the approved distribution key
-        env:
-          NUVIO_RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
-          NUVIO_RELEASE_KEY_ALIAS: ${{ secrets.NUVIO_RELEASE_KEY_ALIAS }}
-          NUVIO_RELEASE_KEY_PASSWORD: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
-          NUVIO_RELEASE_STORE_PASSWORD: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
-        run: bash scripts/build-multilaser-candidate.sh signed-release
-
-      - name: Verify the minified universal APK and publish the prerelease
+  upload-multilaser-candidate:
+    name: Attach the externally signed Multilaser APK to its draft
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042' && inputs.multilaser_candidate_manifest != '' && !inputs.multilaser_unsigned_release && !inputs.multilaser_release_checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the approved signer and upload the APK
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/build-multilaser-candidate.sh publish
-
-      - name: Report test results and the validated release receipt
-        if: always()
+          MULTILASER_CANDIDATE_MANIFEST: ${{ inputs.multilaser_candidate_manifest }}
         run: |
-          python3 scripts/publish-multilaser-candidate.py report | tee -a "$GITHUB_STEP_SUMMARY"
-          if [[ -f "$RUNNER_TEMP/multilaser-receipt.json" ]]; then
-            tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/multilaser-receipt.json"
-          fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          python3 scripts/upload-tcl-candidate.py
 
   multilaser-release-checks:
     name: Compile and shrink Multilaser FullRelease before packaging

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Attach an already signed, byte-verified TCL APK to its GitHub release draft."""
+"""Attach an already signed, byte-verified candidate APK to its GitHub release draft."""
 
 import base64
 import hashlib
@@ -33,12 +33,16 @@ def release_metadata(repository, release_id):
 
 def main():
     repository = os.environ["GITHUB_REPOSITORY"]
-    manifest = json.loads(git_blob(repository, os.environ["TCL_CANDIDATE_MANIFEST"]))
+    multilaser_manifest = os.environ.get("MULTILASER_CANDIDATE_MANIFEST")
+    manifest_id = multilaser_manifest or os.environ["TCL_CANDIDATE_MANIFEST"]
+    manifest = json.loads(git_blob(repository, manifest_id))
     tag, build_sha = manifest["tag"], manifest["build_sha"]
-    candidate = re.fullmatch(r"tcl-p755-candidato-(\d{2})", tag)
+    edition = "multilaser-tl042" if multilaser_manifest else "tcl-p755"
+    candidate = re.fullmatch(rf"{edition}-candidato-(\d{{2}})", tag)
     if candidate is None or not re.fullmatch(r"[0-9a-f]{40}", build_sha):
-        raise ValueError("Invalid TCL candidate tag or build revision")
-    filename = f"NuvioTV-Plus-TCL-P755-Candidato-{candidate[1]}.apk"
+        raise ValueError("Invalid candidate tag or build revision")
+    asset_edition = "Multilaser-TL042" if multilaser_manifest else "TCL-P755"
+    filename = f"NuvioTV-Plus-{asset_edition}-Candidato-{candidate[1]}.apk"
     if manifest["asset"] != filename or not re.fullmatch(r"[0-9a-f]{64}", manifest["sha256"]):
         raise ValueError("Invalid TCL APK name or SHA-256")
     workflow_sha = os.environ["GITHUB_SHA"]
@@ -52,7 +56,7 @@ def main():
     release = release_metadata(repository, release_id)
     if (not release["draft"] or not release["prerelease"] or release["tag_name"] != tag
             or release["target_commitish"] != build_sha):
-        raise ValueError("The TCL release draft does not match the APK revision")
+        raise ValueError("The release draft does not match the APK revision")
 
     expected_digest = f"sha256:{manifest['sha256']}"
     for asset in release["assets"]:
@@ -76,6 +80,15 @@ def main():
             vcs, = [name for name in package.namelist() if name.endswith("version-control-info.textproto")]
             if build_sha.encode() not in package.read(vcs):
                 raise ValueError("The APK build revision differs from the release target")
+        if multilaser_manifest:
+            tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
+            verification = subprocess.check_output(
+                [tools / "apksigner", "verify", "--verbose", "--print-certs", apk], text=True
+            )
+            approved = (Path(__file__).resolve().parents[1] / "gradle/multilaser-signing.sha256").read_text().strip()
+            certificates = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})", verification)
+            if certificates != [approved] or "APK Signature Scheme v2): true" not in verification:
+                raise ValueError("The Multilaser APK lacks the approved v2 signature")
         subprocess.run(["gh", "release", "upload", tag, str(apk), "--repo", repository], check=True)
 
     release = release_metadata(repository, release_id)

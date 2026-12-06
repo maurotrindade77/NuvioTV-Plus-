@@ -7,11 +7,9 @@ branch=refs/heads/nuviotv-tv-multilaser-tl042
 git merge-base --is-ancestor "$baseline" HEAD
 
 stage="$RUNNER_TEMP/multilaser"
-c07="$stage/c07.apk"
 upstream="$stage/upstream.apk"
 debug_store="$stage/ci-debug.jks"
 build_tools="$ANDROID_HOME/build-tools/36.0.0"
-apk=app/build/outputs/apk/full/release/app-full-universal-release.apk
 gradle_args=(--max-workers=2 --stacktrace)
 
 debug_signing() {
@@ -26,7 +24,7 @@ run_gradle() {
 }
 
 case "${1:?Build phase required}" in
-    prepare)
+    prepare|prepare-distribution)
         umask 077
         mkdir -p "$stage"
         "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
@@ -45,14 +43,16 @@ case "${1:?Build phase required}" in
             printf 'TMDB_API_KEY=%s\n' "$TMDB_PUBLIC_CLIENT_KEY" >> local.properties
             printf '%s' "$TMDB_PUBLIC_CLIENT_KEY" > "$stage/tmdb-key"
         fi
-        keytool -genkeypair -keystore "$debug_store" -storepass android -keypass android \
-            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
+        if [[ "$1" == prepare ]]; then
+            keytool -genkeypair -keystore "$debug_store" -storepass android -keypass android \
+                -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
+                -keyalg RSA -keysize 2048 -validity 10000
+            python3 -m unittest discover -s tests -p usenet_prebuilts_test.py
+        fi
         git diff --exit-code "$baseline" HEAD -- app/libs
         sha256sum app/libs/*.aar >> "$GITHUB_STEP_SUMMARY"
         java -version
         ./gradlew --version
-        python3 -m unittest discover -s tests -p usenet_prebuilts_test.py
         python3 native/usenet/scripts/fetch_prebuilts.py
         python3 native/usenet/scripts/check_prebuilts.py
         ;;
@@ -135,35 +135,33 @@ case "${1:?Build phase required}" in
         python3 scripts/publish-multilaser-candidate.py r8-report | tee -a "$GITHUB_STEP_SUMMARY"
         printf 'FullRelease compilation and R8 completed for %s.\n' "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
         ;;
-    signed-release)
-        required=(NUVIO_RELEASE_KEYSTORE_BASE64 NUVIO_RELEASE_KEY_ALIAS NUVIO_RELEASE_KEY_PASSWORD NUVIO_RELEASE_STORE_PASSWORD)
-        missing=()
-        for variable in "${required[@]}"; do
-            if [[ -z "${!variable:-}" ]]; then missing+=("$variable"); fi
-        done
-        if (( ${#missing[@]} )); then
-            printf 'Absent Actions signing secrets: %s\n' "${missing[*]}" >&2
-            exit 1
-        fi
+    unsigned-release)
         if [[ ! -s "$stage/tmdb-key" ]]; then
             echo "An approved TMDB_PUBLIC_CLIENT_KEY is required." >&2
             exit 1
         fi
         umask 077
-        export NUVIO_RELEASE_STORE_FILE="$stage/distribution.jks"
-        trap 'rm -f "$NUVIO_RELEASE_STORE_FILE"' EXIT
-        printf '%s' "$NUVIO_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$NUVIO_RELEASE_STORE_FILE"
-        run_gradle :app:verifyMultilaserReleaseSigning :app:assembleFullRelease
-        ;;
-    publish)
-        curl --fail --silent --show-error --location --retry 3 \
-            https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-07/NuvioTV-Plus-TCL-P755-Candidato-07.apk \
-            --output "$c07"
-        printf '%s  %s\n' c46ed491604843b7e002b6036fd88a303e05206dbb5896a1b1a3468726d48499 "$c07" | sha256sum --check -
+        run_gradle -PmultilaserUnsignedRelease=true :app:assembleFullRelease
+        shopt -s nullglob
+        output=(app/build/outputs/apk/full/release/app-full-universal-release*.apk)
+        [[ "${#output[@]}" -eq 1 ]]
+        target="$RUNNER_TEMP/multilaser-unsigned"
+        mkdir -p "$target"
+        unsigned="$target/multilaser-full-release-unsigned.apk"
+        cp "${output[0]}" "$unsigned"
         analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-        python3 scripts/full-debug-backend.py verify "$upstream" "$apk"
-        python3 scripts/verify-tmdb-collections.py "$analyzer" "$apk" --approved-client-key-file "$stage/tmdb-key"
-        python3 scripts/publish-multilaser-candidate.py publish "$apk" "$c07" "$build_tools" "$analyzer"
+        [[ "$("$analyzer" manifest application-id "$unsigned")" == com.nuvioplus.tv.multilasertl042 ]]
+        if "$build_tools/apksigner" verify "$unsigned" >/dev/null 2>&1; then
+            echo "The artifact for external signing already has a valid signature." >&2
+            exit 1
+        fi
+        python3 scripts/full-debug-backend.py verify "$upstream" "$unsigned"
+        python3 scripts/verify-tmdb-collections.py "$analyzer" "$unsigned" --approved-client-key-file "$stage/tmdb-key"
+        read -r mapping_digest mapping_path < <(python3 scripts/publish-multilaser-candidate.py r8-report | sed -n '1p')
+        cp "$mapping_path" "$target/mapping.txt"
+        printf '%s  mapping.txt\n' "$mapping_digest" | (cd "$target" && sha256sum --check --status)
+        printf '%s\n' "$GITHUB_SHA" > "$target/revision.txt"
+        (cd "$target" && sha256sum multilaser-full-release-unsigned.apk mapping.txt revision.txt > sha256.txt)
         ;;
     *)
         echo "Unknown candidate build phase: $1" >&2

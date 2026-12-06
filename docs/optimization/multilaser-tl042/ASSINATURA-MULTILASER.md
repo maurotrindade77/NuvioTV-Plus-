@@ -1,0 +1,8 @@
+# Assinatura e continuidade da Multilaser TL042
+
+O pacote de distribuição é `com.nuvioplus.tv.multilasertl042`. O Candidato 01 usa `versionCode` 1091. A impressão digital SHA-256 do certificado permanente está em [multilaser-signing.sha256](../../../gradle/multilaser-signing.sha256).
+
+1. Guarde o backup GnuPG e a frase de recuperação separadamente, sob controle do proprietário. Restaure o backup em um diretório privado com permissões restritas. Abra o PKCS#12 com a senha interna do backup, confirme a impressão digital do certificado e valide a posse da chave com uma assinatura de prova. Exclua a cópia de trabalho da área de assinatura ao terminar.
+2. Compile o APK universal `FullRelease` minificado para as quatro ABIs. O APK pode ser compilado sem assinatura no workflow **PR Full Debug Build**, com a opção `multilaser_unsigned_release` e a branch Multilaser. Preserve a revisão, o mapeamento R8 e os hashes produzidos nesse build.
+3. Confira os hashes e a revisão antes de assinar. Alinhe o APK antes da assinatura e use `apksigner` em um ambiente autorizado com o PKCS#12 restaurado. Forneça a senha via arquivo privado, sem colocá-la em argumentos de texto, logs, GitHub ou metadados. Verifique a assinatura, a impressão digital aprovada, o pacote, a versão, as ABIs e o APK publicado.
+4. Em cada versão posterior, mantenha o mesmo pacote e certificado, aumente o `versionCode` e preserve a compatibilidade dos dados. Distribua o APK avulso e instrua os usuários a instalá-lo por cima do anterior, sem desinstalar ou limpar os dados. Registre a revisão compilada, o SHA-256 do APK, o certificado e o link direto de cada entrega.

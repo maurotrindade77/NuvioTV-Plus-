@@ -100,11 +100,21 @@ val releaseKeyPasswordValue = env("NUVIO_RELEASE_KEY_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_KEY_PASSWORD")
 val releaseStorePasswordValue = env("NUVIO_RELEASE_STORE_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_STORE_PASSWORD")
-val multilaserCertificateSha256 = "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209"
+val multilaserCertificate = rootProject.layout.projectDirectory.file("gradle/multilaser-signing.sha256")
+val multilaserUnsignedRelease = providers.gradleProperty("multilaserUnsignedRelease").orNull == "true"
+if (multilaserUnsignedRelease) {
+    check(gradle.startParameter.taskNames == listOf(":app:assembleFullRelease") && !useDebugReleaseSigning) {
+        "Unsigned Multilaser packaging must run :app:assembleFullRelease by itself with debug signing disabled."
+    }
+}
 
 val verifyMultilaserReleaseSigning = tasks.register("verifyMultilaserReleaseSigning") {
     doLast {
         check(!truthy(env("CI_USE_DEBUG_SIGNING"))) { "The Multilaser FullRelease requires its distribution signing key." }
+        val expected = multilaserCertificate.asFile.takeIf { it.isFile }?.readText()?.trim()
+        check(expected != null && expected.matches(Regex("[a-f0-9]{64}"))) {
+            "The approved Multilaser signing certificate has not been registered."
+        }
         val storePath = checkNotNull(env("NUVIO_RELEASE_STORE_FILE")) { "Set NUVIO_RELEASE_STORE_FILE for Multilaser FullRelease." }
         val alias = checkNotNull(env("NUVIO_RELEASE_KEY_ALIAS")) { "Set NUVIO_RELEASE_KEY_ALIAS for Multilaser FullRelease." }
         val password = checkNotNull(env("NUVIO_RELEASE_STORE_PASSWORD")) { "Set NUVIO_RELEASE_STORE_PASSWORD for Multilaser FullRelease." }
@@ -114,13 +124,17 @@ val verifyMultilaserReleaseSigning = tasks.register("verifyMultilaserReleaseSign
             val encoded = store.getCertificate(alias).encoded
             val digest = MessageDigest.getInstance("SHA-256").digest(encoded)
                 .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-            digest == multilaserCertificateSha256 && store.getKey(alias, keyPassword.toCharArray()) is java.security.PrivateKey
+            digest == expected && store.getKey(alias, keyPassword.toCharArray()) is java.security.PrivateKey
         }.getOrDefault(false)
         check(matches) { "The configured key does not match the published Multilaser TL042 signing certificate." }
     }
 }
 tasks.matching { it.name in setOf("validateSigningFullRelease", "packageFullRelease", "signFullReleaseBundle") }
-    .configureEach { dependsOn(verifyMultilaserReleaseSigning) }
+    .configureEach {
+        if (!multilaserUnsignedRelease) {
+            dependsOn(verifyMultilaserReleaseSigning)
+        }
+    }
 
 android {
     namespace = "com.nuvio.tv"
@@ -259,10 +273,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (useDebugReleaseSigning) {
-                signingConfigs.getByName("debug")
-            } else {
-                signingConfigs.getByName("release")
+            signingConfig = when {
+                multilaserUnsignedRelease -> null
+                useDebugReleaseSigning -> signingConfigs.getByName("debug")
+                else -> signingConfigs.getByName("release")
             }
 
             buildConfigField("boolean", "IS_DEBUG_BUILD", "false")
