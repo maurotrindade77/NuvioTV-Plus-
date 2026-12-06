@@ -3,9 +3,11 @@ package com.nuvio.tv.ui.screens.player
 import android.content.Context
 import android.net.ConnectivityManager
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.core.debrid.DirectDebridResolver
+import com.nuvio.tv.core.network.followPlaybackRedirects
 import com.nuvio.tv.data.local.DeviceLocalPlayerPreferences
 import com.nuvio.tv.data.local.PlaybackHttpMode
 import com.nuvio.tv.data.local.PlaybackHttpModePreference
@@ -30,6 +32,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.net.InetAddress
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -116,6 +125,56 @@ class PlaybackSourceRenewalControllerTest {
             runCurrent()
             assertEquals(listOf(harness.next to RenewalResume(42_000L, false)), harness.switches)
             harness.controller.cancelPlaybackSourceRenewal()
+        }
+    }
+
+    @Test fun `three HTTP segment failures reopen media after confirmed progress without source lookups`() = runTest {
+        withMocks {
+            MockWebServer().use { server ->
+                val segment = checkNotNull(javaClass.getResourceAsStream("/playback-redirect-segment.ts")).use { it.readBytes() }
+                val address = server.url("/video.ts").newBuilder().host("media.fixture.invalid").build()
+                val client = OkHttpClient.Builder()
+                    .dns { listOf(InetAddress.getByName("127.0.0.1")) }
+                    .followPlaybackRedirects()
+                    .build()
+                val mediaRequest = Request.Builder().url(address).build()
+                val harness = Harness(this)
+                val player = mockk<ExoPlayer>(relaxed = true)
+                var position = 42_000L
+                every { harness.controller.currentStreamUrl } returns address.toString()
+                every { harness.controller._exoPlayer } returns player
+                every { player.currentPosition } answers { position }
+                every { player.playbackState } returns Player.STATE_READY
+                every { player.isPlaying } returns true
+                every { player.prepare() } answers {
+                    client.newCall(mediaRequest).execute().use { response ->
+                        assertEquals(200, response.code)
+                        assertArrayEquals(segment, response.body!!.bytes())
+                    }
+                    harness.controller.onPlaybackRecoveryReady()
+                }
+                repeat(3) { incident ->
+                    server.enqueue(MockResponse().setResponseCode(404))
+                    server.enqueue(MockResponse().setBody(Buffer().write(segment)))
+                    client.newCall(mediaRequest).execute().use { response ->
+                        assertEquals(404, response.code)
+                        assertTrue(harness.fail(false, RejectedMediaResource.SEGMENT))
+                    }
+                    advanceTimeBy(1_999)
+                    assertEquals(2 * incident + 1, server.requestCount)
+                    advanceTimeBy(1)
+                    runCurrent()
+                    assertEquals(2 * (incident + 1), server.requestCount)
+                    assertEquals(1, harness.controller.playbackRecovery?.attempts)
+                    harness.controller.scheduleStableProgressReset()
+                    position += 5_000L
+                    advanceTimeBy(5_000)
+                    runCurrent()
+                    assertEquals(null, harness.controller.playbackRecovery)
+                }
+                verify(exactly = 3) { player.prepare() }
+                coVerify(exactly = 0) { harness.repo.renewRejectedSource(any()) }
+            }
         }
     }
 

@@ -241,13 +241,26 @@ class StreamRepositoryPluginIsolationTest {
                 withTimeout(5_000) { aborted.await() }
                 settings.save(PlaybackHttpMode.ALLOW)
                 assertNull(old.await().httpStatus)
-                for (status in listOf(429, 503)) {
-                    server.enqueue(MockResponse().setResponseCode(status).setHeader("Retry-After", "12"))
-                    val result = repository.renewRejectedSource(rejected)
-                    assertEquals(status, result.httpStatus)
-                    assertEquals(12_000L, result.retryAfterMs)
+                server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "12"))
+                val limited = repository.renewRejectedSource(rejected)
+                assertEquals(429, limited.httpStatus)
+                assertEquals(12_000L, limited.retryAfterMs)
+
+                val repeated = repository.renewRejectedSource(rejected)
+                assertEquals(429, repeated.httpStatus)
+                assertTrue((repeated.retryAfterMs ?: 0L) in 1L..12_000L)
+                assertEquals(2, server.requestCount)
+
+                MockWebServer().use { independent ->
+                    val otherAddon = addon.copy(baseUrl = independent.url("/").toString())
+                    val other = newHarness(emptyList(), addons = listOf(otherAddon), suppliedPlaybackAddonStreams = lookup).repository
+                    independent.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "12"))
+                    val unavailable = other.renewRejectedSource(rejected)
+                    assertEquals(503, unavailable.httpStatus)
+                    assertEquals(12_000L, unavailable.retryAfterMs)
+                    assertEquals(1, independent.requestCount)
+                    assertEquals(2, server.requestCount)
                 }
-                assertEquals(3, server.requestCount)
             }
         }
     }

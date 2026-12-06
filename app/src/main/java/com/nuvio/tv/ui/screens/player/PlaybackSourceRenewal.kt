@@ -27,11 +27,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal enum class RejectedMediaResource(val label: Int) {
-    ENTRY(R.string.player_404_media), MANIFEST(R.string.player_404_manifest),
-    SEGMENT(R.string.player_404_segment), KEY(R.string.player_404_key), UNKNOWN(R.string.player_404_unknown);
+    ENTRY(R.string.player_404_media),
+    MANIFEST(R.string.player_404_manifest),
+    INITIALIZATION(R.string.player_404_segment),
+    SEGMENT(R.string.player_404_segment),
+    KEY(R.string.player_404_key),
+    UNKNOWN(R.string.player_404_unknown);
 
     val canRenewSource get() = this == ENTRY || this == MANIFEST
 }
@@ -51,7 +56,8 @@ internal class PlaybackLoadFailures {
             type == C.DATA_TYPE_MANIFEST -> RejectedMediaResource.MANIFEST
             type == C.DATA_TYPE_DRM -> RejectedMediaResource.KEY
             !adaptive && failure.dataSpec.uri.toString() == source -> RejectedMediaResource.ENTRY
-            adaptive && (type == C.DATA_TYPE_MEDIA || type == C.DATA_TYPE_MEDIA_INITIALIZATION) -> RejectedMediaResource.SEGMENT
+            adaptive && type == C.DATA_TYPE_MEDIA_INITIALIZATION -> RejectedMediaResource.INITIALIZATION
+            adaptive && type == C.DATA_TYPE_MEDIA -> RejectedMediaResource.SEGMENT
             failure.dataSpec.uri.toString() == source && type == null -> RejectedMediaResource.ENTRY
             else -> RejectedMediaResource.UNKNOWN
         }
@@ -113,7 +119,7 @@ internal class PlaybackRecoveryIncident(
     var attempts = 0
         private set
     private var lastLookupMs: Long? = null
-    private val attemptedUrls = hashSetOf(initialUrl)
+    private val attemptedUrls = hashSetOf(initialUrl.toHttpUrlOrNull()?.recoveryUrlKey() ?: initialUrl)
     var paused = resume.paused
     var preparing = false
     private var serverDeadlineMs = 0L
@@ -151,6 +157,8 @@ internal class PlaybackRecoveryIncident(
     fun useReplacement(url: String): Boolean = attemptedUrls.add(url)
 }
 
+private fun HttpUrl.recoveryUrlKey(): String = newBuilder().username("").password("").fragment(null).build().toString()
+
 internal data class RenewedPlaybackSource(val replacement: Stream?, val lookup: AddonSourceRenewal)
 
 internal suspend fun renewEquivalentPlaybackSource(
@@ -165,7 +173,7 @@ internal suspend fun renewEquivalentPlaybackSource(
         val unresolved = if (candidate.debridResolved) candidate.copy(url = null, externalUrl = null, debridResolved = false) else candidate
         resolve(unresolved)?.takeIf { stream ->
             val address = stream.getStreamUrl()?.toHttpUrlOrNull() ?: return@takeIf false
-            address.newBuilder().username("").password("").build().toString() != request.url
+            address.recoveryUrlKey() != request.url.toHttpUrlOrNull()?.recoveryUrlKey()
         }
     }
     return RenewedPlaybackSource(replacement, lookup)
@@ -187,7 +195,8 @@ internal fun PlayerRuntimeController.handleNetworkPlaybackFailure(
     val expiryHint = currentStreamUrl == linkCacheSourceUrl || currentStreamUrl.hasLikelyExpiringPlaybackCredentials()
     val renewable = http != null && !currentAddonSourceKey.isNullOrBlank() && resource != RejectedMediaResource.KEY &&
         when (status) {
-            404 -> resource?.canRenewSource == true || resource == RejectedMediaResource.SEGMENT || expiryHint
+            404 -> resource?.canRenewSource == true || resource == RejectedMediaResource.SEGMENT ||
+                resource == RejectedMediaResource.INITIALIZATION || expiryHint
             401, 403, 410 -> shouldRefreshPlaybackLink(status, hasRenderedFirstFrame, expiryHint)
             null -> expiryHint && error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
             else -> false
@@ -283,7 +292,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         }
         val replacement = lookup?.replacement?.takeIf {
             val url = it.getStreamUrl()?.toHttpUrlOrNull() ?: return@takeIf false
-            incident.useReplacement(url.newBuilder().username("").password("").build().toString())
+            incident.useReplacement(url.recoveryUrlKey())
         }
         if (replacement == null && !failure.canReopen) {
             sourceRenewalJob = null
