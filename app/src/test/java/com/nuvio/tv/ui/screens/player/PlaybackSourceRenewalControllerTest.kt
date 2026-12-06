@@ -144,7 +144,7 @@ class PlaybackSourceRenewalControllerTest {
             every { controller.playbackNotFound = any() } answers { pending = firstArg() }
             every { controller.currentSourceStreamsRequest() } returns SourceStreamsRequest("series", "episode-3", 2, 3)
             every { controller.recordLoadingDiagnosticEvent(any(), any(), any(), any()) } returns Unit
-            every { controller.switchToSourceStream(any(), any()) } answers { switches += firstArg<Stream>() to secondArg<RenewalResume?>() }
+            every { controller.switchToSourceStream(any(), any()) } answers { switches += arg<Stream>(1) to arg<RenewalResume?>(2) }
         }
     }
 }
