@@ -1,6 +1,8 @@
 # Custódia e distribuição da TCL P755
 
-O pacote distribuído é `com.nuvioplus.tv.tclp755`. O SHA-256 do certificado original é `0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209`. O C09 publicado usa `versionCode 1093`. As próximas versões devem avançar esse código, manter pacote e certificado e instalar por cima da edição TCL.
+Para o C10 e versões posteriores, use a [receita de assinatura atual](ASSINATURA-TCL.md#a-partir-do-c10). Este documento registra a custódia do C09 e o fluxo protegido da revisão que usava o certificado do C09.
+
+O C09 publicado usa o pacote `com.nuvioplus.tv.tclp755`, `versionCode 1093` e o certificado SHA-256 `0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209`.
 
 ## Colocar uma cópia sob controle do proprietário
 
@@ -49,7 +51,7 @@ A revisão revisada para o assinador é `744923ce81c79a0ea82caf7388f037b79dc84c7
      gh secret set TMDB_PUBLIC_CLIENT_KEY --repo "$repo"
    ```
 
-4. Peça a uma identidade autorizada diferente do revisor para disparar a prova na tag. Revise o resumo do job **Record TCL signing request for the reviewer** e aprove o ambiente. Confira em **Sign with the original TCL key and verify the certificate** a impressão digital original. Esse modo assina apenas uma fixture e não publica nem reempacota o C09.
+4. Peça a uma identidade autorizada diferente do revisor para disparar a prova na tag. Revise o resumo do job **Record TCL signing request for the reviewer** e aprove o ambiente. Confira no passo de assinatura a impressão digital do certificado da revisão protegida. Esse modo assina apenas uma fixture e não publica nem reempacota o C09.
 
    ```bash
    gh workflow run pr-full-debug-build.yml --repo maurotrindade77/NuvioTV-Plus- \

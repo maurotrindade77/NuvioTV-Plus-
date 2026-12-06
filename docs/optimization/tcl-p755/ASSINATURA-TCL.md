@@ -1,6 +1,12 @@
 # TCL P755 · identidade e receita de assinatura
 
-Para custódia da chave distribuída e publicação via ambiente protegido, siga o [roteiro de recuperação e distribuição](CUSTODIA-E-DISTRIBUICAO.md).
+## A partir do C10
+
+O C10 usa o pacote `com.nuvioplus.tv.tclp755`, o `versionCode` 1094 e o novo certificado TCL P755 com SHA-256 `d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d`. Desinstale o C09 antes de instalar o C10. Reutilize a chave do C10 e aumente o `versionCode` para que as próximas versões instalem por cima.
+
+O procedimento para uso pessoal compila `FullRelease` sem assinatura em **PR Full Debug Build**, com `tcl_unsigned_release=true` na branch `nuviotv-tv-p755`. Confira a revisão e o SHA-256 do artefato, alinhe com `zipalign -P 16` e assine com `apksigner`, usando o PKCS#12 privado e o alias `nuvioplus-tcl-p755`. Passe a senha por arquivo privado com `--ks-pass file:CAMINHO`. Use `apksigner verify --verbose --print-certs` para conferir o certificado acima e publique o APK assinado em uma pré-release que aponte para a revisão compilada.
+
+As informações sobre custódia do C09 e o workflow protegido estão no [roteiro de recuperação e distribuição](CUSTODIA-E-DISTRIBUICAO.md).
 
 ## Decisão dependente da instalação
 

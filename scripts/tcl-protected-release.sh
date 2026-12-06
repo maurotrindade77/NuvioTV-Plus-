@@ -6,7 +6,7 @@ repo=maurotrindade77/NuvioTV-Plus-
 branch=nuviotv-tv-p755
 signer_tag=tcl-signing-v1
 signing_env=tcl-p755-signing
-certificate=0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209
+certificate=d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d
 key_alias=nuvioplus-tcl-p755
 work="${RUNNER_TEMP:?}/tcl-protected-release"
 bt="${ANDROID_HOME:?}/build-tools/35.0.0"
@@ -132,7 +132,7 @@ sign() (
     "$bt/apksigner" verify --verbose --print-certs "$private/signed.apk" > "$private/certificate.txt"
     grep -Fxq "Signer #1 certificate SHA-256 digest: $certificate" "$private/certificate.txt" &&
         grep -Fxq 'Number of signers: 1' "$private/certificate.txt" ||
-        fail "The signing certificate does not match the original TCL identity."
+        fail "The signing certificate does not match the current TCL identity."
     "$bt/zipalign" -c -P 16 4 "$private/signed.apk"
     printf 'TCL signature verified with certificate %s.\n' "$certificate" | tee -a "${GITHUB_STEP_SUMMARY:?}"
     if [[ "$TCL_MODE" == publish ]]; then

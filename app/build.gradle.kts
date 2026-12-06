@@ -101,7 +101,7 @@ val releaseKeyPasswordValue = env("NUVIO_RELEASE_KEY_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_KEY_PASSWORD", "815787")
 val releaseStorePasswordValue = env("NUVIO_RELEASE_STORE_PASSWORD")
     ?: localProperties.getProperty("NUVIO_RELEASE_STORE_PASSWORD", "815787")
-val tclCertificateSha256 = "0300b3a5a59c75a1facaffffc7cbc1a1ebbaeb6d322eecf33b87df7996c7d209"
+val tclCertificateSha256 = "d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d"
 
 val verifyTclReleaseSigning = tasks.register("verifyTclReleaseSigning") {
     doLast {
@@ -117,7 +117,7 @@ val verifyTclReleaseSigning = tasks.register("verifyTclReleaseSigning") {
                 .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
             digest == tclCertificateSha256 && store.getKey(alias, keyPassword.toCharArray()) is java.security.PrivateKey
         }.getOrDefault(false)
-        check(matches) { "The configured key does not match the published TCL P755 signing certificate." }
+        check(matches) { "The configured key does not match the current TCL P755 signing certificate." }
     }
 }
 tasks.matching { it.name in setOf("validateSigningFullRelease", "packageFullRelease", "signFullReleaseBundle") }
