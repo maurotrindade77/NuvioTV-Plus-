@@ -57,7 +57,6 @@ import com.nuvio.tv.domain.repository.StreamRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
 import androidx.media3.session.MediaSession
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -921,11 +920,6 @@ class PlayerRuntimeController(
         startupLoadingReportJob?.cancel()
         vodTelemetryJob?.cancel()
         mediaSourceFactory.shutdown()
-        sourceChipErrorDismissJob?.cancel()
-        sourceStreamsScope?.cancel()
-        sourceStreamsScope = null
-        episodeStreamsScope?.cancel()
-        episodeStreamsScope = null
     }
 
 }

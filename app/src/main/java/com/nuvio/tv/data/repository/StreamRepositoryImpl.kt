@@ -765,14 +765,27 @@ class StreamRepositoryImpl @Inject constructor(
         videoId: String
     ): NetworkResult<List<Stream>> = getStreamsFromAddon(addon, type, videoId, httpPolicy = null)
 
-    override suspend fun renewRejectedSource(source: RejectedAddonSource): AddonSourceRenewal = coroutineScope {
-        val config = captureSourceConfiguration()
-        if (config.profileId != source.profileId) return@coroutineScope AddonSourceRenewal()
-        val addon = config.addons.singleOrNull {
+    private fun StreamSourceConfigurationSnapshot.findRejectedAddon(source: RejectedAddonSource): Addon? =
+        addons.singleOrNull {
             it.supportsStreamResource(source.type, source.videoId) &&
                 if (source.addonSourceKey == null) it.displayName == source.addonName
                 else it.baseUrl.sha256() == source.addonSourceKey
-        } ?: return@coroutineScope AddonSourceRenewal()
+        }
+
+    override suspend fun invalidateRejectedSource(source: RejectedAddonSource) {
+        val config = captureSourceConfiguration()
+        if (config.profileId != source.profileId) return
+        val addon = config.findRejectedAddon(source) ?: return
+        val policy = httpMode.state.value.policy ?: return
+        val key = buildStreamSearchRequestKey(config, source.type, source.videoId, source.season, source.episode)
+            .copy(httpPolicy = policy)
+        streamSearchSessions.rejectLink(key, addon.baseUrl.sha256(), source.url, refreshing = false)
+    }
+
+    override suspend fun renewRejectedSource(source: RejectedAddonSource): AddonSourceRenewal = coroutineScope {
+        val config = captureSourceConfiguration()
+        if (config.profileId != source.profileId) return@coroutineScope AddonSourceRenewal()
+        val addon = config.findRejectedAddon(source) ?: return@coroutineScope AddonSourceRenewal()
         val policy = httpMode.awaitPolicy()
         fun current() = httpMode.state.value.policy === policy && profileManager.activeProfileId.value == source.profileId
         if (!current()) return@coroutineScope AddonSourceRenewal()

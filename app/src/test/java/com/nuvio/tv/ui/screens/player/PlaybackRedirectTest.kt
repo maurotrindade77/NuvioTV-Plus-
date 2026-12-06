@@ -41,6 +41,7 @@ import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -72,6 +73,109 @@ import org.junit.Before
 import org.junit.Test
 
 class PlaybackRedirectTest {
+    @Test(timeout = 20_000)
+    fun `every playback mode retires late media bodies while the next source can load`() = runBlocking {
+        PlaybackHttpModeFixture().use { settings ->
+            for (mode in listOf(PlaybackHttpMode.BLOCK, PlaybackHttpMode.ASK, PlaybackHttpMode.ALLOW)) {
+                settings.save(mode)
+                TlsFixture().let { tls -> tls.server().use { server ->
+                    val bodyReading = java.util.concurrent.CountDownLatch(2)
+                    val active = java.util.concurrent.atomic.AtomicInteger()
+                    val peak = java.util.concurrent.atomic.AtomicInteger()
+                    val completed = java.util.concurrent.ConcurrentLinkedQueue<String>()
+                    val received = java.util.concurrent.ConcurrentLinkedQueue<String>()
+                    server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                        override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                            val path = request.path.orEmpty()
+                            received += path
+                            return when {
+                                path.startsWith("/old") -> MockResponse().setBody("x".repeat(16_384))
+                                    .throttleBody(1, 1, SECONDS)
+                                path == "/new/range" -> MockResponse().setResponseCode(206)
+                                    .setHeader("Content-Range", "bytes 4-7/8").setBody("1234")
+                                else -> MockResponse().setBody("resource")
+                            }
+                        }
+                    }
+                    val client = tls.client().newBuilder().addNetworkInterceptor { chain ->
+                        val path = chain.request().url.encodedPath
+                        peak.accumulateAndGet(active.incrementAndGet(), ::maxOf)
+                        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+                        fun finish() {
+                            if (done.compareAndSet(false, true)) {
+                                completed += path
+                                active.decrementAndGet()
+                            }
+                        }
+                        try {
+                            val response = chain.proceed(chain.request())
+                            val original = requireNotNull(response.body)
+                            response.newBuilder().body(object : ResponseBody() {
+                                private val body = object : ForwardingSource(original.source()) {
+                                    override fun read(sink: Buffer, byteCount: Long): Long = try {
+                                        val size = super.read(sink, byteCount)
+                                        if (path.startsWith("/old") && doneReading.compareAndSet(false, true)) bodyReading.countDown()
+                                        if (size == -1L) finish()
+                                        size
+                                    } catch (e: IOException) {
+                                        finish()
+                                        throw e
+                                    }
+
+                                    private val doneReading = java.util.concurrent.atomic.AtomicBoolean(false)
+
+                                    override fun close() {
+                                        try { super.close() } finally { finish() }
+                                    }
+                                }.buffer()
+
+                                override fun contentType() = original.contentType()
+                                override fun contentLength() = original.contentLength()
+                                override fun source() = body
+                            }).build()
+                        } catch (e: Exception) {
+                            finish()
+                            throw e
+                        }
+                    }.build()
+                    val consent = PlaybackHttpConsent()
+                    suspend fun start() = checkNotNull(consent.openAttempt(consent.beginAttempt(), settings.preferences) { true })
+                    val old = start()
+                    fun url(path: String) = server.url(path).newBuilder().host("127.0.0.1").build().toString()
+                    val origin = url("/manifest")
+                    fun factory(attempt: PlaybackHttpAttempt) = PlayerPlaybackNetworking.createHttpDataSourceFactory(
+                        sourceUrl = origin, baseClient = client, httpAccess = attempt.access)
+                    val oldFactory = factory(old)
+                    fun readPath(factory: DataSource.Factory, path: String): ByteArray =
+                        if (path.endsWith("/range")) read(factory, url(path), position = 4, length = 4).first
+                        else read(factory, url(path)).first
+                    val blocked = listOf("/old/video", "/old/audio").map { path ->
+                        async(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { readPath(oldFactory, path) }
+                        }
+                    }
+                    val started = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { bodyReading.await(5, SECONDS) }
+                    val failures = blocked.filter { it.isCompleted }.map { it.await().exceptionOrNull()?.toString() }
+                    assertTrue("$mode bodies=$bodyReading requests=$received failures=$failures", started)
+                    assertEquals(2, active.get())
+                    val next = start()
+                    withTimeout(2_000) { blocked.forEach { assertTrue(it.await().exceptionOrNull() is IOException) } }
+                    assertEquals(0, active.get())
+                    assertThrows(IOException::class.java) { readPath(oldFactory, "/old/retry") }
+                    val nextFactory = factory(next)
+                    for (path in listOf("/new/manifest", "/new/playlist", "/new/key", "/new/segment", "/new/range")) {
+                        assertTrue(readPath(nextFactory, path).isNotEmpty())
+                    }
+                    assertEquals(7, received.size)
+                    assertEquals(received.toSet(), completed.toSet())
+                    assertEquals(2, peak.get())
+                    assertEquals(0, active.get())
+                    consent.endSource()
+                } }
+            }
+        }
+    }
+
     @Before fun installUriFixture() {
         mockkStatic(Uri::class)
         every { Uri.parse(any()) } answers {

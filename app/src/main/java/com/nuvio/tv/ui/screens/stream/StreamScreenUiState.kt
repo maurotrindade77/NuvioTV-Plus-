@@ -36,6 +36,7 @@ data class StreamScreenUiState(
     val qualityOptions: List<StreamFilterCount<Int>> = emptyList(),
     val matchingSourceCount: Int = 0,
     val manualPageSize: Int = 100,
+    val usenetFallbackPage: UsenetFallbackPage = UsenetFallbackPage(),
     val availableAddons: List<String> = emptyList(),
     val sourceChips: List<SourceChipItem> = emptyList(),
     val autoPlayStream: Stream? = null,

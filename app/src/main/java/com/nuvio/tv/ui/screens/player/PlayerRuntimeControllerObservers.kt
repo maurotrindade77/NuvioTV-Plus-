@@ -52,7 +52,9 @@ internal suspend fun PlayerRuntimeController.fetchAddonSubtitlesNow(
 
     // Compute hash lazily for providers that support OpenSubtitles-style matching.
     if (currentVideoHash == null && currentStreamUrl.isNotBlank()) {
+        val generation = playbackHttpConsent.generation
         val result = OpenSubtitlesHasher.compute(currentStreamUrl, currentHeaders)
+        if (generation != playbackHttpConsent.generation || playbackNotFound != null) return emptyList()
         if (result != null) {
             currentVideoHash = result.hash
             if (currentVideoSize == null) currentVideoSize = result.fileSize
@@ -76,6 +78,8 @@ internal suspend fun PlayerRuntimeController.fetchAddonSubtitlesNow(
                         contentLanguage = contentLanguage,
                         year = year,
                         addonName = currentAddonName,
+                        addonSourceKey = currentAddonSourceKey,
+                        profileId = profileId,
                         addonLogo = currentAddonLogo,
                         streamDescription = currentStreamDescription
                     )
@@ -95,6 +99,8 @@ internal suspend fun PlayerRuntimeController.fetchAddonSubtitlesNow(
                         year = year,
                         clearKeys = currentClearKeys,
                         addonName = currentAddonName,
+                        addonSourceKey = currentAddonSourceKey,
+                        profileId = profileId,
                         addonLogo = currentAddonLogo,
                         streamDescription = currentStreamDescription
                     )

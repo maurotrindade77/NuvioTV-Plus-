@@ -814,7 +814,7 @@ private fun LeftContentSection(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun RightStreamSection(
+internal fun RightStreamSection(
     isLoading: Boolean,
     resumeText: String?,
     error: String?,

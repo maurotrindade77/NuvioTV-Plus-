@@ -11,6 +11,7 @@ import com.nuvio.tv.domain.repository.RejectedAddonSource
 import com.nuvio.tv.domain.repository.StreamRepository
 import java.io.IOException
 import java.util.WeakHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -108,7 +109,21 @@ internal fun PlayerRuntimeController.handlePlaybackNotFound(resource: RejectedMe
         RenewalResume(position.takeIf { !live && it > 0 }, paused), System.currentTimeMillis())
     playbackNotFound = failure
     recordLoadingDiagnosticEvent("http_404", context.getString(resource.label), detail = resource.name)
-    if (!resource.canRenewSource || !startPlaybackNotFoundRenewal(failure, manual = false)) presentPlaybackNotFound(failure)
+    if (resource.canRenewSource && startPlaybackNotFoundRenewal(failure, manual = false)) return true
+    if (resource.canRenewSource) {
+        val lookup = currentSourceStreamsRequest()?.let { rejectedSource(it, failure.url) }
+        val contentKey = streamCacheKey
+        sourceRenewalJob = scope.launch {
+            if (!isCurrent(failure)) return@launch
+            removeRejectedLastLink(contentKey, failure)
+            if (lookup != null && isCurrent(failure)) {
+                try { streamRepository.invalidateRejectedSource(lookup) }
+                catch (e: CancellationException) { throw e }
+                catch (_: IOException) { /* The error and manual retry remain available. */ }
+            }
+        }
+    }
+    presentPlaybackNotFound(failure)
     return true
 }
 
@@ -142,28 +157,29 @@ private fun PlayerRuntimeController.presentPlaybackNotFound(failure: PlaybackNot
 private fun PlayerRuntimeController.startPlaybackNotFoundRenewal(failure: PlaybackNotFound, manual: Boolean): Boolean {
     if (sourceRenewalJob?.isActive == true) return true
     val request = currentSourceStreamsRequest() ?: return false
-    val addon = currentAddonName?.takeIf(String::isNotBlank) ?: return false
+    val lookup = rejectedSource(request, failure.url) ?: return false
     val policy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy ?: return false
-    val lookup = RejectedAddonSource(profileId, request.type, request.videoId, request.season, request.episode,
-        addon, currentAddonSourceKey, failure.url)
     if (!sourceRenewalBudget.reserve(manual, SystemClock.elapsedRealtime())) return false
-    val selected = currentCachedSourceIdentity(addon)
+    val selected = currentCachedSourceIdentity(lookup.addonName)
     val contentKey = streamCacheKey
     errorRetryJob?.cancel()
     cancelNextEpisodeAutoPlayOnFatalError()
     showRecoveryOverlay()
     _uiState.update { it.copy(canRetryPlaybackNotFound = false, isRenewingPlaybackSource = true) }
     sourceRenewalJob = scope.launch {
-        val renewed = withTimeoutOrNull(12_000L) {
-            if (contentKey != null) {
-                try { streamLinkCacheDataStore.removeRejected(profileId, contentKey, failure.url, failure.rejectedAtMs) }
-                catch (_: IOException) { /* A persistence failure does not prevent network renewal. */ }
+        val renewed = try {
+            withTimeoutOrNull(12_000L) {
+                removeRejectedLastLink(contentKey, failure)
+                if (!isCurrent(failure)) return@withTimeoutOrNull null
+                renewEquivalentPlaybackSource(streamRepository, lookup, selected) { candidate ->
+                    val result = directDebridResolver.resolveToPlayableStream(candidate, request.season, request.episode, forceRefresh = true)
+                    (result as? DirectDebridPlayableResult.Success)?.stream
+                }
             }
-            if (!isCurrent(failure)) return@withTimeoutOrNull null
-            renewEquivalentPlaybackSource(streamRepository, lookup, selected) { candidate ->
-                val result = directDebridResolver.resolveToPlayableStream(candidate, request.season, request.episode, forceRefresh = true)
-                (result as? DirectDebridPlayableResult.Success)?.stream
-            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            null
         }
         if (!isCurrent(failure)) return@launch
         if (deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy !== policy) {
@@ -187,6 +203,18 @@ private fun PlayerRuntimeController.startPlaybackNotFoundRenewal(failure: Playba
         if (autoSelected) autoSelectedSourceUrl = currentStreamUrl
     }
     return true
+}
+
+private fun PlayerRuntimeController.rejectedSource(request: SourceStreamsRequest, url: String): RejectedAddonSource? {
+    val addon = currentAddonName?.takeIf(String::isNotBlank) ?: return null
+    return RejectedAddonSource(profileId, request.type, request.videoId, request.season, request.episode,
+        addon, currentAddonSourceKey, url)
+}
+
+private suspend fun PlayerRuntimeController.removeRejectedLastLink(contentKey: String?, failure: PlaybackNotFound) {
+    if (contentKey == null) return
+    try { streamLinkCacheDataStore.removeRejected(profileId, contentKey, failure.url, failure.rejectedAtMs) }
+    catch (_: IOException) { /* A persistence failure does not prevent network renewal. */ }
 }
 
 internal fun PlayerRuntimeController.cancelPlaybackSourceRenewal() {

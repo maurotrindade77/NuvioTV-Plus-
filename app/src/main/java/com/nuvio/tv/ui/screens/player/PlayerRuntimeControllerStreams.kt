@@ -22,8 +22,10 @@ import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
@@ -39,11 +41,12 @@ private const val CLOUD_LIBRARY_AUTO_NEXT_TIMEOUT_MS = 65_000L
  * Only processes addon groups not yet badged, emits UI update every 5 streams.
  */
 internal fun PlayerRuntimeController.scheduleSourceBadgeApplication() {
+    val owner = sourceStreamsScope ?: return
     val state = _uiState.value
     val newAddons = state.sourceAvailableAddons.filter { it !in sourceBadgedAddonNames }
     if (newAddons.isEmpty()) return
 
-    sourceBadgeJob = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+    sourceBadgeJob = owner.launch(kotlinx.coroutines.Dispatchers.Default) {
         val allNewStreams = newAddons.flatMap { addonName ->
             _uiState.value.sourceAllStreams.filter { it.addonName == addonName }
         }
@@ -56,6 +59,7 @@ internal fun PlayerRuntimeController.scheduleSourceBadgeApplication() {
             val chunkGroup = com.nuvio.tv.domain.model.AddonStreams(addonName = "", addonLogo = null, streams = chunk)
             val badgedChunk = streamBadgePresentation.apply(listOf(chunkGroup))
                 .firstOrNull()?.streams ?: chunk
+            ensureActive()
             val badgedByKey = badgedChunk.associateBy { it.sourceBadgeMergeKey() }
             _uiState.update { current ->
                 val updatedAll = current.sourceAllStreams.map { s ->
@@ -82,12 +86,14 @@ internal fun PlayerRuntimeController.scheduleSourceBadgeApplication() {
  * Schedules badge matching for episode streams in the background.
  */
 internal fun PlayerRuntimeController.scheduleEpisodeBadgeApplication() {
+    val owner = episodeStreamsScope ?: return
     episodeBadgeJob?.cancel()
-    episodeBadgeJob = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+    episodeBadgeJob = owner.launch(kotlinx.coroutines.Dispatchers.Default) {
         val streams = _uiState.value.episodeAllStreams
         if (streams.isEmpty()) return@launch
         val group = com.nuvio.tv.domain.model.AddonStreams(addonName = "", addonLogo = null, streams = streams)
         val badged = streamBadgePresentation.apply(listOf(group))
+        ensureActive()
         val badgedStreams = badged.flatMap { it.streams }
         if (badgedStreams == streams) return@launch
         _uiState.update { current ->
@@ -206,7 +212,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
     val isResume = !forceRefresh && !targetChanged && requestKey == sourceStreamsCacheRequestKey && hasCachedPayload && !sourceStreamsFetchCompleted
     sourceStreamsScope?.cancel()
     sourceStreamsJob = null
-    val newScope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob())
+    val newScope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob(scope.coroutineContext[Job]))
     sourceStreamsScope = newScope
     sourceChipErrorDismissJob?.cancel()
     sourceStreamsJob = newScope.launch {
@@ -352,12 +358,13 @@ private fun PlayerRuntimeController.launchSourceDebridPreparationIfNeeded(
     installedAddonNames: Set<String>,
     markLaunched: () -> Unit
 ) {
+    val owner = sourceStreamsScope ?: return
     if (launched || streams.none { it.isReadyForDebridPreparation() }) {
         return
     }
     markLaunched()
     // Off the main thread, like the stream screen: each prepared link rewrites the stream list.
-    scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+    owner.launch(kotlinx.coroutines.Dispatchers.Default) {
         val playerSettings = playerSettingsDataStore.playerSettings.first()
         directDebridStreamPreparer.prepare(
             streams = streams,
@@ -366,6 +373,7 @@ private fun PlayerRuntimeController.launchSourceDebridPreparationIfNeeded(
             playerSettings = playerSettings,
             installedAddonNames = installedAddonNames
         ) { original, prepared ->
+            ensureActive()
             replacePreparedSourceStream(original, prepared)
         }
     }
@@ -797,6 +805,8 @@ private fun PlayerRuntimeController.persistSelectedStreamForReuse(
             audioDelayLanguage = stream.behaviorHints?.audioDelayLanguage,
             clearKeys = stream.behaviorHints?.clearKeys,
             addonName = stream.addonName,
+            addonSourceKey = stream.addonSourceKey,
+            profileId = profileId,
             addonLogo = stream.addonLogo,
             streamDescription = stream.description
         )
@@ -830,6 +840,8 @@ private fun PlayerRuntimeController.persistTorrentStreamForReuse(stream: Stream)
             audioDelayLanguage = stream.behaviorHints?.audioDelayLanguage,
             clearKeys = stream.behaviorHints?.clearKeys,
             addonName = stream.addonName,
+            addonSourceKey = stream.addonSourceKey,
+            profileId = profileId,
             addonLogo = stream.addonLogo,
             streamDescription = stream.description
         )
@@ -1293,7 +1305,7 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
         debridResolveJob = null
     }
     _uiState.update { it.finishEpisodeAutoPlaySearch() }
-    val newScope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob())
+    val newScope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob(scope.coroutineContext[Job]))
     episodeStreamsScope = newScope
     episodeStreamsJob = newScope.launch {
         val playerSettings = when {
@@ -1479,12 +1491,13 @@ private fun PlayerRuntimeController.launchEpisodeDebridPreparationIfNeeded(
     installedAddonNames: Set<String>,
     markLaunched: () -> Unit
 ) {
+    val owner = episodeStreamsScope ?: return
     if (launched || streams.none { it.isReadyForDebridPreparation() }) {
         return
     }
     markLaunched()
     // Off the main thread, like the stream screen: each prepared link rewrites the stream list.
-    scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+    owner.launch(kotlinx.coroutines.Dispatchers.Default) {
         val playerSettings = playerSettingsDataStore.playerSettings.first()
         directDebridStreamPreparer.prepare(
             streams = streams,
@@ -1493,6 +1506,7 @@ private fun PlayerRuntimeController.launchEpisodeDebridPreparationIfNeeded(
             playerSettings = playerSettings,
             installedAddonNames = installedAddonNames
         ) { original, prepared ->
+            ensureActive()
             replacePreparedEpisodeStream(original, prepared)
         }
     }

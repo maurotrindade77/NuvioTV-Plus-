@@ -140,7 +140,9 @@ internal class StreamSearchSessionCache(
         }
     }
 
-    suspend fun rejectLink(key: StreamSearchRequestKey, addonKey: String, url: String): Renewal = mutex.withLock {
+    suspend fun rejectLink(
+        key: StreamSearchRequestKey, addonKey: String, url: String, refreshing: Boolean = true,
+    ): Renewal = mutex.withLock {
         removeExpiredLocked()
         val renewal = Renewal(key, addonKey, ++renewalGeneration)
         if (!isCurrent(key)) return@withLock renewal
@@ -152,12 +154,16 @@ internal class StreamSearchSessionCache(
             if (current.none { it.httpUrl() == url } &&
                 (current.isNotEmpty() || session.state.value.isComplete && previous?.rejectedUrls?.contains(url) != true)) continue
             val entry = session.renewals.getOrPut(addonKey, ::AddonRenewal)
-            entry.finished.complete(Unit)
-            entry.finished = CompletableDeferred()
-            entry.generation = renewal.generation
+            if (refreshing) {
+                entry.finished.complete(Unit)
+                entry.finished = CompletableDeferred()
+                entry.generation = renewal.generation
+                session.addonJobs.supersede(addonKey)
+            } else if (entry.generation == 0L) {
+                entry.finished.complete(Unit)
+            }
             entry.rejectedUrls += url
             if (entry.rejectedUrls.size > MAX_REJECTED_URLS) entry.rejectedUrls.remove(entry.rejectedUrls.first())
-            session.addonJobs.supersede(addonKey)
             updateRenewedSnapshot(session)
         }
         renewal

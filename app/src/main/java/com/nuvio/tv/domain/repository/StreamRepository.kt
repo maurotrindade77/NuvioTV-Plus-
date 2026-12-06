@@ -71,4 +71,5 @@ interface StreamRepository {
     ): NetworkResult<List<Stream>>
 
     suspend fun renewRejectedSource(source: RejectedAddonSource): AddonSourceRenewal
+    suspend fun invalidateRejectedSource(source: RejectedAddonSource)
 }

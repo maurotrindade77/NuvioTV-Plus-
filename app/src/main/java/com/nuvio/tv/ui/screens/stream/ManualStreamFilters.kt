@@ -1,11 +1,16 @@
 package com.nuvio.tv.ui.screens.stream
 
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.core.streams.dedupeKey
 import java.util.Locale
 
 data class StreamFilterCount<out T>(val key: T?, val count: Int)
 
 data class ManualStreamSelection(val language: String? = null, val height: Int? = null)
+
+internal fun Stream.withPresentedBadges(presented: Stream): Stream =
+    if (presented.badges.isEmpty()) this
+    else copy(badges = (badges + presented.badges).distinctBy { it.dedupeKey() })
 
 internal class ManualStreamFilters {
     private data class Metadata(
@@ -75,16 +80,17 @@ internal class ManualStreamFilters {
 
     private fun classify(metadata: Metadata): Tags {
         val text = listOfNotNull(metadata.name, metadata.title, metadata.description, metadata.filename)
-            .map { URL.replace(it, " ").take(2048).lowercase(Locale.ROOT) }
+            .map { NEGATED_LABEL.replace(URL.replace(it, " ").take(2048).lowercase(Locale.ROOT), " ") }
         val known = metadata.languages.orEmpty().mapNotNull(::languageKey).toSet()
         val labels = buildSet {
             for (raw in text) {
                 LABELS.forEach { (key, pattern) -> if (pattern.containsMatchIn(raw)) add(key) }
                 if (known.isEmpty()) {
-                    for (match in LANGUAGE_WITH_MARKER.findAll(raw)) languageKey(match.groupValues[1])?.let(::add)
-                    for (match in LANGUAGE_TAG.findAll(raw)) languageKey(match.groupValues[1])?.let(::add)
-                    for (match in EXPLICIT_LANGUAGE_LINE.findAll(raw)) languageKey(match.groupValues[1])?.let(::add)
-                    for (match in EXPLICIT_LOCALE.findAll(raw)) languageKey(match.value)?.let(::add)
+                    val audioText = SUBTITLE_LANGUAGE.replace(raw, " ")
+                    for (match in LANGUAGE_WITH_MARKER.findAll(audioText)) languageKey(match.groupValues[1])?.let(::add)
+                    for (match in LANGUAGE_TAG.findAll(audioText)) languageKey(match.groupValues[1])?.let(::add)
+                    for (match in EXPLICIT_LANGUAGE_LINE.findAll(audioText)) languageKey(match.groupValues[1])?.let(::add)
+                    for (match in EXPLICIT_LOCALE.findAll(audioText)) languageKey(match.value)?.let(::add)
                 }
             }
         }
@@ -138,6 +144,10 @@ internal class ManualStreamFilters {
         private val LANGUAGE_TAG = Regex("[\\[(]\\s*($FALLBACK_LANGUAGE)\\s*[\\])]")
         private val EXPLICIT_LANGUAGE_LINE = Regex("(?:^|[\\n|·])\\s*($FALLBACK_LANGUAGE)\\s*(?=$|[\\n|·])")
         private val EXPLICIT_LOCALE = Regex("(?<![a-z0-9])(?:pt[-_]br|pt[-_]pt|en[-_]us|en[-_]gb)(?![a-z0-9])")
+        private val NEGATED_LABEL = Regex("\\b(?:n[aã]o|not|sem)\\s+(?:dublad[oa]|dubbed|legendad[oa]|subbed)\\b")
+        private val SUBTITLE_LANGUAGE = Regex(
+            "\\b(?:legendas?|legendad[oa]|subtitles?|subbed)\\b\\s*(?:[:=]\\s*|em\\s+|in\\s+)?(?:[\\[(]\\s*)?(?:$FALLBACK_LANGUAGE)(?![\\p{L}])"
+        )
         private val LABELS = mapOf(
             "@dubbed" to Regex("(?<![\\p{L}\\p{N}])(?:dublad[oa]|dubbed)(?![\\p{L}\\p{N}])"),
             "@subbed" to Regex("(?<![\\p{L}\\p{N}])(?:legendad[oa]|subbed)(?![\\p{L}\\p{N}])"),

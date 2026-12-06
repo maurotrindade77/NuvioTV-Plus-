@@ -308,7 +308,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             val rangeClient = playbackHttpClient.newBuilder()
                 .bindMediaOrigin(url.toHttpUrlOrNull(), sanitizedHeaders, NuvioApplication.extensionCookieJar, rangeAccess)
                 .followPlaybackRedirects(rangeAccess)
-                .apply { rangeAccess.permit?.let { eventListenerFactory(PlaybackConnectionEvents.scopedTo(it)) } }
+                .apply { rangeAccess.transportOwner?.let { eventListenerFactory(PlaybackConnectionEvents.scopedTo(it)) } }
                 .build()
             val okHttpFactory = OkHttpDataSource.Factory(rangeClient).setUserAgent(DEFAULT_USER_AGENT)
             val sessionChunkBytes = parallelChunkSizeKb

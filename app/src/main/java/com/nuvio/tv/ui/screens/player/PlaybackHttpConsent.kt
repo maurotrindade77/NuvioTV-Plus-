@@ -16,7 +16,10 @@ internal class PlaybackHttpAttempt(
     val policy: PlaybackHttpPolicy,
     val permit: MediaHttpPermit?,
 ) {
-    val access = MediaHttpAccess(permit, generation, policy.mode.name)
+    private val transportOwner = permit ?: MediaHttpPermit()
+    val access = MediaHttpAccess(permit, generation, policy.mode.name, transportOwner = transportOwner)
+
+    fun cancelTransport() = transportOwner.revoke()
 }
 
 /** Main-thread state. The transport grant itself is safe to revoke while loads are in flight. */
@@ -37,7 +40,7 @@ internal class PlaybackHttpConsent {
         blockedByHttp = false
         generation++
         offerVersion++
-        permit?.revoke()
+        activeAttempt?.cancelTransport()
         activeAttempt = null
         return generation
     }

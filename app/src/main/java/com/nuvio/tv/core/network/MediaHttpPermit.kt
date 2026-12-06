@@ -9,6 +9,7 @@ internal data class MediaHttpAccess(
     val generation: Long? = null,
     val capturedMode: String? = null,
     val resource: String? = null,
+    val transportOwner: MediaHttpPermit? = permit,
 ) {
     fun describe() = MediaHttpAccessSnapshot(generation, capturedMode, permit?.state ?: MediaHttpPermitState.ABSENT, resource)
 

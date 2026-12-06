@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import android.content.Intent
 import android.media.audiofx.AudioEffect
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.update
 
 internal fun PlayerRuntimeController.releasePlayer() {
@@ -19,7 +20,16 @@ internal fun PlayerRuntimeController.releasePlayer(
     clearLiveWindowRecovery()
     cancelPlaybackSourceRenewal()
     _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false) }
-    if (flushPlaybackState) cancelStreamFallback()
+    if (flushPlaybackState) {
+        cancelStreamFallback()
+        sourceStreamsScope?.cancel()
+        sourceStreamsScope = null
+        sourceStreamsJob = null
+        episodeStreamsScope?.cancel()
+        episodeStreamsScope = null
+        episodeStreamsJob = null
+        sourceChipErrorDismissJob?.cancel()
+    }
     logScrobbleDiagnostic("release_player", "flushPlaybackState=$flushPlaybackState")
 
     // Preserve current subtitle selection across any rebuild. When the user explicitly

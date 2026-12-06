@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.stream
 
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.domain.model.StreamBadge
 import com.nuvio.tv.domain.model.StreamClientResolve
 import com.nuvio.tv.domain.model.StreamClientResolveParsed
 import com.nuvio.tv.domain.model.StreamClientResolveRaw
@@ -65,6 +66,27 @@ class ManualStreamFiltersTest {
         assertEquals(0, noMatch.languages.single { it.key == "pt" }.count)
         assertEquals(0, noMatch.heights.single { it.key == 2160 }.count)
         assertEquals(list, filters.project(list, null, ManualStreamSelection()).matching)
+    }
+
+    @Test fun `subtitle language and negated labels do not claim an audio language or dubbing`() {
+        val subtitled = stream("Channel 1080p", "Legendado em PT-BR")
+        val unknown = stream("Channel 1080p", "Não dublado")
+        val sources = listOf(subtitled, unknown)
+        val filters = ManualStreamFilters()
+        assertEquals(listOf(subtitled), filters.project(sources, null, ManualStreamSelection("@subbed")).matching)
+        assertEquals(listOf(unknown), filters.project(sources, null, ManualStreamSelection(ManualStreamFilters.UNKNOWN_LANGUAGE)).matching)
+        assertEquals(emptyList<Stream>(), filters.project(sources, null, ManualStreamSelection("pt")).matching)
+    }
+
+    @Test fun `late badge results keep new source metadata and the selected projection`() {
+        val earlier = stream("Channel 720p", "English")
+        val latest = earlier.copy(name = "Channel 1080p", description = "Áudio: Português", badges = listOf(StreamBadge("Cached")))
+        val presented = latest.withPresentedBadges(earlier.copy(badges = listOf(StreamBadge("Favorite"))))
+        assertEquals(listOf("Cached", "Favorite"), presented.badges.map { it.name })
+        val filters = ManualStreamFilters()
+        val selection = ManualStreamSelection("pt", 1080)
+        assertEquals(emptyList<Stream>(), filters.project(listOf(earlier), null, selection).matching)
+        assertEquals(listOf(presented), filters.project(listOf(presented), null, selection).matching)
     }
 
     private fun stream(name: String, description: String, addon: String = "Example") = Stream(

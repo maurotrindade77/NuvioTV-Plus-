@@ -44,6 +44,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -163,6 +164,11 @@ class PlayerViewModel @Inject constructor(
 
     init {
         controller.bindParty()
+        viewModelScope.launch {
+            profileManager.activeProfileReady.first { it }
+            profileManager.activeProfileId.first { it != controller.profileId }
+            stopAndRelease()
+        }
     }
 
     val party: com.nuvio.tv.core.party.PartyRepository

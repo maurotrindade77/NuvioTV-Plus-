@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nuvio.tv.core.profile.ProfileManager
 import kotlinx.coroutines.flow.first
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -37,7 +38,8 @@ data class CachedStreamLink(
     val streamDescription: String? = null,
     /** The season and episode the Usenet release was searched by, when the episode's own numbering differs. */
     val usenetSeason: Int? = null,
-    val usenetEpisode: Int? = null
+    val usenetEpisode: Int? = null,
+    val addonSourceKey: String? = null,
 )
 
 @Singleton
@@ -77,7 +79,9 @@ class StreamLinkCacheDataStore @Inject constructor(
         addonLogo: String? = null,
         streamDescription: String? = null,
         usenetSeason: Int? = null,
-        usenetEpisode: Int? = null
+        usenetEpisode: Int? = null,
+        addonSourceKey: String? = null,
+        profileId: Int = profileManager.activeProfileId.value,
     ) {
         // Loopback Usenet capabilities expire with the playback process; the release is kept instead.
         if (com.nuvio.tv.core.usenet.UsenetSidecar.isSessionUrl(url)) return
@@ -102,13 +106,14 @@ class StreamLinkCacheDataStore @Inject constructor(
             audioDelayLanguage?.let { put("audioDelayLanguage", it) }
             clearKeys?.let { put("clearKeys", it) }
             addonName?.let { put("addonName", it) }
+            addonSourceKey?.let { put("addonSourceKey", it) }
             addonLogo?.let { put("addonLogo", it) }
             streamDescription?.let { put("streamDescription", it) }
             usenetSeason?.let { put("usenetSeason", it) }
             usenetEpisode?.let { put("usenetEpisode", it) }
         }.toString()
 
-        store().edit { prefs ->
+        store(profileId).edit { prefs ->
             prefs[cachePrefKey(contentKey)] = payload
         }
     }
@@ -123,15 +128,17 @@ class StreamLinkCacheDataStore @Inject constructor(
         val key = cachePrefKey(contentKey)
         store(profileId).edit { prefs ->
             val current = prefs[key]?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@edit
-            if (current.optString("url") == url && current.optLong("cachedAtMs") <= beforeMs) prefs.remove(key)
+            val old = current.optString("url")
+            val normalized = old.toHttpUrlOrNull()?.newBuilder()?.username("")?.password("")?.build()?.toString()
+            if ((old == url || normalized == url) && current.optLong("cachedAtMs") <= beforeMs) prefs.remove(key)
         }
     }
 
-    suspend fun getValid(contentKey: String, maxAgeMs: Long): CachedStreamLink? {
-        if (maxAgeMs <= 0L) return null
+    internal suspend fun getReusable(contentKey: String, maxAgeMs: Long, enabled: Boolean, profileId: Int): CachedStreamLink? {
+        if (!enabled || maxAgeMs <= 0L) return null
 
         val key = cachePrefKey(contentKey)
-        val raw = store().data.first()[key] ?: return null
+        val raw = store(profileId).data.first()[key] ?: return null
 
         val parsed = runCatching {
             val json = JSONObject(raw)
@@ -182,6 +189,7 @@ class StreamLinkCacheDataStore @Inject constructor(
                 audioDelayLanguage = json.optString("audioDelayLanguage", "").ifBlank { null },
                 clearKeys = json.optString("clearKeys", "").ifBlank { null },
                 addonName = json.optString("addonName", "").ifBlank { null },
+                addonSourceKey = json.optString("addonSourceKey", "").ifBlank { null },
                 addonLogo = json.optString("addonLogo", "").ifBlank { null },
                 streamDescription = json.optString("streamDescription", "").ifBlank { null },
                 usenetSeason = if (json.has("usenetSeason")) json.optInt("usenetSeason", -1).takeIf { it >= 0 } else null,

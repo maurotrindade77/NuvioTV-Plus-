@@ -79,7 +79,6 @@ import javax.inject.Inject
 
 private const val TAG = "StreamScreenViewModel"
 private const val DIRECT_AUTOPLAY_HARD_TIMEOUT_MS = 60_000L
-private const val STREAM_FILTER_PAGE_SIZE = 100
 
 @HiltViewModel
 class StreamScreenViewModel @Inject constructor(
@@ -273,12 +272,13 @@ class StreamScreenViewModel @Inject constructor(
                         val updatedAddonStreams = state.addonStreams.map { group ->
                             group.copy(
                                 streams = group.streams.map { stream ->
-                                    badgedByKey[stream.badgeMergeKey()] ?: stream
+                                    badgedByKey[stream.badgeMergeKey()]?.let(stream::withPresentedBadges) ?: stream
                                 }
                             )
                         }
                         val updatedAllStreams = updatedAddonStreams.flatMap { it.streams }
-                        state.copy(addonStreams = updatedAddonStreams, allStreams = updatedAllStreams)
+                        state.copy(addonStreams = updatedAddonStreams, allStreams = updatedAllStreams,
+                            usenetFallbackPage = state.usenetFallbackPage.onStreamDetails(updatedAllStreams, state.selectedAddonFilter))
                     }
                 }
                 // Mark processed addons as done
@@ -347,7 +347,9 @@ class StreamScreenViewModel @Inject constructor(
                 state.copy(manualSelection = state.manualSelection.copy(height = event.height), manualPageSize = STREAM_FILTER_PAGE_SIZE)
             }
             StreamScreenEvent.OnClearFilters -> updateUiStateIfChanged { state ->
-                state.copy(selectedAddonFilter = null, manualSelection = ManualStreamSelection(), manualPageSize = STREAM_FILTER_PAGE_SIZE)
+                state.copy(selectedAddonFilter = null, manualSelection = ManualStreamSelection(), manualPageSize = STREAM_FILTER_PAGE_SIZE,
+                    usenetFallbackPage = if (state.selectedAddonFilter == null) state.usenetFallbackPage
+                        else UsenetFallbackPage().onSearchResult(state.allStreams, null))
             }
             is StreamScreenEvent.OnStreamSelected -> {
                 usenetSelectionStarted = true
@@ -420,6 +422,7 @@ class StreamScreenViewModel @Inject constructor(
     }
 
     private fun loadStreams(forceRefresh: Boolean = false) {
+        if (forceRefresh) updateUiStateIfChanged { it.copy(usenetFallbackPage = UsenetFallbackPage()) }
         usenetSelectionStarted = false
         if (forceRefresh) com.nuvio.tv.core.usenet.UsenetSidecar.peek()?.cancelPrefetch(usenetPrefetchOwner)
         streamRepository.setLocalPluginSearchPaused(false)
@@ -490,10 +493,12 @@ class StreamScreenViewModel @Inject constructor(
                 }
             }
 
-            if (!autoPlayHandledForSession && playerSettings.streamReuseLastLinkEnabled) {
-                val cached = streamLinkCacheDataStore.getValid(
+            if (!autoPlayHandledForSession) {
+                val cached = streamLinkCacheDataStore.getReusable(
                     contentKey = streamCacheKey,
-                    maxAgeMs = playerSettings.streamReuseLastLinkCacheHours * 60L * 60L * 1000L
+                    maxAgeMs = playerSettings.streamReuseLastLinkCacheHours * 60L * 60L * 1000L,
+                    enabled = playerSettings.streamReuseLastLinkEnabled,
+                    profileId = playbackProfileId,
                 )
                 // A Usenet release opens again like a chosen result, with today's providers, unless
                 // it has failed since or no provider is enabled; the list then shows as usual.
@@ -557,6 +562,7 @@ class StreamScreenViewModel @Inject constructor(
                                 audioDelayLanguage = cached.audioDelayLanguage,
                                 clearKeys = cached.clearKeys,
                                 addonName = cached.addonName,
+                                addonSourceKey = cached.addonSourceKey,
                                 addonLogo = cached.addonLogo,
                                 streamDescription = cached.streamDescription,
                                 fromLinkCache = true
@@ -725,6 +731,7 @@ class StreamScreenViewModel @Inject constructor(
                         isLoading = false,
                         addonStreams = mergedAddonStreams,
                         allStreams = allStreams,
+                        usenetFallbackPage = it.usenetFallbackPage.onSearchResult(allStreams, it.selectedAddonFilter),
                         availableAddons = availableAddons,
                         sourceChips = mergeSourceChipStatuses(
                             existing = _uiState.value.sourceChips,
@@ -818,7 +825,8 @@ class StreamScreenViewModel @Inject constructor(
                                 val updatedAllStreams = updatedGroups.flatMap { addonStreams ->
                                     addonStreams.streams
                                 }
-                                state.copy(addonStreams = updatedGroups, allStreams = updatedAllStreams)
+                                state.copy(addonStreams = updatedGroups, allStreams = updatedAllStreams,
+                                    usenetFallbackPage = state.usenetFallbackPage.onStreamDetails(updatedAllStreams, state.selectedAddonFilter))
                             }
                         }
                     }
@@ -1310,18 +1318,22 @@ class StreamScreenViewModel @Inject constructor(
                 unplayable::played, availableFirst, unplayable::sibling)
             if (groups == state.addonStreams) return@updateUiStateIfChanged state
             val allStreams = groups.flatMap { it.streams }
-            state.copy(addonStreams = groups, allStreams = allStreams)
+            state.copy(addonStreams = groups, allStreams = allStreams,
+                usenetFallbackPage = state.usenetFallbackPage.onStreamDetails(allStreams, state.selectedAddonFilter, groupByProvider = false))
         }
     }
 
     private fun filterByAddon(addonName: String?) = updateUiStateIfChanged { state ->
         if (state.selectedAddonFilter == addonName) state
-        else state.copy(selectedAddonFilter = addonName, manualPageSize = STREAM_FILTER_PAGE_SIZE)
+        else state.copy(selectedAddonFilter = addonName, manualPageSize = STREAM_FILTER_PAGE_SIZE,
+            usenetFallbackPage = UsenetFallbackPage().onSearchResult(state.allStreams, addonName))
     }
 
     fun expandFilteredStreamsIfNeeded() = updateUiStateIfChanged { state ->
         if (state.filteredStreams.size >= state.matchingSourceCount) state
-        else state.copy(manualPageSize = state.manualPageSize + STREAM_FILTER_PAGE_SIZE)
+        else state.copy(manualPageSize = state.manualPageSize + STREAM_FILTER_PAGE_SIZE,
+            usenetFallbackPage = if (state.manualSelection == ManualStreamSelection()) state.usenetFallbackPage.more()
+                else state.usenetFallbackPage)
     }
 
     private var streamResolutionJob: Job? = null
@@ -1358,9 +1370,8 @@ class StreamScreenViewModel @Inject constructor(
         if (streamResolutionJob !== selectionJob) streamResolutionJob?.cancel()
         streamResolutionJob = selectionJob
         val state = _uiState.value
-        val addonEligible = groupStreamsByProvider(state.allStreams.filter { state.selectedAddonFilter == null || it.addonName == state.selectedAddonFilter })
         val session = com.nuvio.tv.core.player.StreamFallbackSession(
-            stream, addonEligible.ifEmpty { state.allStreams },
+            stream, state.usenetFallbackPage.alternatives(state.allStreams),
             maxAttempts = com.nuvio.tv.core.usenet.UsenetSettings.read(context).fallbackMaxAttempts,
             isEnabled = { com.nuvio.tv.core.usenet.UsenetSettings.read(context).fallbackEnabled },
             isUnplayable = { com.nuvio.tv.core.usenet.UnplayableReleases.get(context).contains(it) },
@@ -1521,6 +1532,8 @@ class StreamScreenViewModel @Inject constructor(
                             contentLanguage = contentLanguage,
                             year = year,
                             addonName = resolved.addonName,
+                            addonSourceKey = resolved.addonSourceKey,
+                            profileId = playbackProfileId,
                             addonLogo = resolved.addonLogo,
                             streamDescription = resolved.streamDescription
                         )
@@ -1898,6 +1911,8 @@ class StreamScreenViewModel @Inject constructor(
                     audioDelayLanguage = playbackInfo.audioDelayLanguage,
                     clearKeys = playbackInfo.clearKeys,
                     addonName = playbackInfo.addonName,
+                    addonSourceKey = playbackInfo.addonSourceKey,
+                    profileId = playbackProfileId,
                     addonLogo = playbackInfo.addonLogo,
                     streamDescription = playbackInfo.streamDescription
                 )
@@ -1928,7 +1943,8 @@ class StreamScreenViewModel @Inject constructor(
                 releaseTitle = stream.title,
                 publishedAt = stream.publishedAt,
                 usenetSeason = stream.usenetSeason,
-                usenetEpisode = stream.usenetEpisode
+                usenetEpisode = stream.usenetEpisode,
+                profileId = playbackProfileId,
             )
         }
     }
