@@ -123,6 +123,12 @@ val verifyTclReleaseSigning = tasks.register("verifyTclReleaseSigning") {
 tasks.matching { it.name in setOf("validateSigningFullRelease", "packageFullRelease", "signFullReleaseBundle") }
     .configureEach { if (!tclUnsignedRelease) dependsOn(verifyTclReleaseSigning) }
 
+if (tclUnsignedRelease) {
+    tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+        testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 android {
     namespace = "com.nuvio.tv"
     compileSdk = 36

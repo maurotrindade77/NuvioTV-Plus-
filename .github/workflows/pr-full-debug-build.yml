@@ -160,14 +160,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Test and build the unsigned TCL FullRelease
+      - name: Run the TCL JVM tests
         if: env.TCL_UNSIGNED_RELEASE == 'true'
         run: |
           ./gradlew -PtclUnsignedRelease=true :app:testFullDebugUnitTest \
             :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
-            --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
-            :app:assembleFullRelease --stacktrace
+            --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' --stacktrace
+
+      - name: Build the unsigned TCL FullRelease
+        if: env.TCL_UNSIGNED_RELEASE == 'true'
+        run: ./gradlew -PtclUnsignedRelease=true :app:assembleFullRelease --stacktrace
 
       - name: Verify the unsigned TCL APK and record its source revision
         if: env.TCL_UNSIGNED_RELEASE == 'true'
