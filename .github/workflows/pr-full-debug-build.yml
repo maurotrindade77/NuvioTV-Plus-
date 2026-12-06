@@ -20,6 +20,26 @@ on:
         description: Git blob SHA of a signed TCL candidate to attach to its draft release
         type: string
         default: ''
+      tcl_signing_mode:
+        description: Protected TCL signing, dispatched from the locked tcl-signing-v1 tag
+        type: choice
+        options: [none, probe, publish]
+        default: none
+      tcl_build_run:
+        description: Successful unsigned TCL build run ID (publish)
+        type: string
+      tcl_source_sha:
+        description: Full source commit approved for signing (publish)
+        type: string
+      tcl_unsigned_sha256:
+        description: Unsigned APK SHA-256 from the build summary (publish)
+        type: string
+      tcl_candidate_tag:
+        description: New tcl-p755-candidato tag (publish)
+        type: string
+      tcl_version_code:
+        description: Approved APK versionCode (publish)
+        type: string
 
 permissions:
   contents: read
@@ -35,7 +55,7 @@ concurrency:
 jobs:
   upload-tcl-candidate:
     name: Verify and upload the signed TCL candidate
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-p755' && inputs.tcl_candidate_manifest != ''
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-p755' && inputs.tcl_candidate_manifest != '' && inputs.tcl_signing_mode != 'probe' && inputs.tcl_signing_mode != 'publish'
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -50,9 +70,79 @@ jobs:
             > "$RUNNER_TEMP/upload-tcl-candidate.py"
           python3 "$RUNNER_TEMP/upload-tcl-candidate.py"
 
+  review-tcl-signing-request:
+    name: Record TCL signing request for the reviewer
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/tags/tcl-signing-v1' && github.ref_protected && (inputs.tcl_signing_mode == 'probe' || inputs.tcl_signing_mode == 'publish')
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      TCL_MODE: ${{ inputs.tcl_signing_mode }}
+      TCL_BUILD_RUN: ${{ inputs.tcl_build_run }}
+      TCL_SOURCE_SHA: ${{ inputs.tcl_source_sha }}
+      TCL_UNSIGNED_SHA256: ${{ inputs.tcl_unsigned_sha256 }}
+      TCL_CANDIDATE_TAG: ${{ inputs.tcl_candidate_tag }}
+      TCL_VERSION_CODE: ${{ inputs.tcl_version_code }}
+    steps:
+      - name: Show the exact request before owner approval
+        run: |
+          if [[ "$TCL_MODE" == "probe" ]]; then
+            printf '### TCL signing probe\n\nThis request signs a fixture and publishes no file.\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            [[ "$TCL_BUILD_RUN" =~ ^[1-9][0-9]*$ && "$TCL_SOURCE_SHA" =~ ^[0-9a-f]{40}$ &&
+               "$TCL_UNSIGNED_SHA256" =~ ^[0-9a-f]{64}$ && "$TCL_CANDIDATE_TAG" =~ ^tcl-p755-candidato-[0-9]{2,}[a-z]?$ &&
+               "$TCL_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
+            printf '### TCL release request\n\n[Build %s](https://github.com/%s/actions/runs/%s)\n\nSource: `%s`\n\nUnsigned SHA-256: `%s`\n\nTag: `%s`\n\nVersion code: `%s`\n' \
+              "$TCL_BUILD_RUN" "$GITHUB_REPOSITORY" "$TCL_BUILD_RUN" "$TCL_SOURCE_SHA" "$TCL_UNSIGNED_SHA256" \
+              "$TCL_CANDIDATE_TAG" "$TCL_VERSION_CODE" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  sign-tcl-candidate:
+    name: Protected TCL signing and distribution
+    needs: review-tcl-signing-request
+    runs-on: ubuntu-latest
+    environment: tcl-p755-signing
+    permissions:
+      actions: read
+      contents: write
+    env:
+      TCL_MODE: ${{ inputs.tcl_signing_mode }}
+      TCL_BUILD_RUN: ${{ inputs.tcl_build_run }}
+      TCL_SOURCE_SHA: ${{ inputs.tcl_source_sha }}
+      TCL_UNSIGNED_SHA256: ${{ inputs.tcl_unsigned_sha256 }}
+      TCL_CANDIDATE_TAG: ${{ inputs.tcl_candidate_tag }}
+      TCL_VERSION_CODE: ${{ inputs.tcl_version_code }}
+    steps:
+      - name: Load the trusted signer and check the approved input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          test -x "$JAVA_HOME/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$bt/apksigner" || ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0' 'platforms;android-36'
+          fi
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/scripts/tcl-protected-release.sh?ref=$GITHUB_SHA" \
+            > "$RUNNER_TEMP/tcl-protected-release.sh"
+          bash "$RUNNER_TEMP/tcl-protected-release.sh" prepare
+      - name: Sign with the original TCL key and verify the certificate
+        env:
+          TCL_SIGNING_P12_BASE64: ${{ secrets.TCL_SIGNING_P12_BASE64 }}
+          TCL_SIGNING_PASSWORD: ${{ secrets.TCL_SIGNING_PASSWORD }}
+        run: bash "$RUNNER_TEMP/tcl-protected-release.sh" sign
+      - name: Publish the single signed FullRelease
+        if: inputs.tcl_signing_mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$RUNNER_TEMP/tcl-protected-release.sh" publish
+
   full-debug-build:
     name: ${{ inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}
-    if: github.event_name != 'workflow_dispatch' || inputs.tcl_candidate_manifest == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.tcl_candidate_manifest == '' && inputs.tcl_signing_mode != 'probe' && inputs.tcl_signing_mode != 'publish')
     runs-on: ubuntu-latest
     env:
       TCL_UNSIGNED_RELEASE: ${{ inputs.tcl_unsigned_release || false }}
@@ -188,6 +278,10 @@ jobs:
           python3 scripts/full-debug-backend.py verify "$RUNNER_TEMP/nuvio-official.apk" "$apk"
           printf '%s\n' "$GITHUB_SHA" > "$target/revision.txt"
           (cd "$target" && sha256sum tcl-full-release-unsigned.apk > sha256.txt)
+          {
+            printf '### TCL FullRelease without signature\n\nSource: `%s`\n\n' "$GITHUB_SHA"
+            printf 'Unsigned APK SHA-256: `%s`\n' "$(cut -d ' ' -f1 "$target/sha256.txt")"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the TCL APK for signing
         if: env.TCL_UNSIGNED_RELEASE == 'true'
