@@ -172,7 +172,7 @@ jobs:
         if: env.TCL_UNSIGNED_RELEASE == 'true'
         run: ./gradlew -PtclUnsignedRelease=true :app:assembleFullRelease --stacktrace
 
-      - name: Verify the unsigned TCL APK and record its source revision
+      - name: Verify the unsigned TCL APK identity and record its source revision
         if: env.TCL_UNSIGNED_RELEASE == 'true'
         run: |
           target="$RUNNER_TEMP/tcl-build"
@@ -186,7 +186,6 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$("$analyzer" manifest application-id "$apk")" = com.nuvioplus.tv.tclp755
           python3 scripts/full-debug-backend.py verify "$RUNNER_TEMP/nuvio-official.apk" "$apk"
-          python3 scripts/verify-tmdb-collections.py "$analyzer" "$apk"
           printf '%s\n' "$GITHUB_SHA" > "$target/revision.txt"
           (cd "$target" && sha256sum tcl-full-release-unsigned.apk > sha256.txt)
 
@@ -198,6 +197,18 @@ jobs:
           path: ${{ runner.temp }}/tcl-build/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Verify TMDB from the minified TCL APK
+        if: env.TCL_UNSIGNED_RELEASE == 'true'
+        env:
+          TMDB_PUBLIC_CLIENT_KEY: ${{ secrets.TMDB_PUBLIC_CLIENT_KEY }}
+        run: |
+          umask 077
+          approved_key=$(mktemp "$RUNNER_TEMP/tmdb-client.XXXXXX")
+          trap 'rm -f -- "$approved_key"' EXIT
+          printf '%s\n' "$TMDB_PUBLIC_CLIENT_KEY" > "$approved_key"
+          python3 scripts/verify-tmdb-collections.py "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" \
+            "$RUNNER_TEMP/tcl-build/tcl-full-release-unsigned.apk" --approved-client-key-file "$approved_key"
 
       - name: Build and test PlaystoreDebug APK
         if: github.event_name == 'workflow_dispatch' && inputs.playstore_debug && !inputs.tcl_unsigned_release
