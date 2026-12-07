@@ -11,10 +11,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -69,7 +71,9 @@ class StreamSourcesPanelRemoteTest {
         compose.onNodeWithText("Beta 720p").assertIsFocused()
         repeat(2) { compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionUp) } }
         val allQuality = context.getString(R.string.stream_filter_all_qualities)
-        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2)).assertIsFocused()
+        val allChips = compose.onAllNodesWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2))
+        allChips.assertCountEquals(2)
+        allChips[1].assertIsFocused() // Language precedes Quality and both use the same label.
         File(context.filesDir, "c11-source-filters.png").outputStream().use {
             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }

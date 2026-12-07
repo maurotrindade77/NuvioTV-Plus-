@@ -7,9 +7,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -54,7 +56,9 @@ class StreamFilterRemoteTest {
         compose.waitForIdle()
         press(Key.DirectionUp)
         val allQuality = context.getString(R.string.stream_filter_all_qualities)
-        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2)).assertIsFocused()
+        val allChips = compose.onAllNodesWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2))
+        allChips.assertCountEquals(2)
+        allChips[1].assertIsFocused() // Language precedes Quality and both use the same label.
         val locale = context.resources.configuration.locales[0]
         val label = Locale.forLanguageTag("pt").getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
         compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, label, 1))
@@ -65,7 +69,7 @@ class StreamFilterRemoteTest {
         compose.onNodeWithText(context.getString(R.string.stream_filter_clear))
             .performSemanticsAction(SemanticsActions.RequestFocus)
         press(Key.DirectionCenter)
-        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, allQuality, 1)).assertExists()
+        compose.onAllNodesWithText(context.getString(R.string.stream_filter_option_count, allQuality, 1)).assertCountEquals(2)
     }
 
     @Test fun progressiveResultsKeepTheTopUntilTheRemoteMovesFocus() {
