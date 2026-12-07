@@ -42,28 +42,84 @@ internal class ManifestPrefix {
             val xml = bytes.decodeToString(start, size)
             val root = xmlRoot(xml) ?: continue
             if (MPD_START.containsMatchIn(root)) return MimeTypes.APPLICATION_MPD
-            if ("<MPD".startsWith(root)) continue
+            if (DASH_PREFIXES.any { it.startsWith(root) }) continue
             return null
         }
         return null
     }
 
     private fun xmlRoot(prefix: String): String? {
-        var root = prefix
-        while (true) {
-            val consumed = when {
-                root.startsWith("<?") -> root.indexOf("?>", startIndex = 2).takeIf { it >= 0 }?.plus(2) ?: return null
-                root.startsWith("<!--") -> root.indexOf("-->", startIndex = 4).takeIf { it >= 0 }?.plus(3) ?: return null
-                root.startsWith("<!DOCTYPE") -> {
-                    if ('>' !in root) return null
-                    // Only the inert root declaration. Never interpret entities, SYSTEM, PUBLIC or internal subsets.
-                    INERT_DOCTYPE.find(root)?.value?.length ?: return root
+        var offset = 0
+        var hasDoctype = false
+        while (offset < prefix.length) {
+            offset = skipXmlWhitespace(prefix, offset)
+            offset = when {
+                prefix.startsWith("<?", offset) -> {
+                    val end = prefix.indexOf("?>", offset + 2)
+                    if (end < 0) return null
+                    end + 2
                 }
-                "<?".startsWith(root) || "<!--".startsWith(root) || "<!DOCTYPE".startsWith(root) -> return null
-                else -> return root
+                prefix.startsWith("<!--", offset) -> {
+                    val end = prefix.indexOf("-->", offset + 4)
+                    if (end < 0) return null
+                    end + 3
+                }
+                !hasDoctype && prefix.startsWith(DOCTYPE, offset) -> {
+                    val start = offset + DOCTYPE.length
+                    if (start == prefix.length) return null
+                    if (prefix[start].code !in WHITESPACE) return prefix.substring(offset)
+                    hasDoctype = true
+                    val end = doctypeEnd(prefix, start) ?: return null
+                    if (end < 0) return prefix.substring(offset)
+                    end
+                }
+                else -> return prefix.substring(offset)
             }
-            root = root.substring(consumed).trimStart()
         }
+        return null
+    }
+
+    // Scan the bounded prefix without interpreting entities or resolving external identifiers.
+    private fun doctypeEnd(prefix: String, start: Int): Int? {
+        var cursor = start
+        var subsetDepth = 0
+        var quote: Char? = null
+        while (cursor < prefix.length) {
+            val position = cursor
+            val char = prefix[cursor++]
+            if (quote != null) {
+                if (char == quote) quote = null
+                continue
+            }
+            if ((char == 'S' || char == 'P') && prefix[position - 1].code in WHITESPACE &&
+                EXTERNAL_IDENTIFIER.find(prefix, position)?.range?.first == position
+            ) return -1
+            when (char) {
+                '\'', '"' -> quote = char
+                '[' -> subsetDepth++
+                ']' -> subsetDepth--
+                '>' -> if (subsetDepth == 0) return cursor
+                '<' -> {
+                    val offset = cursor - 1
+                    if (prefix.startsWith("<!--", offset)) {
+                        val end = prefix.indexOf("-->", offset + 4)
+                        if (end < 0) return null
+                        cursor = end + 3
+                    } else if (prefix.startsWith("<?", offset)) {
+                        val end = prefix.indexOf("?>", offset + 2)
+                        if (end < 0) return null
+                        cursor = end + 2
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun skipXmlWhitespace(prefix: String, start: Int): Int {
+        var offset = start
+        while (offset < prefix.length && prefix[offset].code in WHITESPACE) offset++
+        return offset
     }
 
     private fun contentOffset(): Int {
@@ -90,7 +146,9 @@ internal class ManifestPrefix {
         private const val HLS_HEADER = "#EXTM3U"
         private val UTF8_BOM = byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte())
         private val WHITESPACE = setOf(' '.code, '\t'.code, '\r'.code, '\n'.code)
+        private const val DOCTYPE = "<!DOCTYPE"
+        private val DASH_PREFIXES = listOf("<MPD", "<?", "<!--", DOCTYPE)
+        private val EXTERNAL_IDENTIFIER = Regex("(?:SYSTEM|PUBLIC)(?=[\\s])")
         private val MPD_START = Regex("^<MPD(?=[\\s>/])")
-        private val INERT_DOCTYPE = Regex("^<!DOCTYPE\\s+MPD\\s*>")
     }
 }

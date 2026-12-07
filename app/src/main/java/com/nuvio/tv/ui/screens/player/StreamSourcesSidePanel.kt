@@ -57,6 +57,12 @@ import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.screens.stream.ManualStreamFilterChip
+import com.nuvio.tv.ui.screens.stream.ManualStreamFilterRow
+import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
+import com.nuvio.tv.ui.screens.stream.streamLanguageLabel
+import com.nuvio.tv.ui.screens.stream.streamQualityLabel
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.util.localizeEpisodeTitle
@@ -70,6 +76,8 @@ internal fun StreamSourcesSidePanel(
     onClose: () -> Unit,
     onReload: () -> Unit,
     onAddonFilterSelected: (String?) -> Unit,
+    onManualFilterSelected: (ManualStreamSelection) -> Unit,
+    onClearFilters: () -> Unit,
     onStreamSelected: (Stream) -> Unit,
     onExpandStreams: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -83,6 +91,11 @@ internal fun StreamSourcesSidePanel(
     val scope = rememberCoroutineScope()
     var focusJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val closeButtonFocusRequester = remember { FocusRequester() }
+    val languageFocus = remember { FocusRequester() }
+    val qualityFocus = remember { FocusRequester() }
+    val manualFiltersVisible = uiState.sourceAllStreams.isNotEmpty()
+    val filtersActive = uiState.sourceSelectedAddonFilter != null ||
+        uiState.sourceManualSelection != ManualStreamSelection()
 
     val orderedAddonNames = remember(uiState.sourceAvailableAddons, uiState.sourceChips) {
         buildList {
@@ -139,6 +152,7 @@ internal fun StreamSourcesSidePanel(
     // The panel opens on the stream playing now, falling back to the first result.
     val currentStreamKey = streamKeys.getOrNull(currentStreamIndex)
     val streamFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    streamFocusRequesters.keys.retainAll(streamKeys.toSet())
     streamKeys.forEach { key ->
         streamFocusRequesters.getOrPut(key) { FocusRequester() }
     }
@@ -147,6 +161,7 @@ internal fun StreamSourcesSidePanel(
     var focusedStreamKey by remember { mutableStateOf<String?>(null) }
     var closeButtonHasFocus by remember { mutableStateOf(false) }
     var chipsHasFocus by remember { mutableStateOf(false) }
+    var filtersHaveFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(streamKeys, focusedStreamKey, userMovedFromFirstResult) {
         if (!userMovedFromFirstResult) return@LaunchedEffect
@@ -158,7 +173,7 @@ internal fun StreamSourcesSidePanel(
         if (newIndex < firstVisible || newIndex > lastVisible) {
             streamListState.scrollToItem(newIndex)
         }
-        if (closeButtonHasFocus || chipsHasFocus) return@LaunchedEffect
+        if (closeButtonHasFocus || chipsHasFocus || filtersHaveFocus) return@LaunchedEffect
         val requester = if (key == firstStreamKey) {
             streamsFocusRequester
         } else {
@@ -172,7 +187,7 @@ internal fun StreamSourcesSidePanel(
 
     // Keep focus inside the panel while waiting for the first source result.
     LaunchedEffect(firstStreamKey) {
-        if (firstStreamKey != null) return@LaunchedEffect
+        if (firstStreamKey != null || userMovedFromFirstResult) return@LaunchedEffect
         withFrameNanos { }
         val hasAddonChips = orderedAddonNames.isNotEmpty() ||
             uiState.sourceAvailableAddons.isNotEmpty() || uiState.sourceChips.isNotEmpty()
@@ -264,8 +279,8 @@ internal fun StreamSourcesSidePanel(
         onAddonFilterSelected(addon)
     }
 
-    // Reset scroll position to top when addon filter changes
-    LaunchedEffect(uiState.sourceSelectedAddonFilter) {
+    LaunchedEffect(uiState.sourceSelectedAddonFilter, uiState.sourceManualSelection) {
+        if (!userMovedFromFirstResult) return@LaunchedEffect
         streamListState.scrollToItem(0)
     }
 
@@ -375,6 +390,51 @@ internal fun StreamSourcesSidePanel(
                 }
             }
 
+            if (manualFiltersVisible) {
+                Column(
+                    modifier = Modifier.onFocusChanged {
+                        filtersHaveFocus = it.hasFocus
+                        if (it.hasFocus) userMovedFromFirstResult = true
+                    }
+                        .onPreviewKeyEvent { event ->
+                            if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                                userMovedFromFirstResult = true
+                            }
+                            false
+                        },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ManualStreamFilterRow(
+                        title = stringResource(R.string.stream_filter_language),
+                        options = uiState.sourceLanguageOptions,
+                        selected = uiState.sourceManualSelection.language,
+                        firstFocus = languageFocus,
+                        onSelect = { language ->
+                            userMovedFromFirstResult = true
+                            onManualFilterSelected(uiState.sourceManualSelection.copy(language = language))
+                        },
+                        optionLabel = { streamLanguageLabel(it) },
+                    )
+                    ManualStreamFilterRow(
+                        title = stringResource(R.string.stream_filter_quality),
+                        options = uiState.sourceQualityOptions,
+                        selected = uiState.sourceManualSelection.height,
+                        firstFocus = qualityFocus,
+                        onSelect = { height ->
+                            userMovedFromFirstResult = true
+                            onManualFilterSelected(uiState.sourceManualSelection.copy(height = height))
+                        },
+                        optionLabel = { streamQualityLabel(it) },
+                    )
+                    if (filtersActive) {
+                        ManualStreamFilterChip(stringResource(R.string.stream_filter_clear), false, {
+                            userMovedFromFirstResult = true
+                            qualityFocus.requestFocus()
+                            onClearFilters()
+                        })
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
 
             when {
@@ -513,10 +573,15 @@ internal fun StreamSourcesSidePanel(
                                         firstCardHasFocus = focused
                                     }
                                 },
-                                onUpKey = if (index == 0 && chipFocusRequesters.isNotEmpty()) {{
-                                    val idx = if (uiState.sourceSelectedAddonFilter == null) 1
-                                              else orderedAddonNames.indexOf(uiState.sourceSelectedAddonFilter) + 2
-                                    requestChipFocus(idx)
+                                onUpKey = if (index == 0) {{
+                                    userMovedFromFirstResult = true
+                                    if (manualFiltersVisible) {
+                                        qualityFocus.requestFocus()
+                                    } else {
+                                        val idx = if (uiState.sourceSelectedAddonFilter == null) 1
+                                                  else orderedAddonNames.indexOf(uiState.sourceSelectedAddonFilter) + 2
+                                        requestChipFocus(idx)
+                                    }
                                 }} else null
                             )
                         }

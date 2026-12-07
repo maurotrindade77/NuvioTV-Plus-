@@ -1,8 +1,10 @@
 package com.nuvio.tv.data.repository
 
 import android.util.Log
+import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.data.remote.api.ImdbTapframeApi
 import com.nuvio.tv.data.remote.api.SeriesGraphApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,10 +51,7 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
         val normalizedTmdbId = tmdbId?.takeIf { it > 0 }
         if (normalizedImdbId == null && normalizedTmdbId == null) return emptyList()
 
-        val cacheKey = when {
-            !normalizedImdbId.isNullOrBlank() -> "imdb:$normalizedImdbId"
-            else -> "tmdb:$normalizedTmdbId"
-        }
+        val cacheKey = "${normalizedImdbId.orEmpty()}:${normalizedTmdbId ?: 0}"
 
         val now = System.currentTimeMillis()
         cache[cacheKey]?.let { cached ->
@@ -66,12 +65,12 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
                     fetchEpisodeRatings(
                         imdbId = normalizedImdbId,
                         tmdbId = normalizedTmdbId
-                    ).also { result ->
+                    )?.also { result ->
                         cache[cacheKey] = CacheEntry(
                             episodes = result,
                             expiresAtMs = System.currentTimeMillis() + cacheTtlMs
                         )
-                    }
+                    }.orEmpty()
                 } finally {
                     inFlightMutex.withLock {
                         inFlight.remove(cacheKey)
@@ -88,45 +87,48 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
     private suspend fun fetchEpisodeRatings(
         imdbId: String?,
         tmdbId: Int?
-    ): List<ExternalEpisodeRating> {
-        if (!imdbId.isNullOrBlank()) {
-            val primary = fetchFromImdbTapframe(imdbId)
-            if (primary.any { it.rating != null }) return primary
-            Log.w(tag, "Primary episode ratings empty for imdbId=$imdbId, trying fallback.")
-        }
+    ): List<ExternalEpisodeRating>? {
+        val primaryId = imdbId?.takeIf { BuildConfig.IMDB_TAPFRAME_API_BASE_URL.isNotBlank() }
+        val fallbackId = tmdbId?.takeIf { BuildConfig.IMDB_RATINGS_API_BASE_URL.isNotBlank() }
+        if (primaryId == null && fallbackId == null) return null
+        val primary = if (primaryId != null) fetchFromImdbTapframe(primaryId) else emptyList()
+        if (primary?.any { it.rating != null } == true) return primary
 
-        if (tmdbId != null && tmdbId > 0) {
-            return fetchFromSeriesGraph(tmdbId)
+        if (fallbackId != null) {
+            return fetchFromSeriesGraph(fallbackId)
         }
-
-        return emptyList()
+        return primary
     }
 
-    private suspend fun fetchFromImdbTapframe(imdbId: String): List<ExternalEpisodeRating> {
+    private suspend fun fetchFromImdbTapframe(imdbId: String): List<ExternalEpisodeRating>? {
         return try {
             val response = imdbTapframeApi.getSeasonRatings(imdbId)
             if (!response.isSuccessful) {
-                Log.w(tag, "Failed primary season ratings for imdbId=$imdbId (${response.code()})")
-                return emptyList()
+                Log.w(tag, "Failed primary season ratings (${response.code()})")
+                return if (response.code() == 404) emptyList() else null
             }
             toEpisodeRatings(response.body().orEmpty())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.w(tag, "Error fetching primary season ratings for imdbId=$imdbId", e)
-            emptyList()
+            Log.w(tag, "Error fetching primary season ratings", e)
+            null
         }
     }
 
-    private suspend fun fetchFromSeriesGraph(tmdbId: Int): List<ExternalEpisodeRating> {
+    private suspend fun fetchFromSeriesGraph(tmdbId: Int): List<ExternalEpisodeRating>? {
         return try {
             val response = seriesGraphApi.getSeasonRatings(tmdbId)
             if (!response.isSuccessful) {
-                Log.w(tag, "Failed fallback season ratings for tmdbId=$tmdbId (${response.code()})")
-                return emptyList()
+                Log.w(tag, "Failed fallback season ratings (${response.code()})")
+                return if (response.code() == 404) emptyList() else null
             }
             toEpisodeRatings(response.body().orEmpty())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.w(tag, "Error fetching fallback season ratings for tmdbId=$tmdbId", e)
-            emptyList()
+            Log.w(tag, "Error fetching fallback season ratings", e)
+            null
         }
     }
 

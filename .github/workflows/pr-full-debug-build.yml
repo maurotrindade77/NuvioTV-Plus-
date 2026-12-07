@@ -256,7 +256,9 @@ jobs:
           ./gradlew -PtclUnsignedRelease=true :app:testFullDebugUnitTest \
             :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
-            --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' --stacktrace
+            --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
+            --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
+            --tests '*ManifestPrefixDashTest' --tests '*MemoryBudget*' --stacktrace
 
       - name: Build the unsigned TCL FullRelease
         if: env.TCL_UNSIGNED_RELEASE == 'true'
@@ -276,6 +278,15 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$("$analyzer" manifest application-id "$apk")" = com.nuvioplus.tv.tclp755
           python3 scripts/full-debug-backend.py verify "$RUNNER_TEMP/nuvio-official.apk" "$apk"
+          "$analyzer" dex code --class androidx.media3.extractor.mkv.MatroskaExtractor "$apk" > "$RUNNER_TEMP/tcl-matroska.txt"
+          for member in extractorOutput subtitleSample; do
+            grep -Eq "^\.field .* ${member}:" "$RUNNER_TEMP/tcl-matroska.txt"
+          done
+          "$analyzer" manifest print "$apk" > "$RUNNER_TEMP/tcl-manifest.xml"
+          if grep -qi 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/tcl-manifest.xml"; then
+            echo "Unexpected in-app updater permission in TCL APK" >&2
+            exit 1
+          fi
           printf '%s\n' "$GITHUB_SHA" > "$target/revision.txt"
           (cd "$target" && sha256sum tcl-full-release-unsigned.apk > sha256.txt)
           {
@@ -303,6 +314,19 @@ jobs:
           printf '%s\n' "$TMDB_PUBLIC_CLIENT_KEY" > "$approved_key"
           python3 scripts/verify-tmdb-collections.py "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" \
             "$RUNNER_TEMP/tcl-build/tcl-full-release-unsigned.apk" --approved-client-key-file "$approved_key"
+
+      - name: Run the TCL Android TV fixtures
+        if: env.TCL_UNSIGNED_RELEASE == 'true'
+        run: bash scripts/test-tcl-android-fixtures.sh
+
+      - name: Retain the TCL Android TV test evidence
+        if: ${{ always() && env.TCL_UNSIGNED_RELEASE == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: tcl-android-fixtures
+          path: ${{ runner.temp }}/tcl-android-fixtures/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Build and test PlaystoreDebug APK
         if: github.event_name == 'workflow_dispatch' && inputs.playstore_debug && !inputs.tcl_unsigned_release

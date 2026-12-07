@@ -852,86 +852,47 @@ internal fun PlayerRuntimeController.cancelStallWatchdog() {
 }
 
 /** Tiny skip past the buffered edge to force Media3 to cancel the in-flight Range request. */
-private val STALL_WATCHDOG_SKIP_PAST_BUFFERED_MS = PlayerStallWatchdogPolicy.SKIP_PAST_BUFFERED_MS
-
-/** Re-seeks past the buffered edge when bufferedPosition stops advancing during buffering. */
 internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
-    if (_uiState.value.isRenewingPlaybackSource) return
+    if (sourceRenewalJob?.isActive == true || playbackRecovery?.preparing == true) return
     if (stallWatchdogJob?.isActive == true || liveWindowRecovery?.isRecovering == true) return
     val player = _exoPlayer ?: return
     if (player.playbackState != Player.STATE_BUFFERING) return
+    if (!hasRenderedFirstFrame && !playbackRecoverySession.continuity.continuousLive) return
+    val generation = playbackHttpConsent.generation
 
     stallWatchdogJob = scope.launch {
         var lastBufferedPosition = player.bufferedPosition
-        var lastAdvanceAtMs = System.currentTimeMillis()
-
+        var lastPosition = player.currentPosition
+        var lastAdvanceAtMs = android.os.SystemClock.elapsedRealtime()
         while (isActive) {
             delay(PlayerRuntimeController.STALL_WATCHDOG_POLL_INTERVAL_MS)
-            val livePlayer = _exoPlayer ?: return@launch
-            if (livePlayer.playbackState != Player.STATE_BUFFERING) {
-                // Buffering resolved on its own.
-                return@launch
-            }
-
-            val nowMs = System.currentTimeMillis()
-            val bufferedNow = livePlayer.bufferedPosition
-            if (bufferedNow > lastBufferedPosition) {
-                // Real progress — reset the stall timer.
-                lastBufferedPosition = bufferedNow
+            if (_exoPlayer !== player || generation != playbackHttpConsent.generation ||
+                player.playbackState != Player.STATE_BUFFERING
+            ) return@launch
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            val buffered = player.bufferedPosition
+            val position = player.currentPosition
+            if (userPausedManually || !player.playWhenReady || pendingPreviewSeekPosition != null ||
+                lastExoSeekAtMs?.let { nowMs - it < PlayerRuntimeController.STALL_WATCHDOG_THRESHOLD_MS } == true ||
+                buffered != lastBufferedPosition || position != lastPosition
+            ) {
+                lastBufferedPosition = buffered
+                lastPosition = position
                 lastAdvanceAtMs = nowMs
                 continue
             }
 
-            val stalledForMs = nowMs - lastAdvanceAtMs
-            when (
-                val decision = PlayerStallWatchdogPolicy.evaluate(
-                    PlayerStallWatchdogPolicy.Input(
-                        bufferedPositionMs = bufferedNow,
-                        playheadMs = livePlayer.currentPosition,
-                        durationMs = livePlayer.duration,
-                        stalledForMs = stalledForMs,
-                    )
-                )
-            ) {
-                PlayerStallWatchdogPolicy.Decision.KeepWaiting -> Unit
-                PlayerStallWatchdogPolicy.Decision.SkipUnknownDuration -> {
-                    Log.w(
-                        PlayerRuntimeController.TAG,
-                        "STALL_WATCHDOG: bufferedPosition stuck at $bufferedNow for ${stalledForMs}ms " +
-                            "during STATE_BUFFERING (playhead=${livePlayer.currentPosition.coerceAtLeast(0L)}); " +
-                            "skipping self-seek because duration is unknown"
-                    )
-                    return@launch
-                }
-                PlayerStallWatchdogPolicy.Decision.SkipBufferedNotAhead -> {
-                    Log.w(
-                        PlayerRuntimeController.TAG,
-                        "STALL_WATCHDOG: bufferedPosition stuck at $bufferedNow for ${stalledForMs}ms " +
-                            "during STATE_BUFFERING (playhead=${livePlayer.currentPosition.coerceAtLeast(0L)}); " +
-                            "skipping self-seek because buffered position is not ahead"
-                    )
-                    return@launch
-                }
-                PlayerStallWatchdogPolicy.Decision.SkipTargetNotForward -> {
-                    Log.w(
-                        PlayerRuntimeController.TAG,
-                        "STALL_WATCHDOG: bufferedPosition stuck at $bufferedNow for ${stalledForMs}ms " +
-                            "during STATE_BUFFERING (playhead=${livePlayer.currentPosition.coerceAtLeast(0L)}); " +
-                            "skipping self-seek because target is not forward"
-                    )
-                    return@launch
-                }
-                is PlayerStallWatchdogPolicy.Decision.SeekPastBufferedEdge -> {
-                    Log.w(
-                        PlayerRuntimeController.TAG,
-                        "STALL_WATCHDOG: bufferedPosition stuck at $bufferedNow for ${stalledForMs}ms " +
-                            "during STATE_BUFFERING (playhead=${livePlayer.currentPosition.coerceAtLeast(0L)}); " +
-                            "seeking past buffered edge to ${decision.targetMs} to break stuck request"
-                    )
-                    livePlayer.seekTo(decision.targetMs)
-                    return@launch
-                }
+            val decision = PlayerStallWatchdogPolicy.evaluate(
+                PlayerStallWatchdogPolicy.Input(buffered, position, player.duration, nowMs - lastAdvanceAtMs)
+            )
+            if (decision == PlayerStallWatchdogPolicy.Decision.KeepWaiting) continue
+            val live = player.isCurrentMediaItemLive || playbackRecoverySession.continuity.continuousLive
+            if (decision is PlayerStallWatchdogPolicy.Decision.SeekPastBufferedEdge && !live) {
+                player.seekTo(decision.targetMs)
+            } else {
+                handleStalledPlayback(position, live)
             }
+            return@launch
         }
     }
 }

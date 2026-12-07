@@ -130,6 +130,8 @@ private fun DnsDiagnosticDialog(active: Boolean, onDismiss: () -> Unit) {
                     val result = snapshot.result
                     val outcome = when (DnsDiagnostic.outcome(result)) {
                         DnsDiagnostic.Outcome.WORKING -> R.string.dns_test_working
+                        DnsDiagnostic.Outcome.ONE_WITHOUT_ADDRESS -> R.string.dns_test_one_without_address
+                        DnsDiagnostic.Outcome.ONE_WITHOUT_RESPONSE -> R.string.dns_test_one_without_response
                         DnsDiagnostic.Outcome.PARTIAL -> R.string.dns_test_partial
                         DnsDiagnostic.Outcome.NO_ADDRESSES -> R.string.dns_test_no_addresses
                         DnsDiagnostic.Outcome.NO_RESPONSE -> R.string.dns_test_no_response
@@ -163,4 +165,7 @@ private fun DnsQueryResult(type: String, result: CloudflareDns.QueryProbe) {
         CloudflareDns.QueryState.NO_RESPONSE -> stringResource(R.string.dns_query_no_response, type)
     }
     Text(stringResource(R.string.dns_query_duration, label, result.elapsedMs))
+    result.firstAddress?.let { address ->
+        Text(stringResource(R.string.dns_query_resolved_address, address))
+    }
 }

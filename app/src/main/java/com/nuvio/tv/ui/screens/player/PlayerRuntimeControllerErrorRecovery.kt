@@ -49,7 +49,8 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
     if (!isRetryablePlaybackError(error)) return false
     if (startupRetryCount >= MAX_STARTUP_AUTO_RETRIES) return false
 
-    val paused = userPausedManually
+    val retryPlayer = _exoPlayer
+    val retryGeneration = playbackHttpConsent.generation
     val attempt = startupRetryCount
     startupRetryCount++
 
@@ -71,6 +72,8 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
         }
 
         delay(RETRY_DELAY_MS)
+        if (retryPlayer !== _exoPlayer || retryGeneration != playbackHttpConsent.generation) return@launch
+        val paused = userPausedManually
 
         releasePlayer(flushPlaybackState = false)
         reinitializeCurrentStream(startPaused = paused)
@@ -331,7 +334,6 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
     if (!isRetryablePlaybackError(error)) return false
     if (errorRetryCount >= MAX_AUTO_RETRIES) return false
 
-    val paused = userPausedManually
     val retryPlayer = _exoPlayer
     val retryGeneration = playbackHttpConsent.generation
     val attempt = errorRetryCount
@@ -358,6 +360,7 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
 
         delay(RETRY_DELAY_MS)
         if (retryGeneration != playbackHttpConsent.generation || retryPlayer !== _exoPlayer) return@launch
+        val paused = userPausedManually
 
         if (isFirstAttempt) {
             // Lightweight recovery: re-prepare the same source without destroying the player.
@@ -405,16 +408,25 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
     stableProgressResetJob?.cancel()
     val observedPlayer = _exoPlayer ?: return
     val progress = sourceRenewalBudget.progressMark(observedPlayer.currentPosition)
+    val continuity = playbackRecoverySession.continuity
+    val generation = playbackHttpConsent.generation
     stableProgressResetJob = scope.launch {
-        delay(STABLE_PROGRESS_RESET_DELAY_MS)
+        delay(if (continuity.continuousLive) 12_000L else STABLE_PROGRESS_RESET_DELAY_MS)
         val player = _exoPlayer ?: return@launch
-        if (player === observedPlayer && player.playbackState == Player.STATE_READY && player.isPlaying) {
+        if (player === observedPlayer && generation == playbackHttpConsent.generation &&
+            player.playbackState == Player.STATE_READY && player.isPlaying &&
+            continuity.confirmsPlayback(player.isCurrentMediaItemLive, player.isCurrentMediaItemDynamic, player.duration)
+        ) {
             // Seconds of steady playback confirm a tunneled stream really decodes.
             tunneledFirstFrameAssumed = false
             sourceRenewalBudget.observeStableProgress(progress, player.currentPosition)
-            if (sourceRenewalBudget.hasStableProgress(progress, player.currentPosition) && playbackRecovery != null) {
-                recordLoadingDiagnosticEvent("network_recovery", "stable_progress")
-                cancelPlaybackSourceRenewal()
+            if (sourceRenewalBudget.hasStableProgress(progress, player.currentPosition)) {
+                playbackRecoverySession.playbackNetwork = currentPlaybackNetwork(context)
+                if (playbackRecovery != null) {
+                    recordLoadingDiagnosticEvent("network_recovery", "stable_progress")
+                    cancelPlaybackSourceRenewal()
+                    _uiState.update { it.copy(showLoadingOverlay = false, loadingMessage = null) }
+                }
             }
             resetErrorRetryState()
         }

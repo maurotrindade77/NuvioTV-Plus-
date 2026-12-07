@@ -14,6 +14,7 @@ data class RejectedAddonSource(
 data class AddonSourceRenewal(
     val streams: List<Stream> = emptyList(), val httpStatus: Int? = null,
     val retryAfterMs: Long? = null, val networkResponse: Boolean? = null,
+    val retryable: Boolean = false,
 )
 
 interface StreamRepository {

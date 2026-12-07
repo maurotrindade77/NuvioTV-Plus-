@@ -8,15 +8,15 @@
     <string name="dns_active_mode">Em uso: %1$s</string>
     <string name="dns_active_pending">Em uso: %1$s. Encerre o app por completo e abra novamente para aplicar a alteração.</string>
     <string name="dns_test_title">Testar DNS Cloudflare</string>
-    <string name="dns_test_scope">Este teste verifica a resolução de nomes. Para verificar a reprodução, abra um vídeo.</string>
+    <string name="dns_test_scope">Este teste verifica apenas a resolução DNS. Para testar o streaming completo, abra um vídeo.</string>
     <string name="dns_test_domain">Domínio: %1$s</string>
     <string name="dns_test_system_mode">A aplicação está a usar o DNS do Android. Este teste envia uma consulta separada à Cloudflare.</string>
     <string name="dns_test_running">Testando DNS…</string>
     <string name="dns_test_attempt">Tentativa %1$d</string>
     <string name="dns_test_attempt_duration">Tentativa %1$d · %2$d ms</string>
     <string name="dns_test_network_changed">A rede mudou e o resultado anterior foi descartado. Teste novamente na conexão atual.</string>
-    <string name="dns_test_working">Funcionando</string>
-    <string name="dns_test_partial">Resultado parcial</string>
+    <string name="dns_test_working">Endereços IPv4 e IPv6 resolvidos</string>
+    <string name="dns_test_partial">Uma consulta retornou sem endereço e a outra ficou sem resposta</string>
     <string name="dns_test_no_addresses">Sem endereços</string>
     <string name="dns_test_no_response">Sem resposta</string>
     <string name="dns_test_ipv4">IPv4 (A)</string>
@@ -32,4 +32,7 @@
     <string name="dns_resolution_error">O DNS Cloudflare não conseguiu resolver este nome. Teste em Ajustes → Rede.</string>
     <string name="dns_license_attribution">Adaptado do Nuvio Native Legacy de Mauro Trindade. GPL-3.0.</string>
     <string name="dns_save_error">Não foi possível salvar a preferência de DNS.</string>
+    <string name="dns_test_one_without_address">Uma família com endereço e outra sem registro</string>
+    <string name="dns_test_one_without_response">Uma família com endereço e outra sem resposta</string>
+    <string name="dns_query_resolved_address">Endereço resolvido: %1$s</string>
 </resources>

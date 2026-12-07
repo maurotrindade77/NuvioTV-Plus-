@@ -144,7 +144,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     ffmpegAudioRenderer = null
     updateAudioControlAvailability()
     playbackSpeedAwareAudioSink = null
-    resetPlaybackTimeline()
+    resetPlaybackTimeline(preserveLive = livePlaybackLatched || playbackRecoverySession.continuity.continuousLive)
     isReleasingPlayer = false
 }
 

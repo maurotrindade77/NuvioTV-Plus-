@@ -3565,4 +3565,6 @@
     <string name="player_404_unknown">The server did not provide this media or part of it (HTTP 404). The cause is unclear.</string>
     <string name="player_loading_reconnecting">Reconnecting…</string>
     <string name="player_404_retry_after">Wait for the server before trying again.</string>
+    <string name="player_source_stalled">Playback stalled. Reconnecting…</string>
+    <string name="player_source_ended_unexpectedly">The source ended unexpectedly. Try reloading or choosing another source.</string>
 </resources>

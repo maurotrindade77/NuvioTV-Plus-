@@ -16,13 +16,15 @@ class CloudflareDnsDiagnosticTest {
     @Test fun summaryCoversAllSixteenOrderedCombinations() {
         val working = DnsDiagnostic.Outcome.WORKING
         val partial = DnsDiagnostic.Outcome.PARTIAL
+        val oneWithoutAddress = DnsDiagnostic.Outcome.ONE_WITHOUT_ADDRESS
+        val oneWithoutResponse = DnsDiagnostic.Outcome.ONE_WITHOUT_RESPONSE
         val noAddresses = DnsDiagnostic.Outcome.NO_ADDRESSES
         val noResponse = DnsDiagnostic.Outcome.NO_RESPONSE
         val expected = listOf(
-            listOf(working, partial, partial, partial),
-            listOf(partial, noAddresses, partial, partial),
-            listOf(partial, partial, noResponse, noResponse),
-            listOf(partial, partial, noResponse, noResponse),
+            listOf(working, oneWithoutAddress, oneWithoutResponse, oneWithoutResponse),
+            listOf(oneWithoutAddress, noAddresses, partial, partial),
+            listOf(oneWithoutResponse, partial, noResponse, noResponse),
+            listOf(oneWithoutResponse, partial, noResponse, noResponse),
         )
         for ((i, a) in QueryState.entries.withIndex()) {
             for ((j, aaaa) in QueryState.entries.withIndex()) {

@@ -275,6 +275,8 @@ class PlayerRuntimeController(
     }
 
     internal val sourceRenewalBudget = SourceRenewalBudget()
+    internal val playbackRecoverySession = PlaybackRecoverySession()
+    internal var lastExoSeekAtMs: Long? = null
     internal var playbackRecovery: PlaybackRecoveryIncident? = null
     internal var sourceRenewalJob: Job? = null
 
@@ -422,6 +424,9 @@ class PlayerRuntimeController(
             contentType = contentType,
             latchedLive = livePlaybackLatched
         )
+        if (!isLive && isPlaying && hasRenderedFirstFrame && _exoPlayer != null) {
+            playbackRecoverySession.continuity.observeVod(duration, currentPosition)
+        }
         val watched = liveWatchClock.watchedDurationMs(
             isLive = isLive,
             isPlaying = isPlaying,
@@ -436,15 +441,16 @@ class PlayerRuntimeController(
         )
     }
 
-    internal fun resetPlaybackTimeline() {
-        livePlaybackLatched = false
+    internal fun resetPlaybackTimeline(preserveLive: Boolean = false) {
+        if (!preserveLive) livePlaybackLatched = false
         mpvDurationGrowth = LivePlaybackUiPolicy.DurationGrowth()
         liveWatchClock.reset()
         pendingPreviewSeekPosition = null
-        if (_uiState.value.isLive) {
-            _uiState.update { it.copy(isLive = false) }
+        val live = preserveLive && (livePlaybackLatched || playbackRecoverySession.continuity.continuousLive)
+        if (_uiState.value.isLive != live) {
+            _uiState.update { it.copy(isLive = live) }
         }
-        _playbackTimeline.value = PlaybackTimelineState()
+        _playbackTimeline.value = PlaybackTimelineState(isLive = live)
     }
 
     internal var _exoPlayer: ExoPlayer? = null
@@ -505,7 +511,7 @@ class PlayerRuntimeController(
     internal var streamFallbackStartPaused: Boolean = false
     internal var streamFallbackError: String? = null
     internal var sourceBadgeJob: Job? = null
-    internal var sourceFilterFullList: List<com.nuvio.tv.domain.model.Stream> = emptyList()
+    internal val sourceManualFilters = com.nuvio.tv.ui.screens.stream.ManualStreamFilters()
     internal var sourceBadgedAddonNames: Set<String> = emptySet()
     internal var sourceStreamsScope: kotlinx.coroutines.CoroutineScope? = null
     internal var episodeStreamsScope: kotlinx.coroutines.CoroutineScope? = null
@@ -652,7 +658,6 @@ class PlayerRuntimeController(
     internal var lastBufferLogTimeMs: Long = 0L
     internal var pendingSeekFlush: Boolean = false
     internal var suppressBufferingUiForSeek: Boolean = false
-    internal var isScrubbingModeActive: Boolean = false
     internal var seekBufferingUiJob: Job? = null
     internal var seekBufferingUiDeferred: Boolean = false
     internal val seekBufferingUiDelayMs = 1000L

@@ -688,10 +688,6 @@ internal fun PlayerRuntimeController.seekPlaybackTo(
                     seekBufferingUiJob?.cancel()
                     _uiState.update { it.copy(isBuffering = true) }
                 }
-                NuvioExoPlayerPerformanceHelper.buildScrubbingParams()?.let { params ->
-                    isScrubbingModeActive = true
-                    player.setScrubbingModeParameters(params)
-                }
             }
             player.setSeekParameters(seekParameters)
             player.seekTo(positionMs)

@@ -1,0 +1,93 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nuvio.tv.R
+import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.ui.screens.stream.ManualStreamFilters
+import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
+import com.nuvio.tv.ui.theme.NuvioTheme
+import java.io.File
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class StreamSourcesPanelRemoteTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun opensOnPlayingSourceThenFiltersWithoutSelectingOrReloading() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val first = source("Alpha 1080p", "Áudio: Português")
+        val playing = source("Beta 720p", "Audio: English")
+        var state by mutableStateOf(PlayerUiState(
+            sourceAllStreams = listOf(first, playing),
+            sourceAvailableAddons = listOf("Fixture"),
+            currentStreamUrl = playing.url,
+            currentStreamAddonName = playing.addonName,
+        ))
+        val filters = ManualStreamFilters()
+        var externalActions = 0
+        compose.setContent {
+            NuvioTheme {
+                StreamSourcesSidePanel(
+                    uiState = filters.projectPlayerSources(state),
+                    currentFilename = null,
+                    streamsFocusRequester = remember { FocusRequester() },
+                    onClose = {},
+                    onReload = { externalActions++ },
+                    onAddonFilterSelected = { state = state.copy(sourceSelectedAddonFilter = it) },
+                    onManualFilterSelected = { state = state.copy(sourceManualSelection = it) },
+                    onClearFilters = { state = state.copy(sourceManualSelection = ManualStreamSelection()) },
+                    onStreamSelected = { externalActions++ },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        compose.onNodeWithText("Beta 720p").assertIsFocused()
+        repeat(2) { compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionUp) } }
+        val allQuality = context.getString(R.string.stream_filter_all_qualities)
+        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2)).assertIsFocused()
+        File(context.filesDir, "c11-source-filters.png").outputStream().use {
+            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        val locale = context.resources.configuration.locales[0]
+        val portuguese = Locale.forLanguageTag("pt").getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
+        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, portuguese, 1))
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onNodeWithText("Beta 720p").assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(sourceAllStreams = listOf(playing)) }
+        compose.onNodeWithText(context.getString(R.string.stream_filter_clear)).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onNodeWithText("Beta 720p").assertExists()
+        compose.runOnIdle { assertEquals(0, externalActions) }
+    }
+
+    private fun source(name: String, description: String) = Stream(
+        name, null, description, "https://fixture.invalid/${name.replace(' ', '-')}",
+        null, null, null, null, null, "Fixture", null,
+    )
+}

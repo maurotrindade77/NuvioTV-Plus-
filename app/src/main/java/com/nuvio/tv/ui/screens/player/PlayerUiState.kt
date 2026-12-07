@@ -17,6 +17,8 @@ import com.nuvio.tv.data.repository.SkipInterval
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.nuvio.tv.domain.model.MetaCastMember
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
+import com.nuvio.tv.ui.screens.stream.StreamFilterCount
 import com.nuvio.tv.domain.model.Subtitle
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.WatchProgress
@@ -190,6 +192,12 @@ data class PlayerUiState(
     val sourceAllStreams: List<Stream> = emptyList(),
     val sourceSelectedAddonFilter: String? = null, // null means "All"
     val sourceFilteredStreams: List<Stream> = emptyList(),
+    val sourceManualSelection: ManualStreamSelection = ManualStreamSelection(),
+    val sourceLanguageOptions: List<StreamFilterCount<String>> = emptyList(),
+    val sourceQualityOptions: List<StreamFilterCount<Int>> = emptyList(),
+    val sourceMatchingCount: Int = 0,
+    val sourcePageLimit: Int = SOURCE_FILTER_PAGE_SIZE,
+    val sourceFallbackPageLimit: Int = SOURCE_FILTER_PAGE_SIZE,
     val sourceAvailableAddons: List<String> = emptyList(),
     val sourceChips: List<SourceChipItem> = emptyList(),
     val showFileSizeBadges: Boolean = true,
@@ -359,6 +367,8 @@ data class SubtitleSyncCue(
 
 sealed class PlayerEvent {
     data object OnPlayPause : PlayerEvent()
+    data class OnSetPaused(val paused: Boolean) : PlayerEvent()
+    data object OnCancelPreviewSeek : PlayerEvent()
     data object OnSeekForward : PlayerEvent()
     data object OnSeekBackward : PlayerEvent()
     data class OnSeekBy(val deltaMs: Long) : PlayerEvent()
@@ -412,6 +422,8 @@ sealed class PlayerEvent {
     data object OnDismissPartyPanel : PlayerEvent()
     data object OnReloadSourceStreams : PlayerEvent()
     data class OnSourceAddonFilterSelected(val addonName: String?) : PlayerEvent()
+    data class OnSourceManualFilterSelected(val selection: ManualStreamSelection) : PlayerEvent()
+    data object OnClearSourceFilters : PlayerEvent()
     data class OnSourceStreamSelected(val stream: Stream) : PlayerEvent()
     data object OnDismissTransientOverlay : PlayerEvent()
     data object OnRetry : PlayerEvent()

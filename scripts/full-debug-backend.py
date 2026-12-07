@@ -9,6 +9,11 @@ from zipfile import ZipFile
 
 
 BACKEND_URL = b"https://api.nuvio.tv"
+# Public ratings origins in the same pinned official APK. No auth keys are copied.
+RATINGS_URLS = {
+    b"IMDB_TAPFRAME_API_BASE_URL": b"https://imdb.tapframe.space",
+    b"IMDB_RATINGS_API_BASE_URL": b"https://seriesgraph.com",
+}
 # NuvioMedia/NuvioTV release 1.2.0-beta.4, arm64 full APK. Only the known
 # Supabase anon key is copied. All other values from the APK are ignored.
 PUBLIC_KEY_DIGEST = "6b7befdd81520f4641f8043f67ebbe26a4cdf81a5374b4da3781cf533c74f43a"
@@ -33,9 +38,18 @@ def public_client_key(apk):
     raise SystemExit("The verified public NuvioTV anon key was absent from the upstream APK.")
 
 
+def has_endpoint(dex, url):
+    return any(url + b"\0" in data or url + b"/\0" in data for data in dex)
+
+
 def prepare(upstream, properties):
     key = public_client_key(upstream)
-    properties.write_bytes(b"NUVIO_SUPABASE_URL=" + BACKEND_URL + b"\nNUVIO_SUPABASE_ANON_KEY=" + key + b"\n")
+    with ZipFile(upstream) as package:
+        dex = list(dex_files(package))
+    if not all(has_endpoint(dex, url) for url in RATINGS_URLS.values()):
+        raise SystemExit("The pinned official APK is missing the expected public ratings URLs.")
+    entries = {b"NUVIO_SUPABASE_URL": BACKEND_URL, b"NUVIO_SUPABASE_ANON_KEY": key, **RATINGS_URLS}
+    properties.write_bytes(b"".join(name + b"=" + value + b"\n" for name, value in entries.items()))
 
 
 def verify(upstream, apk):
@@ -49,8 +63,10 @@ def verify(upstream, apk):
         raise SystemExit(f"Invalid universal APK manifest or ABI set: {sorted(abis)}")
     if not any(BACKEND_URL + b"\0" in data for data in dex) or not any(key + b"\0" in data for data in dex):
         raise SystemExit("Debug APK is missing the expected public NuvioTV login configuration.")
+    if not all(has_endpoint(dex, url) for url in RATINGS_URLS.values()):
+        raise SystemExit("The APK is missing the expected public episode ratings URLs.")
     print(f"{apk.name}: {', '.join(sorted(abis))}")
-    print("Verified the NuvioTV backend URL and public anon key in the APK.")
+    print("Verified the public NuvioTV login and episode ratings URLs in the APK.")
 
 
 if __name__ == "__main__":

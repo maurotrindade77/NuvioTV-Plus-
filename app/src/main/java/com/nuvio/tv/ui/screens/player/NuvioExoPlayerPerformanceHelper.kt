@@ -7,7 +7,6 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import com.nuvio.tv.data.local.PlayerSettings
@@ -20,7 +19,6 @@ import com.nuvio.tv.ui.screens.settings.MemoryBudget
  * - Large allocator segments (256 KB) with a 400 MB target buffer
  * - Extended buffer durations (200–280 s) with a 12 s back-buffer
  * - 50 Mbps initial bandwidth estimate
- * - Scrubbing mode for faster seeks (disables audio/metadata, boosts codec rate)
  * - In-buffer seek detection to suppress transient buffering UI
  * - HTTP/2 with an 8-connection pool for networking
  *
@@ -338,21 +336,6 @@ object NuvioExoPlayerPerformanceHelper {
     }
 
     // ─── Seek / Scrubbing ─────────────────────────────────────────────────────
-
-    /**
-     * Returns [ScrubbingModeParameters] that disable audio/metadata decoding and
-     * boost codec operating rate for the fastest possible seek, or `null` when
-     * performance mode is off.
-     */
-    fun buildScrubbingParams(): ScrubbingModeParameters? {
-        if (!enabled) return null
-        return ScrubbingModeParameters.Builder()
-            .setDisabledTrackTypes(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_METADATA))
-            .setShouldIncreaseCodecOperatingRate(true)
-            .setAllowSkippingMediaCodecFlush(true)
-            .setShouldEnableDynamicScheduling(true)
-            .build()
-    }
 
     /**
      * Returns `true` when the seek target [positionMs] falls within the player's

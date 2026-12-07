@@ -83,6 +83,7 @@ internal class CloudflareDns(
         val state: QueryState = QueryState.NO_RESPONSE,
         val route: String? = null,
         val elapsedMs: Int = 0,
+        val firstAddress: String? = null,
     ) {
         val alternate: Boolean get() = route != null && route != ENDPOINTS.first()
         val responded: Boolean get() = state == QueryState.ADDRESSES || state == QueryState.NO_ADDRESSES
@@ -390,7 +391,8 @@ internal class CloudflareDns(
             }
             val answer = try { decode(request, bytes) } catch (_: IOException) { continue }
             val state = if (answer.addresses.isEmpty()) QueryState.NO_ADDRESSES else QueryState.ADDRESSES
-            return FamilyResult(QueryProbe(state, ENDPOINTS[endpoint], elapsed(start, now())), answer)
+            val firstAddress = if (flight.diagnostic) answer.addresses.firstOrNull()?.hostAddress else null
+            return FamilyResult(QueryProbe(state, ENDPOINTS[endpoint], elapsed(start, now()), firstAddress), answer)
         }
         val state = if (timedOut) QueryState.TIMEOUT else QueryState.NO_RESPONSE
         return FamilyResult(QueryProbe(state, elapsedMs = elapsed(start, now())))

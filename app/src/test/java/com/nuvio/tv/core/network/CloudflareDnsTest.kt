@@ -143,7 +143,15 @@ class CloudflareDnsTest {
         }, { 0L })
 
         dns.lookup(CloudflareDns.PROBE_HOST)
-        repeat(2) { assertEquals(DnsDiagnostic.Outcome.WORKING, DnsDiagnostic.outcome(dns.probe())) }
+        repeat(2) {
+            val result = dns.probe()
+            assertEquals(DnsDiagnostic.Outcome.WORKING, DnsDiagnostic.outcome(result))
+            assertEquals("10.0.0.5", result.a.firstAddress)
+            assertEquals(java.net.InetAddress.getByAddress(ByteArray(16).also {
+                it[0] = 0x20
+                it[15] = 5
+            }).hostAddress, result.aaaa.firstAddress)
+        }
         dns.lookup(CloudflareDns.PROBE_HOST)
         assertEquals(6, requests.get())
     }

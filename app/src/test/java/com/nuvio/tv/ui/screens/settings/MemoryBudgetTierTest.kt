@@ -43,4 +43,26 @@ class MemoryBudgetTierTest {
     fun `unknown physical RAM keeps the heap`() {
         assertEquals(512L, MemoryBudget.budgetHeapMb(maxHeapMb = 512L, physicalRamBytes = 0L))
     }
+
+    @Test
+    fun `platform low RAM stays conservative regardless of heap or known physical memory`() {
+        for (heap in listOf(128L, 256L, 512L, 1024L)) {
+            for (ram in listOf(0L, oneGbTvRam, twoGbRam)) {
+                val snapshot = MemoryBudget.snapshotFor(heap, ram, androidLowRam = true)
+                assertTrue(snapshot.isLowRamTier)
+                assertEquals(true, snapshot.androidLowRam)
+                assertEquals(16, snapshot.tierMaxChunkMb)
+            }
+        }
+    }
+
+    @Test
+    fun `physical RAM and small heaps still constrain unclassified devices`() {
+        for (declared in listOf(false, null)) {
+            assertTrue(MemoryBudget.snapshotFor(1024L, oneGbTvRam, declared).isLowRamTier)
+            assertTrue(MemoryBudget.snapshotFor(256L, 0L, declared).isLowRamTier)
+            assertFalse(MemoryBudget.snapshotFor(512L, 0L, declared).isLowRamTier)
+            assertFalse(MemoryBudget.snapshotFor(1024L, twoGbRam, declared).isLowRamTier)
+        }
+    }
 }

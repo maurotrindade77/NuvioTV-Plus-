@@ -74,8 +74,6 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.transformations
-import coil3.request.crossfade
 import kotlin.math.roundToInt
 import java.util.concurrent.TimeUnit
 import com.nuvio.tv.ui.util.recompositionHighlighter
@@ -587,29 +585,10 @@ fun ContinueWatchingCard(
             titleMarqueeActive = true
         }
     }
-    val imageRequest = remember(effectiveImageModel, requestWidthPx, requestHeightPx, shouldBlur) {
-        val builder = ImageRequest.Builder(context)
-            .data(effectiveImageModel)
-            .crossfade(true)
-            .memoryCacheKey(
-                continueWatchingImageCacheKey(
-                    effectiveImageModel, requestWidthPx, requestHeightPx, shouldBlur
-                )
-            )
-            .size(width = requestWidthPx, height = requestHeightPx)
-            .apply {
-                if (shouldBlur) transformations(com.nuvio.tv.ui.util.BlurTransformation())
-            }
-        val fallbackUrl = when (item) {
-            is ContinueWatchingItem.InProgress -> item.originalPoster
-            is ContinueWatchingItem.NextUp -> item.originalPoster
-        }
-        if (!fallbackUrl.isNullOrBlank() && fallbackUrl != effectiveImageModel) {
-            builder.memoryCacheKeyExtras(
-                mapOf(com.nuvio.tv.core.image.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackUrl)
-            )
-        }
-        builder.build()
+    val fallbackUrl = item.continueWatchingOriginalPoster()
+    val imageRequest = remember(context, effectiveImageModel, requestWidthPx, requestHeightPx, shouldBlur, fallbackUrl) {
+        ContinueWatchingArtworkRequest(effectiveImageModel, requestWidthPx, requestHeightPx, shouldBlur, fallbackUrl)
+            .build(context, enableCrossfade = true)
     }
 
     val bgColor = NuvioTheme.colors.Background

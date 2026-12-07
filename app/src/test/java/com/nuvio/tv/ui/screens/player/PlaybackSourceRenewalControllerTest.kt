@@ -52,11 +52,16 @@ class PlaybackSourceRenewalControllerTest {
                 val harness = Harness(this)
                 coEvery { harness.repo.renewRejectedSource(harness.request) } returns AddonSourceRenewal(listOf(harness.next))
                 assertTrue(harness.fail(live, RejectedMediaResource.MANIFEST, paused = true))
+                advanceTimeBy(2_000)
+                runCurrent()
+                coVerify(exactly = 0) { harness.repo.renewRejectedSource(any()) }
+                harness.controller.playbackRecovery!!.paused = false
+                harness.controller.retryPlaybackNotFound()
                 advanceTimeBy(1_999)
                 assertTrue(harness.switches.isEmpty())
                 advanceTimeBy(1)
                 runCurrent()
-                assertEquals(listOf(harness.next to RenewalResume(if (live) null else 42_000L, true)), harness.switches)
+                assertEquals(listOf(harness.next to RenewalResume(if (live) null else 42_000L, false)), harness.switches)
                 coVerify(exactly = 1) { harness.repo.renewRejectedSource(harness.request) }
                 harness.controller.cancelPlaybackSourceRenewal()
             }
@@ -98,11 +103,16 @@ class PlaybackSourceRenewalControllerTest {
             harness.controller.playbackRecovery!!.paused = true
             advanceTimeBy(500)
             runCurrent()
+            verify(exactly = 0) { player.prepare() }
+            harness.controller.playbackRecovery!!.paused = false
+            harness.controller.retryPlaybackNotFound()
+            advanceTimeBy(2_000)
+            runCurrent()
             verify(exactly = 1) { player.prepare() }
-            verify { player.playWhenReady = false }
+            verify { player.playWhenReady = true }
             coVerify(exactly = 0) { harness.repo.renewRejectedSource(any()) }
             harness.controller.onPlaybackRecoveryReady()
-            assertFalse(harness.state.value.isRenewingPlaybackSource)
+            assertTrue(harness.state.value.isRenewingPlaybackSource)
             assertEquals(1, harness.controller.playbackRecovery?.attempts)
             harness.controller.cancelPlaybackSourceRenewal()
         }
@@ -178,6 +188,32 @@ class PlaybackSourceRenewalControllerTest {
         }
     }
 
+    @Test fun `unexpected channel ends reuse one directed lookup budget across incidents`() = runTest {
+        mockkStatic(android.os.SystemClock::class)
+        every { android.os.SystemClock.elapsedRealtime() } answers { testScheduler.currentTime }
+        try {
+            withMocks {
+                val harness = Harness(this)
+                coEvery { harness.repo.renewRejectedSource(harness.request) } returns AddonSourceRenewal(listOf(harness.next))
+                val reason = PlaybackSourceContinuity.UnexpectedEnd.LIVE
+                repeat(4) { harness.controller.handleUnexpectedPlaybackEnd(reason) }
+                advanceTimeBy(2_000)
+                runCurrent()
+                assertEquals(listOf(harness.next to RenewalResume(null, false)), harness.switches)
+                coVerify(exactly = 1) { harness.repo.renewRejectedSource(harness.request) }
+                harness.controller.onPlaybackRecoveryReady()
+                harness.controller.cancelPlaybackSourceRenewal()
+                harness.controller.handleUnexpectedPlaybackEnd(reason)
+                advanceTimeBy(59_999)
+                runCurrent()
+                coVerify(exactly = 1) { harness.repo.renewRejectedSource(harness.request) }
+                harness.controller.cancelPlaybackSourceRenewal()
+            }
+        } finally {
+            io.mockk.unmockkStatic(android.os.SystemClock::class)
+        }
+    }
+
     private inline fun withMocks(block: () -> Unit) {
         val targets = arrayOf(
             "com.nuvio.tv.ui.screens.player.PlayerRuntimeControllerStreamsKt",
@@ -232,6 +268,7 @@ class PlaybackSourceRenewalControllerTest {
             every { controller.deviceLocalPlayerPreferences } returns local
             every { controller.playbackHttpConsent } returns consent
             every { controller.sourceRenewalBudget } returns SourceRenewalBudget()
+            every { controller.playbackRecoverySession } returns PlaybackRecoverySession()
             every { controller.sourceRenewalJob } answers { running }
             every { controller.sourceRenewalJob = any() } answers { running = firstArg() }
             every { controller.playbackRecovery } answers { pending }

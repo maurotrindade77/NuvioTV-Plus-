@@ -1,5 +1,8 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.screens.stream.ManualStreamFilters
+import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
+
 import android.content.Intent
 import android.net.Uri
 import com.nuvio.tv.core.deeplink.browsableStreamIntent
@@ -65,16 +68,7 @@ internal fun PlayerRuntimeController.scheduleSourceBadgeApplication() {
                 val updatedAll = current.sourceAllStreams.map { s ->
                     badgedByKey[s.sourceBadgeMergeKey()] ?: s
                 }
-                val selectedAddon = current.sourceSelectedAddonFilter
-                val fullFiltered = updatedAll.filterByAddon(selectedAddon)
-                sourceFilterFullList = fullFiltered
-                val pageEnd = current.sourceFilteredStreams.size.coerceAtMost(fullFiltered.size)
-                    .coerceAtLeast(SOURCE_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
-                current.copy(
-                    sourceAllStreams = updatedAll,
-                    sourceFilteredStreams = if (pageEnd >= fullFiltered.size) fullFiltered
-                        else fullFiltered.subList(0, pageEnd)
-                )
+                sourceManualFilters.projectPlayerSources(current.copy(sourceAllStreams = updatedAll))
             }
             val coveredAddons = chunk.map { it.addonName }.toSet()
             sourceBadgedAddonNames = sourceBadgedAddonNames + coveredAddons
@@ -220,15 +214,17 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
         sourceStreamsFetchCompleted = false
         if (forceRefresh || targetChanged) sourceBadgedAddonNames = emptySet()
         _uiState.update {
-            it.copy(
+            sourceManualFilters.projectPlayerSources(it.copy(
                 isLoadingSourceStreams = true,
                 sourceStreamsError = null,
                 sourceAllStreams = if (forceRefresh || targetChanged) emptyList() else it.sourceAllStreams,
-                sourceSelectedAddonFilter = if (forceRefresh || targetChanged) null else it.sourceSelectedAddonFilter,
-                sourceFilteredStreams = if (forceRefresh || targetChanged) emptyList() else it.sourceFilteredStreams,
+                sourceSelectedAddonFilter = if (targetChanged) null else it.sourceSelectedAddonFilter,
+                sourceManualSelection = if (targetChanged) ManualStreamSelection() else it.sourceManualSelection,
+                sourcePageLimit = if (targetChanged) SOURCE_FILTER_PAGE_SIZE else it.sourcePageLimit,
+                sourceFallbackPageLimit = if (targetChanged || forceRefresh) SOURCE_FILTER_PAGE_SIZE else it.sourceFallbackPageLimit,
                 sourceAvailableAddons = if (forceRefresh || targetChanged) emptyList() else it.sourceAvailableAddons,
                 sourceChips = if (forceRefresh || targetChanged) emptyList() else it.sourceChips
-            )
+            ))
         }
 
         val installedAddons = streamAddonsFor(vid)
@@ -281,29 +277,16 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
                         } else {
                             availableAddons
                         }
-                        val selectedAddon = it.sourceSelectedAddonFilter
-                        val filteredStreams = if (selectedAddon == null) {
-                            badgePreserved
-                        } else {
-                            badgePreserved.filter { stream -> stream.addonName == selectedAddon }
-                        }
-                        sourceFilterFullList = filteredStreams
-                        val paginatedStreams = if (filteredStreams.size > SOURCE_FILTER_PAGE_SIZE) {
-                            filteredStreams.subList(0, SOURCE_FILTER_PAGE_SIZE)
-                        } else {
-                            filteredStreams
-                        }
-                        it.copy(
+                        sourceManualFilters.projectPlayerSources(it.copy(
                             isLoadingSourceStreams = true,
                             sourceAllStreams = badgePreserved,
-                            sourceFilteredStreams = paginatedStreams,
                             sourceAvailableAddons = mergedAvailableAddons,
                             sourceChips = mergeSourceChipStatuses(
                                 existing = it.sourceChips,
                                 succeededNames = addonStreams.map { group -> group.addonName }
                             ),
                             sourceStreamsError = null
-                        )
+                        ))
                     }
                     launchSourceDebridPreparationIfNeeded(
                         launched = debridPreparationLaunched,
@@ -392,16 +375,7 @@ private fun PlayerRuntimeController.replacePreparedSourceStream(
         if (updatedStreams == state.sourceAllStreams) {
             state
         } else {
-            val selectedAddon = state.sourceSelectedAddonFilter
-            val fullFiltered = updatedStreams.filterByAddon(selectedAddon)
-            sourceFilterFullList = fullFiltered
-            val pageEnd = state.sourceFilteredStreams.size.coerceAtMost(fullFiltered.size)
-                .coerceAtLeast(SOURCE_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
-            state.copy(
-                sourceAllStreams = updatedStreams,
-                sourceFilteredStreams = if (pageEnd >= fullFiltered.size) fullFiltered
-                    else fullFiltered.subList(0, pageEnd)
-            )
+            sourceManualFilters.projectPlayerSources(state.copy(sourceAllStreams = updatedStreams))
         }
     }
 }
@@ -421,38 +395,44 @@ internal fun PlayerRuntimeController.dismissSourcesPanel() {
     scheduleHideControls()
 }
 
-internal fun PlayerRuntimeController.filterSourceStreamsByAddon(addonName: String?) {
-    val allStreams = _uiState.value.sourceAllStreams
-    val fullFiltered = if (addonName == null) {
-        allStreams
-    } else {
-        allStreams.filter { it.addonName == addonName }
-    }
-    sourceFilterFullList = fullFiltered
-    val paginatedStreams = if (fullFiltered.size > SOURCE_FILTER_PAGE_SIZE) {
-        fullFiltered.subList(0, SOURCE_FILTER_PAGE_SIZE)
-    } else {
-        fullFiltered
-    }
-    _uiState.update {
-        it.copy(
+internal fun PlayerRuntimeController.filterSourceStreams(addonName: String?, selection: ManualStreamSelection) {
+    _uiState.update { state ->
+        sourceManualFilters.projectPlayerSources(state.copy(
             sourceSelectedAddonFilter = addonName,
-            sourceFilteredStreams = paginatedStreams
-        )
+            sourceManualSelection = selection,
+            sourcePageLimit = SOURCE_FILTER_PAGE_SIZE,
+            sourceFallbackPageLimit = if (addonName == state.sourceSelectedAddonFilter) state.sourceFallbackPageLimit
+                else SOURCE_FILTER_PAGE_SIZE,
+        ))
     }
 }
 
 internal fun PlayerRuntimeController.expandSourceFilteredStreamsIfNeeded() {
-    val current = _uiState.value.sourceFilteredStreams
-    val full = sourceFilterFullList
-    if (current.size >= full.size) return
-    val nextEnd = (current.size + SOURCE_FILTER_PAGE_SIZE).coerceAtMost(full.size)
-    _uiState.update {
-        it.copy(sourceFilteredStreams = full.subList(0, nextEnd))
+    _uiState.update { state ->
+        if (state.sourceFilteredStreams.size >= state.sourceMatchingCount) return@update state
+        sourceManualFilters.projectPlayerSources(state.copy(
+            sourcePageLimit = state.sourcePageLimit + SOURCE_FILTER_PAGE_SIZE,
+            sourceFallbackPageLimit = if (state.sourceManualSelection == ManualStreamSelection())
+                state.sourceFallbackPageLimit + SOURCE_FILTER_PAGE_SIZE else state.sourceFallbackPageLimit,
+        ))
     }
 }
 
-private const val SOURCE_FILTER_PAGE_SIZE = 100
+internal fun ManualStreamFilters.projectPlayerSources(state: PlayerUiState): PlayerUiState {
+    val projection = project(state.sourceAllStreams, state.sourceSelectedAddonFilter, state.sourceManualSelection)
+    return state.copy(
+        sourceFilteredStreams = projection.matching.take(state.sourcePageLimit),
+        sourceMatchingCount = projection.matching.size,
+        sourceLanguageOptions = projection.languages,
+        sourceQualityOptions = projection.heights,
+    )
+}
+
+internal fun PlayerUiState.sourceFallbackCandidates(): List<Stream> =
+    sourceAllStreams.filterByAddon(sourceSelectedAddonFilter).take(sourceFallbackPageLimit)
+        .ifEmpty { sourceAllStreams }
+
+internal const val SOURCE_FILTER_PAGE_SIZE = 100
 
 private suspend fun PlayerRuntimeController.updateSourceChipsForFetchStart(
     type: String,

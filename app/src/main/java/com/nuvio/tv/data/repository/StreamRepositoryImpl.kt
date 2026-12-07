@@ -800,7 +800,9 @@ class StreamRepositoryImpl @Inject constructor(
             val response = lookup.await()
             response.errorBody()?.close()
             if (!current()) return@coroutineScope AddonSourceRenewal()
-            val sources = response.body()?.streams.orEmpty().map { dto ->
+            val networkResponse = response.raw().networkResponse
+            val fresh = networkResponse != null && networkResponse.code != 304
+            val sources = response.body()?.streams.orEmpty().takeIf { fresh }.orEmpty().map { dto ->
                 dto.toDomain(addon.displayName, addon.logo).copy(addonSourceKey = addonKey)
             }
             if (sources.isNotEmpty()) {
@@ -814,12 +816,20 @@ class StreamRepositoryImpl @Inject constructor(
                 streams = sources,
                 httpStatus = response.code(),
                 retryAfterMs = if (response.code() in setOf(429, 503)) sourceRetryAfterMs(response.headers()["Retry-After"]) else null,
-                networkResponse = response.raw().networkResponse != null,
+                networkResponse = fresh,
+                retryable = response.code() in setOf(408, 429) ||
+                    (response.code() in 500..599 && response.code() !in setOf(501, 505)),
             )
         } catch (error: CancellationException) {
             currentCoroutineContext().ensureActive()
             if (current()) throw error
             AddonSourceRenewal()
+        } catch (_: com.nuvio.tv.core.network.MediaRedirectFailure) {
+            AddonSourceRenewal()
+        } catch (_: javax.net.ssl.SSLException) {
+            AddonSourceRenewal()
+        } catch (_: java.io.IOException) {
+            AddonSourceRenewal(retryable = true)
         } catch (_: Exception) {
             AddonSourceRenewal()
         } finally {

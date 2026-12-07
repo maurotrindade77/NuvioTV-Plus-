@@ -29,7 +29,8 @@ class ManifestPrefixDashTest {
                     Pair::class.java.getField("second").set(this, secondArg<Long>())
                 }
             }
-            val manifests = listOf("", "<!DOCTYPE MPD>\n").map { "$preamble$it$root" }
+            val manifests = listOf("", "<!DOCTYPE MPD>\n",
+                "<!DOCTYPE MPD [<!-- ]> --><!ENTITY local \"x>y\">]>\n").map { "$preamble$it$root" }
             manifests.forEach { assertEquals(1, DashManifestParser().parse(uri, it.byteInputStream()).periodCount) }
             manifests.forEach { manifest ->
                 val body = manifest.byteInputStream()
@@ -48,6 +49,18 @@ class ManifestPrefixDashTest {
         val prefix = ManifestPrefix()
         assertNull(prefix.probeMimeType(body::read))
         assertEquals(512, prefix.size)
-        assertNull(ManifestPrefix().probeMimeType("<html><mpd /></html>".byteInputStream()::read))
+        for (notDash in listOf(
+            "<html><mpd /></html>",
+            "{\"value\":\"<MPD/>\"}",
+            "<!DOCTYPE MPD SYSTEM \"https://fixture.invalid/external.dtd\"><MPD/>",
+            "<!DOCTYPE MPD [<!ENTITY ext SYSTEM 'https://fixture.invalid/external.dtd'>]><MPD/>",
+            "<!DOCTYPE MPD [<!ENTITY fixture '<MPD/>'>",
+        )) {
+            assertNull(ManifestPrefix().probeMimeType(notDash.byteInputStream()::read))
+        }
+        val hls = "\uFEFF \t#EXTM3U\r\n".byteInputStream()
+        assertEquals(MimeTypes.APPLICATION_M3U8, ManifestPrefix().probeMimeType { bytes, offset, length ->
+            hls.read(bytes, offset, minOf(1, length))
+        })
     }
 }

@@ -28,7 +28,6 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
@@ -214,6 +213,8 @@ internal fun PlayerRuntimeController.initializePlayer(
     clearLiveWindowRecovery()
     if (!keepPlaybackRecovery) cancelPlaybackSourceRenewal()
     val httpAttempt = playbackHttpConsent.beginAttempt()
+    userPausedManually = playbackRecovery?.paused ?: startPaused
+    pendingPreviewSeekPosition = null
     _uiState.update { it.copy(httpPlaybackOffer = null) }
 
     scope.launch {
@@ -234,11 +235,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                     playbackIssueReportError = null
                 )
             }
+            if (httpAttempt != playbackHttpConsent.generation) return@launch
+            val pauseRequested = userPausedManually
             resetLoadingOverlayForNewStream()
-            if (startPaused) {
-                userPausedManually = true
-                shouldEnforceAutoplayOnFirstReady = false
-            }
+            userPausedManually = pauseRequested
+            if (pauseRequested) shouldEnforceAutoplayOnFirstReady = false
             val applyPcmFallbackOnStartup = pendingAudioPcmFallbackRebuild
             val applyDv7FallbackOnStartup = forceDv7ToHevc
             if (!applyPcmFallbackOnStartup) {
@@ -1231,6 +1232,20 @@ internal fun PlayerRuntimeController.initializePlayer(
                 })
                 liveWindowRecovery = windowRecovery
                 addListener(object : Player.Listener {
+                    private fun isCurrentAttempt() = _exoPlayer === this@apply && !isReleasingPlayer &&
+                        playbackHttpConsent.isCurrent(exoAttempt)
+
+                    private fun observeWindow() {
+                        playbackRecoverySession.continuity.observeWindow(
+                            httpAttempt, LivePlaybackUiPolicy.isLiveContentType(contentType),
+                            isCurrentMediaItemLive, isCurrentMediaItemDynamic, duration
+                        )
+                    }
+
+                    override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                        if (isCurrentAttempt()) observeWindow()
+                    }
+
                     override fun onPositionDiscontinuity(
                         oldPosition: Player.PositionInfo,
                         newPosition: Player.PositionInfo,
@@ -1240,6 +1255,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                             httpAttempt != playbackHttpConsent.generation || reason != Player.DISCONTINUITY_REASON_SEEK
                         ) return
                         sourceRenewalBudget.seek()
+                        lastExoSeekAtMs = SystemClock.elapsedRealtime()
+                        if (!isCurrentMediaItemLive && hasRenderedFirstFrame) {
+                            playbackRecoverySession.continuity.observeVod(duration, newPosition.positionMs)
+                        }
                         cancelStableProgressReset()
                         refreshStableProgressResetGate()
                         // Holding the seek button emits a discontinuity per step, and reading the
@@ -1267,12 +1286,28 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (!windowRecovery.onPlaybackStateChanged(playbackState)) return
+                        observeWindow()
+                        if (playbackState == Player.STATE_ENDED && !isPlayingDiscExtra() &&
+                            playbackRecoverySession.continuity.dispatchEnd(
+                                playbackState, LivePlaybackUiPolicy.isLiveContentType(contentType),
+                                contentType.orEmpty().lowercase() in setOf("movie", "series", "tv", "anime"),
+                                isCurrentMediaItemLive, isCurrentMediaItemDynamic, duration,
+                            ) { reason -> handleUnexpectedPlaybackEnd(reason) }
+                        ) {
+                            cancelFirstFrameWatchdog()
+                            pendingPreviewSeekPosition = null
+                            _uiState.update { it.copy(playbackEnded = false) }
+                            return
+                        }
                         logScrobbleDiagnostic(
                             "exo_playback_state",
                             "playbackState=$playbackState playWhenReady=$playWhenReady isPlaying=$isPlaying " +
                                 "userPaused=$userPausedManually"
                         )
                         if (playbackState == Player.STATE_READY) {
+                            if (playbackRecoverySession.playbackNetwork == null) {
+                                playbackRecoverySession.playbackNetwork = currentPlaybackNetwork(context)
+                            }
                             onPlaybackRecoveryReady()
                             mediaSourceFactory.unlockStartupPrefetch()
                         }
@@ -1287,9 +1322,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             shouldTreatAsNaturalPlaybackCompletion(
                                 hasRenderedFirstFrame = hasRenderedFirstFrame,
                                 hasFatalError = !_uiState.value.error.isNullOrBlank(),
-                                durationMs = playerDuration.coerceAtLeast(0L).let { d ->
-                                    maxOf(d, lastKnownDuration)
-                                }
+                                durationMs = playerDuration.takeIf { it > 0L } ?: lastKnownDuration
                             )
                         _uiState.update {
                             it.copy(
@@ -1324,12 +1357,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             playbackAnalyticsDiagnostics.onRebufferEnded(this@apply, rebufferTotalMs, lastRebufferMs)
                         }
 
-                        if (isScrubbingModeActive) {
-                            isScrubbingModeActive = false
-                            _exoPlayer?.setScrubbingModeParameters(
-                                ScrubbingModeParameters.Builder().build()
-                            )
-                        }
+
 
                         if (playbackState == Player.STATE_BUFFERING && !hasRenderedFirstFrame) {
                             _uiState.update { state ->
@@ -1378,7 +1406,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     shouldEnforceAutoplayOnFirstReady = shouldEnforceAutoplayOnFirstReady,
                                     hasRenderedFirstFrame = hasRenderedFirstFrame,
                                     userPausedManually = userPausedManually,
-                                    startPaused = playbackRecovery?.paused ?: startPaused,
+                                    startPaused = playbackRecovery?.paused ?: userPausedManually,
                                     isTunneledPlayback = isTunneledPlayback,
                                 )
                             )
@@ -1494,6 +1522,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (!isCurrentAttempt()) return
+                        if (isPlaying && userPausedManually) {
+                            pause()
+                            return
+                        }
                         logScrobbleDiagnostic(
                             "exo_is_playing_changed",
                             "isPlaying=$isPlaying playbackState=$playbackState playWhenReady=$playWhenReady " +
@@ -1501,7 +1534,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                         )
                         _uiState.update { it.copy(isPlaying = isPlaying) }
                         if (isPlaying) {
-                            userPausedManually = false
                             cancelPauseOverlay()
                             startProgressUpdates()
                             startWatchProgressSaving()
@@ -1529,10 +1561,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onTracksChanged(tracks: Tracks) {
-                        updateAvailableTracks(tracks)
+                        if (isCurrentAttempt()) updateAvailableTracks(tracks)
                     }
 
                     override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                        if (!isCurrentAttempt()) return
                         if (videoSize.width > 0 && videoSize.height > 0) {
                             currentVideoWidth = videoSize.width
                             currentVideoHeight = videoSize.height
@@ -1554,17 +1587,21 @@ internal fun PlayerRuntimeController.initializePlayer(
                         updateAudioControlAvailability()
                         // Start playback now that the first video frame is
                         // visible: audio and video begin in sync.
-                        if (!(playbackRecovery?.paused ?: startPaused) && !userPausedManually &&
+                        if (!(playbackRecovery?.paused ?: userPausedManually) &&
                             (isFirstFrame || !windowRecovery.hasAttempted || playWhenReady)) {
                             playWhenReady = true
                             play()
                         }
                         refreshStableProgressResetGate()
                         cancelFirstFrameWatchdog()
+                        val stillUnverified = playbackRecovery != null &&
+                            !playbackRecoverySession.continuity.confirmsPlayback(
+                                isCurrentMediaItemLive, isCurrentMediaItemDynamic, duration
+                            )
                         _uiState.update {
                             it.copy(
-                                showLoadingOverlay = false,
-                                loadingMessage = null,
+                                showLoadingOverlay = stillUnverified && it.loadingOverlayEnabled,
+                                loadingMessage = it.loadingMessage.takeIf { stillUnverified },
                                 loadingProgress = if (it.loadingProgress != null) 1f else null,
                                 loadingIssueReportVisible = false,
                                 loadingIssueElapsedMs = 0L,
@@ -1587,6 +1624,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val failedGeneration = redirect?.httpAccess?.generation
                         if (failedGeneration != null && failedGeneration != httpAttempt) return
                         if (streamFallbackSession != null && streamFallbackJob?.isActive == true) return
+                        pendingPreviewSeekPosition = null
                         cancelFirstFrameWatchdog()
                         val effectivePolicy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy
                         val detailedError = redirect?.toDisplayMessage(context, effectivePolicy?.mode, httpAttempt)

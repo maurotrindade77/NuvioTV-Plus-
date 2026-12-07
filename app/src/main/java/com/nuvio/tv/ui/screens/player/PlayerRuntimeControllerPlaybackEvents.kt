@@ -867,7 +867,7 @@ internal fun PlayerRuntimeController.saveWatchProgressIfNeeded() {
     // Don't save progress for very short streams (< 2:01) — these are
     // typically error/warning messages or "stream not ready" placeholders that
     // would incorrectly mark content as watched when the user exits.
-    if (isShortPlaceholderDuration(duration)) return
+    if (isShortPlaceholderStream()) return
 
     if (kotlin.math.abs(currentPosition - lastSavedPosition) >= saveThresholdMs) {
         lastSavedPosition = currentPosition
@@ -880,7 +880,7 @@ internal fun PlayerRuntimeController.saveWatchProgress(naturalEnd: Boolean = fal
     if (_playbackTimeline.value.isLive) return
     val currentPosition = currentPlaybackPositionMs() ?: return
     val duration = getEffectiveDuration(currentPosition)
-    if (isShortPlaceholderDuration(duration)) return
+    if (isShortPlaceholderStream()) return
     saveWatchProgressInternal(currentPosition, duration, naturalEnd = naturalEnd)
 }
 
@@ -900,6 +900,8 @@ internal fun PlayerRuntimeController.getEffectiveDuration(position: Long): Long 
 }
 
 private fun PlayerRuntimeController.isShortPlaceholderStream(): Boolean {
+    val reported = _exoPlayer?.duration
+    if (reported != null && reported > 0L) return isShortPlaceholderDuration(reported)
     val position = currentPlaybackPositionMs() ?: return false
     return isShortPlaceholderDuration(getEffectiveDuration(position))
 }
@@ -913,7 +915,7 @@ private fun PlayerRuntimeController.isShortPlaceholderStream(): Boolean {
 internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
     if (returnToFeatureAfterExtraEnded()) return
     val position = currentPlaybackPositionMs() ?: 0L
-    val duration = getEffectiveDuration(position)
+    val duration = _exoPlayer?.duration?.takeIf { it > 0L } ?: getEffectiveDuration(position)
     val hasFatalError = !_uiState.value.error.isNullOrBlank()
     if (!shouldTreatAsNaturalPlaybackCompletion(
             hasRenderedFirstFrame = hasRenderedFirstFrame,
@@ -1653,58 +1655,80 @@ fun PlayerRuntimeController.onEvent(
     event: PlayerEvent,
     showPlaybackControls: Boolean = true,
 ) {
-    if (showPlaybackControls && event != PlayerEvent.OnParentalGuideHide) {
+    if (showPlaybackControls && event != PlayerEvent.OnParentalGuideHide && event != PlayerEvent.OnCancelPreviewSeek) {
         onUserInteraction()
     }
     when (event) {
         is PlayerEvent.OnAllowHttpPlayback -> allowHttpForCurrentPlayback(event.offer)
         PlayerEvent.OnRetryPlaybackNotFound -> retryPlaybackNotFound()
-        PlayerEvent.OnPlayPause -> {
-            if (isPartyControlLocked) {
-                toggleOwnPlayback()
-                return
-            }
+        PlayerEvent.OnPlayPause, is PlayerEvent.OnSetPaused -> {
+            val player = _exoPlayer
             val incident = playbackRecovery
-            if (incident != null && _uiState.value.isRenewingPlaybackSource) {
-                incident.paused = !incident.paused
-                userPausedManually = incident.paused
-                if (incident.preparing) _exoPlayer?.playWhenReady = !incident.paused
+            val usingMpv = isUsingMpvEngine()
+            val activeIntent = when {
+                incident != null && _uiState.value.isRenewingPlaybackSource -> !incident.paused
+                usingMpv -> isPlaybackCurrentlyPlaying()
+                else -> !userPausedManually && hasExoUserPlayIntent(
+                    playWhenReady = player?.playWhenReady == true,
+                    playbackState = player?.playbackState,
+                    failed = player?.playerError != null || _uiState.value.error != null,
+                    awaitingAutoplay = currentStreamUrl.isNotBlank() && !hasRenderedFirstFrame &&
+                        shouldEnforceAutoplayOnFirstReady,
+                )
+            }
+            val paused = (event as? PlayerEvent.OnSetPaused)?.paused ?: activeIntent
+            if (isPartyControlLocked) {
+                if (paused == activeIntent) toggleOwnPlayback()
                 return
             }
-            if (isUsingMpvEngine()) {
-                val playing = isPlaybackCurrentlyPlaying()
-                if (playing) {
-                    userPausedManually = true
+            if (incident != null) {
+                incident.paused = paused
+                if (_uiState.value.isRenewingPlaybackSource && !incident.ready && !incident.preparing) {
+                    userPausedManually = paused
+                    if (paused) {
+                        if (player?.playWhenReady == true) player.pause()
+                    } else {
+                        retryPlaybackNotFound()
+                    }
+                    return
+                }
+            }
+            if (paused && (activeIntent || !userPausedManually)) {
+                userPausedManually = true
+                if (usingMpv) {
                     setPlaybackPaused(true)
                     stopProgressUpdates()
                     stopWatchProgressSaving()
                     emitPauseScrobbleForCurrentProgress()
-                    // Same as Exo's pause: a paused player left alone can be killed by the system.
                     saveWatchProgress()
-                    schedulePauseOverlay()
                 } else {
-                    userPausedManually = false
-                    cancelPauseOverlay()
+                    val wasPlaying = player?.isPlaying == true
+                    player?.pause()
+                    if (!wasPlaying && player != null && hasRenderedFirstFrame) {
+                        stopWatchProgressSaving()
+                        emitPauseScrobbleForCurrentProgress()
+                        saveWatchProgress()
+                    }
+                }
+                cancelStallWatchdog()
+                schedulePauseOverlay()
+                if (usingMpv || player != null) publishPartyPlayback(paused = true)
+            } else if (!paused && (!activeIntent || userPausedManually)) {
+                userPausedManually = false
+                cancelPauseOverlay()
+                if (usingMpv) {
                     setPlaybackPaused(false)
                     startProgressUpdates()
                     startWatchProgressSaving()
                     scheduleHideControls()
                     emitScrobbleStart()
+                } else if (player != null && (hasRenderedFirstFrame || incident?.ready == true)) {
+                    player.play()
+                    maybeScheduleStallWatchdog()
+                } else {
+                    shouldEnforceAutoplayOnFirstReady = true
                 }
-                publishPartyPlayback(paused = playing)
-            } else {
-                _exoPlayer?.let { player ->
-                    if (player.isPlaying) {
-                        userPausedManually = true
-                        player.pause()
-                        schedulePauseOverlay()
-                    } else {
-                        userPausedManually = false
-                        cancelPauseOverlay()
-                        player.play()
-                    }
-                    publishPartyPlayback(paused = !player.playWhenReady)
-                }
+                if (usingMpv || player != null) publishPartyPlayback(paused = false)
             }
             if (showPlaybackControls) showControlsTemporarily()
         }
@@ -1747,6 +1771,12 @@ fun PlayerRuntimeController.onEvent(
                 showControlsTemporarily()
             } else {
                 showSeekOverlayTemporarily()
+            }
+        }
+        PlayerEvent.OnCancelPreviewSeek -> {
+            if (pendingPreviewSeekPosition != null) {
+                pendingPreviewSeekPosition = null
+                updatePlaybackTimeline(currentPosition = currentPlaybackPositionMs() ?: 0L)
             }
         }
         PlayerEvent.OnCommitPreviewSeek -> {
@@ -1964,6 +1994,7 @@ fun PlayerRuntimeController.onEvent(
             publishPartyPlayback(rate = event.speed)
         }
         PlayerEvent.OnToggleControls -> {
+            onEvent(PlayerEvent.OnCancelPreviewSeek, showPlaybackControls = false)
             if (_uiState.value.showSubtitleTimingDialog) {
                 dismissSubtitleTimingDialog()
             }
@@ -2147,10 +2178,16 @@ fun PlayerRuntimeController.onEvent(
             loadSourceStreams(forceRefresh = true)
         }
         is PlayerEvent.OnSourceAddonFilterSelected -> {
-            filterSourceStreamsByAddon(event.addonName)
+            filterSourceStreams(event.addonName, _uiState.value.sourceManualSelection)
+        }
+        is PlayerEvent.OnSourceManualFilterSelected -> {
+            filterSourceStreams(_uiState.value.sourceSelectedAddonFilter, event.selection)
+        }
+        PlayerEvent.OnClearSourceFilters -> {
+            filterSourceStreams(null, com.nuvio.tv.ui.screens.stream.ManualStreamSelection())
         }
         is PlayerEvent.OnSourceStreamSelected -> {
-            beginStreamFallbackSession(event.stream, _uiState.value.sourceFilteredStreams.ifEmpty { _uiState.value.sourceAllStreams })
+            beginStreamFallbackSession(event.stream, _uiState.value.sourceFallbackCandidates())
             switchToSourceStream(event.stream)
         }
         PlayerEvent.OnDismissTransientOverlay -> {

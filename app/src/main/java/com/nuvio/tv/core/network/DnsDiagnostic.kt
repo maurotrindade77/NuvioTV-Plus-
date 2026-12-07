@@ -12,7 +12,7 @@ internal class DnsDiagnostic(
     private val launch: (() -> Unit) -> Unit = { task -> launcher.execute(task) }
 ) {
     enum class Phase { IDLE, RUNNING, DONE, NETWORK_CHANGED }
-    enum class Outcome { WORKING, PARTIAL, NO_ADDRESSES, NO_RESPONSE }
+    enum class Outcome { WORKING, ONE_WITHOUT_ADDRESS, ONE_WITHOUT_RESPONSE, PARTIAL, NO_ADDRESSES, NO_RESPONSE }
 
     data class Snapshot(
         val attempt: Int = 0,
@@ -76,6 +76,8 @@ internal class DnsDiagnostic(
                 a.state == CloudflareDns.QueryState.NO_ADDRESSES &&
                     aaaa.state == CloudflareDns.QueryState.NO_ADDRESSES -> Outcome.NO_ADDRESSES
                 !a.responded && !aaaa.responded -> Outcome.NO_RESPONSE
+                a.state == CloudflareDns.QueryState.ADDRESSES || aaaa.state == CloudflareDns.QueryState.ADDRESSES ->
+                    if (a.responded && aaaa.responded) Outcome.ONE_WITHOUT_ADDRESS else Outcome.ONE_WITHOUT_RESPONSE
                 else -> Outcome.PARTIAL
             }
         }

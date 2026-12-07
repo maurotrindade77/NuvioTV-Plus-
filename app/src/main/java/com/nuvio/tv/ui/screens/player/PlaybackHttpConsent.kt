@@ -19,7 +19,13 @@ internal class PlaybackHttpAttempt(
     private val transportOwner = permit ?: MediaHttpPermit()
     val access = MediaHttpAccess(permit, generation, policy.mode.name, transportOwner = transportOwner)
 
-    fun cancelTransport() = transportOwner.revoke()
+    @Volatile var transportCancelled = false
+        private set
+
+    fun cancelTransport() {
+        transportCancelled = true
+        transportOwner.revoke()
+    }
 }
 
 /** Main-thread state. The transport grant itself is safe to revoke while loads are in flight. */
@@ -69,7 +75,7 @@ internal class PlaybackHttpConsent {
         return PlaybackHttpAttempt(attempt, next, grant).also { activeAttempt = it }
     }
 
-    fun isCurrent(attempt: PlaybackHttpAttempt): Boolean = activeAttempt === attempt
+    fun isCurrent(attempt: PlaybackHttpAttempt): Boolean = activeAttempt === attempt && !attempt.transportCancelled
 
     /** One fallback per source, even if the replacement factory also reports a lost context. */
     fun reserveHttpContextRecovery(
@@ -133,6 +139,9 @@ internal fun PlayerRuntimeController.endHttpPlaybackSource() {
     clearLiveWindowRecovery()
     cancelPlaybackSourceRenewal()
     sourceRenewalBudget.reset()
+    playbackRecoverySession.reset()
+    livePlaybackLatched = false
+    lastExoSeekAtMs = null
     _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false) }
 }
 
