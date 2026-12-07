@@ -70,9 +70,7 @@ classes=$(IFS=,; printf '%s' "${tests[*]}")
 ./gradlew --max-workers=2 -Pdebuggable=true -PtclUnsignedRelease=true \
     "-Pandroid.testInstrumentationRunnerArguments.class=$classes" :app:connectedFullDebugAndroidTest
 find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
-application_id=$(jq -er '.applicationId' app/build/outputs/apk/full/debug/output-metadata.json)
-"${adb[@]}" shell run-as "$application_id" test -s files/c11-source-filters.png
-"${adb[@]}" exec-out run-as "$application_id" cat files/c11-source-filters.png > "$results/source-filters.png"
+"${adb[@]}" pull /data/local/tmp/c11-source-filters.png "$results/source-filters.png"
 python3 - "$results/source-filters.png" <<'PY'
 from pathlib import Path
 from sys import argv

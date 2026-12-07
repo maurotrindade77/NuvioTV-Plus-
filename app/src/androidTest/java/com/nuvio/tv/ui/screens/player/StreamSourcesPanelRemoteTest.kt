@@ -1,6 +1,8 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.graphics.Bitmap
+import android.os.Build
+import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,9 +31,9 @@ import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilters
 import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
 import com.nuvio.tv.ui.theme.NuvioTheme
-import java.io.File
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,7 +43,8 @@ class StreamSourcesPanelRemoteTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun opensOnPlayingSourceThenFiltersWithoutSelectingOrReloading() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
         val first = source("Alpha 1080p", "Áudio: Português")
         val playing = source("Beta 720p", "Audio: English")
         var state by mutableStateOf(PlayerUiState(
@@ -74,8 +77,19 @@ class StreamSourcesPanelRemoteTest {
         val allChips = compose.onAllNodesWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2))
         allChips.assertCountEquals(2)
         allChips[1].assertIsFocused() // Language precedes Quality and both use the same label.
-        File(context.filesDir, "c11-source-filters.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            // Gradle uninstalls the test app after instrumentation. Keep this
+            // synthetic image in the emulator shell's scratch space for CI.
+            val (stdout, stdin) = instrumentation.uiAutomation.executeShellCommandRw(
+                "dd of=/data/local/tmp/c11-source-filters.png bs=65536"
+            )
+            ParcelFileDescriptor.AutoCloseInputStream(stdout).use { output ->
+                ParcelFileDescriptor.AutoCloseOutputStream(stdin).use { input ->
+                    assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, input))
+                }
+                output.readBytes()
+            }
         }
         val locale = context.resources.configuration.locales[0]
         val portuguese = Locale.forLanguageTag("pt").getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
