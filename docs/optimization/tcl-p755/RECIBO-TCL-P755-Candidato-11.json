@@ -1,0 +1,40 @@
+{
+  "branch": "nuviotv-tv-p755",
+  "base": "6edd7e69e47dea4a66af3c694cc4f1d90daa4bd9",
+  "tag": "tcl-p755-candidato-11",
+  "compilacao_github_actions": 47906333909,
+  "publicacao_github_actions": 47915425997,
+  "sha256_sem_assinatura": "2a809e364b3c0b4f12b3d5b103e61e9978ad7134a8e5343148fd016611af57a2",
+  "apk": {
+    "arquivo": "NuvioTV-Plus-TCL-P755-Candidato-11.apk",
+    "revisao_compilada": "3947f54066c8135bfbdf1c264ffaea73b5f526e2",
+    "sha256": "82d5f3e56dbe82b864355c67c0f5329f29854fd9f577aa0179e7db8f4af3e69e",
+    "bytes": 212896223,
+    "certificado_sha256": "d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d",
+    "download": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-11/NuvioTV-Plus-TCL-P755-Candidato-11.apk",
+    "package": "com.nuvioplus.tv.tclp755",
+    "versionCode": 1095,
+    "versionName": "1.2.0-beta.4-tcl-c11",
+    "variante": "FullRelease",
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ]
+  },
+  "verificacao_jvm": [
+    "testFullDebugUnitTest: 3896 tests, 0 failures, 0 errors, 1 skipped",
+    "testFullReleaseUnitTest: 357 tests, 0 failures, 0 errors, 0 skipped"
+  ],
+  "verificacao_android": {
+    "status": "aprovado",
+    "api": 36,
+    "testes": 7,
+    "artefato": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/47919835718/artifacts/16106270509",
+    "captura": "TCL-P755-Candidato-11-filtros.png"
+  },
+  "assinatura": "Cloud autorizado, com o certificado do C10",
+  "validacao_fisica": "pendente",
+  "download_publico_verificado": true
+}
