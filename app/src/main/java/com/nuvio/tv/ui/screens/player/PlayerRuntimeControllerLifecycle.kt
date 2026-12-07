@@ -19,7 +19,13 @@ internal fun PlayerRuntimeController.releasePlayer(
 ) {
     playbackHttpConsent.beginAttempt()
     clearLiveWindowRecovery()
-    if (!keepPlaybackRecovery) cancelPlaybackSourceRenewal()
+    if (keepPlaybackRecovery) {
+        // The current track groups belong to the discarded player/URL. Restore
+        // the same selections by language/ID when its replacement discovers tracks.
+        persistedTrackPreference = rememberedTrackPreference ?: loadedTrackPreference ?: persistedTrackPreference
+    } else {
+        cancelPlaybackSourceRenewal()
+    }
     _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false) }
     if (flushPlaybackState) {
         cancelStreamFallback()
