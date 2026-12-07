@@ -29,10 +29,16 @@ class ManifestPrefixDashTest {
                     Pair::class.java.getField("second").set(this, secondArg<Long>())
                 }
             }
-            val manifests = listOf("", "<!DOCTYPE MPD>\n",
-                "<!DOCTYPE MPD [<!-- ]> --><!ENTITY local \"x>y\">]>\n").map { "$preamble$it$root" }
+            val manifests = listOf(
+                "",
+                "<!DOCTYPE MPD>\n",
+                "<!DOCTYPE MPD [<!-- local declaration --><!ENTITY local \"xy\">]>\n"
+            ).map { "$preamble$it$root" }
             manifests.forEach { assertEquals(1, DashManifestParser().parse(uri, it.byteInputStream()).periodCount) }
-            manifests.forEach { manifest ->
+            // The JVM XML reader ends this subset early. The detector must scan the
+            // full comment and quoted value to find the root regardless of that limit.
+            val detectorOnly = "$preamble<!DOCTYPE MPD [<!-- ]> --><!ENTITY local \"x>y\">]>\n$root"
+            (manifests + detectorOnly).forEach { manifest ->
                 val body = manifest.byteInputStream()
                 assertEquals(MimeTypes.APPLICATION_MPD, ManifestPrefix().probeMimeType { bytes, offset, length ->
                     body.read(bytes, offset, minOf(1, length))

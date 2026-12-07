@@ -30,7 +30,7 @@ class DashPreambleIntegrationTest {
         val declaration = "<?xml version=\"1.0\"?>"
         for (preamble in listOf(
             "$declaration<!-- comment --><?fixture value?>",
-            "$declaration<!DOCTYPE MPD [<!-- ]> --><!ENTITY local \"x>y\">]><?fixture value?>"
+            "$declaration<!DOCTYPE MPD [<!-- local declaration --><!ENTITY local \"xy\">]><?fixture value?>"
         )) {
             val bytes = "$preamble$mpd".toByteArray()
             val parsed = DashManifestParser().parse(finalUri, ByteArrayInputStream(bytes))

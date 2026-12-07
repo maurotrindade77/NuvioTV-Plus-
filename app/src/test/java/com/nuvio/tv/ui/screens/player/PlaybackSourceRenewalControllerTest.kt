@@ -33,6 +33,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.net.InetAddress
+import java.net.Proxy
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
@@ -145,6 +146,7 @@ class PlaybackSourceRenewalControllerTest {
                 val address = server.url("/video.ts").newBuilder().host("media.fixture.invalid").build()
                 val client = OkHttpClient.Builder()
                     .dns { listOf(InetAddress.getByName("127.0.0.1")) }
+                    .proxy(Proxy.NO_PROXY)
                     .followPlaybackRedirects()
                     .build()
                 val mediaRequest = Request.Builder().url(address).build()

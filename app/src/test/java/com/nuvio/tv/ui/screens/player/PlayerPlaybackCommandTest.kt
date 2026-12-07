@@ -9,13 +9,14 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerPlaybackCommandTest {
     @Test
-    fun bufferingTogglePausesAndExplicitCommandsAreIdempotent() {
+    fun bufferingTogglePausesAndExplicitCommandsAreIdempotent() = runTest {
         val controller = mockk<PlayerRuntimeController>(relaxed = true)
         val player = mockk<ExoPlayer>(relaxed = true)
         val party = mockk<PartyRepository>()
@@ -24,12 +25,16 @@ class PlayerPlaybackCommandTest {
         every { player.playWhenReady } answers { playIntent }
         every { player.playbackState } returns Player.STATE_BUFFERING
         every { player.isPlaying } returns false
+        every { player.playerError } returns null
         every { player.pause() } answers { playIntent = false }
         every { player.play() } answers { playIntent = true }
         every { controller._exoPlayer } returns player
+        every { controller.playbackRecovery } returns null
+        every { controller.scope } returns backgroundScope
         every { controller.hasRenderedFirstFrame } returns true
         every { controller.currentInternalPlayerEngine } returns InternalPlayerEngine.EXOPLAYER
         every { controller._uiState } returns MutableStateFlow(PlayerUiState())
+        every { controller._playbackTimeline } returns MutableStateFlow(PlaybackTimelineState(isLive = true))
         every { controller.userPausedManually } answers { userPaused }
         every { controller.userPausedManually = any() } answers { userPaused = firstArg() }
         every { controller.party } returns party
