@@ -16,6 +16,10 @@ on:
         description: Build the TCL FullRelease for signing outside GitHub Actions
         type: boolean
         default: false
+      tcl_android_fixtures_only:
+        description: Run the TCL Android TV fixtures without rebuilding FullRelease
+        type: boolean
+        default: false
       tcl_candidate_manifest:
         description: Git blob SHA of a signed TCL candidate to attach to its draft release
         type: string
@@ -141,15 +145,20 @@ jobs:
         run: bash "$RUNNER_TEMP/tcl-protected-release.sh" publish
 
   full-debug-build:
-    name: ${{ inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}
+    name: ${{ inputs.tcl_android_fixtures_only && 'Verify TCL on Android TV' || inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}
     if: github.event_name != 'workflow_dispatch' || (inputs.tcl_candidate_manifest == '' && inputs.tcl_signing_mode != 'probe' && inputs.tcl_signing_mode != 'publish')
     runs-on: ubuntu-latest
     env:
       TCL_UNSIGNED_RELEASE: ${{ inputs.tcl_unsigned_release || false }}
+      TCL_ANDROID_FIXTURES_ONLY: ${{ inputs.tcl_android_fixtures_only || false }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check the Android TV fixture scope
+        if: env.TCL_ANDROID_FIXTURES_ONLY == 'true'
+        run: test "$GITHUB_REF" = refs/heads/nuviotv-tv-p755 && test "$TCL_UNSIGNED_RELEASE" = false
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -212,7 +221,7 @@ jobs:
           python3 native/usenet/scripts/check_prebuilts.py
 
       - name: Run unit tests and build FullDebug APK
-        if: env.TCL_UNSIGNED_RELEASE != 'true'
+        if: env.TCL_UNSIGNED_RELEASE != 'true' && env.TCL_ANDROID_FIXTURES_ONLY != 'true'
         run: |
           ./gradlew :app:testFullDebugUnitTest \
             --tests 'com.nuvio.tv.core.runtime.LegacyAppUpdateCleanupTest' --tests '*Usenet*' --tests '*Newznab*' \
@@ -225,7 +234,7 @@ jobs:
             --tests '*CachedSourceRefreshCandidateTest*' --tests '*MpvPlaybackErrorPolicyTest*' :app:assembleFullDebug --stacktrace
 
       - name: Verify FullDebug APK and record the revision
-        if: env.TCL_UNSIGNED_RELEASE != 'true'
+        if: env.TCL_UNSIGNED_RELEASE != 'true' && env.TCL_ANDROID_FIXTURES_ONLY != 'true'
         run: |
           apk=app/build/outputs/apk/full/debug/app-full-universal-debug.apk
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -236,13 +245,13 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Verify TMDB collections and title IDs from the built FullDebug APK
-        if: env.TCL_UNSIGNED_RELEASE != 'true'
+        if: env.TCL_UNSIGNED_RELEASE != 'true' && env.TCL_ANDROID_FIXTURES_ONLY != 'true'
         run: |
           python3 scripts/verify-tmdb-collections.py "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" \
             app/build/outputs/apk/full/debug/app-full-universal-debug.apk
 
       - name: Upload FullDebug APK
-        if: env.TCL_UNSIGNED_RELEASE != 'true'
+        if: env.TCL_UNSIGNED_RELEASE != 'true' && env.TCL_ANDROID_FIXTURES_ONLY != 'true'
         uses: actions/upload-artifact@v7
         with:
           path: app/build/outputs/apk/full/debug/app-full-universal-debug.apk
@@ -331,11 +340,11 @@ jobs:
             "$RUNNER_TEMP/tcl-build/tcl-full-release-unsigned.apk" --approved-client-key-file "$approved_key"
 
       - name: Run the TCL Android TV fixtures
-        if: env.TCL_UNSIGNED_RELEASE == 'true'
+        if: env.TCL_UNSIGNED_RELEASE == 'true' || env.TCL_ANDROID_FIXTURES_ONLY == 'true'
         run: bash scripts/test-tcl-android-fixtures.sh
 
       - name: Retain the TCL Android TV test evidence
-        if: ${{ always() && env.TCL_UNSIGNED_RELEASE == 'true' }}
+        if: ${{ always() && (env.TCL_UNSIGNED_RELEASE == 'true' || env.TCL_ANDROID_FIXTURES_ONLY == 'true') }}
         uses: actions/upload-artifact@v7
         with:
           name: tcl-android-fixtures
@@ -344,7 +353,7 @@ jobs:
           retention-days: 7
 
       - name: Build and test PlaystoreDebug APK
-        if: github.event_name == 'workflow_dispatch' && inputs.playstore_debug && !inputs.tcl_unsigned_release
+        if: github.event_name == 'workflow_dispatch' && inputs.playstore_debug && !inputs.tcl_unsigned_release && !inputs.tcl_android_fixtures_only
         run: |
           ./gradlew :app:testPlaystoreDebugUnitTest --tests '*CloudflareDns*' \
             --tests '*SettingsCatalogTest*' :app:assemblePlaystoreDebug --stacktrace
@@ -352,7 +361,7 @@ jobs:
             app/build/outputs/apk/playstore/debug/app-playstore-universal-debug.apk
 
       - name: Upload PlaystoreDebug APK
-        if: github.event_name == 'workflow_dispatch' && inputs.playstore_debug && !inputs.tcl_unsigned_release
+        if: github.event_name == 'workflow_dispatch' && inputs.playstore_debug && !inputs.tcl_unsigned_release && !inputs.tcl_android_fixtures_only
         uses: actions/upload-artifact@v7
         with:
           path: app/build/outputs/apk/playstore/debug/app-playstore-universal-debug.apk

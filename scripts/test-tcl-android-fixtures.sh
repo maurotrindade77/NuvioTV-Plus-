@@ -4,13 +4,18 @@ set -euo pipefail
 results="${RUNNER_TEMP:?}/tcl-android-fixtures"
 mkdir -p "$results"
 report() { printf '%s\n' "$*" | tee "$results/status.txt" >> "${GITHUB_STEP_SUMMARY:?}"; }
+export ANDROID_USER_HOME="$RUNNER_TEMP/tcl-android-user"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 
 if [[ ! -e /dev/kvm ]]; then
     report 'Android TV fixtures unavailable: the GitHub runner has no /dev/kvm.'
     exit 0
 fi
 sudo chmod a+rw /dev/kvm
-if ! "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'emulator' 'system-images;android-36;android-tv;x86_64'     > "$results/sdk.log" 2>&1; then
+if ! "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'emulator' 'system-images;android-36;android-tv;x86_64' \
+    > "$results/sdk.log" 2>&1; then
     report 'Android TV fixtures unavailable: sdkmanager could not install the Android TV image. See sdk.log.'
     exit 0
 fi
@@ -18,9 +23,18 @@ if ! "$ANDROID_HOME/emulator/emulator" -accel-check > "$results/acceleration.log
     report 'Android TV fixtures unavailable: emulator -accel-check failed. See acceleration.log.'
     exit 0
 fi
-printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd     -n c11_test_tv -k 'system-images;android-36;android-tv;x86_64' -d tv_1080p
+printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
+    -n c11_test_tv -k 'system-images;android-36;android-tv;x86_64' -d tv_1080p \
+    -p "$ANDROID_AVD_HOME/c11_test_tv.avd"
+"$ANDROID_HOME/emulator/emulator" -list-avds > "$results/avds.log" 2>&1
+if ! grep -Fxq c11_test_tv "$results/avds.log"; then
+    report 'Android TV fixtures unavailable: the emulator could not locate the created AVD. See avds.log.'
+    exit 0
+fi
 "$ANDROID_HOME/platform-tools/adb" start-server
-"$ANDROID_HOME/emulator/emulator" -avd c11_test_tv -port 5554     -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader -memory 2304 -cores 2     > "$results/emulator.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd c11_test_tv -port 5554 \
+    -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader -memory 2304 -cores 2 \
+    > "$results/emulator.log" 2>&1 &
 emulator_pid=$!
 trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
 adb=("$ANDROID_HOME/platform-tools/adb" -s emulator-5554)
