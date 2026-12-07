@@ -70,6 +70,15 @@ classes=$(IFS=,; printf '%s' "${tests[*]}")
 ./gradlew --max-workers=2 -Pdebuggable=true -PtclUnsignedRelease=true \
     "-Pandroid.testInstrumentationRunnerArguments.class=$classes" :app:connectedFullDebugAndroidTest
 find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
-"${adb[@]}" exec-out run-as com.nuvioplus.tv.tclp755 cat files/c11-source-filters.png > "$results/source-filters.png"
-test -s "$results/source-filters.png"
+application_id=$(jq -er '.applicationId' app/build/outputs/apk/full/debug/output-metadata.json)
+"${adb[@]}" shell run-as "$application_id" test -s files/c11-source-filters.png
+"${adb[@]}" exec-out run-as "$application_id" cat files/c11-source-filters.png > "$results/source-filters.png"
+python3 - "$results/source-filters.png" <<'PY'
+from pathlib import Path
+from sys import argv
+
+with Path(argv[1]).open("rb") as capture:
+    if capture.read(16) != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+        raise SystemExit("The D-pad fixture did not export a PNG capture")
+PY
 report 'Android TV fixtures passed on API 36. See test XML and the D-pad filter capture.'
