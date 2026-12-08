@@ -197,6 +197,7 @@ data class PlayerUiState(
     val sourceQualityOptions: List<StreamFilterCount<Int>> = emptyList(),
     val sourceMatchingCount: Int = 0,
     val sourcePageLimit: Int = SOURCE_FILTER_PAGE_SIZE,
+    val sourceFallbackAddonFilter: String? = null,
     val sourceFallbackPageLimit: Int = SOURCE_FILTER_PAGE_SIZE,
     val sourceAvailableAddons: List<String> = emptyList(),
     val sourceChips: List<SourceChipItem> = emptyList(),

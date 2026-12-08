@@ -1431,16 +1431,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     if (action.callPlay) {
                                         play()
                                     }
-                                    finishLoadingDiagnostics("first_frame_ready")
+                                    finishExoFirstFrameLoading(this@apply, "first_frame_ready")
                                     currentDiagnostics = recordFirstFrameDiagnostics(this@apply, currentDiagnostics, playerSettings)
-                                    _uiState.update {
-                                        it.copy(
-                                            showLoadingOverlay = false,
-                                            loadingMessage = null,
-                                            loadingProgress = if (it.loadingProgress != null) 1f else null,
-                                            showPlayerEngineSwitchInfo = false
-                                        )
-                                    }
                                     // Read here unless onRenderedFirstFrame() already did:
                                     // marking the frame rendered keeps it from reading later.
                                     if (!firstFrameAlreadyRendered) loadExoChapters()
@@ -1594,21 +1586,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         }
                         refreshStableProgressResetGate()
                         cancelFirstFrameWatchdog()
-                        val stillUnverified = playbackRecovery != null &&
-                            !playbackRecoverySession.continuity.confirmsPlayback(
-                                isCurrentMediaItemLive, isCurrentMediaItemDynamic, duration
-                            )
-                        _uiState.update {
-                            it.copy(
-                                showLoadingOverlay = stillUnverified && it.loadingOverlayEnabled,
-                                loadingMessage = it.loadingMessage.takeIf { stillUnverified },
-                                loadingProgress = if (it.loadingProgress != null) 1f else null,
-                                loadingIssueReportVisible = false,
-                                loadingIssueElapsedMs = 0L,
-                                showPlayerEngineSwitchInfo = false
-                            )
-                        }
-                        finishLoadingDiagnostics("first_frame_rendered")
+                        finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
 
                         if (isFirstFrame) {
                             currentDiagnostics = recordFirstFrameDiagnostics(this@apply, currentDiagnostics, playerSettings)

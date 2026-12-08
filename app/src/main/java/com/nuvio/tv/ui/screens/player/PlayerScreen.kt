@@ -666,6 +666,16 @@ fun PlayerScreen(
     // Controls and menus drawn over HDR video get the HDR brightness when the user enables it;
     // the video surface and its subtitles are never inside this layer.
     val playerControlsDim = Modifier.playerControlsBrightness(uiState.playerControlsBrightness)
+    val panelOrDialogOpen = uiState.showEpisodesPanel || uiState.showSourcesPanel || uiState.showPartyPanel ||
+        uiState.showChaptersPanel || uiState.showAudioOverlay || uiState.showSubtitleOverlay ||
+        uiState.showSubtitleStylePanel || uiState.showSpeedDialog || uiState.showDiscTitlesDialog ||
+        uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog || uiState.showMoreDialog ||
+        shouldConfirmNextEpisodeOnEnd || uiState.postPlayMode is PostPlayMode.StillWatching ||
+        postPlayRecommendationState.isVisible || uiState.error != null
+    val cancelExoPreview = panelOrDialogOpen && uiState.internalPlayerEngine == InternalPlayerEngine.EXOPLAYER
+    LaunchedEffect(cancelExoPreview) {
+        if (cancelExoPreview) viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
+    }
 
     Box(
         modifier = Modifier
@@ -861,16 +871,6 @@ fun PlayerScreen(
                 }
 
                 // When a side panel or dialog is open, let it handle all keys
-                val panelOrDialogOpen = uiState.showEpisodesPanel || uiState.showSourcesPanel || uiState.showPartyPanel ||
-                        uiState.showChaptersPanel ||
-                        uiState.showAudioOverlay || uiState.showSubtitleOverlay ||
-                        uiState.showSubtitleStylePanel || (uiState.showSpeedDialog || uiState.showDiscTitlesDialog) ||
-                        uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog ||
-                        uiState.showMoreDialog ||
-                        shouldConfirmNextEpisodeOnEnd ||
-                        uiState.postPlayMode is PostPlayMode.StillWatching ||
-                        postPlayRecommendationState.isVisible ||
-                        uiState.error != null
                 if (panelOrDialogOpen) {
                     viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
                     return@onKeyEvent false

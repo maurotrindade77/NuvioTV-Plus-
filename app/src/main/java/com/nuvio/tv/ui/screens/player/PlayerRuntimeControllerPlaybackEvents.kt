@@ -2178,13 +2178,13 @@ fun PlayerRuntimeController.onEvent(
             loadSourceStreams(forceRefresh = true)
         }
         is PlayerEvent.OnSourceAddonFilterSelected -> {
-            filterSourceStreams(event.addonName, _uiState.value.sourceManualSelection)
+            filterSourceStreamsByAddon(event.addonName)
         }
         is PlayerEvent.OnSourceManualFilterSelected -> {
-            filterSourceStreams(_uiState.value.sourceSelectedAddonFilter, event.selection)
+            filterSourceStreamsByLanguageAndQuality(event.selection)
         }
         PlayerEvent.OnClearSourceFilters -> {
-            filterSourceStreams(null, com.nuvio.tv.ui.screens.stream.ManualStreamSelection())
+            filterSourceStreamsByLanguageAndQuality(com.nuvio.tv.ui.screens.stream.ManualStreamSelection(), clearAddon = true)
         }
         is PlayerEvent.OnSourceStreamSelected -> {
             beginStreamFallbackSession(event.stream, _uiState.value.sourceFallbackCandidates())

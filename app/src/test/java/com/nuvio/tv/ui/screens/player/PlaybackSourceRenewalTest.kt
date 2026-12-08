@@ -92,6 +92,8 @@ class PlaybackSourceRenewalTest {
         assertNull(renewEquivalentPlaybackSource(repository, request, identity) {
             first.copy(url = "$link#fragment")
         }.replacement)
+        coEvery { repository.renewRejectedSource(request) } returns AddonSourceRenewal(listOf(second), networkResponse = false)
+        assertNull(renewEquivalentPlaybackSource(repository, request, identity) { error("A cached/304 response was reused") }.replacement)
     }
 
     @Test fun `numeric and dated Retry-After values are interpreted without premature retries`() {

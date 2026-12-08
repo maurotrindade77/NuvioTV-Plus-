@@ -155,7 +155,7 @@ private fun DnsDiagnosticDialog(active: Boolean, onDismiss: () -> Unit) {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun DnsQueryResult(type: String, result: CloudflareDns.QueryProbe) {
+internal fun DnsQueryResult(type: String, result: CloudflareDns.QueryProbe) {
     val server = result.route.orEmpty()
     val route = if (result.alternate) stringResource(R.string.dns_query_alternate_route, server) else server
     val label = when (result.state) {

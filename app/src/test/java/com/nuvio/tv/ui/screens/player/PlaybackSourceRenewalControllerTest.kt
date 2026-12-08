@@ -2,6 +2,10 @@ package com.nuvio.tv.ui.screens.player
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.SystemClock
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -22,6 +26,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -216,6 +221,147 @@ class PlaybackSourceRenewalControllerTest {
         }
     }
 
+    @Test fun `VOD warning end renews at the most recent legitimate position and suppresses completion`() = runTest {
+        withMocks {
+            val harness = Harness(this)
+            val continuity = harness.controller.playbackRecoverySession.continuity
+            val completed = mutableListOf<Long>()
+            val warning = 8_000L
+            val fullEpisode = 900_000L
+            fun dispatch(duration: Long, recognizedVod: Boolean = true) {
+                val handled = continuity.dispatchEnd(Player.STATE_ENDED, channel = false, knownVod = recognizedVod,
+                    live = false, dynamic = false, durationMs = duration, onUnexpected = harness.controller::handleUnexpectedPlaybackEnd)
+                if (!handled && shouldTreatAsNaturalPlaybackCompletion(true, false, duration)) completed += duration
+            }
+
+            dispatch(warning)
+            assertTrue(completed.isEmpty())
+            continuity.observeVod(fullEpisode, 50_000L)
+            continuity.observeVod(fullEpisode, 31_000L)
+            dispatch(warning, recognizedVod = false)
+            assertEquals(null, harness.controller.playbackRecovery)
+            dispatch(fullEpisode)
+            assertEquals(listOf(fullEpisode), completed)
+            coEvery { harness.repo.renewRejectedSource(harness.request) } returns AddonSourceRenewal(listOf(harness.next))
+            dispatch(warning)
+            advanceTimeBy(2_000L)
+            runCurrent()
+            assertEquals(listOf(harness.next to RenewalResume(31_000L, false)), harness.switches)
+            assertEquals(listOf(fullEpisode), completed)
+            assertFalse(harness.state.value.playbackEnded)
+            coVerify(exactly = 1) { harness.repo.renewRejectedSource(harness.request) }
+            harness.controller.cancelPlaybackSourceRenewal()
+        }
+    }
+
+    @Test fun `silent buffering waits through intentional inactivity and cancels when media advances`() = runTest {
+        mockkStatic(SystemClock::class)
+        every { SystemClock.elapsedRealtime() } answers { testScheduler.currentTime }
+        try {
+            withMocks {
+                val harness = Harness(this)
+                val controller = harness.controller
+                val player = mockk<ExoPlayer>(relaxed = true)
+                var watchdog: Job? = null
+                var rendered = false
+                var paused = false
+                var preview: Long? = null
+                var seekAt: Long? = null
+                var playbackState = Player.STATE_BUFFERING
+                var position = 4_000L
+                every { controller._exoPlayer } returns player
+                every { controller.stallWatchdogJob } answers { watchdog }
+                every { controller.stallWatchdogJob = any() } answers { watchdog = firstArg() }
+                every { controller.hasRenderedFirstFrame } answers { rendered }
+                every { controller.userPausedManually } answers { paused }
+                every { controller.pendingPreviewSeekPosition } answers { preview }
+                every { controller.lastExoSeekAtMs } answers { seekAt }
+                every { player.playbackState } answers { playbackState }
+                every { player.currentPosition } answers { position }
+                every { player.bufferedPosition } answers { position }
+                every { player.duration } returns C.TIME_UNSET
+                every { player.playWhenReady } returns true
+                every { player.isPlaying } answers { playbackState == Player.STATE_READY }
+                every { player.prepare() } answers { controller.onPlaybackRecoveryReady() }
+
+                controller.maybeScheduleStallWatchdog()
+                assertEquals(null, watchdog)
+                rendered = true
+                paused = true
+                controller.maybeScheduleStallWatchdog()
+                advanceTimeBy(20_000L)
+                assertEquals(null, controller.playbackRecovery)
+                paused = false
+                preview = 12_000L
+                advanceTimeBy(20_000L)
+                assertEquals(null, controller.playbackRecovery)
+                preview = null
+                seekAt = testScheduler.currentTime
+                advanceTimeBy(15_000L)
+                assertEquals(null, controller.playbackRecovery)
+                advanceTimeBy(15_000L)
+                runCurrent()
+                assertTrue(harness.state.value.isRenewingPlaybackSource)
+                position += 250L
+                playbackState = Player.STATE_READY
+                advanceTimeBy(2_000L)
+                runCurrent()
+                assertFalse(harness.state.value.isRenewingPlaybackSource)
+                verify(exactly = 0) { player.prepare() }
+
+                playbackState = Player.STATE_BUFFERING
+                controller.maybeScheduleStallWatchdog()
+                advanceTimeBy(17_000L)
+                runCurrent()
+                verify(exactly = 1) { player.stop() }
+                verify(exactly = 1) { player.prepare() }
+                coVerify(exactly = 0) { harness.repo.renewRejectedSource(any()) }
+                controller.cancelPlaybackSourceRenewal()
+                controller.cancelStallWatchdog()
+            }
+        } finally {
+            unmockkStatic(SystemClock::class)
+        }
+    }
+
+    @Test fun `429 and 503 keep Retry After while validated Wi-Fi returns and retry is pressed`() = runTest {
+        mockkStatic(SystemClock::class)
+        every { SystemClock.elapsedRealtime() } answers { testScheduler.currentTime }
+        try {
+            withMocks {
+                for (status in listOf(429, 503)) {
+                    val harness = Harness(this)
+                    val controller = harness.controller
+                    val player = mockk<ExoPlayer>(relaxed = true)
+                    val wifi = mockk<Network>()
+                    val capabilities = mockk<NetworkCapabilities>()
+                    val connection = mockk<ConnectivityManager>()
+                    var active: Network? = null
+                    every { harness.context.getSystemService(ConnectivityManager::class.java) } returns connection
+                    every { connection.activeNetwork } answers { active }
+                    every { connection.getNetworkCapabilities(wifi) } returns capabilities
+                    every { capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) } returns true
+                    every { controller._exoPlayer } returns player
+                    every { player.prepare() } answers { controller.onPlaybackRecoveryReady() }
+                    assertTrue(harness.fail(true, RejectedMediaResource.MANIFEST, status = status, retryAfter = "6"))
+                    advanceTimeBy(3_000L)
+                    active = wifi
+                    repeat(6) { controller.retryPlaybackNotFound() }
+                    advanceTimeBy(2_999L)
+                    runCurrent()
+                    verify(exactly = 0) { player.prepare() }
+                    advanceTimeBy(1L)
+                    runCurrent()
+                    verify(exactly = 1) { player.prepare() }
+                    coVerify(exactly = 0) { harness.repo.renewRejectedSource(any()) }
+                    controller.cancelPlaybackSourceRenewal()
+                }
+            }
+        } finally {
+            unmockkStatic(SystemClock::class)
+        }
+    }
+
     private inline fun withMocks(block: () -> Unit) {
         val targets = arrayOf(
             "com.nuvio.tv.ui.screens.player.PlayerRuntimeControllerStreamsKt",
@@ -234,16 +380,18 @@ class PlaybackSourceRenewalControllerTest {
         val state = MutableStateFlow(PlayerUiState(currentStreamName = "Release"))
         val switches = mutableListOf<Pair<Stream, RenewalResume?>>()
         val repo = mockk<StreamRepository>()
+        val context = mockk<Context>(relaxed = true)
         private var pending: PlaybackRecoveryIncident? = null
         private var running: Job? = null
         val controller = mockk<PlayerRuntimeController>(relaxed = true)
 
-        fun fail(live: Boolean, resource: RejectedMediaResource, paused: Boolean = false): Boolean {
+        fun fail(live: Boolean, resource: RejectedMediaResource, paused: Boolean = false, status: Int = 404,
+                 retryAfter: String? = null): Boolean {
             val error = mockk<PlaybackException>()
             every { error.cause } returns null
             // Media3 exposes these as Java fields, so supply the actual HTTP exception instead of mocking it.
             val rejected = androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(
-                404, "Not found", null, emptyMap(),
+                status, "Fixture", null, retryAfter?.let { mapOf("Retry-After" to listOf(it)) }.orEmpty(),
                 androidx.media3.datasource.DataSpec(mockk<android.net.Uri>()), byteArrayOf(),
             )
             return controller.handleNetworkPlaybackFailure(error, "fixture", 42_000L, live, paused, rejected, resource)
@@ -256,7 +404,6 @@ class PlaybackSourceRenewalControllerTest {
             val local = mockk<DeviceLocalPlayerPreferences> { every { playbackHttpMode } returns preference }
             val resolver = mockk<DirectDebridResolver>()
             coEvery { resolver.resolveToPlayableStream(next, 2, 3, forceRefresh = true) } returns DirectDebridPlayableResult.Success(next)
-            val context = mockk<Context>(relaxed = true)
             every { context.getSystemService(ConnectivityManager::class.java) } returns null
             every { controller.context } returns context
             every { controller.scope } returns scope

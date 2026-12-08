@@ -1,0 +1,406 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import androidx.activity.compose.setContent
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.lifecycle.ViewModelProvider
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nuvio.tv.MainActivity
+import com.nuvio.tv.R
+import com.nuvio.tv.data.local.PlaybackHttpMode
+import com.nuvio.tv.ui.theme.NuvioTheme
+import java.net.Inet4Address
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@UnstableApi
+@RunWith(AndroidJUnit4::class)
+class ProductionPlaybackRecoveryTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    @Test(timeout = 45_000)
+    fun canceledRemotePreviewKeepsPositionAndPlayIntentWithAudioAndVideo() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val segments = List(4) { index -> instrumentation.context.assets.open("a11-fixture-$index.ts").use { it.readBytes() } }
+        MockWebServer().use { http ->
+            http.start()
+            val fixture = PlaybackFixture(http, segments)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                putExtra("streamUrl", fixture.vod)
+                putExtra("title", "A11 remote fixture")
+                putExtra("contentType", "movie")
+                putExtra("startFromBeginning", "true")
+            }
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                lateinit var model: PlayerViewModel
+                scenario.onActivity { model = ViewModelProvider(it)[PlayerViewModel::class.java] }
+                val controller = model.controller
+                val httpMode = controller.deviceLocalPlayerPreferences.playbackHttpMode
+                val originalMode = runBlocking { withTimeout(5_000L) { httpMode.awaitPolicy().mode } }
+                try {
+                    runBlocking {
+                        httpMode.save(PlaybackHttpMode.ALLOW)
+                        withTimeout(5_000L) { httpMode.state.first { it.policy?.mode == PlaybackHttpMode.ALLOW && !it.saving } }
+                    }
+                    scenario.showPlayer(model)
+                    scenario.awaitPlayback(controller, "video and audio rendered") {
+                        hasRenderedFirstFrame && _exoPlayer?.let { it.isPlaying && it.duration >= 55_000L } == true &&
+                            uiState.value.audioTracks.isNotEmpty()
+                    }
+                    scenario.onActivity {
+                        controller.onEvent(PlayerEvent.OnSetPaused(true), showPlaybackControls = false)
+                        controller.onEvent(PlayerEvent.OnSeekTo(16_000L), showPlaybackControls = false)
+                        controller.hideControls()
+                    }
+                    scenario.awaitPlayback(controller, "paused seek position") {
+                        _exoPlayer?.let { !it.playWhenReady && it.playbackState == Player.STATE_READY && it.currentPosition >= 15_000L } == true
+                    }
+                    var start = 0L
+                    scenario.onActivity { start = checkNotNull(controller._exoPlayer).currentPosition }
+
+                    fun key(action: Int, code: Int, repeat: Int = 0, flags: Int = 0) {
+                        val time = SystemClock.uptimeMillis()
+                        instrumentation.sendKeySync(KeyEvent(time, time, action, code, repeat, 0,
+                            KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags, InputDevice.SOURCE_DPAD))
+                        instrumentation.waitForIdleSync()
+                    }
+                    repeat(5) { key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, it) }
+                    scenario.onActivity { assertTrue(checkNotNull(controller.pendingPreviewSeekPosition) > start) }
+                    key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT, flags = KeyEvent.FLAG_CANCELED)
+                    scenario.onActivity {
+                        assertNull(controller.pendingPreviewSeekPosition)
+                        assertEquals(start, controller._exoPlayer?.currentPosition)
+                        assertTrue(controller.userPausedManually)
+                    }
+                    key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)
+                    scenario.onActivity {
+                        assertTrue(checkNotNull(controller.pendingPreviewSeekPosition) < start)
+                        controller.onEvent(PlayerEvent.OnShowSourcesPanel, showPlaybackControls = false)
+                    }
+                    scenario.awaitPlayback(controller, "panel discards preview without key up") {
+                        uiState.value.showSourcesPanel && pendingPreviewSeekPosition == null
+                    }
+                    scenario.onActivity {
+                        assertEquals(start, controller._exoPlayer?.currentPosition)
+                        assertFalse(checkNotNull(controller._exoPlayer).playWhenReady)
+                    }
+                    key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT, flags = KeyEvent.FLAG_CANCELED)
+                    scenario.onActivity {
+                        controller.onEvent(PlayerEvent.OnDismissSourcesPanel, showPlaybackControls = false)
+                        controller.reinitializeCurrentStream(startPaused = true)
+                        assertNull(controller.pendingPreviewSeekPosition)
+                        assertTrue(controller.userPausedManually)
+                    }
+                } finally {
+                    scenario.onActivity { controller.stopAndRelease(); httpMode.save(originalMode) }
+                }
+            }
+        }
+    }
+
+    @Test(timeout = 125_000)
+    fun finishedHttpWarningRenewsThroughInstalledAddonAndKeepsTheChannelBudget() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val network = context.getSystemService(ConnectivityManager::class.java)
+        val address = checkNotNull(network.getLinkProperties(network.activeNetwork))
+            .linkAddresses.map { it.address }.filterIsInstance<Inet4Address>().first { !it.isLoopbackAddress }
+        val segments = List(4) { index ->
+            instrumentation.context.assets.open("a11-fixture-$index.ts").use { it.readBytes() }
+        }
+        MockWebServer().use { http ->
+            http.start(address, 0)
+            val fixture = PlaybackFixture(http, segments)
+            val addonKey = MessageDigest.getInstance("SHA-256").digest(fixture.addonUrl.toByteArray())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            val intent = Intent(context, MainActivity::class.java).apply {
+                putExtra("streamUrl", fixture.sourceA)
+                putExtra("title", "A11 fixture")
+                putExtra("contentType", "channel")
+                putExtra("contentId", "a11-fixture")
+                putExtra("videoId", "a11-fixture")
+                putExtra("startFromBeginning", "true")
+                putExtra("addonName", PlaybackFixture.ADDON)
+                putExtra("addonSourceKey", addonKey)
+                putExtra("streamName", PlaybackFixture.STREAM)
+            }
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                lateinit var model: PlayerViewModel
+                scenario.onActivity { model = ViewModelProvider(it)[PlayerViewModel::class.java] }
+                val controller = model.controller
+                val httpMode = controller.deviceLocalPlayerPreferences.playbackHttpMode
+                val originalMode = runBlocking { withTimeout(5_000L) { httpMode.awaitPolicy().mode } }
+                try {
+                    runBlocking {
+                        withTimeout(12_000L) {
+                            httpMode.save(PlaybackHttpMode.ALLOW)
+                            httpMode.state.first { it.policy?.mode == PlaybackHttpMode.ALLOW && !it.saving }
+                            controller.addonRepository.addAddon(fixture.addonUrl)
+                            controller.addonRepository.getInstalledAddons().first { addons ->
+                                addons.any { it.displayName == PlaybackFixture.ADDON }
+                            }
+                        }
+                    }
+                    scenario.showPlayer(model)
+                    scenario.awaitPlayback(controller, "initial live window") {
+                        currentStreamUrl == fixture.sourceA && _exoPlayer?.isPlaying == true &&
+                            playbackRecoverySession.continuity.continuousLive && fixture.media.get() > 0
+                    }
+                    var healthyGeneration = 0L
+                    scenario.onActivity { healthyGeneration = controller.playbackHttpConsent.generation }
+                    val before = fixture.media.get()
+                    scenario.awaitPlayback(controller, "healthy media read") { fixture.media.get() > before }
+                    scenario.onActivity { assertEquals(healthyGeneration, controller.playbackHttpConsent.generation) }
+                    assertEquals(0, fixture.lookups.get())
+                    assertEquals(0, fixture.probes.get())
+
+                    val panelLookups = exerciseFiltersWhilePlaying(scenario, controller, fixture)
+                    assertEquals(1, panelLookups)
+
+                    // Model a reopen of the same source when the server starts returning its warning.
+                    // The actual Player.Listener, repository, renewal, and source switch own everything after it.
+                    val warningEnd = scenario.reopenWithWarning(controller, fixture, fixture.sourceA)
+                    scenario.awaitPlayback(controller, "warning clip progressed at least five seconds") {
+                        _exoPlayer?.let { it.isPlaying && !it.isCurrentMediaItemDynamic && it.currentPosition >= 5_000L } == true
+                    }
+                    scenario.awaitPlayback(controller, "renewed live source after ENDED", 33_000L) {
+                        currentStreamUrl == fixture.sourceB && _exoPlayer?.isPlaying == true &&
+                            _exoPlayer?.isCurrentMediaItemDynamic == true
+                    }
+                    assertEquals("the clip ended naturally, without a player error", "ENDED", warningEnd.get())
+                    assertEquals(1, fixture.lookups.get() - panelLookups)
+                    scenario.awaitPlayback(controller, "live recovery confirmed by stable progress", 21_000L) {
+                        playbackRecovery == null && _exoPlayer?.isPlaying == true
+                    }
+
+                    val secondEnd = scenario.reopenWithWarning(controller, fixture, fixture.sourceB)
+                    scenario.awaitPlayback(controller, "second warning reached ENDED and opened recovery", 20_000L) {
+                        secondEnd.get() != null && playbackRecovery != null && uiState.value.isRenewingPlaybackSource
+                    }
+                    assertEquals("ENDED", secondEnd.get())
+                    assertEquals("one directed lookup survived two incidents", 1, fixture.lookups.get() - panelLookups)
+                    scenario.onActivity {
+                        assertEquals(fixture.sourceB, controller.currentStreamUrl)
+                        assertTrue(controller.playbackRecoverySession.lookupWaitMs(SystemClock.elapsedRealtime()) > 0L)
+                        assertFalse(controller.uiState.value.playbackEnded)
+                    }
+                    android.util.Log.i("A11Fixture", "recovery media=${fixture.media.get()} panelLookups=$panelLookups " +
+                        "directedLookups=${fixture.lookups.get() - panelLookups} probes=${fixture.probes.get()} swaps=1 injectedReopens=2")
+                } finally {
+                    scenario.onActivity { controller.stopAndRelease(); httpMode.save(originalMode) }
+                    runBlocking { withTimeout(5_000L) { controller.addonRepository.removeAddon(fixture.addonUrl) } }
+                }
+            }
+        }
+    }
+
+    private fun exerciseFiltersWhilePlaying(
+        scenario: ActivityScenario<MainActivity>,
+        controller: PlayerRuntimeController,
+        fixture: PlaybackFixture,
+    ): Int {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fixture.browseSources.set(true)
+        scenario.onActivity { controller.onEvent(PlayerEvent.OnShowSourcesPanel) }
+        scenario.awaitPlayback(controller, "source panel loaded its full results") {
+            !uiState.value.isLoadingSourceStreams && uiState.value.sourceMatchingCount == 108
+        }
+        val lookups = fixture.lookups.get()
+        val probes = fixture.probes.get()
+        var generation = 0L
+        var player: Player? = null
+        scenario.onActivity {
+            generation = controller.playbackHttpConsent.generation
+            player = controller._exoPlayer
+        }
+        val locales = context.resources.configuration.locales
+        val label = Locale.forLanguageTag("pt").getDisplayLanguage(locales[0]).replaceFirstChar { it.titlecase(locales[0]) }
+        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, label, 105))
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        scenario.awaitPlayback(controller, "language applied before paging") {
+            uiState.value.sourceMatchingCount == 105 && uiState.value.sourceFilteredStreams.size == 100
+        }
+        compose.onNodeWithText(context.getString(R.string.stream_filter_clear))
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        scenario.awaitPlayback(controller, "cleared filters") { uiState.value.sourceMatchingCount == 108 }
+        scenario.onActivity {
+            assertTrue(controller._exoPlayer === player)
+            assertEquals(generation, controller.playbackHttpConsent.generation)
+            assertEquals(fixture.sourceA, controller.currentStreamUrl)
+            assertTrue(checkNotNull(controller._exoPlayer).playWhenReady)
+            controller.onEvent(PlayerEvent.OnDismissSourcesPanel)
+        }
+        assertEquals(lookups, fixture.lookups.get())
+        assertEquals(probes, fixture.probes.get())
+        fixture.browseSources.set(false)
+        android.util.Log.i("A11Fixture", "filters total=108 matched=105 page=100 extraLookups=0 probes=0 rebuiltPlayers=0 swaps=0")
+        return lookups
+    }
+
+    private fun ActivityScenario<MainActivity>.showPlayer(model: PlayerViewModel) {
+        onActivity { activity ->
+            activity.setContent {
+                NuvioTheme { PlayerScreen(viewModel = model, onBackPress = { _, _, _, _, _ -> }) }
+            }
+        }
+    }
+
+    private fun ActivityScenario<MainActivity>.reopenWithWarning(
+        controller: PlayerRuntimeController,
+        fixture: PlaybackFixture,
+        url: String,
+    ): AtomicReference<String?> {
+        fixture.warningUrl.set(url)
+        val end = AtomicReference<String?>()
+        onActivity {
+            controller.releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)
+            controller.reinitializeCurrentStream(keepPlaybackRecovery = true)
+        }
+        awaitPlayback(controller, "new engine for the warning") { _exoPlayer != null }
+        onActivity {
+            checkNotNull(controller._exoPlayer).addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_ENDED) end.compareAndSet(null, "ENDED")
+                }
+
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    end.compareAndSet(null, "error ${error.errorCode}")
+                }
+            })
+        }
+        return end
+    }
+
+    private fun ActivityScenario<MainActivity>.awaitPlayback(
+        controller: PlayerRuntimeController,
+        milestone: String,
+        timeoutMs: Long = 25_000L,
+        condition: PlayerRuntimeController.() -> Boolean,
+    ) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        var observed = false
+        var status = ""
+        while (SystemClock.elapsedRealtime() < deadline) {
+            onActivity {
+                observed = controller.condition()
+                val player = controller._exoPlayer
+                status = "state=${player?.playbackState} live=${player?.isCurrentMediaItemDynamic} " +
+                    "position=${player?.currentPosition} error=${controller.uiState.value.error}"
+            }
+            if (observed) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Timed out at $milestone ($status)")
+    }
+
+    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>) {
+        val addonUrl = http.url("/addon").toString()
+        val sourceA = http.url("/a.m3u8").toString()
+        val sourceB = http.url("/b.m3u8").toString()
+        val vod = http.url("/vod.m3u8").toString()
+        val warningUrl = AtomicReference<String?>()
+        val browseSources = AtomicBoolean()
+        val media = AtomicInteger()
+        val probes = AtomicInteger()
+        val lookups = AtomicInteger()
+        private val openedAt = SystemClock.elapsedRealtime()
+
+        init {
+            http.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val path = request.requestUrl?.encodedPath.orEmpty()
+                    return when {
+                        path == "/addon/manifest.json" -> json("""{
+                            "id":"local.a11.fixture","version":"1.0.0","name":"$ADDON",
+                            "resources":["stream"],"types":["channel"],"catalogs":[],"idPrefixes":["a11-"]
+                        }""".trimIndent())
+                        path.startsWith("/addon/stream/channel/") -> {
+                            lookups.incrementAndGet()
+                            if (browseSources.get()) {
+                                val sources = (1..107).joinToString(",") { index ->
+                                    val description = if (index <= 105) "Audio: Portuguese" else "Audio: English"
+                                    """{"name":"Synthetic 360p $index","description":"$description","url":"$sourceB?fixture=$index"}"""
+                                }
+                                json("""{"streams":[{"name":"$STREAM","url":"$sourceA"},$sources]}""")
+                            } else {
+                                json("""{"streams":[{"name":"$STREAM","url":"$sourceB"}]}""")
+                            }
+                        }
+                        path == "/a.m3u8" || path == "/b.m3u8" -> {
+                            if (request.method == "HEAD" || request.getHeader("Range") == "bytes=0-2048") probes.incrementAndGet()
+                            else media.incrementAndGet()
+                            val url = if (path == "/a.m3u8") sourceA else sourceB
+                            MockResponse().setHeader("Content-Type", "application/vnd.apple.mpegurl")
+                                .setBody(playlist(warningUrl.get() == url))
+                        }
+                        path == "/vod.m3u8" -> MockResponse().setHeader("Content-Type", "application/vnd.apple.mpegurl")
+                            .setBody(playlist(finite = true, count = 32))
+                        path.startsWith("/segment/") -> {
+                            media.incrementAndGet()
+                            val number = path.substringAfterLast('/').substringBefore('.').toInt()
+                            MockResponse().setHeader("Content-Type", "video/mp2t")
+                                .setBody(Buffer().write(segments[number % segments.size]))
+                        }
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+        }
+
+        private fun playlist(finite: Boolean, count: Int = segments.size): String = buildString {
+            val first = if (finite) 0 else ((SystemClock.elapsedRealtime() - openedAt) / 2_000L).toInt()
+            append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:$first\n")
+            if (!finite) append("#EXT-X-DISCONTINUITY-SEQUENCE:$first\n")
+            repeat(count) { index ->
+                if (index > 0 && (!finite || index % segments.size == 0)) append("#EXT-X-DISCONTINUITY\n")
+                append("#EXTINF:2.0,\n/segment/${first + index}.ts\n")
+            }
+            if (finite) append("#EXT-X-ENDLIST\n")
+        }
+
+        private fun json(payload: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(payload)
+
+        companion object {
+            const val ADDON = "A11 Recovery Fixture"
+            const val STREAM = "Synthetic 360p channel"
+        }
+    }
+}

@@ -221,6 +221,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
                 sourceSelectedAddonFilter = if (targetChanged) null else it.sourceSelectedAddonFilter,
                 sourceManualSelection = if (targetChanged) ManualStreamSelection() else it.sourceManualSelection,
                 sourcePageLimit = if (targetChanged) SOURCE_FILTER_PAGE_SIZE else it.sourcePageLimit,
+                sourceFallbackAddonFilter = if (targetChanged) null else it.sourceFallbackAddonFilter,
                 sourceFallbackPageLimit = if (targetChanged || forceRefresh) SOURCE_FILTER_PAGE_SIZE else it.sourceFallbackPageLimit,
                 sourceAvailableAddons = if (forceRefresh || targetChanged) emptyList() else it.sourceAvailableAddons,
                 sourceChips = if (forceRefresh || targetChanged) emptyList() else it.sourceChips
@@ -395,14 +396,27 @@ internal fun PlayerRuntimeController.dismissSourcesPanel() {
     scheduleHideControls()
 }
 
-internal fun PlayerRuntimeController.filterSourceStreams(addonName: String?, selection: ManualStreamSelection) {
+internal fun PlayerRuntimeController.filterSourceStreamsByAddon(addonName: String?) {
     _uiState.update { state ->
         sourceManualFilters.projectPlayerSources(state.copy(
             sourceSelectedAddonFilter = addonName,
+            sourcePageLimit = SOURCE_FILTER_PAGE_SIZE,
+            sourceFallbackAddonFilter = addonName,
+            sourceFallbackPageLimit = if (addonName == state.sourceFallbackAddonFilter) state.sourceFallbackPageLimit
+                else SOURCE_FILTER_PAGE_SIZE,
+        ))
+    }
+}
+
+internal fun PlayerRuntimeController.filterSourceStreamsByLanguageAndQuality(
+    selection: ManualStreamSelection,
+    clearAddon: Boolean = false,
+) {
+    _uiState.update { state ->
+        sourceManualFilters.projectPlayerSources(state.copy(
+            sourceSelectedAddonFilter = if (clearAddon) null else state.sourceSelectedAddonFilter,
             sourceManualSelection = selection,
             sourcePageLimit = SOURCE_FILTER_PAGE_SIZE,
-            sourceFallbackPageLimit = if (addonName == state.sourceSelectedAddonFilter) state.sourceFallbackPageLimit
-                else SOURCE_FILTER_PAGE_SIZE,
         ))
     }
 }
@@ -410,10 +424,14 @@ internal fun PlayerRuntimeController.filterSourceStreams(addonName: String?, sel
 internal fun PlayerRuntimeController.expandSourceFilteredStreamsIfNeeded() {
     _uiState.update { state ->
         if (state.sourceFilteredStreams.size >= state.sourceMatchingCount) return@update state
+        val nextPage = state.sourcePageLimit + SOURCE_FILTER_PAGE_SIZE
+        // Preserve the legacy page when paging the same unfiltered Add-on list.
+        val usesFallbackList = state.sourceManualSelection == ManualStreamSelection() &&
+            state.sourceSelectedAddonFilter == state.sourceFallbackAddonFilter
         sourceManualFilters.projectPlayerSources(state.copy(
-            sourcePageLimit = state.sourcePageLimit + SOURCE_FILTER_PAGE_SIZE,
-            sourceFallbackPageLimit = if (state.sourceManualSelection == ManualStreamSelection())
-                state.sourceFallbackPageLimit + SOURCE_FILTER_PAGE_SIZE else state.sourceFallbackPageLimit,
+            sourcePageLimit = nextPage,
+            sourceFallbackPageLimit = if (usesFallbackList) maxOf(state.sourceFallbackPageLimit, nextPage)
+                else state.sourceFallbackPageLimit,
         ))
     }
 }
@@ -429,7 +447,7 @@ internal fun ManualStreamFilters.projectPlayerSources(state: PlayerUiState): Pla
 }
 
 internal fun PlayerUiState.sourceFallbackCandidates(): List<Stream> =
-    sourceAllStreams.filterByAddon(sourceSelectedAddonFilter).take(sourceFallbackPageLimit)
+    sourceAllStreams.filterByAddon(sourceFallbackAddonFilter).take(sourceFallbackPageLimit)
         .ifEmpty { sourceAllStreams }
 
 internal const val SOURCE_FILTER_PAGE_SIZE = 100

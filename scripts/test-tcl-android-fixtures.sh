@@ -61,22 +61,47 @@ done
 
 tests=(
     com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest
+    com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest
     com.nuvio.tv.ui.screens.player.DashPreambleIntegrationTest
     com.nuvio.tv.ui.screens.player.StreamSourcesPanelRemoteTest
     com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest
     com.nuvio.tv.ui.components.ContinueWatchingCoilTest
+    com.nuvio.tv.ui.screens.detail.EpisodeRatingsSurfacesTest
+    com.nuvio.tv.ui.screens.settings.DnsDiagnosticLayoutTest
 )
 classes=$(IFS=,; printf '%s' "${tests[*]}")
+test_status=0
 ./gradlew --max-workers=2 -Pdebuggable=true -PtclUnsignedRelease=true \
-    "-Pandroid.testInstrumentationRunnerArguments.class=$classes" :app:connectedFullDebugAndroidTest
-find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
+    "-Pandroid.testInstrumentationRunnerArguments.class=$classes" :app:connectedFullDebugAndroidTest || test_status=$?
+if [[ -d app/build/outputs/androidTest-results ]]; then
+    find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
+fi
+"${adb[@]}" logcat -d -v brief -s A11Fixture:I > "$results/playback-counters.txt" || true
+if (( test_status != 0 )); then exit "$test_status"; fi
 "${adb[@]}" pull /data/local/tmp/c11-source-filters.png "$results/source-filters.png"
 python3 - "$results/source-filters.png" <<'PY'
 from pathlib import Path
+from struct import unpack_from
 from sys import argv
+import zlib
 
-with Path(argv[1]).open("rb") as capture:
-    if capture.read(16) != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
-        raise SystemExit("The D-pad fixture did not export a PNG capture")
+capture = Path(argv[1]).read_bytes()
+assert capture[:8] == b"\x89PNG\r\n\x1a\n", "Invalid PNG signature"
+assert unpack_from(">2I5B", capture, 16) == (1920, 1080, 8, 6, 0, 0, 0), "Unexpected Android TV capture format"
+offset = 8
+pixels = bytearray()
+while offset < len(capture):
+    size, kind = unpack_from(">I4s", capture, offset)
+    offset += 8
+    data = capture[offset:offset + size]
+    offset += size
+    assert unpack_from(">I", capture, offset)[0] == zlib.crc32(kind + data), "Invalid PNG chunk"
+    offset += 4
+    if kind == b"IDAT":
+        pixels.extend(data)
+    if kind == b"IEND":
+        break
+assert kind == b"IEND" and offset == len(capture), "Incomplete PNG"
+assert len(zlib.decompress(pixels)) == 1080 * (1920 * 4 + 1), "Invalid PNG image data"
 PY
 report 'Android TV fixtures passed on API 36. See test XML and the D-pad filter capture.'

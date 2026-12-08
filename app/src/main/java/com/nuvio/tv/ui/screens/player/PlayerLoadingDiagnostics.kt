@@ -118,6 +118,23 @@ internal fun PlayerRuntimeController.finishLoadingDiagnostics(phase: String) {
     }
 }
 
+internal fun PlayerRuntimeController.finishExoFirstFrameLoading(player: Player, phase: String) {
+    if (playbackRecovery != null && !playbackRecoverySession.continuity.confirmsPlayback(
+            player.isCurrentMediaItemLive, player.isCurrentMediaItemDynamic, player.duration,
+        )
+    ) return
+
+    finishLoadingDiagnostics(phase)
+    _uiState.update {
+        it.copy(
+            showLoadingOverlay = false,
+            loadingMessage = null,
+            loadingProgress = if (it.loadingProgress != null) 1f else null,
+            showPlayerEngineSwitchInfo = false,
+        )
+    }
+}
+
 internal fun PlayerRuntimeController.scheduleLoadingIssueReportAvailability() {
     startupLoadingReportJob?.cancel()
     startupLoadingReportJob = scope.launch {

@@ -267,6 +267,7 @@ jobs:
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
             --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
             --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
+            --tests '*EpisodeRatingsRepositoryTest' --tests '*PlayerStartupPlaybackPolicyTest' \
             --tests '*ManifestPrefixDashTest' --tests '*MemoryBudget*' --stacktrace
           mkdir -p "$RUNNER_TEMP/tcl-android-fixtures"
           python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/tcl-android-fixtures/jvm-tests.txt"
@@ -341,7 +342,9 @@ jobs:
 
       - name: Run the TCL Android TV fixtures
         if: env.TCL_UNSIGNED_RELEASE == 'true' || env.TCL_ANDROID_FIXTURES_ONLY == 'true'
-        run: bash scripts/test-tcl-android-fixtures.sh
+        run: |
+          python3 scripts/full-debug-backend.py prepare "$RUNNER_TEMP/nuvio-official.apk" local.dev.properties
+          bash scripts/test-tcl-android-fixtures.sh
 
       - name: Retain the TCL Android TV test evidence
         if: ${{ always() && (env.TCL_UNSIGNED_RELEASE == 'true' || env.TCL_ANDROID_FIXTURES_ONLY == 'true') }}
