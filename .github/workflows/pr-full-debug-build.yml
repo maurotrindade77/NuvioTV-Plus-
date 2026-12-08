@@ -25,7 +25,7 @@ on:
         type: string
         default: ''
       tcl_signing_mode:
-        description: Use publish on the TCL branch to request protected signing
+        description: Use publish on the protected tcl-signing-v2 tag
         type: choice
         options: [none, probe, publish]
         default: none
@@ -74,37 +74,9 @@ jobs:
             > "$RUNNER_TEMP/upload-tcl-candidate.py"
           python3 "$RUNNER_TEMP/upload-tcl-candidate.py"
 
-  dispatch-tcl-signing-request:
-    name: Send the TCL release request to protected signing
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-p755' && inputs.tcl_signing_mode == 'publish'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TCL_BUILD_RUN: ${{ inputs.tcl_build_run }}
-      TCL_SOURCE_SHA: ${{ inputs.tcl_source_sha }}
-      TCL_UNSIGNED_SHA256: ${{ inputs.tcl_unsigned_sha256 }}
-      TCL_CANDIDATE_TAG: ${{ inputs.tcl_candidate_tag }}
-      TCL_VERSION_CODE: ${{ inputs.tcl_version_code }}
-    steps:
-      - name: Request owner approval on the trusted signer tag
-        run: |
-          [[ "$GITHUB_REPOSITORY" == maurotrindade77/NuvioTV-Plus- &&
-             "$TCL_BUILD_RUN" =~ ^[1-9][0-9]*$ && "$TCL_SOURCE_SHA" =~ ^[0-9a-f]{40}$ &&
-             "$TCL_UNSIGNED_SHA256" =~ ^[0-9a-f]{64}$ && "$TCL_CANDIDATE_TAG" =~ ^tcl-p755-candidato-[0-9]{2,}[a-z]?$ &&
-             "$TCL_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
-          gh workflow run pr-full-debug-build.yml --repo "$GITHUB_REPOSITORY" --ref tcl-signing-v2 \
-            -f tcl_signing_mode=publish \
-            -f tcl_build_run="$TCL_BUILD_RUN" \
-            -f tcl_source_sha="$TCL_SOURCE_SHA" \
-            -f tcl_unsigned_sha256="$TCL_UNSIGNED_SHA256" \
-            -f tcl_candidate_tag="$TCL_CANDIDATE_TAG" \
-            -f tcl_version_code="$TCL_VERSION_CODE"
-
-  review-tcl-signing-request:
-    name: Record TCL signing request for the reviewer
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/tags/tcl-signing-v2' && github.ref_protected && (inputs.tcl_signing_mode == 'probe' || inputs.tcl_signing_mode == 'publish')
+  record-tcl-signing-request:
+    name: Record TCL signing request
+    if: github.event_name == 'workflow_dispatch' && github.actor == 'maurotrindade77' && github.triggering_actor == 'maurotrindade77' && github.ref == 'refs/tags/tcl-signing-v2' && github.ref_protected && (inputs.tcl_signing_mode == 'probe' || inputs.tcl_signing_mode == 'publish')
     runs-on: ubuntu-latest
     permissions: {}
     env:
@@ -115,7 +87,7 @@ jobs:
       TCL_CANDIDATE_TAG: ${{ inputs.tcl_candidate_tag }}
       TCL_VERSION_CODE: ${{ inputs.tcl_version_code }}
     steps:
-      - name: Show the exact request before owner approval
+      - name: Record the source revision and APK digest before signing
         run: |
           if [[ "$TCL_MODE" == "probe" ]]; then
             printf '### TCL signing probe\n\nThis request signs a fixture and publishes no file.\n' >> "$GITHUB_STEP_SUMMARY"
@@ -130,7 +102,7 @@ jobs:
 
   sign-tcl-candidate:
     name: Protected TCL signing and distribution
-    needs: review-tcl-signing-request
+    needs: record-tcl-signing-request
     runs-on: ubuntu-latest
     environment: tcl-p755-signing
     permissions:

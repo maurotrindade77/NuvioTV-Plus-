@@ -15,17 +15,16 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 
 check_context() {
     [[ "${GITHUB_REPOSITORY:-}" == "$repo" && "${GITHUB_REF:-}" == "refs/tags/$signer_tag" &&
-        "${GITHUB_REF_PROTECTED:-}" == true && "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]] ||
-        fail "Run this workflow from the protected TCL signing tag."
+        "${GITHUB_REF_PROTECTED:-}" == true && "${GITHUB_EVENT_NAME:-}" == workflow_dispatch &&
+        "${GITHUB_ACTOR:-}" == maurotrindade77 && "${GITHUB_TRIGGERING_ACTOR:-}" == maurotrindade77 ]] ||
+        fail "The repository owner must dispatch this workflow from the protected TCL signing tag."
     [[ "${TCL_MODE:-}" == probe || "${TCL_MODE:-}" == publish ]] || fail "Choose probe or publish."
 }
 
 check_environment() {
     gh api "repos/$repo/environments/$signing_env" |
-        jq -e '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies == true and
-               any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and
-                   (.reviewers | map(.type + ":" + .reviewer.login)) == ["User:maurotrindade77"])' >/dev/null ||
-        fail "Configure the owner review and selected-tag protection before using TCL signing."
+        jq -e '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies == true' >/dev/null ||
+        fail "Configure selected-tag protection without administrator bypass before using TCL signing."
     gh api "repos/$repo/environments/$signing_env/deployment-branch-policies" |
         jq -e --arg tag "$signer_tag" '.total_count == 1 and .branch_policies[0].type == "tag" and
                                     .branch_policies[0].name == $tag' >/dev/null ||
