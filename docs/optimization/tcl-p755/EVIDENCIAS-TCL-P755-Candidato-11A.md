@@ -6,7 +6,8 @@ A branch `nuviotv-tv-p755` estava em `cbd189649a8b1042546925d36e0a4411bbc636a2`.
 
 - C11A `1.2.0-beta.4-tcl-c11a` (`1096`), `com.nuvioplus.tv.tclp755`, FullRelease universal minificado para `arm64-v8a`, `armeabi-v7a`, `x86` e `x86_64`.
 - Revisão compilada `932a83d46e085122baa77585f155c5faa33566f5`. [Build](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48058638051)
-- O artefato sem assinatura tem SHA-256 `85d211e231f278272fcdea3b10194a22c52e00eff83a12d3d2375fdd58ea62da`. Assinatura e publicação protegidas pendentes de `tcl-p755-signing` e `tcl-signing-v1`. [Artefato do Actions](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48058638051/artifacts/16168228144)
+- O artefato sem assinatura tem SHA-256 `85d211e231f278272fcdea3b10194a22c52e00eff83a12d3d2375fdd58ea62da`. [Artefato do Actions](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48058638051/artifacts/16168228144)
+- Depois da aprovação do proprietário, o job protegido do GitHub Actions conferiu a assinatura com o certificado do C10/C11 de SHA-256 `d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d`. A criação da release retornou HTTP 403. A tag `tcl-p755-candidato-11a` foi criada no SHA compilado e uma nova execução foi disparada com o mesmo artefato. [Primeira execução protegida](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48173627271) · [Nova execução](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48175244545)
 - O workflow verificou pacote, ausência do atualizador, configuração pública de login, TMDB e notas e os membros de reflexão Media3 no APK minificado. O APK sem assinatura já está disponível para o job protegido. O artefato expira em 15 de dezembro de 2026, às 09h52, no horário de Brasília.
 - A tag original permanece em `3947f54066c8135bfbdf1c264ffaea73b5f526e2`, com o APK original de SHA-256 `82d5f3e56dbe82b864355c67c0f5329f29854fd9f577aa0179e7db8f4af3e69e`. [Release A11](https://github.com/maurotrindade77/NuvioTV-Plus-/releases/tag/tcl-p755-candidato-11)
 - Baseline JVM do Clear registrou a falha esperada na lista automática depois da ação. A prova JVM da janela HLS móvel também falhou antes da correção porque o incidente permanecia ativo. Na validação dirigida passaram 42 testes e a compilação Android. A execução `48048664774` foi cancelada durante a etapa JVM após a reprodução adicional de HLS. A execução `48049334934` gerou um FullRelease válido, mas o runner cancelou a etapa Android antes de instalar os testes. O workflow foi separado para produzir um build concluído aceito pelo assinador.
@@ -55,13 +56,13 @@ filters total=108 matched=105 page=100 extraLookups=0 probes=0 rebuiltPlayers=0 
 1. No repositório, abra **Settings → Rules → Rulesets**. Crie uma regra ativa de tag para `tcl-signing-v1`, com **Restrict updates** e **Restrict deletions** e sem bypass. A tag deve apontar para a revisão revisada do assinador `6edd7e69e47dea4a66af3c694cc4f1d90daa4bd9`, que confere o certificado do C10/C11. A revisão `744923ce` do roteiro antigo confere o certificado do C09. Em um checkout da branch TCL, publique a tag com `git tag tcl-signing-v1 6edd7e69e47dea4a66af3c694cc4f1d90daa4bd9` e `git push origin refs/tags/tcl-signing-v1`.
 2. Em **Settings → Environments**, crie `tcl-p755-signing`. Permita apenas a tag `tcl-signing-v1` em **Selected branches and tags**, selecione `maurotrindade77` como revisor obrigatório e ative **Prevent self-review**. Desabilite o bypass administrativo.
 3. Em **Environment secrets**, cadastre `TCL_SIGNING_P12_BASE64` e `TCL_SIGNING_PASSWORD` com a chave C10/C11 autorizada. O executor de assinatura recebe os valores apenas dentro desse ambiente.
-4. A identidade que dispara o workflow precisa ser diferente de `maurotrindade77` para permitir a aprovação exigida. A conexão usada no build disparou como `maurotrindade77`. O proprietário aprova o job **Protected TCL signing and distribution** em **Review deployments** depois de conferir o SHA e o run de origem.
+4. Dispare o workflow na branch `nuviotv-tv-p755` com o modo `publish`. O job de disparo usa `github-actions[bot]` para solicitar a assinatura na tag protegida. O proprietário aprova o job **Protected TCL signing and distribution** em **Review deployments** depois de conferir o SHA e o run de origem.
 
 O workflow na tag protegida recebe `tcl_signing_mode=publish`, `tcl_build_run`, `tcl_source_sha`, `tcl_unsigned_sha256`, `tcl_candidate_tag=tcl-p755-candidato-11a` e `tcl_version_code=1096`. Use o artefato do build verificado acima enquanto estiver disponível.
 
 ```sh
 gh workflow run pr-full-debug-build.yml --repo maurotrindade77/NuvioTV-Plus- \
-   --ref tcl-signing-v1 -f tcl_signing_mode=publish \
+   --ref nuviotv-tv-p755 -f tcl_signing_mode=publish \
    -f tcl_build_run=48058638051 \
    -f tcl_source_sha=932a83d46e085122baa77585f155c5faa33566f5 \
    -f tcl_unsigned_sha256=85d211e231f278272fcdea3b10194a22c52e00eff83a12d3d2375fdd58ea62da \
