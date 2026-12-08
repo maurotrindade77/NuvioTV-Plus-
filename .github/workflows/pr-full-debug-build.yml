@@ -94,7 +94,7 @@ jobs:
              "$TCL_BUILD_RUN" =~ ^[1-9][0-9]*$ && "$TCL_SOURCE_SHA" =~ ^[0-9a-f]{40}$ &&
              "$TCL_UNSIGNED_SHA256" =~ ^[0-9a-f]{64}$ && "$TCL_CANDIDATE_TAG" =~ ^tcl-p755-candidato-[0-9]{2,}[a-z]?$ &&
              "$TCL_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
-          gh workflow run pr-full-debug-build.yml --repo "$GITHUB_REPOSITORY" --ref tcl-signing-v1 \
+          gh workflow run pr-full-debug-build.yml --repo "$GITHUB_REPOSITORY" --ref tcl-signing-v2 \
             -f tcl_signing_mode=publish \
             -f tcl_build_run="$TCL_BUILD_RUN" \
             -f tcl_source_sha="$TCL_SOURCE_SHA" \
@@ -104,7 +104,7 @@ jobs:
 
   review-tcl-signing-request:
     name: Record TCL signing request for the reviewer
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/tags/tcl-signing-v1' && github.ref_protected && (inputs.tcl_signing_mode == 'probe' || inputs.tcl_signing_mode == 'publish')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/tags/tcl-signing-v2' && github.ref_protected && (inputs.tcl_signing_mode == 'probe' || inputs.tcl_signing_mode == 'publish')
     runs-on: ubuntu-latest
     permissions: {}
     env:
@@ -135,7 +135,7 @@ jobs:
     environment: tcl-p755-signing
     permissions:
       actions: read
-      contents: write
+      contents: read
     env:
       TCL_MODE: ${{ inputs.tcl_signing_mode }}
       TCL_BUILD_RUN: ${{ inputs.tcl_build_run }}
@@ -166,11 +166,18 @@ jobs:
           TCL_SIGNING_P12_BASE64: ${{ secrets.TCL_SIGNING_P12_BASE64 }}
           TCL_SIGNING_PASSWORD: ${{ secrets.TCL_SIGNING_PASSWORD }}
         run: bash "$RUNNER_TEMP/tcl-protected-release.sh" sign
-      - name: Publish the single signed FullRelease
+      - name: Record the signed FullRelease digest
         if: inputs.tcl_signing_mode == 'publish'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash "$RUNNER_TEMP/tcl-protected-release.sh" publish
+        run: bash "$RUNNER_TEMP/tcl-protected-release.sh" export
+      - name: Retain the signed FullRelease for release upload
+        if: inputs.tcl_signing_mode == 'publish'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tcl-full-release-signed
+          path: ${{ runner.temp }}/tcl-protected-release/export/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
 
   full-debug-build:
     name: ${{ inputs.tcl_android_fixtures_only && 'Verify TCL on Android TV' || inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}

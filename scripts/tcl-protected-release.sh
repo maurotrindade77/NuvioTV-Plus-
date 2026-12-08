@@ -4,7 +4,7 @@ umask 077
 
 repo=maurotrindade77/NuvioTV-Plus-
 branch=nuviotv-tv-p755
-signer_tag=tcl-signing-v1
+signer_tag=tcl-signing-v2
 signing_env=tcl-p755-signing
 certificate=d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d
 key_alias=nuvioplus-tcl-p755
@@ -22,7 +22,7 @@ check_context() {
 
 check_environment() {
     gh api "repos/$repo/environments/$signing_env" |
-        jq -e '.deployment_branch_policy.custom_branch_policies == true and
+        jq -e '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies == true and
                any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and
                    (.reviewers | map(.type + ":" + .reviewer.login)) == ["User:maurotrindade77"])' >/dev/null ||
         fail "Configure the owner review and selected-tag protection before using TCL signing."
@@ -70,6 +70,17 @@ EOF
     fi
 
     check_release_inputs
+    gh api "repos/$repo/git/ref/tags/$TCL_CANDIDATE_TAG" |
+        jq -e --arg sha "$TCL_SOURCE_SHA" '.object.type == "commit" and .object.sha == $sha' >/dev/null ||
+        fail "The release tag must point to the approved source revision."
+    local minimum
+    minimum=$({
+        printf '%s\n' 1093
+        gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] |
+            select(.draft == false and (.tag_name | startswith("tcl-p755-candidato-"))) |
+            (.body // "") | scan("(?m)^TCL_VERSION_CODE=([0-9]{1,10})$") | .[0]'
+    } | sort -n | tail -1)
+    (( TCL_VERSION_CODE > minimum )) || fail "Use a versionCode newer than the previously published TCL APKs."
     gh api "repos/$repo/actions/runs/$TCL_BUILD_RUN" |
         jq -e --arg sha "$TCL_SOURCE_SHA" --arg branch "$branch" --arg repo "$repo" \
             '.head_sha == $sha and .head_branch == $branch and .head_repository.full_name == $repo and
@@ -141,53 +152,26 @@ sign() (
     fi
 )
 
-publish() {
-    [[ "$TCL_MODE" == publish ]] || fail "A signing probe never publishes an APK."
+export_signed() {
+    [[ "$TCL_MODE" == publish ]] || fail "A signing probe never exports an APK."
     check_release_inputs
-    local label file digest size id url minimum asset
+    local label file
     label=${TCL_CANDIDATE_TAG#tcl-p755-candidato-}
     file="NuvioTV-Plus-TCL-P755-Candidato-${label^^}.apk"
-    mv "$work/signed.apk" "$work/$file"
-    digest=$(sha256sum "$work/$file" | cut -d ' ' -f1)
-    size=$(stat -c '%s' "$work/$file")
-    minimum=$({
-        printf '%s\n' 1093
-        gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] |
-            select(.draft == false and (.tag_name | startswith("tcl-p755-candidato-"))) |
-            (.body // "") | scan("(?m)^TCL_VERSION_CODE=([0-9]{1,10})$") | .[0]'
-    } | sort -n | tail -1)
-    (( TCL_VERSION_CODE > minimum )) || fail "Use a versionCode newer than the previously published TCL APKs."
-    if gh release view "$TCL_CANDIDATE_TAG" --repo "$repo" >/dev/null 2>&1; then
-        fail "This TCL release already exists. Review the draft before trying again."
-    fi
-    printf 'TCL FullRelease · %s\n\nAPK SHA-256: `%s`\n\nTCL_VERSION_CODE=%s\n' \
-        "$TCL_SOURCE_SHA" "$digest" "$TCL_VERSION_CODE" > "$work/notes.md"
-    gh release create "$TCL_CANDIDATE_TAG" --repo "$repo" --target "$TCL_SOURCE_SHA" --draft --prerelease \
-        --title "NuvioTV Plus TCL P755 · Candidato ${label^^}" --notes-file "$work/notes.md"
-    gh release upload "$TCL_CANDIDATE_TAG" "$work/$file" --repo "$repo"
-    asset="(.assets | length) == 1 and (.assets[0] | .name == \"$file\" and .size == $size and .digest == \"sha256:$digest\")"
-    for _ in {1..5}; do
-        id=$(gh api "repos/$repo/releases" --jq ".[] |
-             select(.tag_name == \"$TCL_CANDIDATE_TAG\" and .draft and .target_commitish == \"$TCL_SOURCE_SHA\") | .id")
-        if [[ -n "$id" && "$(gh api "repos/$repo/releases/$id" --jq "$asset")" == true ]]; then
-            break
-        fi
-        sleep 3
-    done
-    [[ -n "$id" && "$(gh api "repos/$repo/releases/$id" --jq "$asset")" == true ]] ||
-        fail "The uploaded draft APK checksum could not be verified."
-    gh release edit "$TCL_CANDIDATE_TAG" --repo "$repo" --draft=false --prerelease --latest=false
-    [[ "$(gh api "repos/$repo/git/ref/tags/$TCL_CANDIDATE_TAG" --jq '.object.sha')" == "$TCL_SOURCE_SHA" ]]
-    [[ "$(gh api "repos/$repo/releases/$id" --jq "$asset and (.draft == false)")" == true ]]
-    url="https://github.com/$repo/releases/download/$TCL_CANDIDATE_TAG/$file"
-    curl --silent --show-error --fail --head --location --retry 2 --max-time 30 "$url" >/dev/null
-    printf '[Download TCL FullRelease](%s)\n\nSHA-256: `%s`\n' "$url" "$digest" | tee -a "$GITHUB_STEP_SUMMARY"
+    mkdir -m 700 "$work/export"
+    mv -- "$work/signed.apk" "$work/export/$file"
+    printf '%s\n' "$TCL_SOURCE_SHA" > "$work/export/revision.txt"
+    (
+        cd "$work/export"
+        sha256sum "$file" > sha256.txt
+        printf 'Signed TCL FullRelease SHA-256: `%s`\n' "$(cut -d ' ' -f1 sha256.txt)" >> "${GITHUB_STEP_SUMMARY:?}"
+    )
 }
 
 check_context
 case "${1:-}" in
     prepare) prepare ;;
     sign) sign ;;
-    publish) publish ;;
-    *) fail "Expected prepare, sign or publish." ;;
+    export) export_signed ;;
+    *) fail "Expected prepare, sign or export." ;;
 esac
