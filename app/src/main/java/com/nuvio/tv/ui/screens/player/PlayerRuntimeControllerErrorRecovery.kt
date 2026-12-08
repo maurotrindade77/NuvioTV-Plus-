@@ -1,9 +1,11 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.util.Log
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker
@@ -407,7 +409,7 @@ internal fun PlayerRuntimeController.resetErrorRetryState() {
 internal fun PlayerRuntimeController.scheduleStableProgressReset() {
     stableProgressResetJob?.cancel()
     val observedPlayer = _exoPlayer ?: return
-    val progress = sourceRenewalBudget.progressMark(observedPlayer.currentPosition)
+    val progress = sourceRenewalBudget.progressMark(observedPlayer.recoveryProgressPosition())
     val continuity = playbackRecoverySession.continuity
     val generation = playbackHttpConsent.generation
     stableProgressResetJob = scope.launch {
@@ -419,8 +421,9 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
         ) {
             // Seconds of steady playback confirm a tunneled stream really decodes.
             tunneledFirstFrameAssumed = false
-            sourceRenewalBudget.observeStableProgress(progress, player.currentPosition)
-            if (sourceRenewalBudget.hasStableProgress(progress, player.currentPosition)) {
+            val position = player.recoveryProgressPosition()
+            sourceRenewalBudget.observeStableProgress(progress, position)
+            if (sourceRenewalBudget.hasStableProgress(progress, position)) {
                 playbackRecoverySession.playbackNetwork = currentPlaybackNetwork(context)
                 if (playbackRecovery != null) {
                     recordLoadingDiagnosticEvent("network_recovery", "stable_progress")
@@ -431,6 +434,18 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
             resetErrorRetryState()
         }
     }
+}
+
+private fun Player.recoveryProgressPosition(): Long {
+    val position = currentPosition
+    if (!isCurrentMediaItemLive || !isCurrentMediaItemDynamic) return position
+    val timeline = currentTimeline
+    val index = currentMediaItemIndex
+    if (index !in 0 until timeline.windowCount) return position
+    // HLS can advance while the playhead stays at the same offset in a sliding window.
+    val window = timeline.getWindow(index, Timeline.Window())
+    val start = window.windowStartTimeMs.takeUnless { it == C.TIME_UNSET } ?: window.positionInFirstPeriodMs
+    return start + position
 }
 
 internal fun PlayerRuntimeController.cancelStableProgressReset() {
