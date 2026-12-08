@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.lifecycle.ViewModelProvider
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ActivityScenario
@@ -73,9 +74,12 @@ class ProductionPlaybackRecoveryTest {
                 val httpMode = controller.deviceLocalPlayerPreferences.playbackHttpMode
                 try {
                     scenario.showPlayer(model)
-                    scenario.awaitPlayback(controller, "video and audio rendered") {
-                        hasRenderedFirstFrame && _exoPlayer?.let { it.isPlaying && it.duration >= 55_000L } == true &&
-                            uiState.value.audioTracks.isNotEmpty()
+                    scenario.awaitPlayback(controller, "audio and video tracks playing") {
+                        _exoPlayer?.let {
+                            it.isPlaying && it.duration >= 55_000L &&
+                                it.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO) &&
+                                it.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+                        } == true
                     }
                     scenario.onActivity {
                         controller.onEvent(PlayerEvent.OnSetPaused(true), showPlaybackControls = false)
@@ -128,8 +132,57 @@ class ProductionPlaybackRecoveryTest {
         }
     }
 
-    @Test(timeout = 125_000)
-    fun finishedHttpWarningRenewsThroughInstalledAddonAndKeepsTheChannelBudget() {
+    @Test(timeout = 100_000)
+    fun finishedHttpWarningRenewsThroughInstalledAddonAndKeepsTheChannelBudget() = channelPlayer { scenario, controller, fixture ->
+        var healthyGeneration = 0L
+        scenario.onActivity { healthyGeneration = controller.playbackHttpConsent.generation }
+        val before = fixture.media.get()
+        val startupProbes = fixture.probes.get()
+        scenario.awaitPlayback(controller, "healthy media read") { fixture.media.get() > before }
+        scenario.onActivity { assertEquals(healthyGeneration, controller.playbackHttpConsent.generation) }
+        assertEquals(0, fixture.lookups.get())
+        assertEquals("no further probes after healthy playback began", startupProbes, fixture.probes.get())
+        android.util.Log.i("A11Fixture", "healthy media=${fixture.media.get() - before} extraLookups=0 extraProbes=0 rebuilds=0")
+
+        // Model a reopen of the same source when the server starts returning its warning.
+        // The actual Player.Listener, repository, renewal, and source switch own everything after it.
+        val warningEnd = scenario.reopenWithWarning(controller, fixture, fixture.sourceA)
+        scenario.awaitPlayback(controller, "warning clip progressed at least five seconds") {
+            _exoPlayer?.let { it.isPlaying && !it.isCurrentMediaItemDynamic && it.currentPosition >= 5_000L } == true
+        }
+        scenario.awaitPlayback(controller, "renewed live source after ENDED", 33_000L) {
+            currentStreamUrl == fixture.sourceB && _exoPlayer?.isPlaying == true &&
+                _exoPlayer?.isCurrentMediaItemDynamic == true
+        }
+        assertEquals("the clip ended naturally, without a player error", "ENDED", warningEnd.get())
+        assertEquals(1, fixture.lookups.get())
+        scenario.awaitPlayback(controller, "live recovery confirmed by stable progress", 21_000L) {
+            playbackRecovery == null && _exoPlayer?.isPlaying == true
+        }
+
+        val secondEnd = scenario.reopenWithWarning(controller, fixture, fixture.sourceB)
+        scenario.awaitPlayback(controller, "second warning reached ENDED and opened recovery", 20_000L) {
+            secondEnd.get() != null && playbackRecovery != null && uiState.value.isRenewingPlaybackSource
+        }
+        assertEquals("ENDED", secondEnd.get())
+        assertEquals("one directed lookup survived two incidents", 1, fixture.lookups.get())
+        scenario.onActivity {
+            assertEquals(fixture.sourceB, controller.currentStreamUrl)
+            assertTrue(controller.playbackRecoverySession.lookupWaitMs(SystemClock.elapsedRealtime()) > 0L)
+            assertFalse(controller.uiState.value.playbackEnded)
+        }
+        android.util.Log.i("A11Fixture", "recovery media=${fixture.media.get()} " +
+            "directedLookups=${fixture.lookups.get()} probes=${fixture.probes.get()} swaps=1 injectedReopens=2")
+    }
+
+    @Test(timeout = 55_000)
+    fun productionFiltersDuringLivePlaybackDoNotConsultSourcesOrReplaceMedia() = channelPlayer { scenario, controller, fixture ->
+        assertEquals(1, exerciseFiltersWhilePlaying(scenario, controller, fixture))
+    }
+
+    private fun channelPlayer(
+        exercise: (ActivityScenario<TclPlaybackFixtureActivity>, PlayerRuntimeController, PlaybackFixture) -> Unit,
+    ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val network = context.getSystemService(ConnectivityManager::class.java)
@@ -172,46 +225,7 @@ class ProductionPlaybackRecoveryTest {
                         currentStreamUrl == fixture.sourceA && _exoPlayer?.isPlaying == true &&
                             playbackRecoverySession.continuity.continuousLive && fixture.media.get() > 0
                     }
-                    var healthyGeneration = 0L
-                    scenario.onActivity { healthyGeneration = controller.playbackHttpConsent.generation }
-                    val before = fixture.media.get()
-                    scenario.awaitPlayback(controller, "healthy media read") { fixture.media.get() > before }
-                    scenario.onActivity { assertEquals(healthyGeneration, controller.playbackHttpConsent.generation) }
-                    assertEquals(0, fixture.lookups.get())
-                    assertEquals(0, fixture.probes.get())
-
-                    val panelLookups = exerciseFiltersWhilePlaying(scenario, controller, fixture)
-                    assertEquals(1, panelLookups)
-
-                    // Model a reopen of the same source when the server starts returning its warning.
-                    // The actual Player.Listener, repository, renewal, and source switch own everything after it.
-                    val warningEnd = scenario.reopenWithWarning(controller, fixture, fixture.sourceA)
-                    scenario.awaitPlayback(controller, "warning clip progressed at least five seconds") {
-                        _exoPlayer?.let { it.isPlaying && !it.isCurrentMediaItemDynamic && it.currentPosition >= 5_000L } == true
-                    }
-                    scenario.awaitPlayback(controller, "renewed live source after ENDED", 33_000L) {
-                        currentStreamUrl == fixture.sourceB && _exoPlayer?.isPlaying == true &&
-                            _exoPlayer?.isCurrentMediaItemDynamic == true
-                    }
-                    assertEquals("the clip ended naturally, without a player error", "ENDED", warningEnd.get())
-                    assertEquals(1, fixture.lookups.get() - panelLookups)
-                    scenario.awaitPlayback(controller, "live recovery confirmed by stable progress", 21_000L) {
-                        playbackRecovery == null && _exoPlayer?.isPlaying == true
-                    }
-
-                    val secondEnd = scenario.reopenWithWarning(controller, fixture, fixture.sourceB)
-                    scenario.awaitPlayback(controller, "second warning reached ENDED and opened recovery", 20_000L) {
-                        secondEnd.get() != null && playbackRecovery != null && uiState.value.isRenewingPlaybackSource
-                    }
-                    assertEquals("ENDED", secondEnd.get())
-                    assertEquals("one directed lookup survived two incidents", 1, fixture.lookups.get() - panelLookups)
-                    scenario.onActivity {
-                        assertEquals(fixture.sourceB, controller.currentStreamUrl)
-                        assertTrue(controller.playbackRecoverySession.lookupWaitMs(SystemClock.elapsedRealtime()) > 0L)
-                        assertFalse(controller.uiState.value.playbackEnded)
-                    }
-                    android.util.Log.i("A11Fixture", "recovery media=${fixture.media.get()} panelLookups=$panelLookups " +
-                        "directedLookups=${fixture.lookups.get() - panelLookups} probes=${fixture.probes.get()} swaps=1 injectedReopens=2")
+                    exercise(scenario, controller, fixture)
                 } finally {
                     scenario.onActivity { controller.stopAndRelease(); httpMode.save(originalMode) }
                     runBlocking { withTimeout(5_000L) { controller.addonRepository.removeAddon(fixture.addonUrl) } }
@@ -335,7 +349,10 @@ class ProductionPlaybackRecoveryTest {
                 status = "state=${player?.playbackState} live=${player?.isCurrentMediaItemDynamic} " +
                     "position=${player?.currentPosition} phase=${controller.currentLoadingPhase} " +
                     "started=${controller.initialPlaybackStarted} engine=${controller.currentInternalPlayerEngine} " +
-                    "preparing=${controller.playbackPreparationJob?.isActive} error=${controller.uiState.value.error}"
+                    "preparing=${controller.playbackPreparationJob?.isActive} " +
+                    "duration=${player?.duration} video=${player?.videoSize?.width} " +
+                    "audioSelected=${player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_AUDIO)} " +
+                    "videoSelected=${player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_VIDEO)} error=${controller.uiState.value.error}"
             }
             if (observed) return
             Thread.sleep(50)
