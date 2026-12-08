@@ -22,9 +22,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.nuvio.tv.MainActivity
 import com.nuvio.tv.R
 import com.nuvio.tv.data.local.PlaybackHttpMode
+import com.nuvio.tv.debug.TclPlaybackFixtureActivity
 import com.nuvio.tv.ui.theme.NuvioTheme
 import java.net.Inet4Address
 import java.security.MessageDigest
@@ -61,23 +61,17 @@ class ProductionPlaybackRecoveryTest {
         MockWebServer().use { http ->
             http.start()
             val fixture = PlaybackFixture(http, segments)
-            val intent = Intent(context, MainActivity::class.java).apply {
+            val intent = Intent(context, TclPlaybackFixtureActivity::class.java).apply {
                 putExtra("streamUrl", fixture.vod)
                 putExtra("title", "A11 remote fixture")
                 putExtra("contentType", "movie")
                 putExtra("startFromBeginning", "true")
             }
-            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-                lateinit var model: PlayerViewModel
-                scenario.onActivity { model = ViewModelProvider(it)[PlayerViewModel::class.java] }
+            ActivityScenario.launch<TclPlaybackFixtureActivity>(intent).use { scenario ->
+                val (model, originalMode) = scenario.prepareFixturePlayer()
                 val controller = model.controller
                 val httpMode = controller.deviceLocalPlayerPreferences.playbackHttpMode
-                val originalMode = runBlocking { withTimeout(5_000L) { httpMode.awaitPolicy().mode } }
                 try {
-                    runBlocking {
-                        httpMode.save(PlaybackHttpMode.ALLOW)
-                        withTimeout(5_000L) { httpMode.state.first { it.policy?.mode == PlaybackHttpMode.ALLOW && !it.saving } }
-                    }
                     scenario.showPlayer(model)
                     scenario.awaitPlayback(controller, "video and audio rendered") {
                         hasRenderedFirstFrame && _exoPlayer?.let { it.isPlaying && it.duration >= 55_000L } == true &&
@@ -149,7 +143,7 @@ class ProductionPlaybackRecoveryTest {
             val fixture = PlaybackFixture(http, segments)
             val addonKey = MessageDigest.getInstance("SHA-256").digest(fixture.addonUrl.toByteArray())
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-            val intent = Intent(context, MainActivity::class.java).apply {
+            val intent = Intent(context, TclPlaybackFixtureActivity::class.java).apply {
                 putExtra("streamUrl", fixture.sourceA)
                 putExtra("title", "A11 fixture")
                 putExtra("contentType", "channel")
@@ -160,17 +154,13 @@ class ProductionPlaybackRecoveryTest {
                 putExtra("addonSourceKey", addonKey)
                 putExtra("streamName", PlaybackFixture.STREAM)
             }
-            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-                lateinit var model: PlayerViewModel
-                scenario.onActivity { model = ViewModelProvider(it)[PlayerViewModel::class.java] }
+            ActivityScenario.launch<TclPlaybackFixtureActivity>(intent).use { scenario ->
+                val (model, originalMode) = scenario.prepareFixturePlayer()
                 val controller = model.controller
                 val httpMode = controller.deviceLocalPlayerPreferences.playbackHttpMode
-                val originalMode = runBlocking { withTimeout(5_000L) { httpMode.awaitPolicy().mode } }
                 try {
                     runBlocking {
                         withTimeout(12_000L) {
-                            httpMode.save(PlaybackHttpMode.ALLOW)
-                            httpMode.state.first { it.policy?.mode == PlaybackHttpMode.ALLOW && !it.saving }
                             controller.addonRepository.addAddon(fixture.addonUrl)
                             controller.addonRepository.getInstalledAddons().first { addons ->
                                 addons.any { it.displayName == PlaybackFixture.ADDON }
@@ -231,7 +221,7 @@ class ProductionPlaybackRecoveryTest {
     }
 
     private fun exerciseFiltersWhilePlaying(
-        scenario: ActivityScenario<MainActivity>,
+        scenario: ActivityScenario<TclPlaybackFixtureActivity>,
         controller: PlayerRuntimeController,
         fixture: PlaybackFixture,
     ): Int {
@@ -275,15 +265,35 @@ class ProductionPlaybackRecoveryTest {
         return lookups
     }
 
-    private fun ActivityScenario<MainActivity>.showPlayer(model: PlayerViewModel) {
+    private fun ActivityScenario<TclPlaybackFixtureActivity>.prepareFixturePlayer(): Pair<PlayerViewModel, PlaybackHttpMode> {
+        lateinit var host: TclPlaybackFixtureActivity
+        onActivity { host = it }
+        val mode = host.playerPreferences.playbackHttpMode
+        val original = runBlocking {
+            withTimeout(8_000L) {
+                host.profileManager.activeProfileReady.first { it }
+                val saved = mode.awaitPolicy().mode
+                mode.save(PlaybackHttpMode.ALLOW)
+                mode.state.first { it.policy?.mode == PlaybackHttpMode.ALLOW && !it.saving }
+                saved
+            }
+        }
+        lateinit var model: PlayerViewModel
+        onActivity { model = ViewModelProvider(it)[PlayerViewModel::class.java] }
+        return model to original
+    }
+
+    private fun ActivityScenario<TclPlaybackFixtureActivity>.showPlayer(model: PlayerViewModel) {
         onActivity { activity ->
             activity.setContent {
                 NuvioTheme { PlayerScreen(viewModel = model, onBackPress = { _, _, _, _, _ -> }) }
             }
+            model.attachHostActivity(activity)
+            model.startInitialPlaybackIfNeeded()
         }
     }
 
-    private fun ActivityScenario<MainActivity>.reopenWithWarning(
+    private fun ActivityScenario<TclPlaybackFixtureActivity>.reopenWithWarning(
         controller: PlayerRuntimeController,
         fixture: PlaybackFixture,
         url: String,
@@ -309,7 +319,7 @@ class ProductionPlaybackRecoveryTest {
         return end
     }
 
-    private fun ActivityScenario<MainActivity>.awaitPlayback(
+    private fun ActivityScenario<TclPlaybackFixtureActivity>.awaitPlayback(
         controller: PlayerRuntimeController,
         milestone: String,
         timeoutMs: Long = 25_000L,
@@ -323,7 +333,9 @@ class ProductionPlaybackRecoveryTest {
                 observed = controller.condition()
                 val player = controller._exoPlayer
                 status = "state=${player?.playbackState} live=${player?.isCurrentMediaItemDynamic} " +
-                    "position=${player?.currentPosition} error=${controller.uiState.value.error}"
+                    "position=${player?.currentPosition} phase=${controller.currentLoadingPhase} " +
+                    "started=${controller.initialPlaybackStarted} engine=${controller.currentInternalPlayerEngine} " +
+                    "preparing=${controller.playbackPreparationJob?.isActive} error=${controller.uiState.value.error}"
             }
             if (observed) return
             Thread.sleep(50)

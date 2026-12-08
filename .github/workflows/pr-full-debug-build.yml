@@ -53,7 +53,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_candidate_manifest && '-tcl-candidate' || '' }}
+  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_candidate_manifest && '-tcl-candidate' || inputs.tcl_android_fixtures_only && '-tcl-android' || inputs.tcl_unsigned_release && '-tcl-release' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -341,16 +341,16 @@ jobs:
             "$RUNNER_TEMP/tcl-build/tcl-full-release-unsigned.apk" --approved-client-key-file "$approved_key"
 
       - name: Run the TCL Android TV fixtures
-        if: env.TCL_UNSIGNED_RELEASE == 'true' || env.TCL_ANDROID_FIXTURES_ONLY == 'true'
+        if: env.TCL_ANDROID_FIXTURES_ONLY == 'true'
         run: |
           python3 scripts/full-debug-backend.py prepare "$RUNNER_TEMP/nuvio-official.apk" local.dev.properties
           bash scripts/test-tcl-android-fixtures.sh
 
-      - name: Retain the TCL Android TV test evidence
+      - name: Retain the TCL test evidence
         if: ${{ always() && (env.TCL_UNSIGNED_RELEASE == 'true' || env.TCL_ANDROID_FIXTURES_ONLY == 'true') }}
         uses: actions/upload-artifact@v7
         with:
-          name: tcl-android-fixtures
+          name: ${{ inputs.tcl_android_fixtures_only && 'tcl-android-fixtures' || 'tcl-jvm-tests' }}
           path: ${{ runner.temp }}/tcl-android-fixtures/
           if-no-files-found: ignore
           retention-days: 7

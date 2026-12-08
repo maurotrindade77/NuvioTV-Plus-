@@ -77,8 +77,9 @@ if [[ -d app/build/outputs/androidTest-results ]]; then
     find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
 fi
 "${adb[@]}" logcat -d -v brief -s A11Fixture:I > "$results/playback-counters.txt" || true
-if (( test_status != 0 )); then exit "$test_status"; fi
-"${adb[@]}" pull /data/local/tmp/c11-source-filters.png "$results/source-filters.png"
+if ! "${adb[@]}" pull /data/local/tmp/c11-source-filters.png "$results/source-filters.png"; then
+    exit "$((test_status == 0 ? 1 : test_status))"
+fi
 python3 - "$results/source-filters.png" <<'PY'
 from pathlib import Path
 from struct import unpack_from
@@ -104,4 +105,5 @@ while offset < len(capture):
 assert kind == b"IEND" and offset == len(capture), "Incomplete PNG"
 assert len(zlib.decompress(pixels)) == 1080 * (1920 * 4 + 1), "Invalid PNG image data"
 PY
+if (( test_status != 0 )); then exit "$test_status"; fi
 report 'Android TV fixtures passed on API 36. See test XML and the D-pad filter capture.'
