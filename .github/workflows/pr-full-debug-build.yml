@@ -61,6 +61,7 @@ jobs:
     name: Verify and upload the signed TCL candidate
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nuviotv-tv-p755' && inputs.tcl_candidate_manifest != '' && inputs.tcl_signing_mode != 'probe' && inputs.tcl_signing_mode != 'publish'
     permissions:
+      actions: read
       contents: write
     runs-on: ubuntu-latest
     steps:

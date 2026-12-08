@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -29,6 +30,37 @@ def git_blob(repository, object_id):
 
 def release_metadata(repository, release_id):
     return json.loads(subprocess.check_output(["gh", "api", f"repos/{repository}/releases/{release_id}"]))
+
+
+def download_signed_artifact(repository, manifest, apk):
+    run_id = int(manifest["signing_run"])
+    run_endpoint = f"repos/{repository}/actions/runs/{run_id}"
+    signer_ref = "tcl-signing-v2"
+    signer_sha = subprocess.check_output([
+        "gh", "api", f"repos/{repository}/git/ref/tags/{signer_ref}", "--jq", ".object.sha",
+    ], text=True).strip()
+    run = json.loads(subprocess.check_output(["gh", "api", run_endpoint]))
+    if (run["head_sha"] != signer_sha or run["head_branch"] != signer_ref
+            or run["head_repository"]["full_name"] != repository or run["conclusion"] != "success"
+            or run["event"] != "workflow_dispatch" or run["actor"]["login"] != "maurotrindade77"
+            or run["path"] != ".github/workflows/pr-full-debug-build.yml"):
+        raise ValueError("The signed artifact must come from the successful protected signer")
+    artifacts = json.loads(subprocess.check_output(["gh", "api", run_endpoint + "/artifacts"]))
+    artifact, = [entry for entry in artifacts["artifacts"]
+                 if entry["name"] == "tcl-full-release-signed" and not entry["expired"]]
+    archive = apk.with_name("signed-artifact.zip")
+    with archive.open("wb") as download:
+        subprocess.run(["gh", "api", f"repos/{repository}/actions/artifacts/{artifact['id']}/zip"],
+                       stdout=download, check=True)
+    with ZipFile(archive) as signed:
+        if sorted(signed.namelist()) != sorted((apk.name, "revision.txt", "sha256.txt")):
+            raise ValueError("Unexpected files in the signed artifact")
+        if signed.read("revision.txt").decode().strip() != manifest["build_sha"]:
+            raise ValueError("The signed artifact revision differs from the release target")
+        if signed.read("sha256.txt").decode().split() != [manifest["sha256"], apk.name]:
+            raise ValueError("The signed artifact digest differs from the upload request")
+        with signed.open(apk.name) as source, apk.open("xb") as output:
+            shutil.copyfileobj(source, output)
 
 
 def main():
@@ -64,14 +96,17 @@ def main():
 
     with TemporaryDirectory() as directory:
         apk = Path(directory) / filename
-        # Retrieve the transfer chunks as unreferenced Git blobs. They never enter branch history.
-        with apk.open("wb") as output:
-            for object_id in manifest["pieces"]:
-                output.write(git_blob(repository, object_id))
+        if "signing_run" in manifest:
+            download_signed_artifact(repository, manifest, apk)
+        else:
+            # Retrieve the transfer chunks as unreferenced Git blobs. They never enter branch history.
+            with apk.open("wb") as output:
+                for object_id in manifest["pieces"]:
+                    output.write(git_blob(repository, object_id))
         with apk.open("rb") as source:
             digest = hashlib.file_digest(source, "sha256").hexdigest()
         if digest != manifest["sha256"] or apk.stat().st_size != manifest["size"]:
-            raise ValueError("The reconstructed APK differs from the signed candidate")
+            raise ValueError("The APK differs from the signed candidate")
         with ZipFile(apk) as package:
             vcs, = [name for name in package.namelist() if name.endswith("version-control-info.textproto")]
             if build_sha.encode() not in package.read(vcs):
