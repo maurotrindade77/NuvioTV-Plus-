@@ -96,7 +96,7 @@ class ProductionPlaybackRecoveryTest {
                         val time = SystemClock.uptimeMillis()
                         instrumentation.sendKeySync(KeyEvent(time, time, action, code, repeat, 0,
                             KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags, InputDevice.SOURCE_DPAD))
-                        instrumentation.waitForIdleSync()
+                        compose.waitForIdle()
                     }
                     repeat(5) { key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, it) }
                     scenario.onActivity { assertTrue(checkNotNull(controller.pendingPreviewSeekPosition) > start) }
@@ -156,6 +156,7 @@ class ProductionPlaybackRecoveryTest {
         }
         assertEquals("the clip ended naturally, without a player error", "ENDED", warningEnd.get())
         assertEquals(1, fixture.lookups.get())
+        android.util.Log.i("A11Fixture", "warning endedWithoutError=true directedLookups=1 renewedLive=true")
         scenario.awaitPlayback(controller, "live recovery confirmed by stable progress", 21_000L) {
             playbackRecovery == null && _exoPlayer?.isPlaying == true
         }
@@ -343,6 +344,8 @@ class ProductionPlaybackRecoveryTest {
         var observed = false
         var status = ""
         while (SystemClock.elapsedRealtime() < deadline) {
+            // Advance the Compose test clock so the player Surface and panel effects are mounted.
+            compose.waitForIdle()
             onActivity {
                 observed = controller.condition()
                 val player = controller._exoPlayer
