@@ -1,0 +1,44 @@
+name: Create the Multilaser signing tag
+
+on:
+  push:
+    branches:
+      - nuviotv-tv-multilaser-tl042
+    paths:
+      - .github/workflows/multilaser-signing-tag-setup.yml
+
+permissions:
+  contents: write
+
+jobs:
+  create-tag:
+    if: github.repository == 'maurotrindade77/NuvioTV-Plus-' && github.ref == 'refs/heads/nuviotv-tv-multilaser-tl042'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Create the protected tag at the reviewed signer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repository=maurotrindade77/NuvioTV-Plus-
+          sha=485a8f356bcd056099448919e542b63b03bbc029
+          tag=multilaser-signing-v1
+
+          gh api "repos/$repository/rulesets/29065336" |
+            jq -e --arg ref "refs/tags/$tag" '
+              .target == "tag" and .enforcement == "active" and
+              .conditions.ref_name.include == [$ref] and
+              (.rules | any(.type == "update")) and
+              (.rules | any(.type == "deletion"))
+            ' > /dev/null
+
+          if ! gh api -X POST "repos/$repository/git/refs" \
+            -f ref="refs/tags/$tag" -f sha="$sha" > /dev/null; then
+            echo 'Checking whether the expected tag already exists.'
+          fi
+
+          gh api "repos/$repository/git/ref/tags/$tag" |
+            jq -e --arg sha "$sha" --arg ref "refs/tags/$tag" \
+              '.ref == $ref and .object.type == "commit" and .object.sha == $sha' > /dev/null
+          printf 'Created or verified %s at %s\n' "$tag" "$sha" | tee -a "$GITHUB_STEP_SUMMARY"
