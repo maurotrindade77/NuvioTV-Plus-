@@ -66,6 +66,9 @@ import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.components.SourceStatusFilterChip
 import com.nuvio.tv.ui.components.StreamBadgeChips
+import com.nuvio.tv.ui.screens.stream.FocusedSourceCardBackground
+import com.nuvio.tv.ui.screens.stream.SourceCardBackground
+import com.nuvio.tv.ui.screens.stream.sourceCardFocusBorder
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.contentTextDirection
 import com.nuvio.tv.ui.util.toAbsoluteAlignment
@@ -95,6 +98,7 @@ internal fun StreamItem(
     val streamName = remember(stream, unknownStreamLabel) { stream.getDisplayNameOrNull() ?: unknownStreamLabel }
     val streamDescription = remember(stream) { stream.getDisplayDescription() }
     val hasBadges = stream.badges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null)
+    val cardShape = RoundedCornerShape(NuvioTheme.radii.md)
     // Pre-upscale: decode at 2× target pixels so the hardware compositor
     // has enough pixel data for smooth edges inside Card RenderNodes.
     val logoDecodeSize = remember(density) {
@@ -126,24 +130,21 @@ internal fun StreamItem(
                 } else false
             } else Modifier),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundElevated,
-            focusedContainerColor = NuvioTheme.colors.BackgroundElevated
+            containerColor = SourceCardBackground,
+            focusedContainerColor = FocusedSourceCardBackground
         ),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md)),
+        shape = CardDefaults.shape(shape = cardShape),
         border = CardDefaults.border(
             border = Border(
                 border = BorderStroke(
                     NuvioTheme.spacing.hairline,
                     if (isCurrentStream) NuvioTheme.colors.Primary.copy(alpha = 0.65f) else Color.Transparent
                 ),
-                shape = RoundedCornerShape(NuvioTheme.radii.md)
+                shape = cardShape
             ),
-            focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                shape = RoundedCornerShape(NuvioTheme.radii.md)
-            )
+            focusedBorder = sourceCardFocusBorder(cardShape)
         ),
-        scale = CardDefaults.scale(focusedScale = 1.04f)
+        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(
             modifier = Modifier
@@ -278,6 +279,7 @@ internal fun AddonFilterChips(
     externalFocusRequesters: List<FocusRequester>? = null,
     externalOrderedNames: List<String>? = null,
     onUpKey: (() -> Unit)? = null,
+    onDownKey: (() -> Unit)? = null,
     onFocusIndexChanged: (Int) -> Unit = {},
     chipListState: LazyListState = rememberLazyListState(),
     debugTag: String = "AddonFilterChips"
@@ -410,6 +412,10 @@ internal fun AddonFilterChips(
 
                 if (event.key == androidx.compose.ui.input.key.Key.DirectionUp && onUpKey != null) {
                     onUpKey()
+                    return@onKeyEvent true
+                }
+                if (event.key == Key.DirectionDown && onDownKey != null) {
+                    onDownKey()
                     return@onKeyEvent true
                 }
 

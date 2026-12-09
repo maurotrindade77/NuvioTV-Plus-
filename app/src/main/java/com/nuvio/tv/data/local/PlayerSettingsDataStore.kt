@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
 import kotlin.math.roundToInt
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -763,6 +764,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val parallelChunkSizeKbKey = intPreferencesKey("parallel_chunk_size_kb")
     private val enableHttp2Key = booleanPreferencesKey("enable_http2")
     private val lastPlaybackDiagnosticsKey = stringPreferencesKey("last_playback_diagnostics_json")
+    private val lastLivePlaybackTraceKey = stringPreferencesKey("last_live_playback_trace_v1")
 
     private val enableBufferLogsKey = booleanPreferencesKey("enable_buffer_logs")
     private val resizeModeKey = intPreferencesKey("resize_mode")
@@ -1311,6 +1313,10 @@ class PlayerSettingsDataStore @Inject constructor(
             if (json.isNullOrBlank()) LastPlaybackDiagnostics.EMPTY
             else LastPlaybackDiagnostics.fromJson(json)
         }
+    }
+
+    val lastLivePlaybackTrace: Flow<String> = profileManager.activeProfileId.flatMapLatest { pid ->
+        store(pid).data.map { it[lastLivePlaybackTraceKey].orEmpty() }
     }
 
     // Player preference setter
@@ -2144,6 +2150,13 @@ class PlayerSettingsDataStore @Inject constructor(
     }
     suspend fun setLastPlaybackDiagnostics(diagnostics: LastPlaybackDiagnostics) {
         store().edit { it[lastPlaybackDiagnosticsKey] = diagnostics.toJson() }
+    }
+
+    internal fun saveLastLivePlaybackTrace(profileId: Int, trace: String) {
+        // Queue the store update before the playback scope is disposed on exit.
+        ioScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            runCatching { store(profileId).edit { it[lastLivePlaybackTraceKey] = trace } }
+        }
     }
     suspend fun setParallelConnectionCount(count: Int) {
         store().edit { prefs ->

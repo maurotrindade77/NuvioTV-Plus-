@@ -1940,6 +1940,13 @@
     <string name="stream_filter_total">%1$d sources available</string>
     <string name="stream_filter_clear">Clear filters</string>
     <string name="stream_filter_empty">No sources match the filters</string>
+    <string name="live_trace_title">Live playback diagnostics</string>
+    <string name="live_trace_summary">View the last local ExoPlayer session and its source attempts.</string>
+    <string name="live_trace_signal_help">Times are in milliseconds. Video counters and audio clock signals help inspect playback. “unknown” means the measurement was unavailable.</string>
+    <string name="live_trace_empty">No live session has been saved yet.</string>
+    <string name="live_trace_page">Page %1$d of %2$d</string>
+    <string name="live_trace_previous">Previous page</string>
+    <string name="live_trace_next">Next page</string>
     <string name="stream_episode_label">S%1$d E%2$d</string>
 
     <string name="player_no_external_player">No external player found</string>

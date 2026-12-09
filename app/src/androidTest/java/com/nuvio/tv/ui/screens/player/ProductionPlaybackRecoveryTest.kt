@@ -26,14 +26,17 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.R
 import com.nuvio.tv.data.local.PlaybackHttpMode
 import com.nuvio.tv.debug.TclPlaybackFixtureActivity
+import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.theme.NuvioTheme
 import java.net.Inet4Address
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.Dispatcher
@@ -181,7 +184,85 @@ class ProductionPlaybackRecoveryTest {
         assertEquals(1, exerciseFiltersWhilePlaying(scenario, controller, fixture))
     }
 
+    @Test(timeout = 65_000)
+    fun episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation() = channelPlayer("series") { scenario, controller, fixture ->
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val episode = Video("a11-episode-2", "Second episode", null, null, season = 1, episode = 2, overview = null)
+        scenario.onActivity {
+            controller._uiState.update { it.copy(episodesAll = listOf(episode), episodesSelectedSeason = 1) }
+            controller.onEvent(PlayerEvent.OnShowEpisodesPanel)
+            controller.onEvent(PlayerEvent.OnEpisodeSelected(episode, manualSelection = true))
+        }
+        scenario.awaitPlayback(controller, "controlled target episode sources") {
+            uiState.value.showEpisodeStreams && uiState.value.episodeAllStreams.size == 4
+        }
+        var initialPlayer: Player? = null
+        var generation = 0L
+        scenario.onActivity {
+            initialPlayer = controller._exoPlayer
+            generation = controller.playbackHttpConsent.generation
+        }
+        val openLookups = fixture.lookups.get()
+        val initialProbes = fixture.probes.get()
+        assertEquals(1, openLookups)
+        fun choose(label: String) {
+            compose.onNodeWithText(label).performSemanticsAction(SemanticsActions.RequestFocus)
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        }
+        fun count(label: String, count: Int) = context.getString(R.string.stream_filter_option_count, label, count)
+        val dubbed = context.getString(R.string.stream_filter_dubbed)
+        choose(count(dubbed, 2))
+        choose(count("1080p", 1))
+        compose.onNodeWithText("Episode dub 720p").assertDoesNotExist()
+        choose(context.getString(R.string.stream_filter_clear))
+        compose.onNodeWithText("Episode dub 720p").assertExists()
+        scenario.onActivity {
+            assertTrue(initialPlayer === controller._exoPlayer)
+            assertEquals(generation, controller.playbackHttpConsent.generation)
+            assertEquals(fixture.vod, controller.currentStreamUrl)
+            assertTrue(checkNotNull(controller._exoPlayer).playWhenReady)
+            assertEquals(4, controller.uiState.value.episodeAllStreams.size)
+        }
+        assertEquals(openLookups, fixture.lookups.get())
+        assertEquals(initialProbes, fixture.probes.get())
+        android.util.Log.i("C12Fixture", "episode-filters openLookups=1 extraLookups=0 extraProbes=0 rebuilds=0 swaps=0")
+        choose("Episode dub 1080p")
+        scenario.awaitPlayback(controller, "target episode after source confirmation") {
+            currentVideoId == episode.id && currentStreamUrl == fixture.episode && _exoPlayer?.isPlaying == true
+        }
+        android.util.Log.i("C12Fixture", "episode-source-confirmed=true")
+    }
+
+    @Test(timeout = 65_000)
+    fun controlledMediaDelayIsSavedWithItsLiveAttemptAfterExit() = channelPlayer { scenario, controller, fixture ->
+        var initial: Player? = null
+        scenario.onActivity { initial = controller._exoPlayer }
+        fixture.delayNextMediaSegment.set(true)
+        scenario.awaitPlayback(controller, "brief rebuffer and live resume", 33_000L) {
+            _exoPlayer?.isPlaying == true && livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())
+                ?.contains("rebuffer-end durationMs=") == true
+        }
+        scenario.onActivity {
+            assertTrue(initial === controller._exoPlayer)
+            assertEquals(fixture.sourceA, controller.currentStreamUrl)
+            controller.stopAndRelease()
+        }
+        val recorded = runBlocking {
+            withTimeout(8_000L) {
+                controller.playerSettingsDataStore.lastLivePlaybackTrace.first {
+                    it.contains("closed=true") && it.contains("rebuffer-end durationMs=")
+                }
+            }
+        }
+        assertTrue(recorded.contains("#1 rebuffer-start"))
+        assertTrue(recorded.contains("#1 rebuffer-end durationMs="))
+        assertFalse(recorded.contains(fixture.sourceA))
+        assertEquals(0, fixture.lookups.get())
+        android.util.Log.i("C12Fixture", "live-delay savedAfterExit=true samePlayer=true renewals=0")
+    }
+
     private fun channelPlayer(
+        contentType: String = "channel",
         exercise: (ActivityScenario<TclPlaybackFixtureActivity>, PlayerRuntimeController, PlaybackFixture) -> Unit,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -195,12 +276,18 @@ class ProductionPlaybackRecoveryTest {
         MockWebServer().use { http ->
             http.start(address, 0)
             val fixture = PlaybackFixture(http, segments)
+            val live = contentType == "channel"
+            val initialUrl = if (live) fixture.sourceA else fixture.vod
             val addonKey = MessageDigest.getInstance("SHA-256").digest(fixture.addonUrl.toByteArray())
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
             val intent = Intent(context, TclPlaybackFixtureActivity::class.java).apply {
-                putExtra("streamUrl", fixture.sourceA)
+                putExtra("streamUrl", initialUrl)
                 putExtra("title", "A11 fixture")
-                putExtra("contentType", "channel")
+                putExtra("contentType", contentType)
+                if (!live) {
+                    putExtra("season", "1")
+                    putExtra("episode", "1")
+                }
                 putExtra("contentId", "a11-fixture")
                 putExtra("videoId", "a11-fixture")
                 putExtra("startFromBeginning", "true")
@@ -222,9 +309,9 @@ class ProductionPlaybackRecoveryTest {
                         }
                     }
                     scenario.showPlayer(model)
-                    scenario.awaitPlayback(controller, "initial live window") {
-                        currentStreamUrl == fixture.sourceA && _exoPlayer?.isPlaying == true &&
-                            playbackRecoverySession.continuity.continuousLive && fixture.media.get() > 0
+                    scenario.awaitPlayback(controller, "initial fixture playback") {
+                        currentStreamUrl == initialUrl && _exoPlayer?.isPlaying == true &&
+                            (!live || playbackRecoverySession.continuity.continuousLive) && fixture.media.get() > 0
                     }
                     exercise(scenario, controller, fixture)
                 } finally {
@@ -368,8 +455,10 @@ class ProductionPlaybackRecoveryTest {
         val sourceA = http.url("/a.m3u8").toString()
         val sourceB = http.url("/b.m3u8").toString()
         val vod = http.url("/vod.m3u8").toString()
+        val episode = http.url("/episode.m3u8").toString()
         val warningUrl = AtomicReference<String?>()
         val browseSources = AtomicBoolean()
+        val delayNextMediaSegment = AtomicBoolean()
         val media = AtomicInteger()
         val probes = AtomicInteger()
         val lookups = AtomicInteger()
@@ -382,7 +471,7 @@ class ProductionPlaybackRecoveryTest {
                     return when {
                         path == "/addon/manifest.json" -> json("""{
                             "id":"local.a11.fixture","version":"1.0.0","name":"$ADDON",
-                            "resources":["stream"],"types":["channel"],"catalogs":[],"idPrefixes":["a11-"]
+                            "resources":["stream"],"types":["channel","series"],"catalogs":[],"idPrefixes":["a11-"]
                         }""".trimIndent())
                         path.startsWith("/addon/stream/channel/") -> {
                             lookups.incrementAndGet()
@@ -403,13 +492,29 @@ class ProductionPlaybackRecoveryTest {
                             MockResponse().setHeader("Content-Type", "application/vnd.apple.mpegurl")
                                 .setBody(playlist(warningUrl.get() == url))
                         }
-                        path == "/vod.m3u8" -> MockResponse().setHeader("Content-Type", "application/vnd.apple.mpegurl")
-                            .setBody(playlist(finite = true, count = 32))
+                        path.startsWith("/addon/stream/series/") -> {
+                            lookups.incrementAndGet()
+                            json("""{"streams":[
+                                {"name":"Episode dub 1080p","description":"Dublado","url":"$episode"},
+                                {"name":"Episode dub 720p","description":"Dublado","url":"$episode?720"},
+                                {"name":"Episode original 1080p","description":"Audio: English","url":"$episode?original"},
+                                {"name":"Episode unknown","url":"$episode?unknown"}
+                            ]}""".trimIndent())
+                        }
+                        path == "/vod.m3u8" || path == "/episode.m3u8" -> {
+                            if (request.method == "HEAD" || request.getHeader("Range") == "bytes=0-2048") probes.incrementAndGet()
+                            else media.incrementAndGet()
+                            MockResponse().setHeader("Content-Type", "application/vnd.apple.mpegurl")
+                                .setBody(playlist(finite = true, count = 32))
+                        }
                         path.startsWith("/segment/") -> {
                             media.incrementAndGet()
                             val number = path.substringAfterLast('/').substringBefore('.').toInt()
                             MockResponse().setHeader("Content-Type", "video/mp2t")
                                 .setBody(Buffer().write(segments[number % segments.size]))
+                                .apply {
+                                    if (delayNextMediaSegment.compareAndSet(true, false)) setBodyDelay(6, TimeUnit.SECONDS)
+                                }
                         }
                         else -> MockResponse().setResponseCode(404)
                     }

@@ -1829,6 +1829,13 @@
     <string name="stream_filter_total">%1$d fontes disponíveis</string>
     <string name="stream_filter_clear">Limpar filtros</string>
     <string name="stream_filter_empty">Nenhuma fonte corresponde aos filtros</string>
+    <string name="live_trace_title">Diagnóstico da reprodução ao vivo</string>
+    <string name="live_trace_summary">Consulte a última sessão local do ExoPlayer e suas tentativas de fonte.</string>
+    <string name="live_trace_signal_help">Os tempos estão em milissegundos. O registro mostra os contadores de vídeo e sinais do relógio de áudio. “unknown” indica medição indisponível.</string>
+    <string name="live_trace_empty">Ainda não há uma sessão ao vivo salva.</string>
+    <string name="live_trace_page">Página %1$d de %2$d</string>
+    <string name="live_trace_previous">Página anterior</string>
+    <string name="live_trace_next">Página seguinte</string>
     <string name="stream_episode_label">T%1$d:E%2$d</string>
 
     <string name="player_no_external_player">Nenhum player externo encontrado</string>

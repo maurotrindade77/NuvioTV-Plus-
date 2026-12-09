@@ -9,10 +9,12 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
@@ -21,6 +23,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.R
 import com.nuvio.tv.core.streams.StreamBadgePlacement
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.ui.screens.player.captureC12Sources
 import com.nuvio.tv.ui.theme.NuvioTheme
 import java.util.Locale
 import org.junit.Rule
@@ -64,6 +67,9 @@ class StreamFilterRemoteTest {
         compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, label, 1))
             .performSemanticsAction(SemanticsActions.RequestFocus)
         press(Key.DirectionCenter)
+        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, label, 1))
+            .assertIsFocused().assertIsSelected()
+        compose.onRoot().captureC12Sources("initial")
         compose.runOnIdle { all = listOf(english) }
         compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, label, 0)).assertExists()
         compose.onNodeWithText(context.getString(R.string.stream_filter_clear))

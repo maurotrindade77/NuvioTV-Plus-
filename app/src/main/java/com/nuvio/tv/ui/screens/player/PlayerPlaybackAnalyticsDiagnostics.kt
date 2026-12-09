@@ -1008,7 +1008,7 @@ private fun AnalyticsListener.EventTime.bufferedPositionMs(): Long? {
     return (position + totalBufferedDurationMs.coerceAtLeast(0L)).coerceAtLeast(position)
 }
 
-private fun Int.playbackStateName(): String =
+internal fun Int.playbackStateName(): String =
     when (this) {
         Player.STATE_IDLE -> "IDLE"
         Player.STATE_BUFFERING -> "BUFFERING"
@@ -1031,7 +1031,7 @@ private fun Int.trackTypeName(): String =
         else -> "custom_$this"
     }
 
-private fun Int.dataTypeName(): String =
+internal fun Int.dataTypeName(): String =
     when (this) {
         C.DATA_TYPE_MEDIA -> "media"
         C.DATA_TYPE_MEDIA_INITIALIZATION -> "media_initialization"

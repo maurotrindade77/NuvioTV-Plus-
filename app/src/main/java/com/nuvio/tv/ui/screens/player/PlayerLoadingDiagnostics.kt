@@ -80,6 +80,7 @@ internal fun PlayerRuntimeController.recordLoadingDiagnosticEvent(
     val signature = "$phase|${message.orEmpty()}|$normalizedProgress|${detail.orEmpty()}"
     if (signature == lastLoadingDiagnosticSignature) return
     lastLoadingDiagnosticSignature = signature
+    if (phase == "network_recovery" && message != null) livePlaybackTrace.recovery(now, message)
     startupPhaseSequence += 1
     val elapsedMs = (now - loadingDiagnosticsStartedAtMs).coerceAtLeast(0L)
     val phaseElapsedMs = (now - currentLoadingPhaseStartedAtMs).coerceAtLeast(0L)
@@ -204,15 +205,6 @@ private fun PlayerRuntimeController.recordLoadingDiagnosticRawEventLine(line: St
         loadingDiagnosticRawEventLines.removeFirst()
     }
 }
-
-private fun Int.playbackStateName(): String =
-    when (this) {
-        Player.STATE_IDLE -> "IDLE"
-        Player.STATE_BUFFERING -> "BUFFERING"
-        Player.STATE_READY -> "READY"
-        Player.STATE_ENDED -> "ENDED"
-        else -> "UNKNOWN"
-    }
 
 private fun String.safePlaybackRawHost(): String {
     return runCatching {

@@ -1225,6 +1225,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 playWhenReady = false
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.attach(this, context)
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.mark(currentStreamUrl, "prepare")
+                observeLiveAttempt(this, httpAttempt)
                 prepare()
 
                 val windowRecovery = LiveWindowPlaybackRecovery(scope, this, isCurrent = {
@@ -1553,7 +1554,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onTracksChanged(tracks: Tracks) {
-                        if (isCurrentAttempt()) updateAvailableTracks(tracks)
+                        if (isCurrentAttempt()) {
+                            observeLiveAttempt(this@apply, httpAttempt)?.tracks(
+                                SystemClock.elapsedRealtime(), tracks.liveTraceSelection()
+                            )
+                            updateAvailableTracks(tracks)
+                        }
                     }
 
                     override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
@@ -1895,8 +1901,14 @@ internal fun PlayerRuntimeController.initializePlayer(
                 })
 
                 addAnalyticsListener(object : AnalyticsListener {
+                    private fun liveTrace() = observeLiveAttempt(this@apply, httpAttempt)
+
                     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
                         playbackAnalyticsDiagnostics.onPlaybackStateChanged(eventTime, state)
+                        liveTrace()?.state(
+                            SystemClock.elapsedRealtime(), state, playWhenReady,
+                            eventTime.currentPlaybackPositionMs, eventTime.totalBufferedDurationMs
+                        )
                     }
 
                     override fun onPlayWhenReadyChanged(
@@ -1905,6 +1917,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         reason: Int
                     ) {
                         playbackAnalyticsDiagnostics.onPlayWhenReadyChanged(eventTime, playWhenReady, reason)
+                        liveTrace()?.playIntent(SystemClock.elapsedRealtime(), playWhenReady)
                     }
 
                     override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
@@ -1928,10 +1941,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                         renderTimeMs: Long
                     ) {
                         playbackAnalyticsDiagnostics.onRenderedFirstFrame(eventTime)
+                        liveTrace()?.firstFrame(SystemClock.elapsedRealtime())
                     }
 
                     override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
                         playbackAnalyticsDiagnostics.onPlayerError(eventTime, error)
+                        liveTrace()?.playerError(SystemClock.elapsedRealtime(), error.errorCode)
                     }
 
                     override fun onVideoDecoderInitialized(
@@ -2040,6 +2055,14 @@ internal fun PlayerRuntimeController.initializePlayer(
                             bufferSizeMs = bufferSizeMs,
                             elapsedSinceLastFeedMs = elapsedSinceLastFeedMs
                         )
+                        liveTrace()?.audioUnderrun(SystemClock.elapsedRealtime())
+                    }
+
+                    override fun onAudioPositionAdvancing(
+                        eventTime: AnalyticsListener.EventTime,
+                        playoutStartSystemTimeMs: Long
+                    ) {
+                        liveTrace()?.audioClockAdvanced(SystemClock.elapsedRealtime())
                     }
 
                     override fun onBandwidthEstimate(
@@ -2070,6 +2093,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         mediaLoadData: MediaLoadData
                     ) {
                         playbackAnalyticsDiagnostics.onLoadCompleted(eventTime, loadEventInfo, mediaLoadData)
+                        liveTrace()?.load(SystemClock.elapsedRealtime(), mediaLoadData.dataType, loadEventInfo.loadDurationMs)
                     }
 
                     override fun onLoadCanceled(
@@ -2078,6 +2102,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                         mediaLoadData: MediaLoadData
                     ) {
                         playbackAnalyticsDiagnostics.onLoadCanceled(eventTime, loadEventInfo, mediaLoadData)
+                        liveTrace()?.load(
+                            SystemClock.elapsedRealtime(), mediaLoadData.dataType, loadEventInfo.loadDurationMs, canceled = true
+                        )
                     }
 
                     override fun onLoadError(
@@ -2093,6 +2120,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                             mediaLoadData = mediaLoadData,
                             error = error,
                             wasCanceled = wasCanceled
+                        )
+                        liveTrace()?.load(
+                            SystemClock.elapsedRealtime(), mediaLoadData.dataType, loadEventInfo.loadDurationMs, error = true
                         )
                     }
                 })

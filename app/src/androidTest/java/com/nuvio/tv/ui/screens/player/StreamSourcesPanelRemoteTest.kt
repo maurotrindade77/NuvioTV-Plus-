@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -72,25 +73,18 @@ class StreamSourcesPanelRemoteTest {
             }
         }
         compose.onNodeWithText("Beta 720p").assertIsFocused()
-        repeat(2) { compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionUp) } }
+        val firstCard = compose.onNodeWithText("Alpha 1080p")
+        val beforeFocus = firstCard.fetchSemanticsNode().boundsInRoot
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionUp) }
+        firstCard.assertIsFocused()
+        assertEquals(beforeFocus, firstCard.fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithText(context.getString(R.string.sources_playing)).assertExists()
+        compose.onRoot().captureC12Sources("current")
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionUp) }
         val allQuality = context.getString(R.string.stream_filter_all_qualities)
         val allChips = compose.onAllNodesWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2))
         allChips.assertCountEquals(2)
         allChips[1].assertIsFocused() // Language precedes Quality and both use the same label.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-            // Gradle uninstalls the test app after instrumentation. Keep this
-            // synthetic image in the emulator shell's scratch space for CI.
-            val (stdout, stdin) = instrumentation.uiAutomation.executeShellCommandRw(
-                "dd of=/data/local/tmp/c11-source-filters.png bs=65536"
-            )
-            ParcelFileDescriptor.AutoCloseInputStream(stdout).use { output ->
-                ParcelFileDescriptor.AutoCloseOutputStream(stdin).use { input ->
-                    assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, input))
-                }
-                output.readBytes()
-            }
-        }
         val locale = context.resources.configuration.locales[0]
         val portuguese = Locale.forLanguageTag("pt").getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
         compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, portuguese, 1))
@@ -108,4 +102,20 @@ class StreamSourcesPanelRemoteTest {
         name, null, description, "https://fixture.invalid/${name.replace(' ', '-')}",
         null, null, null, null, null, "Fixture", null,
     )
+}
+
+/** Keep screenshots in the emulator's scratch directory after Gradle uninstalls the app. */
+internal fun SemanticsNodeInteraction.captureC12Sources(screen: String) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val bitmap = captureToImage().asAndroidBitmap()
+    val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val (stdout, stdin) = uiAutomation.executeShellCommandRw(
+        "dd of=/data/local/tmp/c12-sources-$screen.png bs=65536"
+    )
+    ParcelFileDescriptor.AutoCloseInputStream(stdout).use { output ->
+        ParcelFileDescriptor.AutoCloseOutputStream(stdin).use { input ->
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, input))
+        }
+        output.readBytes()
+    }
 }

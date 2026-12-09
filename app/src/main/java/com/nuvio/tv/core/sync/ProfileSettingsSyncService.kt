@@ -123,6 +123,7 @@ private val localOnlyPlayerProfileSettingsKeys = setOf(
     "parallel_chunk_size_kb",
     "enable_http2",
     "last_playback_diagnostics_json",
+    "last_live_playback_trace_v1",
     "enable_buffer_logs",
     "resize_mode",
     "min_buffer_ms",

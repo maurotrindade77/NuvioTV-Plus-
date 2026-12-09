@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,12 +33,12 @@ import java.util.Locale
 @Composable
 internal fun <T> ManualStreamFilterRow(
     title: String, options: List<StreamFilterCount<T>>, selected: T?, firstFocus: FocusRequester,
-    onSelect: (T?) -> Unit, optionLabel: @Composable (T?) -> String,
+    onSelect: (T?) -> Unit, modifier: Modifier = Modifier, optionLabel: @Composable (T?) -> String,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, style = compactFilterLabel(), color = NuvioTheme.colors.TextPrimary)
         Row(
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp).focusGroup(),
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp, vertical = 4.dp).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -62,29 +64,42 @@ internal fun ManualStreamFilterChip(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(20.dp)
-    val outline = NuvioTheme.focusRing.border(2.dp)
+    val shape = RoundedCornerShape(6.dp)
+    val silver = Color(0xFFB8C1CB)
+    val selectedSilver = Color(0xFFEAEDF1)
+    val graphite = Color(0xFF242930)
+    val outline = Border(border = BorderStroke(2.dp, Color.White), inset = 3.dp, shape = RoundedCornerShape(9.dp))
     FilterChip(
         selected = selected,
         onClick = onClick,
         modifier = if (compact) modifier.height(32.dp) else modifier,
         colors = FilterChipDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            contentColor = NuvioTheme.colors.TextPrimary,
-            focusedContainerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContentColor = NuvioTheme.colors.TextPrimary,
-            selectedContainerColor = NuvioTheme.colors.Secondary,
-            selectedContentColor = NuvioTheme.colors.OnSecondary,
-            focusedSelectedContainerColor = NuvioTheme.colors.Secondary,
-            focusedSelectedContentColor = NuvioTheme.colors.OnSecondary,
+            containerColor = silver,
+            contentColor = graphite,
+            focusedContainerColor = silver,
+            focusedContentColor = graphite,
+            selectedContainerColor = selectedSilver,
+            selectedContentColor = graphite,
+            focusedSelectedContainerColor = selectedSilver,
+            focusedSelectedContentColor = graphite,
         ),
         border = FilterChipDefaults.border(
-            border = Border(border = BorderStroke(1.dp, NuvioTheme.colors.Border), shape = shape),
-            selectedBorder = Border(border = BorderStroke(1.dp, NuvioTheme.colors.Primary), shape = shape),
-            focusedBorder = Border(border = outline, shape = shape), focusedSelectedBorder = Border(border = outline, shape = shape),
+            border = Border.None,
+            selectedBorder = Border.None,
+            focusedBorder = outline,
+            focusedSelectedBorder = outline,
         ),
         shape = FilterChipDefaults.shape(shape = shape),
-    ) { Text(text, maxLines = 1, style = if (compact) compactFilterLabel() else MaterialTheme.typography.labelLarge) }
+        scale = FilterChipDefaults.scale(focusedScale = 1f, focusedSelectedScale = 1f),
+    ) {
+        val style = if (compact) compactFilterLabel() else MaterialTheme.typography.labelLarge
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (compact) {
+                Text(if (selected) "✓" else "", modifier = Modifier.width(13.dp), style = style)
+            }
+            Text(text, maxLines = 1, style = style)
+        }
+    }
 }
 
 @Composable

@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.player
 import com.nuvio.tv.data.repository.AddonPlayerAction
 import com.nuvio.tv.data.repository.AddonPlayerEventTarget
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.SeekParameters
@@ -496,6 +497,17 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     rebufferCount = rebufferCount,
                     rebufferTotalMs = rebufferTotalMs
                 )
+                observeLiveAttempt(player, playbackHttpConsent.generation)?.let { trace ->
+                    val now = SystemClock.elapsedRealtime()
+                    val ahead = player.totalBufferedDuration
+                    trace.state(now, player.playbackState, player.playWhenReady, pos, ahead)
+                    trace.sample(now, pos, ahead, player.isPlaying) {
+                        player.videoDecoderCounters?.let { counters ->
+                            counters.ensureUpdated()
+                            counters.renderedOutputBufferCount
+                        }
+                    }
+                }
                 // Update torrent rebuffer progress from ExoPlayer's buffer state
                 if (isTorrentStream && _uiState.value.isBuffering && hasRenderedFirstFrame) {
                     val bufferedAheadMs = (player.bufferedPosition - pos).coerceAtLeast(0)

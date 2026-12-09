@@ -298,6 +298,9 @@ class PlayerRuntimeController(
 
     fun stopAndRelease() {
         leavePartyPlayback()
+        livePlaybackTrace.finish(android.os.SystemClock.elapsedRealtime())?.let {
+            playerSettingsDataStore.saveLastLivePlaybackTrace(profileId, it)
+        }
         // Cache counters only reach the card on a natural finish, so capture them when the user exits too.
         val diagnostics = lastPlaybackDiagnosticsForReport
         if (diagnostics.timestampMs > 0L) {
@@ -526,6 +529,7 @@ class PlayerRuntimeController(
     internal var lastPlaybackIssueError: PlaybackIssueErrorInput? = null
     internal val playbackIssueReportRequestVersion = AtomicLong(0L)
     internal val playbackAnalyticsDiagnostics = PlayerPlaybackAnalyticsDiagnostics()
+    internal val livePlaybackTrace = LivePlaybackTrace()
     internal val loadingDiagnosticEvents: ArrayDeque<PlayerLoadingDiagnosticEvent> = ArrayDeque()
     internal val loadingDiagnosticRawEventLines: ArrayDeque<String> = ArrayDeque()
     internal val pendingPlaybackRawEventLines: ArrayDeque<String> = ArrayDeque()
@@ -916,6 +920,9 @@ class PlayerRuntimeController(
 
     fun onCleared() {
         playerSession.close()
+        livePlaybackTrace.finish(android.os.SystemClock.elapsedRealtime())?.let {
+            playerSettingsDataStore.saveLastLivePlaybackTrace(profileId, it)
+        }
         stopServerPlayback()
         cancelStreamFallback()
         com.nuvio.tv.core.usenet.UsenetSidecar.peek()?.release(currentStreamUrl)

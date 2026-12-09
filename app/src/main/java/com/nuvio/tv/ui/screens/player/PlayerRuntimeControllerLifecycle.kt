@@ -17,6 +17,10 @@ internal fun PlayerRuntimeController.releasePlayer(
     keepTorrentStream: Boolean = false,
     keepPlaybackRecovery: Boolean = false,
 ) {
+    val traceTime = android.os.SystemClock.elapsedRealtime()
+    if (livePlaybackTrace.endAttempt(traceTime)) {
+        livePlaybackTrace.snapshot(traceTime)?.let { playerSettingsDataStore.saveLastLivePlaybackTrace(profileId, it) }
+    }
     playbackHttpConsent.beginAttempt()
     clearLiveWindowRecovery()
     if (keepPlaybackRecovery) {

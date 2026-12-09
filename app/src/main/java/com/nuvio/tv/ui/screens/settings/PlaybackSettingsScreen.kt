@@ -79,6 +79,7 @@ fun PlaybackSettingsContent(
     val enabledPluginNames by viewModel.enabledPluginNames.collectAsStateWithLifecycle(initialValue = emptyList())
     val coroutineScope = rememberCoroutineScope()
     var openDialog by remember { mutableStateOf<PlaybackDialog?>(null) }
+    var showLiveTrace by remember { mutableStateOf(false) }
     var memoryUsageTrigger by remember { mutableIntStateOf(0) }
     var showMemoryUsage by remember { mutableStateOf(false) }
     val onUpdate: PlaybackSettingsUpdate = remember(viewModel, coroutineScope) {
@@ -124,7 +125,8 @@ fun PlaybackSettingsContent(
                             .onFailure { torrentCacheClearFailed = true }
                     }
                 },
-                initialFocusRequester = initialFocusRequester
+                initialFocusRequester = initialFocusRequester,
+                onOpenLiveTrace = { showLiveTrace = true }
             )
         }
 
@@ -150,4 +152,8 @@ fun PlaybackSettingsContent(
         onUpdate = onUpdate,
         onDismiss = { openDialog = null }
     )
+    if (showLiveTrace) {
+        val trace by viewModel.lastLivePlaybackTrace.collectAsStateWithLifecycle(initialValue = "")
+        LivePlaybackTraceDialog(trace) { showLiveTrace = false }
+    }
 }
