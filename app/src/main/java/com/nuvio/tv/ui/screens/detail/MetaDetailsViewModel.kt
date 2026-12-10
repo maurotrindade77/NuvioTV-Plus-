@@ -893,7 +893,8 @@ class MetaDetailsViewModel @Inject constructor(
                             }
 
                             if (preferredMeta != null) {
-                                applyPreferredMetaWithEpisodes(preferredMeta, metaLookupId)
+                                // The aggregate lookup above already tried the alternate addons.
+                                applyMetaWithEnrichment(preferredMeta)
                             } else if (tryApplyTmdbFallbackMeta()) {
                                 Unit
                             } else {

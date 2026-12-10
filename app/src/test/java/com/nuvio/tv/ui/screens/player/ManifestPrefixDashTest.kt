@@ -64,7 +64,7 @@ class ManifestPrefixDashTest {
         )) {
             assertNull(ManifestPrefix().probeMimeType(notDash.byteInputStream()::read))
         }
-        val hls = "\uFEFF \t#EXTM3U\r\n".byteInputStream()
+        val hls = "\uFEFF \t#EXTM3U\r\n#EXT-X-TARGETDURATION:4\r\n".byteInputStream()
         assertEquals(MimeTypes.APPLICATION_M3U8, ManifestPrefix().probeMimeType { bytes, offset, length ->
             hls.read(bytes, offset, minOf(1, length))
         })

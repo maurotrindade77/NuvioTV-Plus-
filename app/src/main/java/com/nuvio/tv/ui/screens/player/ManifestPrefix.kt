@@ -35,7 +35,12 @@ internal class ManifestPrefix {
     fun probeMimeType(read: (ByteArray, Int, Int) -> Int): String? {
         while (readFrom(read)) {
             val offset = hlsHeaderOffset()
-            if (offset >= 0) return MimeTypes.APPLICATION_M3U8
+            if (offset >= 0) {
+                // EXT-M3U is also used by IPTV lists. Only a real HLS tag identifies
+                // an opaque response; the normalization path for declared HLS is unchanged.
+                if (HLS_TAG.containsMatchIn(bytes.decodeToString(offset, size))) return MimeTypes.APPLICATION_M3U8
+                continue
+            }
             if (offset == NEED_MORE) continue
             val start = contentOffset()
             if (start < 0 || bytes[start] != '<'.code.toByte()) return null
@@ -144,6 +149,7 @@ internal class ManifestPrefix {
         const val NEED_MORE = -2
         private const val NOT_HLS = -1
         private const val HLS_HEADER = "#EXTM3U"
+        private val HLS_TAG = Regex("(?m)^[ \\t]*#EXT-X-[A-Z]")
         private val UTF8_BOM = byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte())
         private val WHITESPACE = setOf(' '.code, '\t'.code, '\r'.code, '\n'.code)
         private const val DOCTYPE = "<!DOCTYPE"

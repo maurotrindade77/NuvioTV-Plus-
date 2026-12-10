@@ -427,18 +427,21 @@ class MetaRepositoryImpl @Inject constructor(
                     var attempted = 0
                     var allMissing = true
                     var partial: CachedMeta? = null
+                    val incompleteProviders = mutableSetOf<String>()
 
                     // Normalize source addon URL for comparison so we can detect
                     // when the candidate is the same addon that served the catalog.
                     val normalizedSourceUrl = sourceAddonBaseUrl?.let(::normalizedAddonKey)
 
                     for ((addon, candidateType) in prioritizedCandidates) {
+                        val addonIdentity = normalizedAddonKey(addon.baseUrl)
+                        if (addonIdentity in incompleteProviders) continue
                         // If this candidate is the same addon that provided the catalog
                         // data for this item, the item already carries its meta —
                         // return immediately without making a request and without
                         // trying further addons.
                         if (partial == null && normalizedSourceUrl != null) {
-                            if (normalizedAddonKey(addon.baseUrl) == normalizedSourceUrl) {
+                            if (addonIdentity == normalizedSourceUrl) {
                                 Log.d(TAG, "Source addon matched, catalog meta is sufficient addon=${addon.name} type=$candidateType id=$id")
                                 return@async MetaLookupResult.SourceSufficient
                             }
@@ -460,6 +463,7 @@ class MetaRepositoryImpl @Inject constructor(
                                     return@async MetaLookupResult.Found(complete.meta)
                                 }
                                 if (preferred == null) partial = remembered
+                                incompleteProviders += addonIdentity
                                 continue
                             }
                             val response = api.getMeta(url)
@@ -479,6 +483,7 @@ class MetaRepositoryImpl @Inject constructor(
                                         return@async MetaLookupResult.Found(complete.meta)
                                     }
                                     if (preferred == null) partial = cached
+                                    incompleteProviders += addonIdentity
                                     continue
                                 }
                                 Log.d(TAG, "Meta response was null addonId=${addon.id} type=$candidateType id=$id")
