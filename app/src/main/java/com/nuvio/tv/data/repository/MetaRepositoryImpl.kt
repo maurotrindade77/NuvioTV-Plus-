@@ -13,6 +13,8 @@ import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.AddonResource
 import com.nuvio.tv.domain.model.enabledAddons
+import com.nuvio.tv.domain.model.needsEpisodes
+import com.nuvio.tv.domain.model.withMissingEpisodesFrom
 import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.R
@@ -119,6 +121,9 @@ class MetaRepositoryImpl @Inject constructor(
         val expiresAtMs: Long
     ) {
         fun isExpired(): Boolean = System.currentTimeMillis() >= expiresAtMs
+
+        fun completeEpisodesFrom(other: CachedMeta): CachedMeta? =
+            meta.withMissingEpisodesFrom(other.meta)?.let { CachedMeta(it, minOf(expiresAtMs, other.expiresAtMs)) }
     }
 
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -211,7 +216,7 @@ class MetaRepositoryImpl @Inject constructor(
                         val ttlMs = parseMaxAgeMs(response.headers()["Cache-Control"])
                         val cached = CachedMeta(meta, System.currentTimeMillis() + ttlMs)
                         metaCache[cacheKey] = cached
-                        addonMetaCache[metaLookupCacheKey(requestedType, id)] = cached
+                        if (!meta.needsEpisodes) addonMetaCache[metaLookupCacheKey(requestedType, id)] = cached
                         meta
                     } else {
                         null
@@ -336,6 +341,7 @@ class MetaRepositoryImpl @Inject constructor(
                     addon.resources.any { it.name == "meta" }
             }
 
+            var partial: CachedMeta? = null
             for (addon in fallbackAddons) {
                 attemptedAddonNames += addon.displayName
                 val url = buildMetaUrl(addon.baseUrl, requestedType, id)
@@ -348,10 +354,16 @@ class MetaRepositoryImpl @Inject constructor(
                             val meta = metaDto.toDomain(episodeLabel)
                             val ttlMs = parseMaxAgeMs(response.headers()["Cache-Control"])
                             val cached = CachedMeta(meta, System.currentTimeMillis() + ttlMs)
-                            addonMetaCache[cacheKey] = cached
                             metaCache[addonMetaCacheKey(addon.baseUrl, requestedType, id)] = cached
-                            emit(NetworkResult.Success(meta))
-                            return@flow
+                            val preferred = partial
+                            val complete = if (preferred == null) cached.takeUnless { meta.needsEpisodes }
+                                else preferred.completeEpisodesFrom(cached)
+                            if (complete != null) {
+                                addonMetaCache[cacheKey] = complete
+                                emit(NetworkResult.Success(complete.meta))
+                                return@flow
+                            }
+                            if (preferred == null) partial = cached
                         } else {
                             attemptedFailures += buildMissingMetaFailure(addon)
                         }
@@ -371,6 +383,14 @@ class MetaRepositoryImpl @Inject constructor(
                         detail = e.message ?: context.getString(R.string.network_error_unknown)
                     )
                 }
+            }
+
+            partial?.let {
+                if (attemptedFailures.none { failure -> failure.kind == MetaFailureKind.REQUEST_FAILED }) {
+                    addonMetaCache[cacheKey] = it
+                }
+                emit(NetworkResult.Success(it.meta))
+                return@flow
             }
 
             val fallbackMessage = if (fallbackAddons.isEmpty()) {
@@ -406,6 +426,7 @@ class MetaRepositoryImpl @Inject constructor(
                     val loopFailures = mutableListOf<MetaAttemptFailure>()
                     var attempted = 0
                     var allMissing = true
+                    var partial: CachedMeta? = null
 
                     // Normalize source addon URL for comparison so we can detect
                     // when the candidate is the same addon that served the catalog.
@@ -416,7 +437,7 @@ class MetaRepositoryImpl @Inject constructor(
                         // data for this item, the item already carries its meta —
                         // return immediately without making a request and without
                         // trying further addons.
-                        if (normalizedSourceUrl != null) {
+                        if (partial == null && normalizedSourceUrl != null) {
                             if (normalizedAddonKey(addon.baseUrl) == normalizedSourceUrl) {
                                 Log.d(TAG, "Source addon matched, catalog meta is sufficient addon=${addon.name} type=$candidateType id=$id")
                                 return@async MetaLookupResult.SourceSufficient
@@ -428,6 +449,19 @@ class MetaRepositoryImpl @Inject constructor(
                         loopAddonNames += addon.displayName
                         attempted++
                         try {
+                            val addonKey = addonMetaCacheKey(addon.baseUrl, candidateType, id)
+                            val remembered = metaCache[addonKey]?.takeUnless(CachedMeta::isExpired)
+                            if (remembered != null) {
+                                val preferred = partial
+                                val complete = if (preferred == null) remembered.takeUnless { it.meta.needsEpisodes }
+                                    else preferred.completeEpisodesFrom(remembered)
+                                if (complete != null) {
+                                    addonMetaCache[cacheKey] = complete
+                                    return@async MetaLookupResult.Found(complete.meta)
+                                }
+                                if (preferred == null) partial = remembered
+                                continue
+                            }
                             val response = api.getMeta(url)
                             if (response.isSuccessful) {
                                 val metaDto = response.body()?.meta
@@ -435,10 +469,17 @@ class MetaRepositoryImpl @Inject constructor(
                                     val meta = metaDto.toDomain(context.getString(R.string.episodes_episode))
                                     val ttlMs = parseMaxAgeMs(response.headers()["Cache-Control"])
                                     val cached = CachedMeta(meta, System.currentTimeMillis() + ttlMs)
-                                    addonMetaCache[cacheKey] = cached
-                                    metaCache[addonMetaCacheKey(addon.baseUrl, candidateType, id)] = cached
+                                    metaCache[addonKey] = cached
                                     Log.d(TAG, "Meta fetch success addonId=${addon.id} type=$candidateType id=$id ttl=${ttlMs}ms")
-                                    return@async MetaLookupResult.Found(meta)
+                                    val preferred = partial
+                                    val complete = if (preferred == null) cached.takeUnless { meta.needsEpisodes }
+                                        else preferred.completeEpisodesFrom(cached)
+                                    if (complete != null) {
+                                        addonMetaCache[cacheKey] = complete
+                                        return@async MetaLookupResult.Found(complete.meta)
+                                    }
+                                    if (preferred == null) partial = cached
+                                    continue
                                 }
                                 Log.d(TAG, "Meta response was null addonId=${addon.id} type=$candidateType id=$id")
                                 loopFailures += buildMissingMetaFailure(addon)
@@ -462,6 +503,10 @@ class MetaRepositoryImpl @Inject constructor(
                             allMissing = false
                             /* try next */
                         }
+                    }
+                    partial?.let {
+                        if (allMissing) addonMetaCache[cacheKey] = it
+                        return@async MetaLookupResult.Found(it.meta)
                     }
                     // Comparing against the candidate list makes "every candidate was attempted"
                     // explicit rather than implied by the loop never breaking early.

@@ -24,6 +24,20 @@ internal fun <T> selectDebridFile(
     }
 
     val episodePattern = buildEpisodePattern(season ?: resolve.season, episode ?: resolve.episode)
+    for (name in names) {
+        val stem = name.withoutDebridVideoExtension()
+        val matches = playable.filter { file ->
+            val filename = path(file).normalizedPath().withoutDebridVideoExtension()
+            val basename = filename.substringAfterLast('/')
+            val matchesName = if ('/' in stem) {
+                filename.equals(stem, ignoreCase = true) || filename.endsWith("/$stem", ignoreCase = true)
+            } else {
+                basename.equals(stem, ignoreCase = true)
+            }
+            matchesName && (episodePattern == null || episodePattern.containsMatchIn(basename))
+        }
+        if (matches.isNotEmpty()) return matches.singleOrNull()
+    }
     if (episodePattern != null) {
         val matches = playable.filter {
             episodePattern.containsMatchIn(path(it).normalizedPath().substringAfterLast('/'))
@@ -41,6 +55,9 @@ internal fun <T> selectDebridFile(
 }
 
 private fun String.normalizedPath(): String = trim().replace('\\', '/').removePrefix("/")
+
+private fun String.withoutDebridVideoExtension(): String =
+    if (hasDebridVideoExtension()) substringBeforeLast('.') else this
 
 private fun <T> List<T>.matchingFiles(name: String, path: (T) -> String): List<T> {
     for (ignoreCase in listOf(false, true)) {

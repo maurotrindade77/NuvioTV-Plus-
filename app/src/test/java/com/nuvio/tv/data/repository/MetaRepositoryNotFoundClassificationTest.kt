@@ -29,6 +29,29 @@ import java.io.IOException
  * request and never asked again for the rest of the session.
  */
 class MetaRepositoryNotFoundClassificationTest {
+    @Test
+    fun `series without episodes is completed with matching episodes from next addon`() = runTest {
+        val first = addon("a")
+        val second = addon("b")
+        val api = mockk<AddonApi>()
+        val firstMeta = com.nuvio.tv.data.remote.dto.MetaDto(contentId, "series", "Preferred title", poster = "poster")
+        val secondMeta = firstMeta.copy(name = "Secondary title", poster = null, videos = listOf(
+            com.nuvio.tv.data.remote.dto.VideoDto("$contentId:1:1", name = "Pilot", season = 1, episode = 1),
+        ))
+        coEvery { api.getMeta("${first.baseUrl}/meta/series/$contentId.json") } returns
+            Response.success(com.nuvio.tv.data.remote.dto.MetaResponseDto(firstMeta))
+        coEvery { api.getMeta("${second.baseUrl}/meta/series/$contentId.json") } returns
+            Response.success(com.nuvio.tv.data.remote.dto.MetaResponseDto(secondMeta))
+        val repository = newRepository(api, first, second)
+
+        repeat(2) {
+            val result = repository.getMetaFromAllAddons("series", contentId).last() as NetworkResult.Success
+            assertEquals("Preferred title", result.data.name)
+            assertEquals("poster", result.data.poster)
+            assertEquals(listOf("$contentId:1:1"), result.data.videos.map { it.id })
+        }
+        io.mockk.coVerify(exactly = 2) { api.getMeta(any()) }
+    }
 
     private val contentId = "tt0944947"
 

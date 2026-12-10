@@ -15,6 +15,28 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class DebridFileSelectionTest(private val provider: String) {
     @Test
+    fun `extensionless release matches one file inside the named folder`() {
+        val files = listOf(
+            file(1, "Other/Show.S01E02.1080p.mkv"),
+            file(2, "Pack/Season 1/Show.S01E02.1080p.mkv"),
+            file(3, "Pack/Season 1/Show.S01E03.1080p.mkv"),
+        )
+        val source = resolve(filename = "Season 1/Show.S01E02.1080p")
+        assertSelected(2, files, source)
+        assertSelected(null, files.take(1), source)
+        assertSelected(null, files + file(4, "Pack/Season 1/Show.S01E02.1080p.mp4"), source)
+    }
+
+    @Test
+    fun `all strict names win before extension matching`() {
+        val files = listOf(file(1, "Launch.mp4"), file(2, "Other.mkv"))
+        val source = resolve(filename = "Launch.mkv").copy(
+            stream = StreamClientResolveStream(raw = rawFilename("Other.mkv")),
+        )
+        assertSelected(2, files, source)
+        assertSelected(1, files, source.copy(stream = null))
+    }
+    @Test
     fun `filename takes priority over raw filename and episode`() {
         val files = listOf(file(4, "Show.S01E01.mkv"), file(8, "Show.S01E02.mkv"))
         val metadata = resolve(filename = "Show.S01E02.mkv").copy(

@@ -37,6 +37,8 @@ import com.nuvio.tv.core.tracking.toggleTrackingMembershipSelection
 import com.nuvio.tv.domain.model.MDBListRatings
 import com.nuvio.tv.domain.model.MDBListSettings
 import com.nuvio.tv.domain.model.Meta
+import com.nuvio.tv.domain.model.needsEpisodes
+import com.nuvio.tv.domain.model.withMissingEpisodesFrom
 import com.nuvio.tv.domain.model.MetaTrailer
 import com.nuvio.tv.domain.model.NextToWatch
 import com.nuvio.tv.domain.model.TmdbSettings
@@ -891,7 +893,7 @@ class MetaDetailsViewModel @Inject constructor(
                             }
 
                             if (preferredMeta != null) {
-                                applyMetaWithEnrichment(preferredMeta)
+                                applyPreferredMetaWithEpisodes(preferredMeta, metaLookupId)
                             } else if (tryApplyTmdbFallbackMeta()) {
                                 Unit
                             } else {
@@ -916,7 +918,7 @@ class MetaDetailsViewModel @Inject constructor(
                 }
 
                 if (preferredMeta != null) {
-                    applyMetaWithEnrichment(preferredMeta)
+                    applyPreferredMetaWithEpisodes(preferredMeta, metaLookupId)
                 } else {
                     metaRepository.getMetaFromAllAddons(type = itemType, id = metaLookupId).collect { result ->
                         when (result) {
@@ -937,6 +939,14 @@ class MetaDetailsViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun applyPreferredMetaWithEpisodes(preferred: Meta, lookupId: String) {
+        val supplemental = if (preferred.needsEpisodes) {
+            (metaRepository.getMetaFromAllAddons(type = itemType, id = lookupId)
+                .first { it !is NetworkResult.Loading } as? NetworkResult.Success)?.data
+        } else null
+        applyMetaWithEnrichment(supplemental?.let(preferred::withMissingEpisodesFrom) ?: preferred)
     }
 
     private suspend fun tryApplyTmdbFallbackMeta(): Boolean {

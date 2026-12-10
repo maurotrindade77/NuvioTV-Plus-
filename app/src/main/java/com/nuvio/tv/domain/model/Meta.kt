@@ -62,6 +62,13 @@ data class Meta(
     fun watchableEpisodes(): List<Video> = videos.watchableEpisodes()
 }
 
+internal val Meta.needsEpisodes: Boolean get() = type == ContentType.SERIES && videos.isEmpty()
+
+internal fun Meta.withMissingEpisodesFrom(other: Meta): Meta? {
+    if (!needsEpisodes || other.type != type || other.id != id || other.videos.isEmpty()) return null
+    return copy(videos = other.videos, hasVideos = true)
+}
+
 /**
  * Whether this title is marked watched as a whole, like a movie, instead of per episode: movies
  * always are, and so is any other type that is not a show (an add-on's "youtube", say) when it
