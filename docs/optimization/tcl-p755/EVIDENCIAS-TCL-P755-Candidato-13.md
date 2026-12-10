@@ -35,6 +35,8 @@ A revisão do aplicativo testado localmente e no emulador é `a5a5c85985d0a5daa2
 | C13 local, controles adicionais | 43 casos aprovados na seleção de metadados, trace ao vivo, troca de perfil e pós-créditos. Séries completas não consultaram add-on extra. Séries sem episódios ou com resposta de outro ID mantiveram os metadados preferidos. Cancelar um consumidor preservou a busca compartilhada. A idade de um evento do relógio de áudio permaneceu uma observação, sem indicar silêncio nem disparar recuperação. |
 | C13 local, APK técnico | Um FullRelease minificado sem assinatura, 72.244.046 bytes, SHA-256 `515a362597ab35ce4aeeff0f8d81b2820cd219f295f079913bee9d85cedb4e22`. O ZIP interno contém 28 binários ELF32 ARM exclusivamente em `lib/armeabi-v7a/`. Pacote, versão, revisão embutida, ausência da permissão do atualizador, membros refletidos do MatroskaExtractor, login público e quatro consultas TMDB passaram. A configuração local não contém os dois endereços públicos de avaliações de episódios. O workflow prepara esses endereços a partir do APK oficial e os verifica na entrega. |
 | Verificador de ABI local | Aceitou o APK técnico ARM32 do C13 e rejeitou o universal usado como controle. |
+| GitHub Actions, compilação final | FullDebug com 3.919 aprovações, um ignorado e zero falhas. Seleção FullRelease com 374 aprovações e zero falhas. A compilação minificada, a verificação de login, avaliações públicas, TMDB, ABI, membros refletidos e ausência do atualizador passaram. [Execução 48667840223](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48667840223) |
+| GitHub Actions, artefato baixado e conferido | Um APK sem assinatura, 72.242.070 bytes, SHA-256 `5816d7ff80e0f07b1aa80ad17bd476a602f0834c2fb0ece7a638932ae6255b4a`. A revisão embutida é `02aed96dd120abb101aedd55c41ab3680faea2de`. Confirmei pacote, código 1098, a única ABI `armeabi-v7a`, as 28 bibliotecas ELF32 ARM, login e avaliações públicas, ausência da permissão de atualização interna e os membros de Matroska usados por reflexão. |
 | Android TV no GitHub Actions | 17 testes aprovados no emulador API 36. Cobriu D-pad no novo diagnóstico, atraso de 6 s com retomada na mesma reprodução e zero renovações, filtros, confirmação de episódio e escopo de legendas. O sistema anunciou `x86_64,arm64-v8a`, portanto essa rodada FullDebug não executou o APK ARM32. [Execução e artefatos](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48665311566) |
 | TCL P755 e Multilaser TL042 | Instalação, reprodução e saída audiovisual físicas estão pendentes. |
 
@@ -46,7 +48,22 @@ Exemplo de falha antes do quadro no cliente controlado. Após o encerramento da 
 
 O assinador do C12 aceita APK universal. O assinador ARM32 fica na revisão `f743d3c7edfecdf53a0faee33d4232cdd5189532` e usa as mesmas credenciais de `tcl-p755-signing`. O verificador confere que as bibliotecas empacotadas são ELF32 ARM, exige os motores nativos da edição, confirma o certificado original do C12 e só aceita um APK assinado no artefato protegido.
 
-O GitHub devolveu HTTP 403 à integração quando tentei adicionar a nova tag ao ruleset. A proteção existente valida `tcl-signing-v2`. O proprietário pode incluir `tcl-signing-v3` na regra **Proteger tag de assinatura TCL**, manter a proteção das tags anteriores e selecionar apenas `tcl-signing-v3` no ambiente `tcl-p755-signing`. Os Secrets atuais e o bypass administrativo desativado permanecem. A nova tag deve apontar para a revisão do assinador acima. A execução de assinatura exige a identidade do proprietário.
+O GitHub devolveu HTTP 403 à integração quando tentei adicionar a nova tag ao ruleset. Na conferência após a compilação bem-sucedida, a proteção ainda permitia apenas o assinador `tcl-signing-v2`. O APK C13 está pronto para assinatura e ainda não há uma release C13. O proprietário pode incluir `tcl-signing-v3` na regra **Proteger tag de assinatura TCL**, manter a proteção das tags anteriores e selecionar apenas `tcl-signing-v3` no ambiente `tcl-p755-signing`. Os Secrets atuais e o bypass administrativo desativado permanecem. [Regras do fork](https://github.com/maurotrindade77/NuvioTV-Plus-/settings/rules) · [Ambientes do fork](https://github.com/maurotrindade77/NuvioTV-Plus-/settings/environments)
+
+Após a atualização da proteção, a tag `tcl-signing-v3` deve apontar para `f743d3c7edfecdf53a0faee33d4232cdd5189532` e `tcl-p755-candidato-13` deve apontar para `02aed96dd120abb101aedd55c41ab3680faea2de`. O disparo abaixo deve partir da identidade do proprietário.
+
+```bash
+gh workflow run pr-full-debug-build.yml --repo maurotrindade77/NuvioTV-Plus- \
+  --ref tcl-signing-v3 -f tcl_signing_mode=publish \
+  -f tcl_build_run=48667840223 -f tcl_version_code=1098 \
+  -f tcl_candidate_tag=tcl-p755-candidato-13 \
+  -f tcl_source_sha=02aed96dd120abb101aedd55c41ab3680faea2de \
+  -f tcl_unsigned_sha256=5816d7ff80e0f07b1aa80ad17bd476a602f0834c2fb0ece7a638932ae6255b4a
+```
+
+Depois do sucesso do assinador, o workflow de upload recebe o ID da execução protegida e o digest do APK assinado. A release pode ser publicada após o rascunho conter exatamente um APK compatível, com a revisão e o certificado esperados. O hash acima identifica o APK sem assinatura. A conferência do hash final requer o APK distribuído.
+
+A execução preliminar enfrentou HTTP 504 nas transferências de Usenet e Gradle. A versão final do workflow concluiu com sucesso após a adaptação da verificação de backend para ARM32. [Tentativas preliminares](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48665009742)
 
 ## Verificação nas TVs
 
