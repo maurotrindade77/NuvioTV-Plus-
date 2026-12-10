@@ -52,17 +52,17 @@ def prepare(upstream, properties):
     properties.write_bytes(b"".join(name + b"=" + value + b"\n" for name, value in entries.items()))
 
 
-def verify(upstream, apk):
+def verify(upstream, apk, expected_abis=EXPECTED_ABIS):
     key = public_client_key(upstream)
     with ZipFile(apk) as package:
         names = package.namelist()
         abis = {name.split("/")[1] for name in names if name.startswith("lib/") and name.endswith(".so")}
         dex = list(dex_files(package))
 
-    if "AndroidManifest.xml" not in names or abis != EXPECTED_ABIS:
-        raise SystemExit(f"Invalid universal APK manifest or ABI set: {sorted(abis)}")
+    if "AndroidManifest.xml" not in names or abis != expected_abis:
+        raise SystemExit(f"Unexpected APK manifest or ABI set: {sorted(abis)}; expected {sorted(expected_abis)}")
     if not any(BACKEND_URL + b"\0" in data for data in dex) or not any(key + b"\0" in data for data in dex):
-        raise SystemExit("Debug APK is missing the expected public NuvioTV login configuration.")
+        raise SystemExit("The APK is missing the expected public NuvioTV login configuration.")
     if not all(has_endpoint(dex, url) for url in RATINGS_URLS.values()):
         raise SystemExit("The APK is missing the expected public episode ratings URLs.")
     print(f"{apk.name}: {', '.join(sorted(abis))}")
@@ -74,5 +74,9 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=("prepare", "verify"))
     parser.add_argument("upstream_apk", type=Path)
     parser.add_argument("target", type=Path)
+    parser.add_argument("--abi", choices=sorted(EXPECTED_ABIS), help="Require this single ABI when verifying.")
     args = parser.parse_args()
-    {"prepare": prepare, "verify": verify}[args.command](args.upstream_apk, args.target)
+    if args.command == "verify":
+        verify(args.upstream_apk, args.target, {args.abi} if args.abi else EXPECTED_ABIS)
+    else:
+        prepare(args.upstream_apk, args.target)
