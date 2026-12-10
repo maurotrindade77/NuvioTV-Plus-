@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       tcl_unsigned_release:
-        description: Build the TCL FullRelease for signing outside GitHub Actions
+        description: Build the ARM32 TCL FullRelease for protected GitHub Actions signing
         type: boolean
         default: false
       tcl_android_fixtures_only:
@@ -25,7 +25,7 @@ on:
         type: string
         default: ''
       tcl_signing_mode:
-        description: Use publish on the protected tcl-signing-v2 tag
+        description: Use publish on the protected tcl-signing-v3 tag
         type: choice
         options: [none, probe, publish]
         default: none
@@ -70,6 +70,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TCL_CANDIDATE_MANIFEST: ${{ inputs.tcl_candidate_manifest }}
         run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
+          fi
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/scripts/verify_tcl_arm32.py?ref=$GITHUB_SHA" \
+            > "$RUNNER_TEMP/verify_tcl_arm32.py"
           gh api -H 'Accept: application/vnd.github.raw+json' \
             "repos/$GITHUB_REPOSITORY/contents/scripts/upload-tcl-candidate.py?ref=$GITHUB_SHA" \
             > "$RUNNER_TEMP/upload-tcl-candidate.py"
@@ -77,7 +85,7 @@ jobs:
 
   record-tcl-signing-request:
     name: Record TCL signing request
-    if: github.event_name == 'workflow_dispatch' && github.actor == 'maurotrindade77' && github.triggering_actor == 'maurotrindade77' && github.ref == 'refs/tags/tcl-signing-v2' && github.ref_protected && (inputs.tcl_signing_mode == 'probe' || inputs.tcl_signing_mode == 'publish')
+    if: github.event_name == 'workflow_dispatch' && github.actor == 'maurotrindade77' && github.triggering_actor == 'maurotrindade77' && github.ref == 'refs/tags/tcl-signing-v3' && github.ref_protected && (inputs.tcl_signing_mode == 'probe' || inputs.tcl_signing_mode == 'publish')
     runs-on: ubuntu-latest
     permissions: {}
     env:
@@ -130,6 +138,9 @@ jobs:
           if [[ ! -x "$bt/apksigner" || ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0' 'platforms;android-36'
           fi
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/scripts/verify_tcl_arm32.py?ref=$GITHUB_SHA" \
+            > "$RUNNER_TEMP/verify_tcl_arm32.py"
           gh api -H 'Accept: application/vnd.github.raw+json' \
             "repos/$GITHUB_REPOSITORY/contents/scripts/tcl-protected-release.sh?ref=$GITHUB_SHA" \
             > "$RUNNER_TEMP/tcl-protected-release.sh"
@@ -303,13 +314,15 @@ jobs:
           target="$RUNNER_TEMP/tcl-build"
           mkdir -p "$target"
           shopt -s nullglob
-          source_apks=(app/build/outputs/apk/full/release/app-full-universal-release*.apk)
+          source_apks=(app/build/outputs/apk/full/release/*.apk)
           test "${#source_apks[@]}" -eq 1
+          [[ "${source_apks[0]}" == */app-full-armeabi-v7a-release*.apk ]]
           cp "${source_apks[0]}" "$target/tcl-full-release-unsigned.apk"
           apk="$target/tcl-full-release-unsigned.apk"
           analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$("$analyzer" manifest application-id "$apk")" = com.nuvioplus.tv.tclp755
+          python3 scripts/verify_tcl_arm32.py "$apk"
           python3 scripts/full-debug-backend.py verify "$RUNNER_TEMP/nuvio-official.apk" "$apk"
           "$analyzer" dex code --class androidx.media3.extractor.mkv.MatroskaExtractor "$apk" > "$RUNNER_TEMP/tcl-matroska.txt"
           for member in extractorOutput subtitleSample; do

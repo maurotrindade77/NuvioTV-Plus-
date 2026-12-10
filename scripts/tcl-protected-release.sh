@@ -4,7 +4,7 @@ umask 077
 
 repo=maurotrindade77/NuvioTV-Plus-
 branch=nuviotv-tv-p755
-signer_tag=tcl-signing-v2
+signer_tag=tcl-signing-v3
 signing_env=tcl-p755-signing
 certificate=d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d
 key_alias=nuvioplus-tcl-p755
@@ -37,7 +37,7 @@ check_release_inputs() {
         "${TCL_UNSIGNED_SHA256:-}" =~ ^[0-9a-f]{64}$ &&
         "${TCL_CANDIDATE_TAG:-}" =~ ^tcl-p755-candidato-[0-9]{2,}[a-z]?$ &&
         "${TCL_VERSION_CODE:-}" =~ ^[1-9][0-9]{0,9}$ ]] || fail "Invalid TCL release inputs."
-    (( TCL_VERSION_CODE > 1093 )) || fail "The protected workflow only publishes versions newer than C09."
+    (( TCL_VERSION_CODE > 1097 )) || fail "This signer only distributes TCL ARM32 releases newer than C12."
 }
 
 check_badging() {
@@ -46,8 +46,9 @@ check_badging() {
     suffix=${TCL_CANDIDATE_TAG#tcl-p755-candidato-}
     grep -Eq "^package: name='com\.nuvioplus\.tv\.tclp755' versionCode='$TCL_VERSION_CODE' versionName='[^']+-tcl-c${suffix}'" "$work/badging.txt" ||
         fail "The APK package or version does not match the approved TCL release."
-    grep -Fxq "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'" "$work/badging.txt" ||
-        fail "The APK must contain the four TCL FullRelease ABIs."
+    grep -Fxq "native-code: 'armeabi-v7a'" "$work/badging.txt" ||
+        fail "The APK must contain only armeabi-v7a native libraries."
+    python3 "$RUNNER_TEMP/verify_tcl_arm32.py" "$apk"
     if grep -Eq 'application-debuggable|android\.permission\.REQUEST_INSTALL_PACKAGES' "$work/badging.txt"; then
         fail "Unexpected debug or updater configuration in the TCL APK."
     fi
@@ -74,7 +75,7 @@ EOF
         fail "The release tag must point to the approved source revision."
     local minimum
     minimum=$({
-        printf '%s\n' 1093
+        printf '%s\n' 1097
         gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] |
             select(.draft == false and (.tag_name | startswith("tcl-p755-candidato-"))) |
             (.body // "") | scan("(?m)^TCL_VERSION_CODE=([0-9]{1,10})$") | .[0]'

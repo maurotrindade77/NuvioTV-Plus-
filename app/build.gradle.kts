@@ -191,8 +191,8 @@ android {
         create("full") {
             dimension = "distribution"
             applicationId = "com.nuvioplus.tv.tclp755"
-            versionCode = 1097
-            versionNameSuffix = "-tcl-c12"
+            versionCode = 1098
+            versionNameSuffix = "-tcl-c13"
             manifestPlaceholders["nuvioLauncherLabel"] = "@string/tcl_app_name"
             manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher_tcl"
             manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner_tcl"
@@ -381,6 +381,13 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withFlavor("distribution" to "full").withBuildType("release")) { variant ->
+        if (!buildingAppBundle) {
+            variant.outputs.forEach { output ->
+                output.enabled.set(output.filters.any { it.identifier == "armeabi-v7a" })
+            }
+        }
+    }
     onVariants(selector().withBuildType("debug")) { variant ->
         val isPlaystore = variant.productFlavors.any { it.second == "playstore" }
         variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "com.nuviodebug.com")
