@@ -263,6 +263,23 @@ class PlaybackRedirectTest {
     }
 
     @Test(timeout = 15_000)
+    fun `opaque binary and plain IPTV M3U do not get classified as HLS`() = runBlocking {
+        server().use { server ->
+            val plain = "#EXTM3U\n#EXTINF:-1,Fixture channel\nhttp://fixture.invalid/channel\n"
+            val bodies = listOf(Buffer().write(byteArrayOf(0, 1, 2, 3, 0xff.toByte())), Buffer().writeUtf8(plain))
+            for (body in bodies) {
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/octet-stream"))
+                server.enqueue(MockResponse().setHeader("Content-Type", "text/plain").setBody(body))
+                val mime = PlayerMediaSourceFactory.probeNetworkMimeType(
+                    server.url("/opaque").toString(), httpAccess = MediaHttpAccess(MediaHttpPermit()),
+                )
+                assertFalse(mime == MimeTypes.APPLICATION_M3U8)
+            }
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test(timeout = 15_000)
     fun `format recovery rejects non manifests and preserves DASH inference`() = runBlocking {
         server().use { server ->
             val entry = server.url("/resource").toString()

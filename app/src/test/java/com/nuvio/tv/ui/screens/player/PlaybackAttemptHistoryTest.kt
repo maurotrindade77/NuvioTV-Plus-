@@ -4,6 +4,8 @@ import com.nuvio.tv.core.network.MediaConnectionPhase
 import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.MediaHttpPermit
 import java.net.InetAddress
+import java.nio.file.Files
+import okhttp3.Cache
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -90,6 +92,59 @@ class PlaybackAttemptHistoryTest {
             assertEquals(503L, last.events.single { it.kind == AttemptEvent.FIRST_RESPONSE }.value)
             assertTrue(last.events.none { it.kind == AttemptEvent.FIRST_FRAME || it.kind == AttemptEvent.CONNECT })
             assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test fun `HTTP2 fallback reports the real second response under the parent attempt`() {
+        val tls = PlaybackRedirectTest.TlsFixture()
+        tls.server().use { server ->
+            val url = server.url("/stream").newBuilder().host("127.0.0.1").build()
+            server.enqueue(MockResponse().setResponseCode(403))
+            server.enqueue(MockResponse().setResponseCode(502))
+            val attempt = history.open(1, AttemptEngine.MEDIA3, AttemptDns.SYSTEM)
+            val client = PlayerPlaybackNetworking.createHttpClient(
+                defaultHeaders = mapOf("Referer" to "https://fixture.invalid/"),
+                sourceUrl = url.toString(),
+                baseClient = tls.client(),
+                httpAccess = MediaHttpAccess(MediaHttpPermit(), connectionTrace = { attempt }),
+            )
+            client.newCall(Request.Builder().url(url).build()).execute().use { assertEquals(403, it.code) }
+            val events = history.read(1).single().events
+            assertEquals(403L, events.single { it.kind == AttemptEvent.FIRST_RESPONSE }.value)
+            assertEquals(502L, events.single { it.kind == AttemptEvent.HTTP_RESPONSE }.value)
+            assertTrue(events.any { it.kind == AttemptEvent.TLS_START })
+            assertTrue(events.any { it.kind == AttemptEvent.TLS_END })
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test fun `a cached response does not invent network milestones`() {
+        val cacheDir = Files.createTempDirectory("playback-attempt-cache").toFile()
+        try {
+            Cache(cacheDir, 1_024L * 1_024).use { cache ->
+                MockWebServer().use { server ->
+                    server.enqueue(MockResponse().setHeader("Cache-Control", "max-age=60").setBody("fixture"))
+                    val url = server.url("/cache")
+                    var attempt = history.open(4, AttemptEngine.MEDIA3, AttemptDns.SYSTEM)
+                    val client = PlayerPlaybackNetworking.createHttpClient(
+                        sourceUrl = url.toString(),
+                        baseClient = PlayerPlaybackNetworking.playbackHttpClient.newBuilder().cache(cache).build(),
+                        httpAccess = MediaHttpAccess(MediaHttpPermit(), connectionTrace = { attempt }),
+                    )
+                    val request = Request.Builder().url(url).build()
+                    client.newCall(request).execute().use { assertEquals("fixture", it.body?.string()) }
+                    attempt.close()
+                    attempt = history.open(4, AttemptEngine.MEDIA3, AttemptDns.SYSTEM)
+                    client.newCall(request).execute().use {
+                        assertNotNull(it.cacheResponse)
+                        assertEquals("fixture", it.body?.string())
+                    }
+                    assertEquals(listOf(AttemptEvent.OPEN), history.read(4).first().events.map { it.kind })
+                    assertEquals(1, server.requestCount)
+                }
+            }
+        } finally {
+            cacheDir.deleteRecursively()
         }
     }
 }

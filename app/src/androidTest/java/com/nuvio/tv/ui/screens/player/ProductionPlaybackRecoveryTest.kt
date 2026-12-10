@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.R
 import com.nuvio.tv.data.local.PlaybackHttpMode
+import com.nuvio.tv.data.mapper.toDomain
 import com.nuvio.tv.debug.TclPlaybackFixtureActivity
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -274,6 +275,31 @@ class ProductionPlaybackRecoveryTest {
         assertFalse(history.toString().contains(fixture.sourceA))
         android.util.Log.i("C12Fixture", "live-delay savedAfterExit=true samePlayer=true renewals=0")
     }
+
+    @Test(timeout = 60_000)
+    fun streamSubtitleDtoKeepsItsLabelAndHeadersThroughSelectionAndRouteDeduplication() =
+        channelPlayer("movie") { scenario, controller, fixture ->
+            val dto = com.nuvio.tv.data.remote.dto.SubtitleDto(
+                id = "caption",
+                url = fixture.vod + ".vtt",
+                lang = "eng",
+                label = "  English captions  ",
+                headers = mapOf("X-Subtitle-Fixture" to "caption"),
+            )
+            val stream = com.nuvio.tv.data.remote.dto.StreamDto(url = fixture.vod, subtitles = listOf(dto, dto))
+                .toDomain(addonName = "Fixture", addonLogo = null)
+            scenario.onActivity {
+                controller.streamSubtitles = stream.subtitles
+                val visible = controller.withStreamSidecarSubtitles(emptyList())
+                val subtitle = visible.single()
+                assertTrue(subtitle.isStreamProvided)
+                assertEquals("English captions", subtitle.label)
+                assertEquals("eng", subtitle.lang)
+                val route = controller.subtitleRoutes(visible).values.single()
+                assertEquals(dto.url, route.url)
+                assertEquals(dto.headers, route.headers)
+            }
+        }
 
     private fun channelPlayer(
         contentType: String = "channel",

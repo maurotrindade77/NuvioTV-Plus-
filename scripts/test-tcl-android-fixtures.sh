@@ -58,6 +58,7 @@ for setting in window_animation_scale transition_animation_scale animator_durati
 done
 "${adb[@]}" shell input keyevent KEYCODE_WAKEUP
 "${adb[@]}" shell wm dismiss-keyguard
+"${adb[@]}" shell getprop ro.product.cpu.abilist > "$results/abis.txt"
 
 tests=(
     com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest
@@ -69,6 +70,7 @@ tests=(
     com.nuvio.tv.ui.components.ContinueWatchingCoilTest
     com.nuvio.tv.ui.screens.detail.EpisodeRatingsSurfacesTest
     com.nuvio.tv.ui.screens.settings.DnsDiagnosticLayoutTest
+    com.nuvio.tv.ui.screens.settings.PlaybackSettingsOrganizationTest#attemptHistoryOpensOnCloseAndNavigatesWithDpad
 )
 classes=$(IFS=,; printf '%s' "${tests[*]}")
 test_status=0
