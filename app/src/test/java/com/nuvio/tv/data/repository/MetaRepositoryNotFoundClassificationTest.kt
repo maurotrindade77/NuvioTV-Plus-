@@ -3,13 +3,21 @@ package com.nuvio.tv.data.repository
 import android.content.Context
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.remote.api.AddonApi
+import com.nuvio.tv.data.remote.dto.MetaDto
+import com.nuvio.tv.data.remote.dto.MetaResponseDto
+import com.nuvio.tv.data.remote.dto.VideoDto
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.AddonResource
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.repository.AddonRepository
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.test.runTest
@@ -34,14 +42,10 @@ class MetaRepositoryNotFoundClassificationTest {
         val first = addon("a")
         val second = addon("b")
         val api = mockk<AddonApi>()
-        val firstMeta = com.nuvio.tv.data.remote.dto.MetaDto(contentId, "series", "Preferred title", poster = "poster")
-        val secondMeta = firstMeta.copy(name = "Secondary title", poster = null, videos = listOf(
-            com.nuvio.tv.data.remote.dto.VideoDto("$contentId:1:1", name = "Pilot", season = 1, episode = 1),
-        ))
         coEvery { api.getMeta("${first.baseUrl}/meta/series/$contentId.json") } returns
-            Response.success(com.nuvio.tv.data.remote.dto.MetaResponseDto(firstMeta))
+            seriesResponse("Preferred title")
         coEvery { api.getMeta("${second.baseUrl}/meta/series/$contentId.json") } returns
-            Response.success(com.nuvio.tv.data.remote.dto.MetaResponseDto(secondMeta))
+            seriesResponse("Secondary title", withEpisode = true)
         val repository = newRepository(api, first, second)
 
         repeat(2) {
@@ -50,10 +54,74 @@ class MetaRepositoryNotFoundClassificationTest {
             assertEquals("poster", result.data.poster)
             assertEquals(listOf("$contentId:1:1"), result.data.videos.map { it.id })
         }
-        io.mockk.coVerify(exactly = 2) { api.getMeta(any()) }
+        coVerify(exactly = 2) { api.getMeta(any()) }
+    }
+
+    @Test
+    fun `complete preferred series needs no alternate request`() = runTest {
+        val api = mockk<AddonApi>()
+        val first = addon("a")
+        val second = addon("b")
+        coEvery { api.getMeta("${first.baseUrl}/meta/series/$contentId.json") } returns
+            seriesResponse("Preferred title", withEpisode = true)
+        val repository = newRepository(api, first, second)
+        repeat(2) {
+            val result = repository.getMetaFromAllAddons("series", contentId).last() as NetworkResult.Success
+            assertEquals(listOf("$contentId:1:1"), result.data.videos.map { it.id })
+        }
+        coVerify(exactly = 1) { api.getMeta(any()) }
+    }
+
+    @Test
+    fun `missing or unrelated episode lists leave the preferred response intact`() = runTest {
+        for (response in listOf(seriesResponse("No episodes"),
+                seriesResponse("Different series", withEpisode = true, id = "tt9999999"))) {
+            val first = addon("a")
+            val second = addon("b")
+            val api = mockk<AddonApi>()
+            coEvery { api.getMeta("${first.baseUrl}/meta/series/$contentId.json") } returns
+                seriesResponse("Preferred title")
+            coEvery { api.getMeta("${second.baseUrl}/meta/series/$contentId.json") } returns response
+            val repository = newRepository(api, first, second)
+            val result = repository.getMetaFromAllAddons("series", contentId).last() as NetworkResult.Success
+            assertEquals("Preferred title", result.data.name)
+            assertTrue(result.data.videos.isEmpty())
+            coVerify(exactly = 2) { api.getMeta(any()) }
+        }
+    }
+
+    @Test
+    fun `cancelling a collector preserves the shared episode lookup for another`() = runTest {
+        val first = addon("a")
+        val second = addon("b")
+        val started = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<Response<MetaResponseDto>>()
+        val api = mockk<AddonApi>()
+        coEvery { api.getMeta("${first.baseUrl}/meta/series/$contentId.json") } returns
+            seriesResponse("Preferred title")
+        coEvery { api.getMeta("${second.baseUrl}/meta/series/$contentId.json") } coAnswers {
+            started.complete(Unit)
+            response.await()
+        }
+        val repository = newRepository(api, first, second)
+        val departed = async { repository.getMetaFromAllAddons("series", contentId).last() }
+        started.await()
+        val current = async(start = CoroutineStart.UNDISPATCHED) {
+            repository.getMetaFromAllAddons("series", contentId).last()
+        }
+        departed.cancelAndJoin()
+        response.complete(seriesResponse("Secondary title", withEpisode = true))
+        val result = current.await() as NetworkResult.Success
+        assertEquals("Preferred title", result.data.name)
+        assertEquals(listOf("$contentId:1:1"), result.data.videos.map { it.id })
+        coVerify(exactly = 2) { api.getMeta(any()) }
     }
 
     private val contentId = "tt0944947"
+
+    private fun seriesResponse(title: String, withEpisode: Boolean = false, id: String = contentId): Response<MetaResponseDto> =
+        Response.success(MetaResponseDto(MetaDto(id, "series", title, poster = "poster",
+            videos = if (withEpisode) listOf(VideoDto("$id:1:1", name = "Pilot", season = 1, episode = 1)) else emptyList())))
 
     @Test
     fun `every addon reporting the item missing is final`() = runTest {

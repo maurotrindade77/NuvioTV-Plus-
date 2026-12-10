@@ -63,4 +63,27 @@ class LivePlaybackTraceTest {
         assertTrue(result.contains("videoFrames=299 videoDelta=1"))
         assertTrue(result.lineSequence().count { " sample " in it } == 98)
     }
+
+    @Test fun audioClockEventAgeAndSourceActionsStayDistinct() {
+        val trace = LivePlaybackTrace()
+        trace.beginAttempt(0L, 1L)
+        trace.state(100L, Player.STATE_READY, true, 0L, 4_000L)
+        trace.audioClockAdvanced(200L)
+        trace.sample(30_000L, 28_500L, 4_000L, true) { null }
+        trace.mark(31_000L, AttemptEvent.RELOAD_SOURCES)
+        trace.mark(32_000L, AttemptEvent.CONFIRM_SOURCE)
+        trace.mark(33_000L, AttemptEvent.REOPEN)
+        trace.endAttempt(33_000L)
+        trace.beginAttempt(33_000L, 1L)
+        trace.sample(63_000L, 29_000L, 4_000L, true) { null }
+        val result = checkNotNull(trace.finish(64_000L))
+        assertTrue(result.contains("#1 audio-clock-start-or-resume"))
+        assertTrue(result.contains("audioClockStartAgeMs=29800"))
+        assertTrue(result.contains("#1 source-list-reload"))
+        assertTrue(result.contains("#1 source-confirmed"))
+        assertTrue(result.contains("#1 same-source-reopen"))
+        assertTrue(result.contains("#2 sample") && result.contains("audioClockStartAgeMs=unknown"))
+        assertFalse(result.contains("recovery="))
+        assertFalse(result.contains("audio-underrun"))
+    }
 }
