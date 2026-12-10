@@ -164,6 +164,8 @@ internal fun PlayerRuntimeController.onMpvEvent(eventId: Int, data: MPVNode) {
 
 private fun PlayerRuntimeController.onMpvStartFile(data: MPVNode) {
     mpvActivePlaylistEntryId = data.asMap()?.get("playlist_entry_id")?.asInt()
+    attemptDiagnostics.current(playbackHttpConsent.generation)?.takeIf { it.engine == AttemptEngine.MPV }
+        ?.event(AttemptEvent.MPV_START)
     mpvIdleActiveTicks = 0
 }
 
@@ -173,8 +175,10 @@ private fun PlayerRuntimeController.onMpvEndFile(data: MPVNode) {
         "MPV_END_FILE: reason=${event.reason.ifBlank { "n/a" }} " +
             "file_error=${event.fileError ?: "n/a"} entry=${event.playlistEntryId ?: -1}"
     )
-    if (!event.isPlaybackError) return
     if (isStaleMpvEndFile(mpvActivePlaylistEntryId, event.playlistEntryId)) return
+    attemptDiagnostics.current(playbackHttpConsent.generation)?.takeIf { it.engine == AttemptEngine.MPV }
+        ?.event(AttemptEvent.MPV_END)
+    if (!event.isPlaybackError) return
 
     mpvLastFileError = event.fileError
     handleMpvPlaybackError(
@@ -218,6 +222,8 @@ internal fun PlayerRuntimeController.handleMpvPlaybackError(
     if (mpvErrorRecoveryArmed) return
     if (_uiState.value.error != null) return
     if (!mpvErrorHandlingInProgress.compareAndSet(false, true)) return
+    attemptDiagnostics.current(playbackHttpConsent.generation)?.takeIf { it.engine == AttemptEngine.MPV }
+        ?.event(AttemptEvent.PLAYER_ERROR, mpvErrorCode.toLong())
     mpvErrorRecoveryArmed = true
     mpvStableProgressResetJob?.cancel()
     mpvStableProgressResetJob = null
@@ -299,7 +305,8 @@ internal fun PlayerRuntimeController.handleMpvPlaybackError(
         if (retryCanHelp && attemptMpvAutoRetry(detailedError = detailedError, savedPosition = savedPosition)) return
         if (tryNextStream(detailedError)) return
 
-        finishLoadingDiagnostics("mpv_error")
+    attemptDiagnostics.close(terminal = true, code = mpvErrorCode)
+    finishLoadingDiagnostics("mpv_error")
         cancelNextEpisodeAutoPlayOnFatalError()
         _uiState.update {
             it.copy(

@@ -624,6 +624,7 @@ internal fun PlayerRuntimeController.attachAddonSubtitleViaMediaReload(subtitle:
         ),
         currentPosition
     )
+    openExoRecoveryAttempt()
     player.prepare()
     player.playWhenReady = playWhenReady
 

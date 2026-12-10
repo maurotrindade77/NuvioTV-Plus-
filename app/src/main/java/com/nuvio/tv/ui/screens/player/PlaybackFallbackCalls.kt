@@ -41,7 +41,10 @@ internal object PlaybackFallbackCalls {
     fun expired(parent: Call): Boolean = deadline(parent)?.let { it - System.nanoTime() <= 0 } == true
 
     fun execute(parent: Call, factory: Call.Factory, request: Request): Response {
-        val child = factory.newCall(request)
+        val binding = PlaybackConnectionEvents.bindingOf(parent)
+        val child = factory.newCall(if (binding == null) request else request.newBuilder()
+            .tag(PlaybackConnectionEvents.TraceBinding::class.java, binding)
+            .build())
         synchronized(this) {
             if (parent.isCanceled()) throw IOException("Playback call canceled")
             val deadline = deadline(parent)

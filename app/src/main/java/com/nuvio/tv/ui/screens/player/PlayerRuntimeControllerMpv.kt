@@ -137,6 +137,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
             ?: (_uiState.value.pendingSeekPosition?.coerceAtLeast(0L) ?: 0L)
         playbackAnalyticsDiagnostics.setStartupStartPosition(initialResumePosition)
         view.applyClearKeys(currentClearKeys)
+        attemptDiagnostics.open(playbackHttpConsent.generation, AttemptEngine.MPV, AttemptDns.UNOBSERVED)
         view.setMedia(url, headers, initialResumePosition)
         playbackAnalyticsDiagnostics.recordRawEventLine(
             "PLAYER_INIT: engine=MPV host=${url.safeMpvTraceHost()} " +
@@ -191,6 +192,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
         emitScrobbleStart()
     }.onFailure { error ->
         Log.e(PlayerRuntimeController.TAG, "libmpv initialize failed: ${error.message}", error)
+        attemptDiagnostics.event(AttemptEvent.PLAYER_ERROR)
         val technical = error.message?.trim()?.takeIf { it.isNotEmpty() }
         val explanation = context.getString(com.nuvio.tv.R.string.player_error_mpv_playback_failed)
         val detailedError = if (technical == null || technical.equals(explanation, ignoreCase = true)) {
@@ -207,6 +209,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
             return@onFailure
         }
         if (tryNextStream(detailedError)) return@onFailure
+        attemptDiagnostics.close(terminal = true)
         cancelNextEpisodeAutoPlayOnFatalError()
         _uiState.update {
             it.copy(

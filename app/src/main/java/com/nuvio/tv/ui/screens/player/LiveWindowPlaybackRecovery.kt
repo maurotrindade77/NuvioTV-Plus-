@@ -22,6 +22,7 @@ internal class LiveWindowPlaybackRecovery(
     private val player: Player,
     private val isCurrent: () -> Boolean,
     private val clockMs: () -> Long = SystemClock::elapsedRealtime,
+    private val beforePrepare: () -> Unit = {},
 ) {
     private var watchdog: Job? = null
     private var budgetStartedAt = 0L
@@ -69,7 +70,10 @@ internal class LiveWindowPlaybackRecovery(
         }
         try {
             player.seekToDefaultPosition()
-            if (watchdog === timeout && isCurrent() && isPolicyCurrent()) player.prepare()
+            if (watchdog === timeout && isCurrent() && isPolicyCurrent()) {
+                beforePrepare()
+                player.prepare()
+            }
         } catch (_: IllegalStateException) {
             if (watchdog === timeout) fail(onFailure)
         }

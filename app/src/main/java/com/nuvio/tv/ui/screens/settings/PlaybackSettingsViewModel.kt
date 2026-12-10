@@ -53,7 +53,8 @@ class PlaybackSettingsViewModel @Inject constructor(
     private val pluginManager: PluginManager,
     private val torrentSettings: TorrentSettings,
     private val torrentService: TorrentService,
-    private val usenetSourceSettings: com.nuvio.tv.core.usenet.UsenetSourceSettings
+    private val usenetSourceSettings: com.nuvio.tv.core.usenet.UsenetSourceSettings,
+    profileManager: com.nuvio.tv.core.profile.ProfileManager,
 ) : ViewModel() {
 
     val playerSettings: Flow<PlayerSettings> = playerSettingsDataStore.playerSettings
@@ -73,6 +74,7 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     val lastPlaybackDiagnostics: Flow<LastPlaybackDiagnostics> = playerSettingsDataStore.lastPlaybackDiagnostics
     internal val lastLivePlaybackTrace = playerSettingsDataStore.lastLivePlaybackTrace
+    internal val playbackTraceProfile = profileManager.activeProfileId
     val installedAddonNames: Flow<List<String>> = addonRepository.getInstalledAddons().map { addons ->
         addons
             .enabledAddons()

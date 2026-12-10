@@ -114,6 +114,8 @@ internal object AppDns {
     val requestedCloudflare = preference.asStateFlow()
     val activeCloudflare get() = session.cloudflareEnabled
     val diagnostic get() = session.diagnostic.snapshots
+    private val defaultNetworkEvent = MutableStateFlow<Long?>(null)
+    val defaultNetworkChanges = defaultNetworkEvent.asStateFlow()
 
     fun initialize(context: Context) {
         preferences = context.getSharedPreferences("app_network", Context.MODE_PRIVATE)
@@ -124,8 +126,11 @@ internal object AppDns {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
         val initialNetwork = connectivity.activeNetwork
         val monitor = DnsDefaultNetwork(
-            initialNetwork, initialNetwork?.let(connectivity::getLinkProperties), activeSession::networkChanged
-        )
+            initialNetwork, initialNetwork?.let(connectivity::getLinkProperties)
+        ) { available ->
+            activeSession.networkChanged(available)
+            defaultNetworkEvent.value = android.os.SystemClock.elapsedRealtime()
+        }
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = monitor.available(network)
             override fun onLost(network: Network) = monitor.lost(network)

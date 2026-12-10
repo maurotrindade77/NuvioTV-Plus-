@@ -385,6 +385,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                             firstFrameReady = view.isPositionFromRequestedMedia() &&
                                 (pos > 0L || (playingNow && !cacheBuffering && playerDuration > 0L))
                             if (firstFrameReady) {
+                                attemptDiagnostics.event(AttemptEvent.MPV_PROGRESS, pos)
                                 hasRenderedFirstFrame = true
                                 markMpvChaptersStale()
                                 recordPlayedRelease()
@@ -947,6 +948,8 @@ internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
         return
     }
 
+    attemptDiagnostics.event(AttemptEvent.END_OF_MEDIA)
+    attemptDiagnostics.close()
     emitAddonPlayerEvent(AddonPlayerAction.STOP)
     emitCompletionScrobbleStop(progressPercent = 100f)
     if (contentType.equals("cloud", ignoreCase = true)) {
@@ -2166,12 +2169,14 @@ fun PlayerRuntimeController.onEvent(
             )
         }
         PlayerEvent.OnReloadEpisodeStreams -> {
+            markPlaybackAttempt(AttemptEvent.RELOAD_SOURCES)
             reloadEpisodeStreams()
         }
         is PlayerEvent.OnEpisodeAddonFilterSelected -> {
             filterEpisodeStreamsByAddon(event.addonName)
         }
         is PlayerEvent.OnEpisodeStreamSelected -> {
+            markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)
             switchToEpisodeStream(event.stream)
         }
         PlayerEvent.OnShowSourcesPanel -> {
@@ -2187,6 +2192,7 @@ fun PlayerRuntimeController.onEvent(
             dismissPartyPanel()
         }
         PlayerEvent.OnReloadSourceStreams -> {
+            markPlaybackAttempt(AttemptEvent.RELOAD_SOURCES)
             loadSourceStreams(forceRefresh = true)
         }
         is PlayerEvent.OnSourceAddonFilterSelected -> {
@@ -2199,6 +2205,7 @@ fun PlayerRuntimeController.onEvent(
             filterSourceStreamsByLanguageAndQuality(com.nuvio.tv.ui.screens.stream.ManualStreamSelection(), clearAddon = true)
         }
         is PlayerEvent.OnSourceStreamSelected -> {
+            markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)
             beginStreamFallbackSession(event.stream, _uiState.value.sourceFallbackCandidates())
             switchToSourceStream(event.stream)
         }

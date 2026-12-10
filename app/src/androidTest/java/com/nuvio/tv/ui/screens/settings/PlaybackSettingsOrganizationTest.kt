@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -11,7 +12,11 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,6 +25,9 @@ import com.nuvio.tv.data.local.InternalPlayerEngine
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.screens.player.AttemptDns
+import com.nuvio.tv.ui.screens.player.AttemptEngine
+import com.nuvio.tv.ui.screens.player.recentPlaybackAttempts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,6 +41,23 @@ class PlaybackSettingsOrganizationTest {
 
     private val context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun attemptHistoryOpensOnCloseAndNavigatesWithDpad() {
+        val profile = 99_073
+        recentPlaybackAttempts.open(profile, AttemptEngine.MPV, AttemptDns.UNOBSERVED).close()
+        recentPlaybackAttempts.open(profile, AttemptEngine.MEDIA3, AttemptDns.SYSTEM).close()
+        composeRule.setContent {
+            NuvioTheme { PlaybackAttemptTraceDialog(profile) {} }
+        }
+        val close = composeRule.onNodeWithText(context.getString(R.string.action_close))
+        close.performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNode(isFocused()).performKeyInput {
+            pressKey(Key.DirectionRight)
+            pressKey(Key.DirectionCenter)
+        }
+        composeRule.onNodeWithText("libmpv", substring = true).assertExists()
+    }
 
     @Test
     fun sectionsAreListedInOrder() {

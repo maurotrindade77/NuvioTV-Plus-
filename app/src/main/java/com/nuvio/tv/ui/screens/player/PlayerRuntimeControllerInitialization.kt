@@ -212,6 +212,7 @@ internal fun PlayerRuntimeController.initializePlayer(
     val afrPreflightToken = afrPreflightGate.token()
     clearLiveWindowRecovery()
     if (!keepPlaybackRecovery) cancelPlaybackSourceRenewal()
+    attemptDiagnostics.close()
     val httpAttempt = playbackHttpConsent.beginAttempt()
     userPausedManually = playbackRecovery?.paused ?: startPaused
     pendingPreviewSeekPosition = null
@@ -291,8 +292,11 @@ internal fun PlayerRuntimeController.initializePlayer(
             if (effectiveInternalPlayerEngine == InternalPlayerEngine.AUTO) {
                 effectiveInternalPlayerEngine = resolveAutoInternalPlayerEngine()
             }
+            if (httpAttempt != playbackHttpConsent.generation) return@launch
             val mediaHttp = if (effectiveInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) {
-                playbackHttpConsent.openAttempt(httpAttempt, deviceLocalPlayerPreferences.playbackHttpMode) {
+                attemptDiagnostics.open(httpAttempt, AttemptEngine.MEDIA3, mediaAttemptDns(url))
+                playbackHttpConsent.openAttempt(httpAttempt, deviceLocalPlayerPreferences.playbackHttpMode,
+                    connectionTrace = { attemptDiagnostics.current(httpAttempt) }) {
                     url == currentStreamUrl && headers == currentHeaders
                 } ?: return@launch
             } else null
@@ -1228,9 +1232,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                 observeLiveAttempt(this, httpAttempt)
                 prepare()
 
-                val windowRecovery = LiveWindowPlaybackRecovery(scope, this, isCurrent = {
-                    _exoPlayer === this && !isReleasingPlayer && playbackHttpConsent.isCurrent(exoAttempt)
-                })
+                val windowRecovery = LiveWindowPlaybackRecovery(
+                    scope, this, isCurrent = {
+                        _exoPlayer === this && !isReleasingPlayer && playbackHttpConsent.isCurrent(exoAttempt)
+                    },
+                    beforePrepare = { openExoRecoveryAttempt() },
+                )
                 liveWindowRecovery = windowRecovery
                 addListener(object : Player.Listener {
                     private fun isCurrentAttempt() = _exoPlayer === this@apply && !isReleasingPlayer &&
@@ -1256,6 +1263,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             httpAttempt != playbackHttpConsent.generation || reason != Player.DISCONTINUITY_REASON_SEEK
                         ) return
                         sourceRenewalBudget.seek()
+                        attemptDiagnostics.current(httpAttempt)?.event(AttemptEvent.SEEK, newPosition.positionMs)
                         lastExoSeekAtMs = SystemClock.elapsedRealtime()
                         if (!isCurrentMediaItemLive && hasRenderedFirstFrame) {
                             playbackRecoverySession.continuity.observeVod(duration, newPosition.positionMs)
@@ -1556,7 +1564,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     override fun onTracksChanged(tracks: Tracks) {
                         if (isCurrentAttempt()) {
                             observeLiveAttempt(this@apply, httpAttempt)?.tracks(
-                                SystemClock.elapsedRealtime(), tracks.liveTraceSelection()
+                                SystemClock.elapsedRealtime(), tracks.liveTraceSelection(), tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)
                             )
                             updateAvailableTracks(tracks)
                         }
@@ -1604,6 +1612,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (windowRecovery.failed || !playbackHttpConsent.isCurrent(exoAttempt) ||
                             _exoPlayer !== this@apply || isReleasingPlayer ||
                             url != currentStreamUrl || headers != currentHeaders) return
+                        attemptDiagnostics.current(httpAttempt)?.event(AttemptEvent.PLAYER_ERROR, error.errorCode.toLong())
                         val redirect = error.findCause<MediaRedirectFailure>()
                         val failedGeneration = redirect?.httpAccess?.generation
                         if (failedGeneration != null && failedGeneration != httpAttempt) return
@@ -1902,9 +1911,19 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                 addAnalyticsListener(object : AnalyticsListener {
                     private fun liveTrace() = observeLiveAttempt(this@apply, httpAttempt)
+                    private fun event(kind: AttemptEvent, time: AnalyticsListener.EventTime, value: Long? = null) {
+                        if (_exoPlayer === this@apply && playbackHttpConsent.isCurrent(exoAttempt) && !isReleasingPlayer) {
+                            attemptDiagnostics.current(httpAttempt)?.event(kind, value, time.realtimeMs)
+                        }
+                    }
 
                     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
                         playbackAnalyticsDiagnostics.onPlaybackStateChanged(eventTime, state)
+                        when (state) {
+                            Player.STATE_READY -> event(AttemptEvent.READY, eventTime)
+                            Player.STATE_BUFFERING -> event(AttemptEvent.BUFFERING, eventTime)
+                            Player.STATE_ENDED -> event(AttemptEvent.END_OF_MEDIA, eventTime)
+                        }
                         liveTrace()?.state(
                             SystemClock.elapsedRealtime(), state, playWhenReady,
                             eventTime.currentPlaybackPositionMs, eventTime.totalBufferedDurationMs
@@ -1917,15 +1936,20 @@ internal fun PlayerRuntimeController.initializePlayer(
                         reason: Int
                     ) {
                         playbackAnalyticsDiagnostics.onPlayWhenReadyChanged(eventTime, playWhenReady, reason)
+                        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                            event(AttemptEvent.PAUSE, eventTime)
+                        }
                         liveTrace()?.playIntent(SystemClock.elapsedRealtime(), playWhenReady)
                     }
 
                     override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
                         playbackAnalyticsDiagnostics.onIsPlayingChanged(eventTime, isPlaying)
+                        if (isPlaying) event(AttemptEvent.PLAYING, eventTime)
                     }
 
                     override fun onIsLoadingChanged(eventTime: AnalyticsListener.EventTime, isLoading: Boolean) {
                         playbackAnalyticsDiagnostics.onIsLoadingChanged(eventTime, isLoading)
+                        event(if (isLoading) AttemptEvent.LOADING else AttemptEvent.LOADED, eventTime)
                     }
 
                     override fun onPlaybackParametersChanged(
@@ -1941,6 +1965,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         renderTimeMs: Long
                     ) {
                         playbackAnalyticsDiagnostics.onRenderedFirstFrame(eventTime)
+                        event(AttemptEvent.FIRST_FRAME, eventTime)
                         liveTrace()?.firstFrame(SystemClock.elapsedRealtime())
                     }
 
@@ -2056,6 +2081,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             elapsedSinceLastFeedMs = elapsedSinceLastFeedMs
                         )
                         liveTrace()?.audioUnderrun(SystemClock.elapsedRealtime())
+                        event(AttemptEvent.AUDIO_UNDERRUN, eventTime)
                     }
 
                     override fun onAudioPositionAdvancing(
@@ -2063,6 +2089,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         playoutStartSystemTimeMs: Long
                     ) {
                         liveTrace()?.audioClockAdvanced(SystemClock.elapsedRealtime())
+                        event(AttemptEvent.AUDIO_CLOCK, eventTime)
                     }
 
                     override fun onBandwidthEstimate(
@@ -2148,6 +2175,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
             val displayError = e.toDisplayMessage(context, context.getString(com.nuvio.tv.R.string.player_error_initialize_failed))
             if (tryNextStream(displayError)) return@launch
+            attemptDiagnostics.close(terminal = true)
             val diagnostics = LastPlaybackDiagnostics(
                 timestampMs = System.currentTimeMillis(),
                 host = currentStreamUrl.safeHost(),

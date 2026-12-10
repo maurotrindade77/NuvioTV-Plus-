@@ -269,6 +269,7 @@ internal fun PlayerRuntimeController.presentTerminalPlaybackError(
     httpPlaybackOffer: Long? = null,
     retryPlaybackNotFound: Boolean = false,
 ) {
+    attemptDiagnostics.close(terminal = true)
     cancelNextEpisodeAutoPlayOnFatalError()
     _uiState.update {
         it.copy(
@@ -371,6 +372,7 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
                 if (savedPosition > 0L) {
                     player.seekTo((savedPosition - 1).coerceAtLeast(0L))
                 }
+                openExoRecoveryAttempt()
                 player.prepare()
                 // Only resume playback if the user hadn't paused.
                 player.playWhenReady = !paused

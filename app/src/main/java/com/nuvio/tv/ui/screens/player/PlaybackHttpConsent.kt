@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.MediaHttpPermit
+import com.nuvio.tv.core.network.MediaConnectionTrace
 import com.nuvio.tv.core.network.MediaRedirectFailure
 import com.nuvio.tv.core.network.MediaRedirectStop
 import com.nuvio.tv.core.network.isHttpAuthorizationBlock
@@ -15,9 +16,12 @@ internal class PlaybackHttpAttempt(
     val generation: Long,
     val policy: PlaybackHttpPolicy,
     val permit: MediaHttpPermit?,
+    connectionTrace: (() -> MediaConnectionTrace?)? = null,
 ) {
     private val transportOwner = permit ?: MediaHttpPermit()
-    val access = MediaHttpAccess(permit, generation, policy.mode.name, transportOwner = transportOwner)
+    val access = MediaHttpAccess(
+        permit, generation, policy.mode.name, transportOwner = transportOwner, connectionTrace = connectionTrace,
+    )
 
     @Volatile var transportCancelled = false
         private set
@@ -63,6 +67,7 @@ internal class PlaybackHttpConsent {
     suspend fun openAttempt(
         attempt: Long,
         preferences: PlaybackHttpModePreference,
+        connectionTrace: (() -> MediaConnectionTrace?)? = null,
         isCurrentSource: () -> Boolean,
     ): PlaybackHttpAttempt? {
         val next = preferences.awaitPolicy()
@@ -72,7 +77,7 @@ internal class PlaybackHttpConsent {
         val allowsHttp = next.mode == PlaybackHttpMode.ALLOW ||
             (next.mode == PlaybackHttpMode.ASK && temporaryPermission)
         val grant = if (allowsHttp) MediaHttpPermit { preferences.state.value.policy === next } else null
-        return PlaybackHttpAttempt(attempt, next, grant).also { activeAttempt = it }
+        return PlaybackHttpAttempt(attempt, next, grant, connectionTrace).also { activeAttempt = it }
     }
 
     fun isCurrent(attempt: PlaybackHttpAttempt): Boolean = activeAttempt === attempt && !attempt.transportCancelled
@@ -118,6 +123,12 @@ internal class PlaybackHttpConsent {
 
 internal fun PlayerRuntimeController.observePlaybackHttpMode() {
     scope.launch {
+        com.nuvio.tv.core.network.AppDns.defaultNetworkChanges.collect { time ->
+            if (time != null) attemptDiagnostics.current(playbackHttpConsent.generation)
+                ?.event(AttemptEvent.NETWORK_CHANGED, now = time)
+        }
+    }
+    scope.launch {
         deviceLocalPlayerPreferences.playbackHttpMode.state.collect { state ->
             val policy = state.policy ?: return@collect
             if (playbackHttpConsent.policy === policy) return@collect
@@ -135,6 +146,7 @@ internal fun PlayerRuntimeController.observePlaybackHttpMode() {
 }
 
 internal fun PlayerRuntimeController.endHttpPlaybackSource() {
+    attemptDiagnostics.close()
     playbackHttpConsent.endSource()
     clearLiveWindowRecovery()
     cancelPlaybackSourceRenewal()

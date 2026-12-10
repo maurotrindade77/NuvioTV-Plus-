@@ -230,6 +230,12 @@ class ProductionPlaybackRecoveryTest {
         scenario.awaitPlayback(controller, "target episode after source confirmation") {
             currentVideoId == episode.id && currentStreamUrl == fixture.episode && _exoPlayer?.isPlaying == true
         }
+        scenario.onActivity {
+            val history = recentPlaybackAttempts.read(controller.profileId)
+            assertTrue(history.first().events.any { it.kind == AttemptEvent.READY })
+            assertTrue(history[1].events.any { it.kind == AttemptEvent.CONFIRM_SOURCE })
+            assertTrue(history[1].events.any { it.kind == AttemptEvent.CLOSED })
+        }
         android.util.Log.i("C12Fixture", "episode-source-confirmed=true")
     }
 
@@ -258,6 +264,14 @@ class ProductionPlaybackRecoveryTest {
         assertTrue(recorded.contains("#1 rebuffer-end durationMs="))
         assertFalse(recorded.contains(fixture.sourceA))
         assertEquals(0, fixture.lookups.get())
+        val history = recentPlaybackAttempts.read(controller.profileId).first()
+        val buffer = history.events.indexOfLast { it.kind == AttemptEvent.BUFFERING }
+        assertTrue(buffer >= 0)
+        assertTrue(history.events.drop(buffer + 1).any { it.kind == AttemptEvent.PLAYING })
+        assertTrue(history.events.any { it.kind == AttemptEvent.FIRST_FRAME })
+        assertTrue(history.events.any { it.kind == AttemptEvent.SESSION_EXIT })
+        assertTrue(history.events.any { it.kind == AttemptEvent.CLOSED })
+        assertFalse(history.toString().contains(fixture.sourceA))
         android.util.Log.i("C12Fixture", "live-delay savedAfterExit=true samePlayer=true renewals=0")
     }
 

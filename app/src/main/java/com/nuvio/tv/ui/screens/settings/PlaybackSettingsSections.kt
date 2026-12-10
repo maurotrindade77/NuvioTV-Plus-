@@ -37,7 +37,8 @@ internal fun PlaybackSettingsSections(
     onMemorySettingChanged: () -> Unit,
     onClearTorrentCache: () -> Unit,
     initialFocusRequester: FocusRequester? = null,
-    onOpenLiveTrace: (() -> Unit)? = null
+    onOpenLiveTrace: (() -> Unit)? = null,
+    onOpenAttemptTrace: (() -> Unit)? = null,
 ) {
     val sections = visiblePlaybackSections(playerSettings)
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -87,6 +88,15 @@ internal fun PlaybackSettingsSections(
                         title = stringResource(com.nuvio.tv.R.string.live_trace_title),
                         subtitle = stringResource(com.nuvio.tv.R.string.live_trace_summary),
                         onClick = onOpenLiveTrace
+                    )
+                }
+            }
+            if (onOpenAttemptTrace != null) {
+                item(key = "playback-attempt-trace") {
+                    SettingsActionRow(
+                        title = stringResource(com.nuvio.tv.R.string.attempt_trace_title),
+                        subtitle = stringResource(com.nuvio.tv.R.string.attempt_trace_summary),
+                        onClick = onOpenAttemptTrace,
                     )
                 }
             }

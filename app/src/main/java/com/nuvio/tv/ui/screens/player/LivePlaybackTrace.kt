@@ -21,15 +21,17 @@ internal class LivePlaybackTrace {
     private var lastLoadSampleMs: Long? = null
     private var lastLoad: String? = null
     private var lastRenderedFrames: Int? = null
-    private var audioClockAtMs: Long? = null
+    private var audioClockStartAtMs: Long? = null
+    private var audioTrackSelected: Boolean? = null
     private var lastTracks: String? = null
+    private var incidentSamplesRemaining = 0
     private var state: Int? = null
     private var readyToPlay: Boolean? = null
     private var everReady = false
     private var rebufferAtMs: Long? = null
     private var pausedAtMs: Long? = null
 
-    fun beginAttempt(now: Long, generation: Long, addonName: String?) {
+    fun beginAttempt(now: Long, generation: Long) {
         if (this.generation == generation) return
         endAttempt(now)
         if (sessionStartMs == null) sessionStartMs = now
@@ -39,13 +41,13 @@ internal class LivePlaybackTrace {
         lastLoadSampleMs = null
         lastLoad = null
         lastRenderedFrames = null
-        audioClockAtMs = null
+        audioClockStartAtMs = null
+        audioTrackSelected = null
         lastTracks = null
         state = null
         readyToPlay = null
         everReady = false
-        val addon = addonName?.trim()?.takeIf { SAFE_ADDON_NAME.matches(it) } ?: UNKNOWN
-        record(now, "attempt-start addon=$addon")
+        record(now, "attempt-start")
     }
 
     fun state(now: Long, value: Int, playWhenReady: Boolean, position: Long, ahead: Long) {
@@ -53,7 +55,7 @@ internal class LivePlaybackTrace {
         if (state != value) {
             if (value == Player.STATE_BUFFERING && everReady && playWhenReady) {
                 rebufferAtMs = now
-                record(now, "rebuffer-start posMs=${position.measure()} aheadMs=${ahead.measure()} ${lastLoad.orEmpty()}")
+                markIncident(now, "rebuffer-start posMs=${position.measure()} aheadMs=${ahead.measure()} ${lastLoad.orEmpty()}")
             } else if (value != Player.STATE_BUFFERING) {
                 closeInterval(now, rebufferAtMs, "rebuffer-end", value.playbackStateName())
                 rebufferAtMs = null
@@ -82,13 +84,14 @@ internal class LivePlaybackTrace {
 
     fun audioClockAdvanced(now: Long) {
         if (generation == null) return
-        audioClockAtMs = now
-        record(now, "audio-sink-clock-advanced")
+        audioClockStartAtMs = now
+        record(now, "audio-clock-start-or-resume")
     }
 
     fun audioUnderrun(now: Long) = record(now, "audio-underrun")
 
-    fun tracks(now: Long, signature: String) {
+    fun tracks(now: Long, signature: String, audioSelected: Boolean) {
+        audioTrackSelected = audioSelected
         if (generation == null || lastTracks == signature) return
         lastTracks = signature
         record(now, "selected-tracks=$signature")
@@ -110,7 +113,18 @@ internal class LivePlaybackTrace {
         }
     }
 
-    fun playerError(now: Long, code: Int) = record(now, "player-error code=$code")
+    fun playerError(now: Long, code: Int) = markIncident(now, "player-error code=$code")
+
+    fun mark(now: Long, event: AttemptEvent) {
+        val label = when (event) {
+            AttemptEvent.RELOAD_SOURCES -> "source-list-reload"
+            AttemptEvent.CONFIRM_SOURCE -> "source-confirmed"
+            AttemptEvent.REOPEN -> "same-source-reopen"
+            AttemptEvent.SESSION_EXIT -> "session-exit"
+            else -> return
+        }
+        markIncident(now, label)
+    }
 
     fun recovery(now: Long, action: String) {
         // The diagnostic must never include arbitrary recovery details or network metadata.
@@ -133,7 +147,8 @@ internal class LivePlaybackTrace {
             now, "sample state=${state?.playbackStateName() ?: UNKNOWN} isPlaying=$playing " +
                 "posMs=${position.measure()} aheadMs=${ahead.measure()} " +
                 "videoFrames=${frames ?: UNKNOWN} videoDelta=${delta ?: UNKNOWN} " +
-                "audioClockAgeMs=${audioClockAtMs?.let { now - it } ?: UNKNOWN}",
+                "audioClockStartAgeMs=${audioClockStartAtMs?.let { now - it } ?: UNKNOWN} " +
+                "audioTrack=${audioTrackSelected ?: UNKNOWN}",
             sample = true,
         )
     }
@@ -158,6 +173,7 @@ internal class LivePlaybackTrace {
         observations.clear()
         order = 0L
         attempt = 0
+        incidentSamplesRemaining = 0
         return snapshot
     }
 
@@ -165,7 +181,7 @@ internal class LivePlaybackTrace {
         val start = sessionStartMs ?: return null
         return buildString {
             appendLine("live-session elapsedMs=${(now - start).coerceAtLeast(0)} closed=$closed attempts=$attempt")
-            (incidents + observations).sortedBy { it.order }.forEach { entry ->
+            (incidents + observations).distinctBy { it.order }.sortedBy { it.order }.forEach { entry ->
                 appendLine("t+${entry.elapsedMs}ms #${entry.attempt} ${entry.detail}")
             }
         }.trimEnd()
@@ -178,10 +194,26 @@ internal class LivePlaybackTrace {
     private fun record(now: Long, detail: String, sample: Boolean = false) {
         val start = sessionStartMs ?: return
         if (generation == null) return
-        val history = if (sample) observations else incidents
-        val limit = if (sample) 96 else 128
-        if (history.size == limit) history.removeFirst()
-        history.addLast(Entry((now - start).coerceAtLeast(0), ++order, attempt, detail))
+        val entry = Entry((now - start).coerceAtLeast(0), ++order, attempt, detail)
+        if (sample) {
+            if (observations.size == 96) observations.removeFirst()
+            observations.addLast(entry)
+            if (incidentSamplesRemaining <= 0) return
+            incidentSamplesRemaining--
+        }
+        retain(entry)
+    }
+
+    private fun retain(entry: Entry) {
+        if (incidents.size == 128) incidents.removeFirst()
+        incidents.addLast(entry)
+    }
+
+    private fun markIncident(now: Long, detail: String) {
+        if (generation == null) return
+        observations.takeLast(2).filter { it.attempt == attempt && it !in incidents }.forEach(::retain)
+        incidentSamplesRemaining = 2
+        record(now, detail)
     }
 
     private fun intervalElapsed(now: Long, last: Long?) = last == null || now - last >= 30_000L
@@ -189,7 +221,6 @@ internal class LivePlaybackTrace {
 
     private companion object {
         const val UNKNOWN = "unknown"
-        val SAFE_ADDON_NAME = Regex("[\\p{L}\\p{M}0-9 ._()+-]{1,48}")
         val RECOVERY_ACTIONS = setOf("waiting", "reopen", "renewed", "terminal", "stable_progress")
     }
 }
@@ -199,7 +230,7 @@ internal fun PlayerRuntimeController.observeLiveAttempt(player: ExoPlayer, gener
     if (isReleasingPlayer || _exoPlayer !== player || generation != playbackHttpConsent.generation ||
         !LivePlaybackUiPolicy.isLivePlayback(player.isCurrentMediaItemLive, contentType, livePlaybackLatched)
     ) return null
-    livePlaybackTrace.beginAttempt(SystemClock.elapsedRealtime(), generation, _uiState.value.currentStreamAddonName)
+    livePlaybackTrace.beginAttempt(SystemClock.elapsedRealtime(), generation)
     return livePlaybackTrace
 }
 

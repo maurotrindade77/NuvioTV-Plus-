@@ -2,6 +2,9 @@ package com.nuvio.tv.ui.screens.player
 
 import android.os.SystemClock
 import okhttp3.Call
+import com.nuvio.tv.core.network.MediaConnectionPhase
+import com.nuvio.tv.core.network.MediaConnectionTrace
+import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.MediaHttpPermit
 import okhttp3.Connection
 import okhttp3.EventListener
@@ -12,6 +15,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicInteger
@@ -21,6 +25,7 @@ import java.util.concurrent.ConcurrentLinkedDeque
 internal class PlaybackConnectionEventListener(
     private val id: Long,
     private val httpPermit: MediaHttpPermit? = null,
+    private val trace: MediaConnectionTrace? = null,
 ) : EventListener() {
 
     private val emitted = AtomicBoolean(false)
@@ -65,24 +70,29 @@ internal class PlaybackConnectionEventListener(
 
     override fun dnsStart(call: Call, domainName: String) {
         dnsT0 = now()
+        trace?.network(MediaConnectionPhase.DNS_START, null)
     }
 
     override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) {
         dnsEndT = now()
         dnsMs = if (dnsT0 > 0L) (dnsEndT - dnsT0).coerceAtLeast(0L) else -1L
+        trace?.network(MediaConnectionPhase.DNS_END, null)
     }
 
     override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) {
         opens += 1
         connT0 = now()
+        trace?.network(MediaConnectionPhase.CONNECT, null)
     }
 
     override fun secureConnectStart(call: Call) {
         tlsT0 = now()
+        trace?.network(MediaConnectionPhase.TLS_START, null)
     }
 
     override fun secureConnectEnd(call: Call, handshake: Handshake?) {
         tlsMs = if (tlsT0 > 0L) (now() - tlsT0).coerceAtLeast(0L) else -1L
+        if (handshake != null) trace?.network(MediaConnectionPhase.TLS_END, null)
     }
 
     override fun connectEnd(
@@ -118,6 +128,7 @@ internal class PlaybackConnectionEventListener(
         headersT = now()
         headersMs = if (callT0 > 0L) (headersT - callT0).coerceAtLeast(0L) else -1L
         code = response.code
+        trace?.network(MediaConnectionPhase.HEADERS, code)
         if (!response.isRedirect) {
             PlaybackConnectionEvents.setResolvedHost(response.request.url.host)
         }
@@ -165,6 +176,8 @@ internal class PlaybackConnectionEventListener(
 }
 
 internal object PlaybackConnectionEvents : EventListener.Factory {
+    internal class TraceBinding(val trace: MediaConnectionTrace?)
+    private val bindings = WeakHashMap<Call, TraceBinding>()
     private val seq = AtomicLong(0L)
 
     private val inflightTotal = AtomicInteger(0)
@@ -207,6 +220,13 @@ internal object PlaybackConnectionEvents : EventListener.Factory {
     override fun create(call: Call): EventListener =
         PlaybackConnectionEventListener(seq.incrementAndGet())
 
-    fun scopedTo(permit: MediaHttpPermit): EventListener.Factory =
-        EventListener.Factory { PlaybackConnectionEventListener(seq.incrementAndGet(), permit) }
+    fun bindingOf(call: Call): TraceBinding? = synchronized(bindings) { bindings[call] }
+
+    fun scopedTo(access: MediaHttpAccess): EventListener.Factory = EventListener.Factory { call ->
+        // An HTTP/2 fallback inherits the parent Call's record even if the player reopened meanwhile.
+        val binding = call.request().tag(TraceBinding::class.java)
+            ?: access.connectionTrace?.let { TraceBinding(it()) }
+        if (binding != null) synchronized(bindings) { bindings[call] = binding }
+        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace)
+    }
 }

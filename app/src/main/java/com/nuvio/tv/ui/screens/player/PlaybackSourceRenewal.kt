@@ -443,6 +443,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                     player.seekToDefaultPosition()
                 }
                 player.playWhenReady = !resume.paused
+                openExoRecoveryAttempt()
                 player.prepare()
             } else {
                 releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)

@@ -80,6 +80,7 @@ fun PlaybackSettingsContent(
     val coroutineScope = rememberCoroutineScope()
     var openDialog by remember { mutableStateOf<PlaybackDialog?>(null) }
     var showLiveTrace by remember { mutableStateOf(false) }
+    var showAttemptTrace by remember { mutableStateOf(false) }
     var memoryUsageTrigger by remember { mutableIntStateOf(0) }
     var showMemoryUsage by remember { mutableStateOf(false) }
     val onUpdate: PlaybackSettingsUpdate = remember(viewModel, coroutineScope) {
@@ -126,7 +127,8 @@ fun PlaybackSettingsContent(
                     }
                 },
                 initialFocusRequester = initialFocusRequester,
-                onOpenLiveTrace = { showLiveTrace = true }
+                onOpenLiveTrace = { showLiveTrace = true },
+                onOpenAttemptTrace = { showAttemptTrace = true },
             )
         }
 
@@ -155,5 +157,9 @@ fun PlaybackSettingsContent(
     if (showLiveTrace) {
         val trace by viewModel.lastLivePlaybackTrace.collectAsStateWithLifecycle(initialValue = "")
         LivePlaybackTraceDialog(trace) { showLiveTrace = false }
+    }
+    if (showAttemptTrace) {
+        val profile by viewModel.playbackTraceProfile.collectAsStateWithLifecycle()
+        PlaybackAttemptTraceDialog(profile) { showAttemptTrace = false }
     }
 }

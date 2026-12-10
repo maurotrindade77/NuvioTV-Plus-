@@ -21,6 +21,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     if (livePlaybackTrace.endAttempt(traceTime)) {
         livePlaybackTrace.snapshot(traceTime)?.let { playerSettingsDataStore.saveLastLivePlaybackTrace(profileId, it) }
     }
+    attemptDiagnostics.close()
     playbackHttpConsent.beginAttempt()
     clearLiveWindowRecovery()
     if (keepPlaybackRecovery) {

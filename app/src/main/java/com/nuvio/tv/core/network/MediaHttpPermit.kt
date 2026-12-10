@@ -4,12 +4,19 @@ import okhttp3.Call
 
 internal enum class MediaHttpPermitState { ABSENT, ACTIVE, POLICY_CHANGED, POLICY_REVOKED, ATTEMPT_ENDED }
 
+internal enum class MediaConnectionPhase { DNS_START, DNS_END, CONNECT, TLS_START, TLS_END, HEADERS }
+
+internal fun interface MediaConnectionTrace {
+    fun network(phase: MediaConnectionPhase, status: Int?)
+}
+
 internal data class MediaHttpAccess(
     val permit: MediaHttpPermit? = null,
     val generation: Long? = null,
     val capturedMode: String? = null,
     val resource: String? = null,
     val transportOwner: MediaHttpPermit? = permit,
+    val connectionTrace: (() -> MediaConnectionTrace?)? = null,
 ) {
     fun describe() = MediaHttpAccessSnapshot(generation, capturedMode, permit?.state ?: MediaHttpPermitState.ABSENT, resource)
 
