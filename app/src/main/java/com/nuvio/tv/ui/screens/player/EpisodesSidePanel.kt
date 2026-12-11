@@ -79,6 +79,8 @@ import com.nuvio.tv.ui.screens.detail.adjacentEpisode
 import com.nuvio.tv.ui.screens.detail.formatReleaseDate
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilterChip
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilterRow
+import com.nuvio.tv.ui.screens.stream.unknownOnlyLanguageCount
+import com.nuvio.tv.ui.screens.stream.unknownLanguageSummary
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilters
 import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
 import com.nuvio.tv.ui.screens.stream.streamLanguageLabel
@@ -434,7 +436,9 @@ private fun EpisodeStreamsView(
                     userMovedFromFirstResult = true
                     try { backButtonFocusRequester.requestFocus() } catch (_: Exception) {}
                 },
-                onDownKey = if (filtersVisible) {{ languageFocus.requestFocus() }} else null,
+                onDownKey = if (filtersVisible) {{
+                    (if (unknownOnlyLanguageCount(projection.languages) == null) languageFocus else qualityFocus).requestFocus()
+                }} else null,
                 debugTag = "EpisodeSidePanel"
             )
         }
@@ -453,6 +457,8 @@ private fun EpisodeStreamsView(
                 options = projection.languages,
                 selected = selection.language,
                 firstFocus = languageFocus,
+                summary = unknownLanguageSummary(unknownOnlyLanguageCount(projection.languages)),
+                fallbackFocus = qualityFocus,
                 onSelect = { selection = selection.copy(language = it) },
                 modifier = Modifier.onPreviewKeyEvent {
                     if (it.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
@@ -472,7 +478,8 @@ private fun EpisodeStreamsView(
                 onSelect = { selection = selection.copy(height = it) },
                 modifier = Modifier.onPreviewKeyEvent {
                     if (it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && it.key == Key.DirectionUp) {
-                        languageFocus.requestFocus()
+                        if (unknownOnlyLanguageCount(projection.languages) == null) languageFocus.requestFocus()
+                        else { focusActiveAddon(); true }
                     } else false
                 },
                 optionLabel = { streamQualityLabel(it) }

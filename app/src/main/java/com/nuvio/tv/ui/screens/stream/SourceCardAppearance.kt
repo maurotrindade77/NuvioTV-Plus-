@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 
-internal val SourceCardBackground = Color(0xFF333840)
-internal val FocusedSourceCardBackground = Color(0xFF414750)
+internal val SourceCardBackground = Color(0xFF272D34)
+internal val FocusedSourceCardBackground = Color(0xFF36566F)
 
 internal fun sourceCardFocusBorder(shape: Shape) =
-    Border(border = BorderStroke(2.dp, Color(0xFFE1E5E9)), shape = shape)
+    Border(border = BorderStroke(2.dp, Color(0xFFF4F7FA)), shape = shape)

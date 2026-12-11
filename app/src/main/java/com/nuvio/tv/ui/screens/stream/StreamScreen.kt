@@ -1004,7 +1004,9 @@ internal fun RightStreamSection(
 
                 if (showFilters) {
                     ManualStreamFilterRow(stringResource(R.string.stream_filter_language), languageOptions,
-                        manualSelection.language, languageFocus, onLanguageSelected) { streamLanguageLabel(it) }
+                        manualSelection.language, languageFocus, onLanguageSelected,
+                        summary = unknownLanguageSummary(unknownOnlyLanguageCount(languageOptions)),
+                        fallbackFocus = qualityFocus) { streamLanguageLabel(it) }
                     ManualStreamFilterRow(stringResource(R.string.stream_filter_quality), qualityOptions,
                         manualSelection.height, qualityFocus, onQualitySelected) { streamQualityLabel(it) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,

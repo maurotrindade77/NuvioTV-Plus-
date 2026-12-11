@@ -95,6 +95,17 @@ class StreamSourcesPanelRemoteTest {
         compose.onNodeWithText(context.getString(R.string.stream_filter_clear)).performSemanticsAction(SemanticsActions.RequestFocus)
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
         compose.onNodeWithText("Beta 720p").assertExists()
+        val allLanguages = context.getString(R.string.stream_filter_all_languages)
+        val languageChip = compose.onAllNodesWithText(context.getString(R.string.stream_filter_option_count, allLanguages, 1))[0]
+        languageChip.performSemanticsAction(SemanticsActions.RequestFocus)
+        languageChip.assertIsFocused()
+        compose.runOnIdle {
+            state = state.copy(sourceAllStreams = listOf(source("Gamma 4K", ""), playing.copy(description = "")))
+        }
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.stream_filter_languages_unspecified, 2, 2))
+            .assertExists()
+        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2)).assertIsFocused()
+        compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, "4K", 1)).assertExists()
         compose.runOnIdle { assertEquals(0, externalActions) }
     }
 

@@ -59,6 +59,8 @@ import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilterChip
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilterRow
+import com.nuvio.tv.ui.screens.stream.unknownOnlyLanguageCount
+import com.nuvio.tv.ui.screens.stream.unknownLanguageSummary
 import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
 import com.nuvio.tv.ui.screens.stream.streamLanguageLabel
 import com.nuvio.tv.ui.screens.stream.streamQualityLabel
@@ -94,6 +96,7 @@ internal fun StreamSourcesSidePanel(
     val languageFocus = remember { FocusRequester() }
     val qualityFocus = remember { FocusRequester() }
     val manualFiltersVisible = uiState.sourceAllStreams.isNotEmpty()
+    val unknownLanguages = unknownOnlyLanguageCount(uiState.sourceLanguageOptions)
     val filtersActive = uiState.sourceSelectedAddonFilter != null ||
         uiState.sourceManualSelection != ManualStreamSelection()
 
@@ -414,6 +417,8 @@ internal fun StreamSourcesSidePanel(
                             onManualFilterSelected(uiState.sourceManualSelection.copy(language = language))
                         },
                         optionLabel = { streamLanguageLabel(it) },
+                        summary = unknownLanguageSummary(unknownLanguages),
+                        fallbackFocus = qualityFocus,
                     )
                     ManualStreamFilterRow(
                         title = stringResource(R.string.stream_filter_quality),
