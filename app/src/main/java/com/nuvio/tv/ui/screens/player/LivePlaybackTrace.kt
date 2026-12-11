@@ -6,14 +6,17 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.nuvio.tv.data.local.SavedLivePlaybackSession
 
 /** Bounded local history. Periodic samples cannot evict rebuffer or recovery events. */
 internal class LivePlaybackTrace {
-    private data class Entry(val elapsedMs: Long, val order: Long, val attempt: Int, val detail: String)
+    private data class Entry(val elapsedMs: Long, val order: Long, val attempt: Int, val detail: String, val sample: Boolean)
 
     private val incidents = ArrayDeque<Entry>()
     private val observations = ArrayDeque<Entry>()
     private var sessionStartMs: Long? = null
+    private var startedAtEpochMs: Long? = null
+    private var sessionId: String? = null
     private var generation: Long? = null
     private var attempt = 0
     private var order = 0L
@@ -30,11 +33,20 @@ internal class LivePlaybackTrace {
     private var everReady = false
     private var rebufferAtMs: Long? = null
     private var pausedAtMs: Long? = null
+    private var rebufferCount = 0
+    private var errorCount = 0
+    private var playlist: TraceHlsPlaylist? = null
+    private var variantFingerprint: Int? = null
+    private var variant = 0
 
-    fun beginAttempt(now: Long, generation: Long) {
+    fun beginAttempt(now: Long, generation: Long, sessionId: String? = null, attemptId: Long? = null) {
         if (this.generation == generation) return
         endAttempt(now)
-        if (sessionStartMs == null) sessionStartMs = now
+        if (sessionStartMs == null) {
+            sessionStartMs = now
+            startedAtEpochMs = System.currentTimeMillis()
+            this.sessionId = sessionId
+        }
         this.generation = generation
         attempt++
         lastSampleMs = null
@@ -47,15 +59,30 @@ internal class LivePlaybackTrace {
         state = null
         readyToPlay = null
         everReady = false
-        record(now, "attempt-start")
+        playlist = null
+        record(now, if (attemptId == null) "attempt-start" else "attempt-start id=$attemptId elapsedClockMs=$now")
     }
 
-    fun state(now: Long, value: Int, playWhenReady: Boolean, position: Long, ahead: Long) {
+    fun appliedPlaylist(now: Long, fingerprint: Int, sequence: Long, discontinuity: Int, segments: Int): TraceHlsPlaylist? {
+        if (generation == null) return null
+        if (variantFingerprint != fingerprint) {
+            variantFingerprint = fingerprint
+            variant++
+        }
+        val applied = TraceHlsPlaylist(variant, sequence, discontinuity, segments)
+        if (playlist == applied) return null
+        playlist = applied
+        record(now, "playlist-applied ${applied.describe()}", sample = true)
+        return applied
+    }
+
+    fun state(now: Long, value: Int, playWhenReady: Boolean, position: Long, ahead: Long, liveOffset: Long? = null) {
         if (generation == null) return
         if (state != value) {
             if (value == Player.STATE_BUFFERING && everReady && playWhenReady) {
                 rebufferAtMs = now
-                markIncident(now, "rebuffer-start posMs=${position.measure()} aheadMs=${ahead.measure()} ${lastLoad.orEmpty()}")
+                rebufferCount++
+                markIncident(now, "rebuffer-start ${point(position, ahead, liveOffset).describe()} ${lastLoad.orEmpty()}")
             } else if (value != Player.STATE_BUFFERING) {
                 closeInterval(now, rebufferAtMs, "rebuffer-end", value.playbackStateName())
                 rebufferAtMs = null
@@ -113,7 +140,21 @@ internal class LivePlaybackTrace {
         }
     }
 
-    fun playerError(now: Long, code: Int) = markIncident(now, "player-error code=$code")
+    fun point(position: Long, ahead: Long, liveOffset: Long?) = TraceLivePoint(position, ahead, liveOffset, playlist)
+
+    fun playerError(now: Long, code: Int, evidence: PlaybackTraceFailure, point: TraceLivePoint) {
+        if (generation == null) return
+        errorCount++
+        markIncident(now, "player-error code=$code ${evidence.describe()} ${point.describe()}")
+    }
+
+    fun loadFault(now: Long, evidence: PlaybackTraceFailure, durationMs: Long, canceled: Boolean, point: TraceLivePoint) {
+        if (generation == null) return
+        val result = if (canceled) "canceled" else "error"
+        val detail = "load=$result elapsedMs=${durationMs.measure()} ${evidence.describe()}"
+        lastLoad = detail
+        markIncident(now, "$detail ${point.describe()}")
+    }
 
     fun mark(now: Long, event: AttemptEvent) {
         val label = when (event) {
@@ -126,9 +167,12 @@ internal class LivePlaybackTrace {
         markIncident(now, label)
     }
 
-    fun recovery(now: Long, action: String) {
+    fun recovery(now: Long, action: String, waitMs: Long? = null) {
         // The diagnostic must never include arbitrary recovery details or network metadata.
-        if (action in RECOVERY_ACTIONS) record(now, "recovery=$action")
+        if (TraceRecoveryAction.fromLabel(action) != null) {
+            val wait = waitMs?.let { " waitMs=$it" }.orEmpty()
+            record(now, "recovery=$action$wait")
+        }
     }
 
     fun sample(
@@ -174,13 +218,30 @@ internal class LivePlaybackTrace {
         order = 0L
         attempt = 0
         incidentSamplesRemaining = 0
+        rebufferCount = 0
+        errorCount = 0
+        variant = 0
+        variantFingerprint = null
         return snapshot
+    }
+
+    fun finishSession(now: Long): SavedLivePlaybackSession? {
+        val start = sessionStartMs ?: return null
+        val id = checkNotNull(sessionId)
+        val started = startedAtEpochMs
+        val rebuffers = rebufferCount
+        val errors = errorCount
+        val trace = finish(now) ?: return null
+        return SavedLivePlaybackSession(id, started, System.currentTimeMillis(),
+            (now - start).coerceAtLeast(0), true, rebuffers, errors, trace)
     }
 
     fun snapshot(now: Long, closed: Boolean = false): String? {
         val start = sessionStartMs ?: return null
         return buildString {
-            appendLine("live-session elapsedMs=${(now - start).coerceAtLeast(0)} closed=$closed attempts=$attempt")
+            append("live-session elapsedMs=${(now - start).coerceAtLeast(0)} closed=$closed attempts=$attempt")
+            sessionId?.let { append(" session=$it elapsedClockMs=$start") }
+            appendLine()
             (incidents + observations).distinctBy { it.order }.sortedBy { it.order }.forEach { entry ->
                 appendLine("t+${entry.elapsedMs}ms #${entry.attempt} ${entry.detail}")
             }
@@ -194,7 +255,7 @@ internal class LivePlaybackTrace {
     private fun record(now: Long, detail: String, sample: Boolean = false) {
         val start = sessionStartMs ?: return
         if (generation == null) return
-        val entry = Entry((now - start).coerceAtLeast(0), ++order, attempt, detail)
+        val entry = Entry((now - start).coerceAtLeast(0), ++order, attempt, detail, sample)
         if (sample) {
             if (observations.size == 96) observations.removeFirst()
             observations.addLast(entry)
@@ -205,7 +266,12 @@ internal class LivePlaybackTrace {
     }
 
     private fun retain(entry: Entry) {
-        if (incidents.size == 128) incidents.removeFirst()
+        if (incidents.size == 128) {
+            val oldSample = incidents.indexOfFirst { it.sample }
+            if (oldSample >= 0) incidents.removeAt(oldSample)
+            else if (entry.sample) return
+            else incidents.removeFirst()
+        }
         incidents.addLast(entry)
     }
 
@@ -221,7 +287,6 @@ internal class LivePlaybackTrace {
 
     private companion object {
         const val UNKNOWN = "unknown"
-        val RECOVERY_ACTIONS = setOf("waiting", "reopen", "renewed", "terminal", "stable_progress")
     }
 }
 
@@ -230,7 +295,8 @@ internal fun PlayerRuntimeController.observeLiveAttempt(player: ExoPlayer, gener
     if (isReleasingPlayer || _exoPlayer !== player || generation != playbackHttpConsent.generation ||
         !LivePlaybackUiPolicy.isLivePlayback(player.isCurrentMediaItemLive, contentType, livePlaybackLatched)
     ) return null
-    livePlaybackTrace.beginAttempt(SystemClock.elapsedRealtime(), generation)
+    livePlaybackTrace.beginAttempt(SystemClock.elapsedRealtime(), generation, attemptDiagnostics.sessionId,
+        attemptDiagnostics.current(generation)?.id)
     return livePlaybackTrace
 }
 

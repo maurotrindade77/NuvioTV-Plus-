@@ -299,8 +299,8 @@ class PlayerRuntimeController(
     fun stopAndRelease() {
         markPlaybackAttempt(AttemptEvent.SESSION_EXIT)
         leavePartyPlayback()
-        livePlaybackTrace.finish(android.os.SystemClock.elapsedRealtime())?.let {
-            playerSettingsDataStore.saveLastLivePlaybackTrace(profileId, it)
+        livePlaybackTrace.finishSession(android.os.SystemClock.elapsedRealtime())?.let {
+            playerSettingsDataStore.saveLivePlaybackSession(profileId, it)
         }
         // Cache counters only reach the card on a natural finish, so capture them when the user exits too.
         val diagnostics = lastPlaybackDiagnosticsForReport
@@ -923,8 +923,8 @@ class PlayerRuntimeController(
     fun onCleared() {
         markPlaybackAttempt(AttemptEvent.SESSION_EXIT)
         playerSession.close()
-        livePlaybackTrace.finish(android.os.SystemClock.elapsedRealtime())?.let {
-            playerSettingsDataStore.saveLastLivePlaybackTrace(profileId, it)
+        livePlaybackTrace.finishSession(android.os.SystemClock.elapsedRealtime())?.let {
+            playerSettingsDataStore.saveLivePlaybackSession(profileId, it)
         }
         stopServerPlayback()
         cancelStreamFallback()

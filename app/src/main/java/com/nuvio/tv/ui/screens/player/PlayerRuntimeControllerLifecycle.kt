@@ -18,9 +18,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     keepPlaybackRecovery: Boolean = false,
 ) {
     val traceTime = android.os.SystemClock.elapsedRealtime()
-    if (livePlaybackTrace.endAttempt(traceTime)) {
-        livePlaybackTrace.snapshot(traceTime)?.let { playerSettingsDataStore.saveLastLivePlaybackTrace(profileId, it) }
-    }
+    livePlaybackTrace.endAttempt(traceTime)
     attemptDiagnostics.close()
     playbackHttpConsent.beginAttempt()
     clearLiveWindowRecovery()

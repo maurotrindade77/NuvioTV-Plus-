@@ -113,10 +113,12 @@ internal data class PlaybackRecoveryFailure(
     val canReopen: Boolean,
     val retryAfterMs: Long? = null,
     val stalledAtPosition: Long? = null,
+    val liveWindow: Boolean = false,
 )
 
 /** A successful prepare can end an incident, but cannot refund that source's requests. */
 internal class PlaybackRecoverySession {
+    val liveWindow = LiveWindowRecoveryBudget()
     var continuity = PlaybackSourceContinuity()
         private set
     var playbackNetwork: Network? = null
@@ -148,6 +150,7 @@ internal class PlaybackRecoverySession {
             .joinToString("") { "%02x".format(it) })
 
     fun reset() {
+        liveWindow.reset()
         lastLookupMs = null
         serverDeadlineMs = 0L
         attemptedUrls.clear()
@@ -255,8 +258,8 @@ internal fun PlayerRuntimeController.handleNetworkPlaybackFailure(
             error.findCause<java.net.UnknownHostException>() != null
         else -> false
     }
-    val canReopen = (networkFailure && error.findCause<javax.net.ssl.SSLException>() == null) ||
-        LiveWindowPlaybackRecovery.isLiveWindowFailure(error, live)
+    val liveWindow = LiveWindowPlaybackRecovery.isLiveWindowFailure(error, live)
+    val canReopen = (networkFailure && error.findCause<javax.net.ssl.SSLException>() == null) || liveWindow
     val renewFirst = renewable && (resource?.canRenewSource == true || status == 401 || status == 403 || status == 410 ||
         (status == null && !canReopen && error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
     if (!canReopen && !renewFirst) {
@@ -266,7 +269,8 @@ internal fun PlayerRuntimeController.handleNetworkPlaybackFailure(
     val retryAfter = response?.headerFields?.entries
         ?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value?.firstOrNull()
         ?.let { com.nuvio.tv.core.network.sourceRetryAfterMs(it) }
-    val failure = PlaybackRecoveryFailure(message, resource, status, renewable, renewFirst, canReopen, retryAfter)
+    val failure = PlaybackRecoveryFailure(message, resource, status, renewable, renewFirst, canReopen, retryAfter,
+        liveWindow = liveWindow)
     val continuity = playbackRecoverySession.continuity
     val resumePosition = when {
         live || continuity.continuousLive -> null
@@ -328,7 +332,7 @@ internal fun PlayerRuntimeController.startPlaybackRecovery(
     val incident = previous ?: PlaybackRecoveryIncident(policy, resume, currentStreamUrl, failure, playbackRecoverySession)
     playbackRecovery = incident
     incident.resumePosition = resume.position
-    incident.failure = failure
+    incident.failure = if (previous?.failure?.liveWindow == true) failure.copy(liveWindow = true) else failure
     incident.deferForServer(SystemClock.elapsedRealtime(), failure.retryAfterMs)
     schedulePlaybackRecovery(incident)
     return true
@@ -339,6 +343,13 @@ private fun PlayerRuntimeController.isCurrent(incident: PlaybackRecoveryIncident
 
 private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackRecoveryIncident) {
     sourceRenewalJob?.cancel()
+    if (incident.failure.liveWindow && !incident.session.liveWindow.canReopenAfterWait) {
+        recordLoadingDiagnosticEvent("network_recovery", "terminal")
+        cancelPlaybackSourceRenewal()
+        _exoPlayer?.stop()
+        presentTerminalPlaybackError(context.getString(R.string.player_error_live_window_recovery), retryLiveWindow = true)
+        return
+    }
     incident.preparing = false
     incident.ready = false
     val generation = playbackHttpConsent.generation
@@ -354,7 +365,8 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
     _uiState.update { it.copy(canRetryPlaybackNotFound = false, isRenewingPlaybackSource = true) }
     recordLoadingDiagnosticEvent("network_recovery", "waiting",
         detail = "incident=${incident.id} attempt=${incident.attempts + 1L} delayMs=$wait " +
-            "serverWaitMs=${incident.serverWaitMs(now)} resource=${failure.resource} status=${failure.status}")
+            "serverWaitMs=${incident.serverWaitMs(now)} resource=${failure.resource} status=${failure.status}",
+        recoveryWaitMs = wait)
     val job = scope.launch(start = CoroutineStart.LAZY) {
         delay(wait)
         if (!isCurrent(incident) || playbackHttpConsent.generation != generation || currentStreamUrl != failedUrl) return@launch
@@ -423,6 +435,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         }
 
         incident.preparing = true
+        if (failure.liveWindow) incident.session.liveWindow.reserveAfterWait()
         sourceRenewalJob = null
         val resume = RenewalResume(incident.resumePosition, incident.paused)
         recordLoadingDiagnosticEvent("network_recovery", if (replacement == null) "reopen" else "renewed",
@@ -461,7 +474,9 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                     incident.preparing = false
                     return@launch
                 }
-                releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)
+                if (!failure.liveWindow || incident.session.liveWindow.canReopenAfterWait) {
+                    releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)
+                }
                 schedulePlaybackRecovery(incident)
             }
         }

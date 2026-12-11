@@ -3612,4 +3612,18 @@
     <string name="attempt_event_media_end">End of media observed</string>
     <string name="attempt_event_terminal">Terminal failure</string>
     <string name="attempt_event_closed">Attempt ended</string>
+    <string name="attempt_trace_correlation">Session %1$s · attempt %2$d · monotonic clock %3$d ms</string>
+    <string name="attempt_event_load_error">Load failed</string>
+    <string name="attempt_event_load_canceled">Load canceled</string>
+    <string name="live_trace_session_summary">Session %1$d of %2$d · %3$s · %4$s · %5$d interruptions · %6$d errors · %7$s</string>
+    <string name="live_trace_date_unknown">Date unavailable</string>
+    <string name="live_trace_partial">Partial</string>
+    <string name="live_trace_closed">Ended</string>
+    <string name="live_trace_correlation">Session %s</string>
+    <string name="live_trace_applied">Last applied HLS playlist · %s</string>
+    <string name="live_trace_next_session">Next session</string>
+    <plurals name="stream_filter_languages_unspecified">
+        <item quantity="one">Language unspecified for %d source</item>
+        <item quantity="other">Language unspecified for %d sources</item>
+    </plurals>
 </resources>

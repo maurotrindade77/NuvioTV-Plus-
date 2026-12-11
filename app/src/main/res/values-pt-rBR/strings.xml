@@ -3464,4 +3464,18 @@
     <string name="attempt_event_media_end">Fim da mídia observado</string>
     <string name="attempt_event_terminal">Falha terminal</string>
     <string name="attempt_event_closed">Tentativa encerrada</string>
+    <string name="attempt_trace_correlation">Sessão %1$s · tentativa %2$d · relógio monotônico %3$d ms</string>
+    <string name="attempt_event_load_error">Erro de carga</string>
+    <string name="attempt_event_load_canceled">Carga cancelada</string>
+    <string name="live_trace_session_summary">Sessão %1$d de %2$d · %3$s · %4$s · %5$d pausas com buffer · %6$d erros · %7$s</string>
+    <string name="live_trace_date_unknown">Data indisponível</string>
+    <string name="live_trace_partial">Parcial</string>
+    <string name="live_trace_closed">Encerrada</string>
+    <string name="live_trace_correlation">Sessão %s</string>
+    <string name="live_trace_applied">Última playlist HLS aplicada · %s</string>
+    <string name="live_trace_next_session">Próxima sessão</string>
+    <plurals name="stream_filter_languages_unspecified">
+        <item quantity="one">Idioma não informado em %d fonte</item>
+        <item quantity="other">Idioma não informado nas %d fontes</item>
+    </plurals>
 </resources>

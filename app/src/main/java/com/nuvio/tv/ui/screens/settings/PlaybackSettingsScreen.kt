@@ -155,8 +155,8 @@ fun PlaybackSettingsContent(
         onDismiss = { openDialog = null }
     )
     if (showLiveTrace) {
-        val trace by viewModel.lastLivePlaybackTrace.collectAsStateWithLifecycle(initialValue = "")
-        LivePlaybackTraceDialog(trace) { showLiveTrace = false }
+        val sessions by viewModel.livePlaybackSessions.collectAsStateWithLifecycle(initialValue = emptyList())
+        LivePlaybackTraceDialog(sessions) { showLiveTrace = false }
     }
     if (showAttemptTrace) {
         val profile by viewModel.playbackTraceProfile.collectAsStateWithLifecycle()

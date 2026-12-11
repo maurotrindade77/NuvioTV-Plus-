@@ -22,6 +22,42 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveWindowPlaybackRecoveryTest {
     @Test
+    fun `recreating the player cannot refund fast reopens after READY alone`() = runTest {
+        val source = PlaybackRecoverySession()
+        val original = Fixture(this, source)
+        repeat(2) {
+            assertTrue(original.recover(resetError(), knownLive = true))
+            original.ready()
+        }
+        assertTrue(original.recover(resetError(), knownLive = true))
+        assertTrue(original.recovery.failed)
+        val replacement = Fixture(this, source)
+        assertTrue(replacement.recover(resetError(), knownLive = true))
+        verify(exactly = 0) { replacement.player.prepare() }
+        assertTrue(replacement.recovery.failed)
+    }
+
+    @Test
+    fun `delayed reopens stay bounded and a fresh incident may seek and prepare again`() = runTest {
+        val session = PlaybackRecoverySession()
+        repeat(2) { assertTrue(session.liveWindow.reserveFast()) }
+        repeat(3) {
+            assertTrue(session.liveWindow.canReopenAfterWait)
+            session.liveWindow.reserveAfterWait()
+        }
+        advanceTimeBy(60_000L)
+        assertFalse(session.liveWindow.reserveFast())
+        assertFalse(session.liveWindow.canReopenAfterWait)
+        // The controller only makes this reset after actual stable progress or explicit user action.
+        session.liveWindow.reset()
+        val replacement = Fixture(this, session)
+        assertTrue(replacement.recover(resetError(), knownLive = true))
+        replacement.ready()
+        verify(exactly = 1) { replacement.player.prepare() }
+        assertTrue(session.liveWindow.canReopenAfterWait)
+    }
+
+    @Test
     fun `a paused live player seeks and prepares in place and READY cancels the deadline`() = runTest {
         val fixture = Fixture(this)
         assertTrue(fixture.recover(resetError(), knownLive = true))
@@ -94,7 +130,7 @@ class LiveWindowPlaybackRecoveryTest {
         verify(exactly = 1) { fixture.player.prepare() }
     }
 
-    private class Fixture(scope: TestScope) {
+    private class Fixture(scope: TestScope, source: PlaybackRecoverySession = PlaybackRecoverySession()) {
         var current = true
         var policyCurrent = true
         var errors = 0
@@ -104,7 +140,7 @@ class LiveWindowPlaybackRecoveryTest {
             every { playWhenReady } returns false
             every { prepare() } answers { state = Player.STATE_BUFFERING }
         }
-        val recovery = LiveWindowPlaybackRecovery(scope, player, isCurrent = { current }, clockMs = { scope.testScheduler.currentTime })
+        val recovery = LiveWindowPlaybackRecovery(scope, player, isCurrent = { current }, budget = source.liveWindow)
 
         fun recover(error: PlaybackException, knownLive: Boolean) = recovery.handle(error, knownLive,
             isPolicyCurrent = { policyCurrent }, onStart = {}, onFailure = { errors++ })

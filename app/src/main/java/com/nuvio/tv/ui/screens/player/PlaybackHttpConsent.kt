@@ -154,7 +154,7 @@ internal fun PlayerRuntimeController.endHttpPlaybackSource() {
     playbackRecoverySession.reset()
     livePlaybackLatched = false
     lastExoSeekAtMs = null
-    _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false) }
+    _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false, canRetryLiveWindow = false) }
 }
 
 internal fun PlayerRuntimeController.allowHttpForCurrentPlayback(offer: Long) {

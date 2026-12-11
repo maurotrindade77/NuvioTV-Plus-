@@ -62,6 +62,13 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
                     AttemptDns.UNOBSERVED -> stringResource(R.string.attempt_trace_unobserved)
                 }
                 Text(stringResource(R.string.attempt_trace_header, index + 1, attempts.size, engine, dns, selected.elapsedMs))
+                selected.sessionId?.let {
+                    Text(stringResource(R.string.attempt_trace_correlation, it.take(8), selected.id, selected.startedAtElapsedMs),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                selected.lastAppliedPlaylist?.let {
+                    Text(stringResource(R.string.live_trace_applied, it.describe()), style = MaterialTheme.typography.bodySmall)
+                }
                 for (milestones in listOf(NETWORK_MILESTONES, MEDIA_MILESTONES)) {
                     val summaries = milestones.map { kind ->
                         val timestamp = selected.events.firstOrNull { it.kind == kind }?.atMs
@@ -71,7 +78,12 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
                     Text(summaries.joinToString("  |  "), style = MaterialTheme.typography.bodySmall)
                 }
                 pages.getOrNull(page).orEmpty().forEach { event ->
-                    val detail = event.value?.let { " · $it" }.orEmpty()
+                    val detail = listOfNotNull(
+                        event.recovery?.label,
+                        event.value?.let { if (event.recovery != null) "waitMs=$it" else it.toString() },
+                        event.failure?.describe(),
+                        event.livePoint?.describe(),
+                    ).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
                     Text("${event.atMs} ms  ·  ${stringResource(event.kind.label())}$detail",
                         style = MaterialTheme.typography.bodyMedium)
                 }
@@ -122,6 +134,8 @@ private fun AttemptEvent.label(): Int = when (this) {
     AttemptEvent.SEEK -> R.string.attempt_event_seek
     AttemptEvent.NETWORK_CHANGED -> R.string.attempt_event_network_changed
     AttemptEvent.PLAYER_ERROR -> R.string.attempt_event_player_error
+    AttemptEvent.LOAD_ERROR -> R.string.attempt_event_load_error
+    AttemptEvent.LOAD_CANCELED -> R.string.attempt_event_load_canceled
     AttemptEvent.RECOVERY -> R.string.attempt_event_recovery
     AttemptEvent.RELOAD_SOURCES -> R.string.attempt_event_reload
     AttemptEvent.CONFIRM_SOURCE -> R.string.attempt_event_confirm

@@ -1,6 +1,5 @@
 package com.nuvio.tv.ui.screens.player
 
-import android.os.SystemClock
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker
@@ -16,17 +15,40 @@ internal fun PlayerRuntimeController.clearLiveWindowRecovery() {
     liveWindowRecovery = null
 }
 
-/** Runs on the player application thread, with a budget owned by this player attempt. */
+/** Survives player recreation until the source actually advances or the user retries. */
+internal class LiveWindowRecoveryBudget {
+    private var fast = 0
+    private var delayed = 0
+    val hasRecovery get() = fast > 0 || delayed > 0
+
+    fun reserveFast(): Boolean {
+        if (fast >= 2) return false
+        fast++
+        return true
+    }
+
+    val canReopenAfterWait get() = delayed < 3
+
+    fun reserveAfterWait() {
+        check(canReopenAfterWait)
+        delayed++
+    }
+
+    fun reset() {
+        fast = 0
+        delayed = 0
+    }
+}
+
+/** Runs on the player application thread. The watchdog belongs to this player. */
 internal class LiveWindowPlaybackRecovery(
     private val scope: CoroutineScope,
     private val player: Player,
     private val isCurrent: () -> Boolean,
-    private val clockMs: () -> Long = SystemClock::elapsedRealtime,
+    private val budget: LiveWindowRecoveryBudget,
     private val beforePrepare: () -> Unit = {},
 ) {
     private var watchdog: Job? = null
-    private var budgetStartedAt = 0L
-    private var attempts = 0
     var failed = false
         private set
     var hasAttempted = false
@@ -45,16 +67,10 @@ internal class LiveWindowPlaybackRecovery(
             return false
         }
         if (failed || !isCurrent() || !isPolicyCurrent()) return true
-        val now = clockMs()
-        if (attempts == 0 || now - budgetStartedAt >= RETRY_WINDOW_MS) {
-            budgetStartedAt = now
-            attempts = 0
-        }
-        if (isRecovering || attempts >= MAX_ATTEMPTS) {
+        if (isRecovering || !budget.reserveFast()) {
             fail(onFailure)
             return true
         }
-        attempts++
         hasAttempted = true
         val timeout = scope.launch(start = CoroutineStart.LAZY) {
             delay(WATCHDOG_MS)
@@ -104,8 +120,6 @@ internal class LiveWindowPlaybackRecovery(
     }
 
     companion object {
-        private const val RETRY_WINDOW_MS = 60_000L
-        private const val MAX_ATTEMPTS = 2
         // Give the source a full 15s connect and 15s read before giving up on prepare.
         internal const val WATCHDOG_MS = 30_000L
 

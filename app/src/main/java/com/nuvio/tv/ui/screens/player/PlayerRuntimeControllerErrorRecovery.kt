@@ -268,6 +268,7 @@ internal fun PlayerRuntimeController.presentTerminalPlaybackError(
     offerMpv: Boolean = false,
     httpPlaybackOffer: Long? = null,
     retryPlaybackNotFound: Boolean = false,
+    retryLiveWindow: Boolean = false,
 ) {
     attemptDiagnostics.close(terminal = true)
     cancelNextEpisodeAutoPlayOnFatalError()
@@ -276,6 +277,7 @@ internal fun PlayerRuntimeController.presentTerminalPlaybackError(
             error = message,
             httpPlaybackOffer = httpPlaybackOffer,
             canRetryPlaybackNotFound = retryPlaybackNotFound,
+            canRetryLiveWindow = retryLiveWindow,
             isRenewingPlaybackSource = false,
             isBuffering = false,
             showSwitchToMpvErrorAction = offerMpv,
@@ -341,6 +343,7 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
     val retryGeneration = playbackHttpConsent.generation
     val attempt = errorRetryCount
     errorRetryCount++
+    recordPlaybackRecoveryAction(TraceRecoveryAction.GENERIC_RETRY, RETRY_DELAY_MS)
 
     Log.w(
         PlayerRuntimeController.TAG,
@@ -426,11 +429,15 @@ internal fun PlayerRuntimeController.scheduleStableProgressReset() {
             val position = player.recoveryProgressPosition()
             sourceRenewalBudget.observeStableProgress(progress, position)
             if (sourceRenewalBudget.hasStableProgress(progress, position)) {
+                val windowRecovered = playbackRecoverySession.liveWindow.hasRecovery
+                playbackRecoverySession.liveWindow.reset()
                 playbackRecoverySession.playbackNetwork = currentPlaybackNetwork(context)
                 if (playbackRecovery != null) {
                     recordLoadingDiagnosticEvent("network_recovery", "stable_progress")
                     cancelPlaybackSourceRenewal()
                     _uiState.update { it.copy(showLoadingOverlay = false, loadingMessage = null) }
+                } else if (windowRecovered) {
+                    recordPlaybackRecoveryAction(TraceRecoveryAction.STABLE_PROGRESS)
                 }
             }
             resetErrorRetryState()

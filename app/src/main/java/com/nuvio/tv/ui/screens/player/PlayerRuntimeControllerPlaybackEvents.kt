@@ -2236,6 +2236,7 @@ fun PlayerRuntimeController.onEvent(
         }
         is PlayerEvent.OnSelectDiscTitle -> selectDiscTitle(event.name)
         PlayerEvent.OnRetry -> {
+            playbackRecoverySession.liveWindow.reset()
             cancelStreamFallback()
             hasRenderedFirstFrame = false
             endDetectionArmed = false
@@ -2250,6 +2251,7 @@ fun PlayerRuntimeController.onEvent(
             _uiState.update { state ->
                 state.copy(
                     error = null,
+                    canRetryLiveWindow = false,
                     playbackIssueReportStatus = PlaybackIssueReportStatus.Idle,
                     playbackIssueReportId = null,
                     playbackIssueReportError = null,

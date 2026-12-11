@@ -73,7 +73,7 @@ class PlaybackSettingsViewModel @Inject constructor(
     suspend fun clearTorrentCache(): TorrentCacheClearResult = torrentService.clearCache()
 
     val lastPlaybackDiagnostics: Flow<LastPlaybackDiagnostics> = playerSettingsDataStore.lastPlaybackDiagnostics
-    internal val lastLivePlaybackTrace = playerSettingsDataStore.lastLivePlaybackTrace
+    internal val livePlaybackSessions = playerSettingsDataStore.livePlaybackSessions
     internal val playbackTraceProfile = profileManager.activeProfileId
     val installedAddonNames: Flow<List<String>> = addonRepository.getInstalledAddons().map { addons ->
         addons

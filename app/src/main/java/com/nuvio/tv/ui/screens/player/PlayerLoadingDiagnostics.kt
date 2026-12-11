@@ -62,7 +62,8 @@ internal fun PlayerRuntimeController.recordLoadingDiagnosticEvent(
     phase: String,
     message: String? = null,
     progress: Float? = null,
-    detail: String? = null
+    detail: String? = null,
+    recoveryWaitMs: Long? = null,
 ) {
     val now = SystemClock.elapsedRealtime()
     val timeMs = System.currentTimeMillis()
@@ -81,10 +82,7 @@ internal fun PlayerRuntimeController.recordLoadingDiagnosticEvent(
     if (signature == lastLoadingDiagnosticSignature) return
     lastLoadingDiagnosticSignature = signature
     if (phase == "network_recovery" && message != null) {
-        livePlaybackTrace.recovery(now, message)
-        if (message == "waiting" || message == "reopen" || message == "renewed") {
-            attemptDiagnostics.event(AttemptEvent.RECOVERY)
-        }
+        TraceRecoveryAction.fromLabel(message)?.let { recordPlaybackRecoveryAction(it, recoveryWaitMs) }
     }
     startupPhaseSequence += 1
     val elapsedMs = (now - loadingDiagnosticsStartedAtMs).coerceAtLeast(0L)

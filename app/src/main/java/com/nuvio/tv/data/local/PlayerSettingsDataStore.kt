@@ -764,7 +764,6 @@ class PlayerSettingsDataStore @Inject constructor(
     private val parallelChunkSizeKbKey = intPreferencesKey("parallel_chunk_size_kb")
     private val enableHttp2Key = booleanPreferencesKey("enable_http2")
     private val lastPlaybackDiagnosticsKey = stringPreferencesKey("last_playback_diagnostics_json")
-    private val lastLivePlaybackTraceKey = stringPreferencesKey("last_live_playback_trace_v1")
 
     private val enableBufferLogsKey = booleanPreferencesKey("enable_buffer_logs")
     private val resizeModeKey = intPreferencesKey("resize_mode")
@@ -1315,9 +1314,10 @@ class PlayerSettingsDataStore @Inject constructor(
         }
     }
 
-    val lastLivePlaybackTrace: Flow<String> = profileManager.activeProfileId.flatMapLatest { pid ->
-        store(pid).data.map { it[lastLivePlaybackTraceKey].orEmpty() }
+    internal val livePlaybackSessions: Flow<List<SavedLivePlaybackSession>> = profileManager.activeProfileId.flatMapLatest { pid ->
+        store(pid).data.map(LivePlaybackSessions::read)
     }
+    val lastLivePlaybackTrace = livePlaybackSessions.map { it.firstOrNull()?.trace.orEmpty() }
 
     // Player preference setter
 
@@ -2152,10 +2152,12 @@ class PlayerSettingsDataStore @Inject constructor(
         store().edit { it[lastPlaybackDiagnosticsKey] = diagnostics.toJson() }
     }
 
-    internal fun saveLastLivePlaybackTrace(profileId: Int, trace: String) {
+    internal fun saveLivePlaybackSession(profileId: Int, session: SavedLivePlaybackSession) {
         // Queue the store update before the playback scope is disposed on exit.
         ioScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            runCatching { store(profileId).edit { it[lastLivePlaybackTraceKey] = trace } }
+            runCatching {
+                store(profileId).edit { LivePlaybackSessions.save(it, session) }
+            }
         }
     }
     suspend fun setParallelConnectionCount(count: Int) {

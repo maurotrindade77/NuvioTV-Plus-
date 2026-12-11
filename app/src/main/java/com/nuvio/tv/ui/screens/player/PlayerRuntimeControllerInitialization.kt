@@ -1236,6 +1236,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     scope, this, isCurrent = {
                         _exoPlayer === this && !isReleasingPlayer && playbackHttpConsent.isCurrent(exoAttempt)
                     },
+                    budget = playbackRecoverySession.liveWindow,
                     beforePrepare = { openExoRecoveryAttempt() },
                 )
                 liveWindowRecovery = windowRecovery
@@ -1248,6 +1249,16 @@ internal fun PlayerRuntimeController.initializePlayer(
                             httpAttempt, LivePlaybackUiPolicy.isLiveContentType(contentType),
                             isCurrentMediaItemLive, isCurrentMediaItemDynamic, duration
                         )
+                        val timeline = currentTimeline
+                        val index = currentMediaItemIndex
+                        if (index !in 0 until timeline.windowCount) return
+                        val manifest = timeline.getWindow(index, androidx.media3.common.Timeline.Window())
+                            .manifest as? androidx.media3.exoplayer.hls.HlsManifest ?: return
+                        val playlist = manifest.mediaPlaylist
+                        val trace = observeLiveAttempt(this@apply, httpAttempt) ?: return
+                        trace.appliedPlaylist(SystemClock.elapsedRealtime(), playlist.baseUri.hashCode(),
+                            playlist.mediaSequence, playlist.discontinuitySequence, playlist.segments.size)
+                            ?.let { attemptDiagnostics.current(httpAttempt)?.appliedPlaylist(it) }
                     }
 
                     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -1612,11 +1623,17 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (windowRecovery.failed || !playbackHttpConsent.isCurrent(exoAttempt) ||
                             _exoPlayer !== this@apply || isReleasingPlayer ||
                             url != currentStreamUrl || headers != currentHeaders) return
-                        attemptDiagnostics.current(httpAttempt)?.event(AttemptEvent.PLAYER_ERROR, error.errorCode.toLong())
                         val redirect = error.findCause<MediaRedirectFailure>()
                         val failedGeneration = redirect?.httpAccess?.generation
                         if (failedGeneration != null && failedGeneration != httpAttempt) return
                         if (streamFallbackSession != null && streamFallbackJob?.isActive == true) return
+                        val errorTime = SystemClock.elapsedRealtime()
+                        val trace = observeLiveAttempt(this@apply, httpAttempt)
+                        val point = trace?.point(currentPosition, totalBufferedDuration, currentLiveOffset.takeUnless { it == C.TIME_UNSET })
+                        val evidence = attemptDiagnostics.current(httpAttempt)?.playerFault(errorTime, error.errorCode, error, point)
+                        if (trace != null && point != null && evidence != null) {
+                            trace.playerError(errorTime, error.errorCode, evidence, point)
+                        }
                         pendingPreviewSeekPosition = null
                         cancelFirstFrameWatchdog()
                         val effectivePolicy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy
@@ -1645,6 +1662,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 knownLive = isCurrentMediaItemLive || _playbackTimeline.value.isLive,
                                 isPolicyCurrent = { deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy === effectivePolicy },
                                 onStart = {
+                                    recordPlaybackRecoveryAction(TraceRecoveryAction.WINDOW_FAST)
                                     errorRetryJob?.cancel()
                                     cancelStableProgressReset()
                                     cancelStallWatchdog()
@@ -1654,10 +1672,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     val message = context.getString(R.string.player_error_live_window_recovery)
                                     if (!startPlaybackRecovery(
                                             PlaybackRecoveryFailure(message, null, null, renew = false,
-                                                renewBeforeReopening = false, canReopen = true),
+                                                renewBeforeReopening = false, canReopen = true, liveWindow = true),
                                             RenewalResume(null, userPausedManually),
                                         )
-                                    ) presentTerminalPlaybackError(message)
+                                    ) presentTerminalPlaybackError(message, retryLiveWindow = true)
                                 },
                             )) return
                         val usenetResponse = error.findInvalidResponseCodeException()
@@ -1910,11 +1928,23 @@ internal fun PlayerRuntimeController.initializePlayer(
                 })
 
                 addAnalyticsListener(object : AnalyticsListener {
+                    private val loadOwners = linkedMapOf<Long, PlaybackAttemptRecord>()
                     private fun liveTrace() = observeLiveAttempt(this@apply, httpAttempt)
+
+                    private fun currentRecord(): PlaybackAttemptRecord? {
+                        if (_exoPlayer !== this@apply || isReleasingPlayer || !playbackHttpConsent.isCurrent(exoAttempt)) return null
+                        return attemptDiagnostics.current(httpAttempt)
+                    }
+
+                    private fun loadRecord(load: LoadEventInfo, finished: Boolean): PlaybackAttemptRecord? {
+                        val owner = if (finished) loadOwners.remove(load.loadTaskId) else loadOwners[load.loadTaskId]
+                        val current = currentRecord() ?: return null
+                        return if (owner != null) current.takeIf { it === owner }
+                            else current.takeIf { it.startedBefore(load.elapsedRealtimeMs - load.loadDurationMs) }
+                    }
+
                     private fun event(kind: AttemptEvent, time: AnalyticsListener.EventTime, value: Long? = null) {
-                        if (_exoPlayer === this@apply && playbackHttpConsent.isCurrent(exoAttempt) && !isReleasingPlayer) {
-                            attemptDiagnostics.current(httpAttempt)?.event(kind, value, time.realtimeMs)
-                        }
+                        currentRecord()?.event(kind, value, time.realtimeMs)
                     }
 
                     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
@@ -1926,7 +1956,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                         }
                         liveTrace()?.state(
                             SystemClock.elapsedRealtime(), state, playWhenReady,
-                            eventTime.currentPlaybackPositionMs, eventTime.totalBufferedDurationMs
+                            eventTime.currentPlaybackPositionMs, eventTime.totalBufferedDurationMs,
+                            currentLiveOffset.takeUnless { it == C.TIME_UNSET },
                         )
                     }
 
@@ -1971,7 +2002,6 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
                         playbackAnalyticsDiagnostics.onPlayerError(eventTime, error)
-                        liveTrace()?.playerError(SystemClock.elapsedRealtime(), error.errorCode)
                     }
 
                     override fun onVideoDecoderInitialized(
@@ -2112,6 +2142,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                         mediaLoadData: MediaLoadData
                     ) {
                         playbackAnalyticsDiagnostics.onLoadStarted(eventTime, loadEventInfo, mediaLoadData)
+                        currentRecord()?.let {
+                            if (loadOwners.size >= 64) loadOwners.remove(loadOwners.keys.first())
+                            loadOwners[loadEventInfo.loadTaskId] = it
+                        }
                     }
 
                     override fun onLoadCompleted(
@@ -2120,7 +2154,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                         mediaLoadData: MediaLoadData
                     ) {
                         playbackAnalyticsDiagnostics.onLoadCompleted(eventTime, loadEventInfo, mediaLoadData)
-                        liveTrace()?.load(SystemClock.elapsedRealtime(), mediaLoadData.dataType, loadEventInfo.loadDurationMs)
+                        if (loadRecord(loadEventInfo, finished = true) != null) {
+                            liveTrace()?.load(SystemClock.elapsedRealtime(), mediaLoadData.dataType, loadEventInfo.loadDurationMs)
+                        }
                     }
 
                     override fun onLoadCanceled(
@@ -2129,9 +2165,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         mediaLoadData: MediaLoadData
                     ) {
                         playbackAnalyticsDiagnostics.onLoadCanceled(eventTime, loadEventInfo, mediaLoadData)
-                        liveTrace()?.load(
-                            SystemClock.elapsedRealtime(), mediaLoadData.dataType, loadEventInfo.loadDurationMs, canceled = true
-                        )
+                        traceFault(eventTime, loadEventInfo, mediaLoadData, null, finished = true)
                     }
 
                     override fun onLoadError(
@@ -2148,9 +2182,28 @@ internal fun PlayerRuntimeController.initializePlayer(
                             error = error,
                             wasCanceled = wasCanceled
                         )
-                        liveTrace()?.load(
-                            SystemClock.elapsedRealtime(), mediaLoadData.dataType, loadEventInfo.loadDurationMs, error = true
+                        traceFault(eventTime, loadEventInfo, mediaLoadData, error, finished = wasCanceled)
+                    }
+
+                    private fun traceFault(
+                        eventTime: AnalyticsListener.EventTime,
+                        load: LoadEventInfo,
+                        data: MediaLoadData,
+                        error: java.io.IOException?,
+                        finished: Boolean,
+                    ) {
+                        val record = loadRecord(load, finished) ?: return
+                        val trace = liveTrace()
+                        val adaptive = trace != null || currentStreamMimeType in listOf(
+                            MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS,
                         )
+                        val point = trace?.point(eventTime.currentPlaybackPositionMs, eventTime.totalBufferedDurationMs,
+                            currentLiveOffset.takeUnless { it == C.TIME_UNSET })
+                        val evidence = record.loadFault(eventTime.realtimeMs,
+                            TraceResource.fromLoad(data.dataType, adaptive), load.loadTaskId, error, point)
+                        if (trace != null && point != null && evidence != null) {
+                            trace.loadFault(eventTime.realtimeMs, evidence, load.loadDurationMs, error == null, point)
+                        }
                     }
                 })
             }

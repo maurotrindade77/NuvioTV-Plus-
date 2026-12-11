@@ -1502,7 +1502,11 @@ fun PlayerScreen(
                     uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER,
                 onSwitchToMpv = { viewModel.onEvent(PlayerEvent.OnSwitchToMpvPlayer) },
                 onAllowHttp = httpOffer?.let { offer -> { viewModel.onEvent(PlayerEvent.OnAllowHttpPlayback(offer)) } },
-                onRetry = if (uiState.canRetryPlaybackNotFound) ({ viewModel.onEvent(PlayerEvent.OnRetryPlaybackNotFound) }) else null,
+                onRetry = when {
+                    uiState.canRetryLiveWindow -> ({ viewModel.onEvent(PlayerEvent.OnRetry) })
+                    uiState.canRetryPlaybackNotFound -> ({ viewModel.onEvent(PlayerEvent.OnRetryPlaybackNotFound) })
+                    else -> null
+                },
                 showReportAction = uiState.playbackIssueReportsEnabled && httpOffer == null,
                 reportStatus = uiState.playbackIssueReportStatus,
                 reportId = uiState.playbackIssueReportId,

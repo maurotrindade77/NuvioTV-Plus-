@@ -3,6 +3,8 @@ package com.nuvio.tv.ui.screens.player
 import android.os.SystemClock
 import com.nuvio.tv.core.network.MediaConnectionPhase
 import com.nuvio.tv.core.network.MediaConnectionTrace
+import java.util.UUID
+import java.util.WeakHashMap
 
 internal enum class AttemptEngine { MEDIA3, MPV }
 internal enum class AttemptDns { SYSTEM, CLOUDFLARE, UNOBSERVED }
@@ -11,11 +13,18 @@ internal enum class AttemptEvent(val once: Boolean = false, val keep: Boolean = 
     OPEN(keep = true), DNS_START(true, true), DNS_END(true, true), CONNECT(true, true), TLS_START(true, true), TLS_END(true, true),
     FIRST_RESPONSE(keep = true), HTTP_RESPONSE, READY(true, true), FIRST_FRAME(true, true),
     FIRST_AUDIO_CLOCK(true, true), AUDIO_CLOCK, AUDIO_UNDERRUN, BUFFERING, LOADING, LOADED, PLAYING, PAUSE, SEEK,
-    NETWORK_CHANGED, PLAYER_ERROR, RECOVERY, RELOAD_SOURCES, CONFIRM_SOURCE,
+    NETWORK_CHANGED, PLAYER_ERROR, LOAD_ERROR, LOAD_CANCELED, RECOVERY, RELOAD_SOURCES, CONFIRM_SOURCE,
     REOPEN, SESSION_EXIT, MPV_START(true), MPV_PROGRESS(true), MPV_END, END_OF_MEDIA, TERMINAL(true, true), CLOSED(true, true)
 }
 
-internal data class AttemptTimelineEvent(val atMs: Long, val kind: AttemptEvent, val value: Long? = null)
+internal data class AttemptTimelineEvent(
+    val atMs: Long,
+    val kind: AttemptEvent,
+    val value: Long? = null,
+    val failure: PlaybackTraceFailure? = null,
+    val recovery: TraceRecoveryAction? = null,
+    val livePoint: TraceLivePoint? = null,
+)
 internal data class AttemptTimeline(
     val id: Long,
     val engine: AttemptEngine,
@@ -23,6 +32,9 @@ internal data class AttemptTimeline(
     val elapsedMs: Long,
     val expiresAtMs: Long?,
     val events: List<AttemptTimelineEvent>,
+    val sessionId: String?,
+    val startedAtElapsedMs: Long,
+    val lastAppliedPlaylist: TraceHlsPlaylist?,
 )
 
 /** Process-local. Inputs contain only typed events, monotonic time and numeric codes/positions. */
@@ -31,12 +43,12 @@ internal class PlaybackAttemptHistory(private val clock: () -> Long) {
     private var nextId = 0L
 
     @Synchronized
-    fun open(profileId: Int, engine: AttemptEngine, dns: AttemptDns): PlaybackAttemptRecord {
+    fun open(profileId: Int, engine: AttemptEngine, dns: AttemptDns, sessionId: String? = null): PlaybackAttemptRecord {
         val now = clock()
         evictExpired(now)
         val recent = profiles.getOrPut(profileId) { ArrayDeque() }
         if (recent.size == MAX_ATTEMPTS) recent.removeFirst().close()
-        return PlaybackAttemptRecord(++nextId, engine, dns, now, clock).also(recent::addLast)
+        return PlaybackAttemptRecord(++nextId, engine, dns, now, clock, sessionId).also(recent::addLast)
     }
 
     @Synchronized
@@ -61,15 +73,20 @@ internal class PlaybackAttemptHistory(private val clock: () -> Long) {
 internal val recentPlaybackAttempts = PlaybackAttemptHistory(SystemClock::elapsedRealtime)
 
 internal class PlaybackAttemptRecord(
-    private val id: Long,
+    val id: Long,
     val engine: AttemptEngine,
     private val dns: AttemptDns,
     private val start: Long,
     private val clock: () -> Long,
+    private val sessionId: String?,
 ) : MediaConnectionTrace {
     private val events = mutableListOf(AttemptTimelineEvent(0, AttemptEvent.OPEN))
     private val seen = mutableSetOf<AttemptEvent>()
     private var closedAt: Long? = null
+    private val loads = WeakHashMap<Throwable, TraceLoad>()
+    private var playlist: TraceHlsPlaylist? = null
+
+    fun startedBefore(timeMs: Long) = start <= timeMs
 
     @Synchronized
     fun event(kind: AttemptEvent, value: Long? = null, now: Long = clock()) {
@@ -79,6 +96,40 @@ internal class PlaybackAttemptRecord(
         } else kind
         if (event.once && !seen.add(event)) return
         append(AttemptTimelineEvent(now - start, event, value))
+    }
+
+    @Synchronized
+    fun loadFault(now: Long, resource: TraceResource, id: Long, error: Throwable?, point: TraceLivePoint? = null): PlaybackTraceFailure? {
+        if (closedAt != null || now < start) return null
+        val load = TraceLoad(id, resource)
+        if (error != null) {
+            if (loads.size >= 32) loads.clear()
+            loads[error] = load
+        }
+        val evidence = if (error != null) PlaybackTraceFailure.classify(error, load)
+            else PlaybackTraceFailure(TraceCause.UNKNOWN, load.resource, null, load.id)
+        append(AttemptTimelineEvent(now - start, if (error == null) AttemptEvent.LOAD_CANCELED else AttemptEvent.LOAD_ERROR,
+            failure = evidence, livePoint = point))
+        return evidence
+    }
+
+    @Synchronized
+    fun playerFault(now: Long, code: Int, error: Throwable, point: TraceLivePoint? = null): PlaybackTraceFailure? {
+        if (closedAt != null || now < start) return null
+        val load = generateSequence(error, Throwable::cause).take(16).firstNotNullOfOrNull { loads[it] }
+        val evidence = PlaybackTraceFailure.classify(error, load)
+        append(AttemptTimelineEvent(now - start, AttemptEvent.PLAYER_ERROR, code.toLong(), evidence, livePoint = point))
+        return evidence
+    }
+
+    @Synchronized
+    fun recovery(action: TraceRecoveryAction, waitMs: Long?) {
+        if (closedAt == null) append(AttemptTimelineEvent(clock() - start, AttemptEvent.RECOVERY, waitMs, recovery = action))
+    }
+
+    @Synchronized
+    fun appliedPlaylist(value: TraceHlsPlaylist) {
+        if (closedAt == null) playlist = value
     }
 
     @Synchronized
@@ -112,6 +163,7 @@ internal class PlaybackAttemptRecord(
         }
         event(AttemptEvent.CLOSED, now = now)
         closedAt = now
+        loads.clear()
     }
 
     @Synchronized
@@ -121,6 +173,7 @@ internal class PlaybackAttemptRecord(
     fun snapshot(now: Long): AttemptTimeline = AttemptTimeline(
         id, engine, dns, (closedAt ?: now) - start, closedAt?.plus(PlaybackAttemptHistory.TTL_MS),
         events.sortedBy(AttemptTimelineEvent::atMs),
+        sessionId, start, playlist,
     )
 
     private fun append(event: AttemptTimelineEvent) {
@@ -137,15 +190,17 @@ internal class PlaybackAttemptRecord(
 
 /** The transport can survive a prepare() on the same player. Each Call captures one record. */
 internal class PlaybackAttemptDiagnostics(private val profileId: Int) {
+    val sessionId: String by lazy { UUID.randomUUID().toString() }
     private data class Active(val generation: Long, val record: PlaybackAttemptRecord)
     @Volatile private var active: Active? = null
 
     fun current(generation: Long) = active?.takeIf { it.generation == generation }?.record
     fun event(kind: AttemptEvent, value: Long? = null) { active?.record?.event(kind, value) }
+    fun recovery(action: TraceRecoveryAction, waitMs: Long?) { active?.record?.recovery(action, waitMs) }
 
     fun open(generation: Long, engine: AttemptEngine, dns: AttemptDns) {
         close()
-        active = Active(generation, recentPlaybackAttempts.open(profileId, engine, dns))
+        active = Active(generation, recentPlaybackAttempts.open(profileId, engine, dns, sessionId))
     }
 
     fun close(terminal: Boolean = false, code: Int? = null) {
@@ -172,4 +227,9 @@ internal fun PlayerRuntimeController.openExoRecoveryAttempt() {
 internal fun PlayerRuntimeController.markPlaybackAttempt(kind: AttemptEvent) {
     attemptDiagnostics.event(kind)
     livePlaybackTrace.mark(SystemClock.elapsedRealtime(), kind)
+}
+
+internal fun PlayerRuntimeController.recordPlaybackRecoveryAction(action: TraceRecoveryAction, waitMs: Long? = null) {
+    attemptDiagnostics.recovery(action, waitMs)
+    livePlaybackTrace.recovery(SystemClock.elapsedRealtime(), action.label, waitMs)
 }

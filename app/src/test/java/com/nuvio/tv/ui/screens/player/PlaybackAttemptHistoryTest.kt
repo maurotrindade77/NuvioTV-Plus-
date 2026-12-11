@@ -1,5 +1,10 @@
 package com.nuvio.tv.ui.screens.player
 
+import android.net.Uri
+import androidx.media3.common.PlaybackException
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker
+import io.mockk.mockk
+import java.net.SocketTimeoutException
 import com.nuvio.tv.core.network.MediaConnectionPhase
 import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.MediaHttpPermit
@@ -13,6 +18,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PlaybackAttemptHistoryTest {
+    @Test fun `correlates only the same load exception and never stores private text`() {
+        val secret = "https://fixture.invalid/a.m3u8?token=sensitive Authorization: Bearer xyz"
+        val attempt = history.open(8, AttemptEngine.MEDIA3, AttemptDns.CLOUDFLARE, "test-session")
+        val timeout = SocketTimeoutException(secret)
+        val applied = TraceHlsPlaylist(1, 29, 7, 4)
+        attempt.appliedPlaylist(applied)
+        val point = TraceLivePoint(59_905L, 155L, 212L, applied)
+        attempt.loadFault(now, TraceResource.SEGMENT, 71, timeout, point)
+        val linked = attempt.playerFault(now, 2000, PlaybackException(secret, timeout, 2000), point)!!
+        assertEquals(TraceCause.TIMEOUT, linked.cause)
+        assertEquals(TraceResource.SEGMENT, linked.resource)
+        assertEquals(71L, linked.loadId)
+        val stuck = HlsPlaylistTracker.PlaylistStuckException(mockk<Uri>(relaxed = true))
+        val unlinked = attempt.playerFault(now, 2000, PlaybackException(secret, stuck, 2000), point)!!
+        assertEquals(TraceCause.PLAYLIST_STUCK, unlinked.cause)
+        assertEquals(TraceResource.MANIFEST, unlinked.resource)
+        assertNull(unlinked.loadId)
+        attempt.loadFault(now, TraceResource.MANIFEST, 72, null)
+        attempt.recovery(TraceRecoveryAction.WAITING, 2_000)
+        val timeline = history.read(8).single()
+        assertEquals("test-session", timeline.sessionId)
+        assertEquals(applied, timeline.lastAppliedPlaylist)
+        assertTrue(timeline.events.any { it.kind == AttemptEvent.LOAD_CANCELED && it.failure?.loadId == 72L })
+        assertTrue(timeline.events.any { it.recovery == TraceRecoveryAction.WAITING && it.value == 2_000L })
+        assertTrue(timeline.events.any { it.livePoint == point })
+        assertFalse(timeline.toString().contains("fixture.invalid"))
+        assertFalse(timeline.toString().contains("sensitive"))
+        assertFalse(timeline.toString().contains("Authorization"))
+    }
     private var now = 10_000L
     private val history = PlaybackAttemptHistory { now }
 
