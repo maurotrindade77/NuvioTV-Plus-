@@ -263,6 +263,7 @@ class ProductionPlaybackRecoveryTest {
         }
         assertTrue(recorded.contains("#1 rebuffer-start"))
         assertTrue(recorded.contains("#1 rebuffer-end durationMs="))
+        assertTrue(recorded.contains("playlist-applied variant=1 sequence="))
         assertFalse(recorded.contains(fixture.sourceA))
         assertEquals(0, fixture.lookups.get())
         val history = recentPlaybackAttempts.read(controller.profileId).first()
@@ -273,7 +274,71 @@ class ProductionPlaybackRecoveryTest {
         assertTrue(history.events.any { it.kind == AttemptEvent.SESSION_EXIT })
         assertTrue(history.events.any { it.kind == AttemptEvent.CLOSED })
         assertFalse(history.toString().contains(fixture.sourceA))
+        assertTrue(history.lastAppliedPlaylist != null)
+        assertTrue(recorded.contains("session=${history.sessionId}"))
+        assertTrue(recorded.contains("attempt-start id=${history.id}"))
         android.util.Log.i("C12Fixture", "live-delay savedAfterExit=true samePlayer=true renewals=0")
+    }
+
+    @Test(timeout = 130_000)
+    fun frozenPlaylistStopsAfterTheSameIncidentBudgetSurvivesRecreation() = channelPlayer { scenario, controller, fixture ->
+        var original: Player? = null
+        scenario.onActivity {
+            original = controller._exoPlayer
+            controller.currentAddonSourceKey = null
+        }
+        fixture.sequenceOverride.set(fixture.lastSequence.get())
+        scenario.awaitPlayback(controller, "frozen playlist reaches the bounded retry option", 105_000L) {
+            uiState.value.canRetryLiveWindow
+        }
+        scenario.onActivity {
+            val trace = checkNotNull(controller.livePlaybackTrace.snapshot(SystemClock.elapsedRealtime()))
+            assertTrue(trace.contains("cause=playlist_stuck resource=manifest"))
+            assertEquals(2, trace.lineSequence().count { " recovery=window_fast" in it })
+            assertEquals(3, trace.lineSequence().count { " recovery=reopen" in it })
+            assertTrue(trace.contains("recovery=waiting waitMs=2000"))
+            assertTrue(trace.contains("recovery=terminal"))
+            assertTrue(controller._exoPlayer !== original)
+            assertEquals(0, fixture.lookups.get())
+            assertFalse(trace.contains(fixture.sourceA))
+            android.util.Log.i("C14Fixture", "frozen hls responses=200 fastReopens=2 delayedReopens=3 " +
+                "replacement=true addonLookups=0 terminal=true")
+        }
+    }
+
+    @Test(timeout = 60_000)
+    fun playlistSequenceResetIsDistinctAndTheSameSourceCanRecoverOnce() =
+        channelPlayer(startSequence = 100) { scenario, controller, fixture ->
+            fixture.sequenceOverride.set(0)
+            scenario.awaitPlayback(controller, "Media3 detected a playlist reset") {
+                livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())
+                    ?.contains("cause=playlist_reset resource=manifest") == true
+            }
+            fixture.sequenceOverride.set(-1)
+            scenario.awaitPlayback(controller, "first frame after reset") {
+                _exoPlayer?.isPlaying == true && livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())
+                    ?.contains("#2 video-first-frame") == true
+            }
+            scenario.onActivity {
+                val trace = checkNotNull(controller.livePlaybackTrace.snapshot(SystemClock.elapsedRealtime()))
+                assertEquals(1, trace.lineSequence().count { " recovery=window_fast" in it })
+                assertEquals(0, fixture.lookups.get())
+                android.util.Log.i("C14Fixture", "playlist_reset firstFrame=true fastReopens=1 addonLookups=0")
+            }
+        }
+
+    @Test(timeout = 55_000)
+    fun segmentHttpErrorIsRetriedWithoutClassifyingItAsAPlaylistReset() = channelPlayer { scenario, controller, fixture ->
+        val initial = recentPlaybackAttempts.read(controller.profileId).first().id
+        fixture.failNextMediaSegment.set(true)
+        scenario.awaitPlayback(controller, "segment HTTP 503 followed by playback") {
+            _exoPlayer?.isPlaying == true && recentPlaybackAttempts.read(profileId).first().events.any {
+                it.kind == AttemptEvent.LOAD_ERROR && it.failure?.resource == TraceResource.SEGMENT && it.failure?.http == 503
+            }
+        }
+        assertEquals(initial, recentPlaybackAttempts.read(controller.profileId).first().id)
+        assertEquals(0, fixture.lookups.get())
+        android.util.Log.i("C14Fixture", "segment status=503 sameAttempt=true addonLookups=0")
     }
 
     @Test(timeout = 60_000)
@@ -303,6 +368,7 @@ class ProductionPlaybackRecoveryTest {
 
     private fun channelPlayer(
         contentType: String = "channel",
+        startSequence: Int = 0,
         exercise: (ActivityScenario<TclPlaybackFixtureActivity>, PlayerRuntimeController, PlaybackFixture) -> Unit,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -315,7 +381,7 @@ class ProductionPlaybackRecoveryTest {
         }
         MockWebServer().use { http ->
             http.start(address, 0)
-            val fixture = PlaybackFixture(http, segments)
+            val fixture = PlaybackFixture(http, segments, startSequence)
             val live = contentType == "channel"
             val initialUrl = if (live) fixture.sourceA else fixture.vod
             val addonKey = MessageDigest.getInstance("SHA-256").digest(fixture.addonUrl.toByteArray())
@@ -490,7 +556,7 @@ class ProductionPlaybackRecoveryTest {
         throw AssertionError("Timed out at $milestone ($status)")
     }
 
-    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>) {
+    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int) {
         val addonUrl = http.url("/addon").toString()
         val sourceA = http.url("/a.m3u8").toString()
         val sourceB = http.url("/b.m3u8").toString()
@@ -499,6 +565,9 @@ class ProductionPlaybackRecoveryTest {
         val warningUrl = AtomicReference<String?>()
         val browseSources = AtomicBoolean()
         val delayNextMediaSegment = AtomicBoolean()
+        val failNextMediaSegment = AtomicBoolean()
+        val sequenceOverride = AtomicInteger(-1)
+        val lastSequence = AtomicInteger(startSequence)
         val media = AtomicInteger()
         val probes = AtomicInteger()
         val lookups = AtomicInteger()
@@ -549,6 +618,9 @@ class ProductionPlaybackRecoveryTest {
                         }
                         path.startsWith("/segment/") -> {
                             media.incrementAndGet()
+                            if (failNextMediaSegment.compareAndSet(true, false)) {
+                                return MockResponse().setResponseCode(503).setHeader("Retry-After", "1")
+                            }
                             val number = path.substringAfterLast('/').substringBefore('.').toInt()
                             MockResponse().setHeader("Content-Type", "video/mp2t")
                                 .setBody(Buffer().write(segments[number % segments.size]))
@@ -563,7 +635,9 @@ class ProductionPlaybackRecoveryTest {
         }
 
         private fun playlist(finite: Boolean, count: Int = segments.size): String = buildString {
-            val first = if (finite) 0 else ((SystemClock.elapsedRealtime() - openedAt) / 2_000L).toInt()
+            val first = if (finite) 0 else sequenceOverride.get().takeIf { it >= 0 }
+                ?: (startSequence + ((SystemClock.elapsedRealtime() - openedAt) / 2_000L).toInt())
+            if (!finite) lastSequence.set(first)
             append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:$first\n")
             if (!finite) append("#EXT-X-DISCONTINUITY-SEQUENCE:$first\n")
             repeat(count) { index ->

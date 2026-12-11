@@ -79,7 +79,7 @@ test_status=0
 if [[ -d app/build/outputs/androidTest-results ]]; then
     find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
 fi
-"${adb[@]}" logcat -d -v brief -s A11Fixture:I C12Fixture:I > "$results/playback-counters.txt" || true
+"${adb[@]}" logcat -d -v brief -s A11Fixture:I C12Fixture:I C14Fixture:I > "$results/playback-counters.txt" || true
 capture_status=0
 for screen in initial current episode; do
     "${adb[@]}" pull "/data/local/tmp/c12-sources-$screen.png" "$results/sources-$screen.png" || capture_status=1
