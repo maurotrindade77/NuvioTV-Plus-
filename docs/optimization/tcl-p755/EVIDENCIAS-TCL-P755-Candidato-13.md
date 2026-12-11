@@ -1,6 +1,6 @@
 # NuvioTV Plus TCL P755 · Candidato 13
 
-O C13 parte do C12 público, revisão `de001fae42d11f50e496ab3fbe81eca4f7315ba6`, e da documentação na revisão `cc465d7a4512b2ceb3d3599b518273cdd9eaa2d7`. O destino é `nuviotv-tv-p755`. A entrega prevista é um único FullRelease `armeabi-v7a`, pacote `com.nuvioplus.tv.tclp755`, versão `1.2.0-beta.4-tcl-c13` e `versionCode` 1098. O assinador exige o certificado do C12, SHA-256 `d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d`. [Release do C12](https://github.com/maurotrindade77/NuvioTV-Plus-/releases/tag/tcl-p755-candidato-12)
+O C13 parte do C12 público, revisão `de001fae42d11f50e496ab3fbe81eca4f7315ba6`, e da documentação na revisão `cc465d7a4512b2ceb3d3599b518273cdd9eaa2d7`. A branch é `nuviotv-tv-p755`. A release publica um único APK FullRelease `armeabi-v7a`, pacote `com.nuvioplus.tv.tclp755`, versão `1.2.0-beta.4-tcl-c13` e `versionCode` 1098. O certificado é o mesmo do C12. [Baixar APK do C13](https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-13/NuvioTV-Plus-TCL-P755-Candidato-13.apk)
 
 A revisão do aplicativo testado localmente e no emulador é `a5a5c85985d0a5daa265aab1ac6d72152024ff8e`. A compilação do GitHub usa `02aed96dd120abb101aedd55c41ab3680faea2de`, que acrescenta a aceitação explícita de ARM32 no verificador do backend público. [Revisão de compilação](https://github.com/maurotrindade77/NuvioTV-Plus-/commit/02aed96dd120abb101aedd55c41ab3680faea2de) · [GitHub Actions](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48667840223)
 
@@ -46,28 +46,19 @@ Exemplo de falha antes do quadro no cliente controlado. Após o encerramento da 
 
 ## Publicação protegida
 
-O assinador do C12 aceita APK universal. O assinador ARM32 fica na revisão `f743d3c7edfecdf53a0faee33d4232cdd5189532` e usa as mesmas credenciais de `tcl-p755-signing`. O verificador confere que as bibliotecas empacotadas são ELF32 ARM, exige os motores nativos da edição, confirma o certificado original do C12 e só aceita um APK assinado no artefato protegido.
+O proprietário adicionou `tcl-signing-v3` ao ruleset e autorizou exclusivamente essa tag no ambiente `tcl-p755-signing`. A tag do assinador aponta para `f743d3c7edfecdf53a0faee33d4232cdd5189532`. O GitHub Actions assinou o artefato da execução de build `48667840223` com a chave já usada no C12. [Execução de assinatura](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48687831124)
 
-O GitHub devolveu HTTP 403 à integração quando tentei adicionar a nova tag ao ruleset. Na conferência após a compilação bem-sucedida, a proteção ainda permitia apenas o assinador `tcl-signing-v2`. O APK C13 está pronto para assinatura e ainda não há uma release C13. O proprietário pode incluir `tcl-signing-v3` na regra **Proteger tag de assinatura TCL**, manter a proteção das tags anteriores e selecionar apenas `tcl-signing-v3` no ambiente `tcl-p755-signing`. Os Secrets atuais e o bypass administrativo desativado permanecem. [Regras do fork](https://github.com/maurotrindade77/NuvioTV-Plus-/settings/rules) · [Ambientes do fork](https://github.com/maurotrindade77/NuvioTV-Plus-/settings/environments)
+O workflow de upload verificou o artefato assinado antes de anexá-lo ao rascunho. A tag da release aponta para a revisão compilada `02aed96dd120abb101aedd55c41ab3680faea2de`. Após publicar, baixei o único APK pelo link público e confirmei o pacote, a versão, o alinhamento, as 28 bibliotecas ELF32 ARM e uma única assinatura. [Execução de upload](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48688055564) · [Release do C13](https://github.com/maurotrindade77/NuvioTV-Plus-/releases/tag/tcl-p755-candidato-13)
 
-Após a atualização da proteção, a tag `tcl-signing-v3` deve apontar para `f743d3c7edfecdf53a0faee33d4232cdd5189532` e `tcl-p755-candidato-13` deve apontar para `02aed96dd120abb101aedd55c41ab3680faea2de`. O disparo abaixo deve partir da identidade do proprietário.
-
-```bash
-gh workflow run pr-full-debug-build.yml --repo maurotrindade77/NuvioTV-Plus- \
-  --ref tcl-signing-v3 -f tcl_signing_mode=publish \
-  -f tcl_build_run=48667840223 -f tcl_version_code=1098 \
-  -f tcl_candidate_tag=tcl-p755-candidato-13 \
-  -f tcl_source_sha=02aed96dd120abb101aedd55c41ab3680faea2de \
-  -f tcl_unsigned_sha256=5816d7ff80e0f07b1aa80ad17bd476a602f0834c2fb0ece7a638932ae6255b4a
-```
-
-Depois do sucesso do assinador, o workflow de upload recebe o ID da execução protegida e o digest do APK assinado. A release pode ser publicada após o rascunho conter exatamente um APK compatível, com a revisão e o certificado esperados. O hash acima identifica o APK sem assinatura. A conferência do hash final requer o APK distribuído.
+- Tamanho do APK publicado — 72.339.953 bytes.
+- SHA-256 do APK publicado — `32f5f89d5d9ce545ed5f5cada6b170d162ef62f007d127b6558b7cf3c3807a28`.
+- SHA-256 do certificado do C12 e do C13 — `d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d`.
 
 A execução preliminar enfrentou HTTP 504 nas transferências de Usenet e Gradle. A versão final do workflow concluiu com sucesso após a adaptação da verificação de backend para ARM32. [Tentativas preliminares](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/48665009742)
 
 ## Verificação nas TVs
 
-1. Na TCL P755, instale o APK C13 quando a release assinada estiver disponível. Confira atualização sobre o C12, login e ajustes preservados. Rode na Multilaser TL042 após confirmar `armeabi-v7a` nas ABIs aceitas pelo Android. Uma instalação com o pacote dedicado da Multilaser usa dados próprios.
+1. Na TCL P755, instale o APK assinado do C13 por cima do C12 e confira se o login e os ajustes foram preservados. Rode na Multilaser TL042 após confirmar `armeabi-v7a` nas ABIs aceitas pelo Android. Uma instalação com o pacote dedicado da Multilaser usa dados próprios.
 2. Com buffer padrão, DNS e compatibilidade HTTP habituais, abra um canal e um VOD. Depois do canal, veja os dois diagnósticos em **Configurações → Reprodução**. Depois do VOD, confira a tentativa nova e a última sessão ao vivo preservada. Consulte o histórico da tentativa em até 15 minutos.
 3. Na TCL, tente ultrapassar 30 minutos no SporTV/BestCine VIP. Se aparecer tela cinza, registre imagem, som, posição do contador e indicador de carregamento. Se usar **Recarregar**, confirme depois uma fonte com OK e anote se cada ação alterou a saída. Registre separadamente eventuais pausas com carregamento no Telecine Pipoca.
 4. Teste a lista inicial, **Trocar fontes** e **Opções de Fontes** de outro episódio pelo controle. Faça o ensaio de seek no Torrentio/TorBox em uma sessão VOD separada. [Roteiro de campo do C12](ROTEIRO-TCL-P755-MULTILASER-C12.md)
