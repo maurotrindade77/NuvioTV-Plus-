@@ -556,7 +556,7 @@ class ProductionPlaybackRecoveryTest {
         throw AssertionError("Timed out at $milestone ($status)")
     }
 
-    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int) {
+    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int = 0) {
         val addonUrl = http.url("/addon").toString()
         val sourceA = http.url("/a.m3u8").toString()
         val sourceB = http.url("/b.m3u8").toString()
