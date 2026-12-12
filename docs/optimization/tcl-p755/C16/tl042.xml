@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:38.512Z" time="1.801">
+    <testcase name="corruptedFutureAndPrivateDocumentsCannotReplaceTheOriginal" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.099" />
+    <testcase name="restoredBackupRequiresLegacyConfirmationAndKeepsAccountIsolation" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.004" />
+    <testcase name="confirmationMergesLocalEditsExactlyOnceAndKeepsOriginal" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.007" />
+    <testcase name="twoIndependentStoresReplayLostConfirmationAndKeepTombstones" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.194" />
+    <testcase name="automaticReturnDoesNotPromoteAndFutureClockCannotWin" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.002" />
+    <testcase name="sameIndexRecreatedAndOldSessionCannotReadOrReplaceData" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.009" />
+    <testcase name="logoutDrainsBackupsAndRejectsLatePlayerEdits" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="1.484" />
+    <testcase name="concurrentRemovalWinsRegardlessOfDeliveryOrderAndOtherOriginsSurvive" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:40.342Z" time="0.366">
+    <testcase name="switchingCatalogCancelsTheOldPageAndPreservesTheSelectedProfile" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.359" />
+    <testcase name="staticWarningAndBufferingAreIgnoredAndTunneledPlaybackCanConfirmWithoutFrame" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.0" />
+    <testcase name="tenPerOriginAndTenCombinedSurviveRevisitsAndLateWrites" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.003" />
+    <testcase name="sameTitleAtDifferentOriginsPersistsWithoutTheProviderAddress" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.002" />
+    <testcase name="catalogUsesExactGenreAndKeepsTheOriginalKind" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.001" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.data.local.LivePlaybackSessionsTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:06.015Z" time="0.233">
+    <testcase name="only three closed sessions survive a store restart and remain isolated by profile" classname="com.nuvio.tv.data.local.LivePlaybackSessionsTest" time="0.233" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:06.613Z" time="1.703">
+    <testcase name="corruptedFutureAndPrivateDocumentsCannotReplaceTheOriginal" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.041" />
+    <testcase name="restoredBackupRequiresLegacyConfirmationAndKeepsAccountIsolation" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.002" />
+    <testcase name="confirmationMergesLocalEditsExactlyOnceAndKeepsOriginal" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.005" />
+    <testcase name="twoIndependentStoresReplayLostConfirmationAndKeepTombstones" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.029" />
+    <testcase name="automaticReturnDoesNotPromoteAndFutureClockCannotWin" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.001" />
+    <testcase name="sameIndexRecreatedAndOldSessionCannotReadOrReplaceData" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.005" />
+    <testcase name="logoutDrainsBackupsAndRejectsLatePlayerEdits" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="1.616" />
+    <testcase name="concurrentRemovalWinsRegardlessOfDeliveryOrderAndOtherOriginsSurvive" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.003" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:08.318Z" time="0.058">
+    <testcase name="segmentAndActiveWorkBelongToOneAttemptOnly" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.031" />
+    <testcase name="briefRebufferRemainsAssociatedWithItsAttemptAfterSourceSwitchAndExit" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.015" />
+    <testcase name="reportedPlaybackWithNoOutputSignalsStaysUnknown" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.006" />
+    <testcase name="audioClockEventAgeAndSourceActionsStayDistinct" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.002" />
+    <testcase name="periodicSamplesAreBoundedAndDoNotEvictAnIncident" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.004" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:08.379Z" time="0.003">
+    <testcase name="vod hls is not live without player flag or channel type" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="player live window flag marks live hls regardless of movie type" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.001" />
+    <testcase name="watch clock accumulates only while playing live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="watch clock resets when leaving live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="a new media key starts over" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="live latch sticks after the player reported live once" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="fixed vod duration does not count as growing" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="channel catalog type is live even before player reports" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.001" />
+    <testcase name="readings before the requested media are skipped" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="growing mpv duration marks live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:08.384Z" time="0.477">
+    <testcase name="switchingCatalogCancelsTheOldPageAndPreservesTheSelectedProfile" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.455" />
+    <testcase name="staticWarningAndBufferingAreIgnoredAndTunneledPlaybackCanConfirmWithoutFrame" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.001" />
+    <testcase name="tenPerOriginAndTenCombinedSurviveRevisitsAndLateWrites" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.004" />
+    <testcase name="sameTitleAtDifferentOriginsPersistsWithoutTheProviderAddress" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.003" />
+    <testcase name="denseTracePreservesEveryCharacterAcrossPageAndEventBoundaries" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.013" />
+    <testcase name="catalogUsesExactGenreAndKeepsTheOriginalKind" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:08.863Z" time="0.245">
+    <testcase name="a stuck prepare times out once while stale timers leave replacement untouched" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.166" />
+    <testcase name="recreating the player cannot refund fast reopens after READY alone" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.052" />
+    <testcase name="delayed reopens stay bounded and a fresh incident may seek and prepare again" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.004" />
+    <testcase name="a paused live player seeks and prepares in place and READY cancels the deadline" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.016" />
+    <testcase name="only a typed reset on confirmed live media can start the live recovery" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.003" />
+    <testcase name="repeat failures exhaust the budget and late READY cannot restart the stopped player" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.003" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:09.110Z" time="0.33">
+    <testcase name="singleFrameThenFailureDoesNotRefundOrLaunchAnExtraPrepare" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.004" />
+    <testcase name="historyConvergesInAll120ArrivalOrdersAcrossIndependentOrigins" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.211" />
+    <testcase name="oldProfileSettingsWriteCannotReplaceLocalLists" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.026" />
+    <testcase name="earlyExitAfterAFrameCancelsWatchdogAndLateReady" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.005" />
+    <testcase name="lateConfirmationsCannotUndoANewerLocalEditIn720Orders" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.057" />
+    <testcase name="corruptPrimaryRestoresLegacyBackupAndLogoutRemovesEveryCopy" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.026" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-12T18:22:09.501Z" time="0.52">
+    <testcase name="three per profile expire from close and actions do not start media" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.005" />
+    <testcase name="correlates only the same load exception and never stores private text" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.02" />
+    <testcase name="the scoped media client records redirects and binds each call to its original attempt" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.283" />
+    <testcase name="a cached response does not invent network milestones" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.015" />
+    <testcase name="retains frame and terminal error after a burst and ignores late events" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.0" />
+    <testcase name="HTTP2 fallback reports the real second response under the parent attempt" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.196" />
+  </testsuite>
+</testsuites>
