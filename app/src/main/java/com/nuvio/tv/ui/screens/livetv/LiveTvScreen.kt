@@ -37,8 +37,8 @@ import com.nuvio.tv.ui.screens.stream.sourceCardFocusBorder
 @Composable
 internal fun LiveTvScreen(model: LiveTvViewModel = hiltViewModel(), open: (LiveChannel, String) -> Unit) {
     val guide = model.guide
-    key(guide.profile) {
-        LiveTvContent(guide, model::select, model::load, model::toggle, open)
+    key(guide.profile, guide.scope) {
+        LiveTvContent(guide, model::select, model::load, model::toggle, model::claim, open)
     }
 }
 
@@ -52,6 +52,7 @@ internal fun LiveTvContent(
     select: (TvCatalog?, String?) -> Unit,
     load: () -> Unit,
     toggle: (LiveChannel) -> Unit,
+    claim: () -> Unit = {},
     open: (LiveChannel, String) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(TvTab.CATALOG) }
@@ -72,6 +73,34 @@ internal fun LiveTvContent(
                     }
                     Box(Modifier.fillMaxWidth().height(3.dp).background(
                         if (tab == entry) Color(0xFF47AFFF) else Color.Transparent))
+                }
+            }
+        }
+        if (tab != TvTab.CATALOG) {
+            var confirming by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.live_local_only), color = Color.White)
+                when (guide.migration) {
+                    com.nuvio.tv.data.local.LiveImport.CONFIRM -> Button(onClick = { confirming = true }) {
+                        Text(stringResource(R.string.live_import))
+                    }
+                    com.nuvio.tv.data.local.LiveImport.UNREADABLE ->
+                        Text(stringResource(R.string.live_import_invalid), color = Color.White)
+                    else -> Unit
+                }
+            }
+            if (confirming) {
+                com.nuvio.tv.ui.components.NuvioDialog(onDismiss = { confirming = false },
+                    title = stringResource(R.string.live_import)) {
+                    Text(stringResource(R.string.live_import_confirm), color = Color.White)
+                    val cancel = remember { FocusRequester() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(modifier = Modifier.focusRequester(cancel), onClick = { confirming = false }) {
+                            Text(stringResource(R.string.action_close))
+                        }
+                        Button(onClick = { confirming = false; claim() }) { Text(stringResource(R.string.live_import_yes)) }
+                    }
+                    LaunchedEffect(Unit) { cancel.requestFocusAfterFrames() }
                 }
             }
         }

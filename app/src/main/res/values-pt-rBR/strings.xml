@@ -3503,4 +3503,9 @@
     <string name="trace_previous">Anterior</string>
     <string name="trace_next">Seguinte</string>
     <string name="trace_back">Voltar</string>
+    <string name="live_local_only">Somente nesta TV</string>
+    <string name="live_import">Importar listas anteriores</string>
+    <string name="live_import_invalid">Falha ao ler as listas anteriores. Original preservado.</string>
+    <string name="live_import_confirm">Os favoritos e o histórico anteriores desta TV pertencem a este perfil? Importe somente se reconhecer os dados. Nada será enviado à nuvem.</string>
+    <string name="live_import_yes">Sim, importar aqui</string>
 </resources>

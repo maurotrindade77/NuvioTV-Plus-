@@ -49,7 +49,9 @@ class LiveTvPlaybackTest {
     @Test fun switchingCatalogCancelsTheOldPageAndPreservesTheSelectedProfile() = runTest {
         val profile = MutableStateFlow(1)
         val profiles = mockk<ProfileManager> { every { activeProfileId } returns profile }
+        val sessions = LiveSessions()
         val factory = mockk<ProfileDataStoreFactory> {
+            every { liveSessions } returns sessions
             every { get(any(), LiveTvLists.FEATURE).data } returns flowOf(mutablePreferencesOf())
         }
         val sports = CatalogDescriptor(ContentType.TV, id = "sports", name = "Sports",

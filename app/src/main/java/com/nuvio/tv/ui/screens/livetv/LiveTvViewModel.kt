@@ -3,7 +3,10 @@ package com.nuvio.tv.ui.screens.livetv
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.datastore.preferences.core.edit
+import com.nuvio.tv.data.local.LiveScope
+import com.nuvio.tv.data.local.LiveLocal
+import com.nuvio.tv.data.local.LiveImport
+import com.nuvio.tv.data.local.liveTime
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.network.NetworkResult
@@ -51,6 +54,8 @@ internal data class TvGuide(
     val failed: Boolean = false,
     val lists: LiveTvLists = LiveTvLists(),
     val saveFailed: Boolean = false,
+    val scope: LiveScope? = null,
+    val migration: LiveImport = LiveImport.NONE,
 )
 
 @HiltViewModel
@@ -69,14 +74,17 @@ internal class LiveTvViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            profiles.activeProfileId.collectLatest { profile ->
+            combine(profiles.activeProfileId, factory.liveSessions.state) { id, session -> session.scope(id) }
+                .distinctUntilChanged().collectLatest { scope ->
+                val profile = scope.profile
                 generation++
                 fetch?.cancel()
-                guide = TvGuide(profile)
+                guide = TvGuide(profile, scope = scope)
                 discover()
-                factory.get(profile, LiveTvLists.FEATURE).data.map(LiveTvLists::read)
+                factory.get(profile, LiveTvLists.FEATURE).data.map { LiveLocal.read(it, scope, liveTime()) }
+                    .flowOn(kotlinx.coroutines.Dispatchers.Default)
                     .catch { guide = guide.copy(saveFailed = true) }
-                    .collect { guide = guide.copy(lists = it) }
+                    .collect { guide = guide.copy(lists = it.lists, migration = it.migration, saveFailed = !it.writable) }
             }
         }
     }
@@ -138,19 +146,22 @@ internal class LiveTvViewModel @Inject constructor(
         }
     }
 
-    fun toggle(channel: LiveChannel) {
-        val profile = guide.profile
+    fun toggle(channel: LiveChannel) = save(channel)
+    fun claim() = save(null)
+
+    private fun save(channel: LiveChannel?) {
+        val scope = guide.scope ?: return
         viewModelScope.launch {
-            try {
-                if (channel.safeToSave()) {
-                    factory.get(profile, LiveTvLists.FEATURE).edit { prefs ->
-                        LiveTvLists.update(prefs) { it.toggle(channel) }
-                    }
+            val ok = try {
+                channel?.safeToSave() != false && factory.editLive(scope, claim = channel == null) {
+                    if (channel == null) it else it.toggle(channel)
                 }
-                if (profile == guide.profile) guide = guide.copy(saveFailed = !channel.safeToSave())
-            } catch (_: java.io.IOException) {
-                if (profile == guide.profile) guide = guide.copy(saveFailed = true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
             }
+            if (guide.scope == scope) guide = guide.copy(saveFailed = !ok)
         }
     }
 }

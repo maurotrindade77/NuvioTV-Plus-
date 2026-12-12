@@ -2,9 +2,7 @@ package com.nuvio.tv.data.local
 
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 
 internal fun liveOrigin(baseUrl: String): String = MessageDigest.getInstance("SHA-256")
@@ -21,11 +19,12 @@ internal data class LiveChannel(
 ) {
     val key get() = "$origin:${type.length}:$type:$id"
 
-    fun safeToSave() = origin.matches(Regex("[a-f0-9]{64}")) &&
+    fun safeToSave() = accessed >= 0 && validOrigin.matches(origin) &&
         listOf(type, id, title, addon).all { it.isNotBlank() && it.length <= 512 && !privateValue.containsMatchIn(it) }
 
     companion object {
-        private val privateValue = Regex("""(?i)://|[?&][^ ]+=|(?:token|secret|password|authorization|api[_-]?key)\s*[:=]|bearer\s""")
+        private val validOrigin = Regex("[a-f0-9]{64}")
+        private val privateValue = Regex("""(?i)://|%3a%2f%2f|[?&][^ ]+=|(?:token|secret|password|authorization|cookie|referer|api[_-]?key)\s*[:=]|bearer\s|\b(?:\d{1,3}\.){3}\d{1,3}\b|(?:[\da-f]{0,4}:){3,}|::[\da-f]+|\p{Cc}|eyJ[\w-]+\.[\w-]+\.""")
     }
 }
 
@@ -42,9 +41,7 @@ internal data class LiveTvLists(
 
     fun watched(item: LiveChannel): LiveTvLists {
         if (!item.safeToSave()) return this
-        val counts = mutableMapOf<String, Int>()
-        val sorted = (listOf(item) + recent).sortedByDescending { it.accessed }.distinctBy { it.key }
-        return copy(recent = sorted.filter { counts.merge(it.origin, 1, Int::plus)!! <= 10 })
+        return copy(recent = ordered(listOf(item) + recent))
     }
 
     fun visible(favorite: Boolean, filter: String?): List<LiveChannel> {
@@ -55,25 +52,28 @@ internal data class LiveTvLists(
 
     companion object {
         const val FEATURE = "live_tv"
-        private val key = stringPreferencesKey("channel_lists_v1")
-
-        fun read(data: Preferences): LiveTvLists =
-            data[key]?.let { runCatching { Json.decodeFromString<LiveTvLists>(it) }.getOrNull() } ?: LiveTvLists()
-
-        fun update(data: MutablePreferences, change: (LiveTvLists) -> LiveTvLists) {
-            data[key] = Json.encodeToString(change(read(data)))
+        fun ordered(items: List<LiveChannel>): List<LiveChannel> {
+            val counts = mutableMapOf<String, Int>()
+            return items.sortedWith(compareByDescending<LiveChannel> { it.accessed }.thenBy { it.key })
+                .distinctBy { it.key }.filter { counts.merge(it.origin, 1, Int::plus)!! <= 10 }
         }
+
+        // A device without an account has a separate, local namespace.
+        fun read(data: Preferences) = LiveLocal.read(data, LiveSession().scope(1), System.currentTimeMillis()).lists
+
+        fun update(data: MutablePreferences, change: (LiveTvLists) -> LiveTvLists) =
+            LiveLocal.edit(data, LiveSession().scope(1), System.currentTimeMillis(), transform = change)
     }
 }
 
 /** One entry per explicit opening and confirmed origin, even across automatic prepares. */
 internal class LiveVisit(private val channel: LiveChannel) {
-    private var confirmed: String? = null
+    private val confirmed = mutableSetOf<String>()
 
     fun confirm(origin: String?, addon: String?, active: Boolean, live: Boolean, now: Long): LiveChannel? {
-        if (!active || !live || origin == null || confirmed == origin) return null
+        if (!active || !live || origin == null || origin in confirmed) return null
         val name = addon?.takeIf { it.isNotBlank() } ?: channel.addon.takeIf { channel.origin == origin } ?: return null
-        confirmed = origin
+        confirmed.add(origin)
         return channel.copy(origin = origin, addon = name, accessed = now)
     }
 }

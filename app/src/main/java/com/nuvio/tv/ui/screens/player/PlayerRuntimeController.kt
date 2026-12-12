@@ -182,9 +182,11 @@ class PlayerRuntimeController(
         com.nuvio.tv.data.local.LiveVisit(kotlinx.serialization.json.Json.decodeFromString(it))
     }
 
+    private val visitScope = liveVisit?.let { playerSettingsDataStore.captureLiveScope(profileId) }
+
     internal fun confirmLiveVisit(active: Boolean, live: Boolean) {
-        liveVisit?.confirm(currentAddonSourceKey, currentAddonName, active, live, System.currentTimeMillis())?.let {
-            playerSettingsDataStore.recordLiveVisit(profileId, it)
+        liveVisit?.confirm(currentAddonSourceKey, currentAddonName, active, live, com.nuvio.tv.data.local.liveTime())?.let {
+            playerSettingsDataStore.recordLiveVisit(checkNotNull(visitScope), it)
         }
     }
 

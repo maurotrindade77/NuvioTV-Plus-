@@ -2152,14 +2152,16 @@ class PlayerSettingsDataStore @Inject constructor(
         store().edit { it[lastPlaybackDiagnosticsKey] = diagnostics.toJson() }
     }
 
-    internal fun recordLiveVisit(profileId: Int, item: LiveChannel) {
+    internal fun captureLiveScope(profileId: Int) = factory.liveSessions.state.value.scope(profileId)
+
+    internal fun recordLiveVisit(scope: LiveScope, item: LiveChannel) {
         ioScope.launch {
             try {
-                factory.get(profileId, LiveTvLists.FEATURE).edit { data ->
-                    LiveTvLists.update(data) { it.watched(item) }
-                }
-            } catch (_: java.io.IOException) {
-                // A local history write is independent of playback.
+                factory.editLive(scope) { it.watched(item) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Never fail playback or retry in a different account.
             }
         }
     }
