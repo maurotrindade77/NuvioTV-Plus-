@@ -35,13 +35,15 @@ internal data class TraceHlsPlaylist(
     val sequence: Long,
     val discontinuity: Int,
     val segments: Int,
+    val windowMs: Long? = null,
 ) {
-    fun describe() = "variant=$variant sequence=$sequence discontinuity=$discontinuity segments=$segments"
+    fun describe() = "variant=$variant sequence=$sequence discontinuity=$discontinuity segments=$segments windowMs=${windowMs ?: "unknown"}"
 }
 
-internal data class TraceLivePoint(val position: Long, val ahead: Long, val offset: Long?, val playlist: TraceHlsPlaylist?) {
+internal data class TraceLivePoint(val position: Long, val ahead: Long, val offset: Long?, val playlist: TraceHlsPlaylist?,
+                                  val transfer: String? = null) {
     fun describe() = "posMs=${position.takeIf { it >= 0 } ?: "unknown"} aheadMs=${ahead.takeIf { it >= 0 } ?: "unknown"} " +
-        "liveOffsetMs=${offset ?: "unknown"} applied=${playlist?.describe() ?: "unknown"}"
+        "liveOffsetMs=${offset ?: "unknown"} applied=${playlist?.describe() ?: "unknown"}" + transfer?.let { " $it" }.orEmpty()
 }
 
 /** No exception text, request data, or stable identifier of an origin leaves this boundary. */

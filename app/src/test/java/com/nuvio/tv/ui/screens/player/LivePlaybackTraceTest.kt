@@ -7,6 +7,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LivePlaybackTraceTest {
+    @Test fun segmentAndActiveWorkBelongToOneAttemptOnly() {
+        val trace = LivePlaybackTrace()
+        trace.beginAttempt(0, 1)
+        trace.appliedPlaylist(1, 42, 748503, 0, 4, 8250)
+        trace.started(12, C.DATA_TYPE_MEDIA, 2)
+        trace.finished(12, 101, true)
+        trace.started(13, C.DATA_TYPE_MANIFEST, 200)
+        val point = trace.point(-1, 117, -1034, 400).describe()
+        assertTrue(point.contains("windowMs=8250"))
+        assertTrue(point.contains("lastSegment=#12 ageMs=299"))
+        assertTrue(point.contains("inFlight=1"))
+        assertTrue(point.contains("#13 ageMs=200"))
+        trace.beginAttempt(401, 2)
+        trace.finished(13, 402, true)
+        assertTrue(trace.point(-1, 0, null, 403).describe().contains("lastSegment=unknown inFlight=0"))
+    }
+
     @Test fun briefRebufferRemainsAssociatedWithItsAttemptAfterSourceSwitchAndExit() {
         val trace = LivePlaybackTrace()
         trace.beginAttempt(1_000L, 21L)

@@ -120,4 +120,5 @@ for path in sorted(Path(argv[1]).glob("*.png")):
 PY
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi
+bash scripts/test-tcl-window-pairs.sh
 report 'Android TV fixtures passed on API 36. See the test XML and the seven screen captures.'

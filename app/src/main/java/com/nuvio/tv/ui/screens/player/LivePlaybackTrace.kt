@@ -38,6 +38,19 @@ internal class LivePlaybackTrace {
     private var playlist: TraceHlsPlaylist? = null
     private var variantFingerprint: Int? = null
     private var variant = 0
+    private data class ActiveLoad(val kind: String, val started: Long)
+    private val activeLoads = linkedMapOf<Long, ActiveLoad>()
+    private var lastSegment: Pair<Long, Long>? = null
+
+    fun started(id: Long, type: Int, now: Long) {
+        if (generation == null) return
+        if (activeLoads.size >= 16) activeLoads.remove(activeLoads.keys.first())
+        activeLoads[id] = ActiveLoad(type.dataTypeName(), now)
+    }
+
+    fun finished(id: Long, now: Long, segment: Boolean) {
+        if (activeLoads.remove(id) != null && segment) lastSegment = id to now
+    }
 
     fun beginAttempt(now: Long, generation: Long, sessionId: String? = null, attemptId: Long? = null) {
         if (this.generation == generation) return
@@ -52,6 +65,8 @@ internal class LivePlaybackTrace {
         lastSampleMs = null
         lastLoadSampleMs = null
         lastLoad = null
+        activeLoads.clear()
+        lastSegment = null
         lastRenderedFrames = null
         audioClockStartAtMs = null
         audioTrackSelected = null
@@ -63,13 +78,13 @@ internal class LivePlaybackTrace {
         record(now, if (attemptId == null) "attempt-start" else "attempt-start id=$attemptId elapsedClockMs=$now")
     }
 
-    fun appliedPlaylist(now: Long, fingerprint: Int, sequence: Long, discontinuity: Int, segments: Int): TraceHlsPlaylist? {
+    fun appliedPlaylist(now: Long, fingerprint: Int, sequence: Long, discontinuity: Int, segments: Int, windowMs: Long? = null): TraceHlsPlaylist? {
         if (generation == null) return null
         if (variantFingerprint != fingerprint) {
             variantFingerprint = fingerprint
             variant++
         }
-        val applied = TraceHlsPlaylist(variant, sequence, discontinuity, segments)
+        val applied = TraceHlsPlaylist(variant, sequence, discontinuity, segments, windowMs)
         if (playlist == applied) return null
         playlist = applied
         record(now, "playlist-applied ${applied.describe()}", sample = true)
@@ -82,7 +97,7 @@ internal class LivePlaybackTrace {
             if (value == Player.STATE_BUFFERING && everReady && playWhenReady) {
                 rebufferAtMs = now
                 rebufferCount++
-                markIncident(now, "rebuffer-start ${point(position, ahead, liveOffset).describe()} ${lastLoad.orEmpty()}")
+                markIncident(now, "rebuffer-start ${point(position, ahead, liveOffset, now).describe()} ${lastLoad.orEmpty()}")
             } else if (value != Player.STATE_BUFFERING) {
                 closeInterval(now, rebufferAtMs, "rebuffer-end", value.playbackStateName())
                 rebufferAtMs = null
@@ -140,7 +155,15 @@ internal class LivePlaybackTrace {
         }
     }
 
-    fun point(position: Long, ahead: Long, liveOffset: Long?) = TraceLivePoint(position, ahead, liveOffset, playlist)
+    fun point(position: Long, ahead: Long, liveOffset: Long?, now: Long? = null): TraceLivePoint {
+        val details = now?.let {
+            val oldest = activeLoads.entries.firstOrNull()
+            val current = oldest?.let { "${it.value.kind}#${it.key} ageMs=${(now - it.value.started).measure()}" }
+            val segment = lastSegment?.let { "#${it.first} ageMs=${(now - it.second).measure()}" }
+            "lastSegment=${segment ?: UNKNOWN} inFlight=${activeLoads.size} oldest=${current ?: UNKNOWN}"
+        }
+        return TraceLivePoint(position, ahead, liveOffset, playlist, details)
+    }
 
     fun playerError(now: Long, code: Int, evidence: PlaybackTraceFailure, point: TraceLivePoint) {
         if (generation == null) return

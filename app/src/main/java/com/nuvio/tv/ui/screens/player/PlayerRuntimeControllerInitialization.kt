@@ -1257,7 +1257,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val playlist = manifest.mediaPlaylist
                         val trace = observeLiveAttempt(this@apply, httpAttempt) ?: return
                         trace.appliedPlaylist(SystemClock.elapsedRealtime(), playlist.baseUri.hashCode(),
-                            playlist.mediaSequence, playlist.discontinuitySequence, playlist.segments.size)
+                            playlist.mediaSequence, playlist.discontinuitySequence, playlist.segments.size,
+                            playlist.durationUs.takeIf { it >= 0 }?.div(1000))
                             ?.let { attemptDiagnostics.current(httpAttempt)?.appliedPlaylist(it) }
                     }
 
@@ -1629,7 +1630,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (streamFallbackSession != null && streamFallbackJob?.isActive == true) return
                         val errorTime = SystemClock.elapsedRealtime()
                         val trace = observeLiveAttempt(this@apply, httpAttempt)
-                        val point = trace?.point(currentPosition, totalBufferedDuration, currentLiveOffset.takeUnless { it == C.TIME_UNSET })
+                        val point = trace?.point(currentPosition, totalBufferedDuration, currentLiveOffset.takeUnless { it == C.TIME_UNSET }, errorTime)
                         val evidence = attemptDiagnostics.current(httpAttempt)?.playerFault(errorTime, error.errorCode, error, point)
                         if (trace != null && point != null && evidence != null) {
                             trace.playerError(errorTime, error.errorCode, evidence, point)
@@ -2145,6 +2146,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         currentRecord()?.let {
                             if (loadOwners.size >= 64) loadOwners.remove(loadOwners.keys.first())
                             loadOwners[loadEventInfo.loadTaskId] = it
+                            liveTrace()?.started(loadEventInfo.loadTaskId, mediaLoadData.dataType, eventTime.realtimeMs)
                         }
                     }
 
@@ -2155,7 +2157,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                     ) {
                         playbackAnalyticsDiagnostics.onLoadCompleted(eventTime, loadEventInfo, mediaLoadData)
                         if (loadRecord(loadEventInfo, finished = true) != null) {
-                            liveTrace()?.load(SystemClock.elapsedRealtime(), mediaLoadData.dataType, loadEventInfo.loadDurationMs)
+                            liveTrace()?.apply {
+                                finished(loadEventInfo.loadTaskId, eventTime.realtimeMs,
+                                    mediaLoadData.dataType == C.DATA_TYPE_MEDIA && currentManifest is androidx.media3.exoplayer.hls.HlsManifest)
+                                load(eventTime.realtimeMs, mediaLoadData.dataType, loadEventInfo.loadDurationMs)
+                            }
                         }
                     }
 
@@ -2198,7 +2204,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                             MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS,
                         )
                         val point = trace?.point(eventTime.currentPlaybackPositionMs, eventTime.totalBufferedDurationMs,
-                            currentLiveOffset.takeUnless { it == C.TIME_UNSET })
+                            currentLiveOffset.takeUnless { it == C.TIME_UNSET }, eventTime.realtimeMs)
+                        if (finished) trace?.finished(load.loadTaskId, eventTime.realtimeMs, false)
                         val evidence = record.loadFault(eventTime.realtimeMs,
                             TraceResource.fromLoad(data.dataType, adaptive), load.loadTaskId, error, point)
                         if (trace != null && point != null && evidence != null) {

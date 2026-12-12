@@ -241,11 +241,34 @@ class ProductionPlaybackRecoveryTest {
             assertTrue(active.isPlaying)
             assertEquals(fixture.sourceA, controller.currentStreamUrl)
         }
+        // Demonstrate failure isolation with a test-only list endpoint. Production has no list client.
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("1"))
+            server.enqueue(MockResponse().setBody("2").setBodyDelay(1100, TimeUnit.MILLISECONDS))
+            server.enqueue(MockResponse().setResponseCode(503))
+            val client = okhttp3.OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY).build()
+            repeat(3) { sample ->
+                val response = java.util.concurrent.FutureTask {
+                    client.newCall(okhttp3.Request.Builder().url(server.url("/list")).build()).execute().use {
+                        if (it.isSuccessful) it.body?.string()?.toLong() else null
+                    }
+                }
+                Thread(response).start()
+                compose.onNodeWithText(first.title).performSemanticsAction(SemanticsActions.RequestFocus)
+                val observed = response.get(5, TimeUnit.SECONDS)
+                if (sample < 2) {
+                    assertEquals((sample + 1).toLong(), observed)
+                    compose.runOnIdle { lists.value = lists.value.watched(other.copy(accessed = first.accessed + observed!!)) }
+                } else assertNull(observed)
+                scenario.onActivity { assertTrue(controller._exoPlayer === active) }
+            }
+            assertEquals(3, server.requestCount)
+        }
         assertEquals(attempts, recentPlaybackAttempts.read(controller.profileId).map { it.id })
         assertEquals(0, resets.get())
         assertEquals(lookups, fixture.lookups.get())
         assertEquals(probes, fixture.probes.get())
-        android.util.Log.i("C15Fixture", "grid extraLookups=0 extraProbes=0 newAttempts=0 idleTransitions=0 rebuiltPlayers=0")
+        android.util.Log.i("C15Fixture", "grid modes=off,active,delayed,unavailable extraLookups=0 extraProbes=0 newAttempts=0 idleTransitions=0 rebuiltPlayers=0")
     }
 
     @Test(timeout = 65_000)
@@ -487,6 +510,88 @@ class ProductionPlaybackRecoveryTest {
             }
         }
 
+    internal fun compareWindow(loss: Boolean) = channelPlayer(startSequence = 100) { scenario, controller, fixture ->
+        lateinit var player: Player
+        scenario.onActivity { player = checkNotNull(controller._exoPlayer) }
+        val start = SystemClock.elapsedRealtime()
+        val first = recentPlaybackAttempts.read(controller.profileId).first()
+        val code = AtomicInteger()
+        scenario.onActivity {
+            player.addListener(object : Player.Listener {
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    code.compareAndSet(0, error.errorCode)
+                }
+            })
+        }
+        if (loss) fixture.loseNext.set(true) else fixture.delayNextMediaSegment.set(true)
+        scenario.awaitPlayback(controller, "held segment completed and playback active", 45000) {
+            val now = SystemClock.elapsedRealtime()
+            val delivered = if (loss) fixture.releasedAt.get() > 0 && now - fixture.releasedAt.get() > 2500
+                else livePlaybackTrace.snapshot(now)?.contains("rebuffer-end durationMs=") == true
+            delivered && _exoPlayer?.isPlaying == true
+        }
+        val resumed = SystemClock.elapsedRealtime()
+        var beforeFrames = 0
+        var beforeAudio = 0
+        var frames = 0
+        var audio = 0
+        var playing = 0
+        var offset = C.TIME_UNSET
+        var endOffset = C.TIME_UNSET
+        var discontinuities = 0
+        var sequence = -1L
+        var endSequence = -1L
+        var lastPosition = 0L
+        var firstPosition = 0L
+        repeat(7) { sample ->
+            if (sample > 0) Thread.sleep(5000)
+            compose.waitForIdle()
+            scenario.onActivity {
+                val current = checkNotNull(controller._exoPlayer)
+                if (current.isPlaying) playing++
+                if (current !== player) discontinuities++
+                frames = current.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: -1
+                audio = current.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: -1
+                endOffset = current.currentLiveOffset
+                lastPosition = current.currentPosition
+                endSequence = (current.currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist?.mediaSequence ?: -1L
+                if (sample == 0) {
+                    beforeFrames = frames
+                    beforeAudio = audio
+                    offset = endOffset
+                    sequence = endSequence
+                    firstPosition = lastPosition
+                }
+            }
+        }
+        scenario.onActivity {
+            val trace = checkNotNull(controller.livePlaybackTrace.snapshot(SystemClock.elapsedRealtime()))
+            val attempts = recentPlaybackAttempts.read(controller.profileId).filter { it.sessionId == first.sessionId }
+            val last = attempts.first()
+            fun at(kind: AttemptEvent) = last.events.firstOrNull { it.kind == kind }?.atMs ?: -1L
+            val pauses = trace.lineSequence().filter { "rebuffer-end" in it }.map { it.substringAfter("durationMs=").substringBefore(" ") }.toList()
+            val fast = trace.lineSequence().count { "recovery=window_fast" in it }
+            val result = when {
+                code.get() == 1002 -> "behind_window"
+                code.get() != 0 -> "other_error"
+                else -> "buffering"
+            }
+            android.util.Log.i("C16Window", "loss=$loss kind=$result code=${code.get()} held=${fixture.held.get()} " +
+                "firstAtRelease=${fixture.firstAtRelease.get()} segments=4 durationMs=8000 " +
+                "resumeMs=${resumed-start} observeMs=${SystemClock.elapsedRealtime()-resumed} pausesMs=$pauses " +
+                "frameMs=${at(AttemptEvent.FIRST_FRAME)} readyMs=${at(AttemptEvent.READY)} playingMs=${at(AttemptEvent.PLAYING)} " +
+                "audioClockMs=${at(AttemptEvent.FIRST_AUDIO_CLOCK)} frames=${frames-beforeFrames} audioBuffers=${audio-beforeAudio} " +
+                "activeSamples=$playing/7 sequence=$sequence..$endSequence positionMs=$firstPosition..$lastPosition " +
+                "offsetMs=$offset..$endOffset attempts=${attempts.size} fast=$fast changedPlayerSamples=$discontinuities lookups=${fixture.lookups.get()}")
+            assertTrue(frames > beforeFrames)
+            assertTrue(endSequence > sequence)
+            assertTrue(controller._exoPlayer?.isPlaying == true)
+            assertEquals(0, fixture.lookups.get())
+            if (!loss) assertEquals(first.id, last.id)
+            if (code.get() == 1002) assertTrue(fast in 1..2)
+        }
+    }
+
     private fun channelPlayer(
         contentType: String = "channel",
         startSequence: Int = 0,
@@ -720,6 +825,10 @@ class ProductionPlaybackRecoveryTest {
         val warningUrl = AtomicReference<String?>()
         val browseSources = AtomicBoolean()
         val delayNextMediaSegment = AtomicBoolean()
+        val loseNext = AtomicBoolean()
+        val held = AtomicInteger(-1)
+        val firstAtRelease = AtomicInteger(-1)
+        val releasedAt = java.util.concurrent.atomic.AtomicLong()
         val failNextMediaSegment = AtomicBoolean()
         val sequenceOverride = AtomicInteger(-1)
         val lastSequence = AtomicInteger(startSequence)
@@ -798,6 +907,17 @@ class ProductionPlaybackRecoveryTest {
                                 return MockResponse().setResponseCode(503).setHeader("Retry-After", "1")
                             }
                             val number = path.substringAfterLast('/').substringBefore('.').toInt()
+                            if (loseNext.compareAndSet(true, false)) {
+                                // Keep updates overlapping until the next required sequence falls outside the window.
+                                held.set(number)
+                                val deadline = SystemClock.elapsedRealtime() + 11500
+                                while (lastSequence.get() < number + 2 && SystemClock.elapsedRealtime() < deadline) {
+                                    Thread.sleep(50)
+                                }
+                                Thread.sleep(400)
+                                firstAtRelease.set(lastSequence.get())
+                                releasedAt.set(SystemClock.elapsedRealtime())
+                            }
                             MockResponse().setHeader("Content-Type", "video/mp2t")
                                 .setBody(Buffer().write(if (largerSegments.get()) larger else segments[number % segments.size]))
                                 .apply {
@@ -812,7 +932,11 @@ class ProductionPlaybackRecoveryTest {
 
         private fun playlist(finite: Boolean, count: Int = segments.size): String = buildString {
             val first = if (finite) 0 else sequenceOverride.get().takeIf { it >= 0 }
-                ?: (startSequence + ((SystemClock.elapsedRealtime() - openedAt) / 2_000L).toInt())
+                ?: when {
+                    releasedAt.get() > 0 -> firstAtRelease.get() + ((SystemClock.elapsedRealtime() - releasedAt.get()) / 2000).toInt()
+                    held.get() >= 0 -> minOf(lastSequence.get() + 2, held.get() + 2)
+                    else -> startSequence + ((SystemClock.elapsedRealtime() - openedAt) / 2_000L).toInt()
+                }
             if (!finite) lastSequence.set(first)
             append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:$first\n")
             if (!finite) append("#EXT-X-DISCONTINUITY-SEQUENCE:$first\n")
@@ -830,4 +954,13 @@ class ProductionPlaybackRecoveryTest {
             const val STREAM = "Synthetic 360p channel"
         }
     }
+}
+
+@UnstableApi
+@RunWith(AndroidJUnit4::class)
+class WindowPairTest {
+    private val host = ProductionPlaybackRecoveryTest()
+    @get:Rule val compose = host.compose
+    @Test(timeout = 125000) fun delayInsideWindow() = host.compareWindow(false)
+    @Test(timeout = 125000) fun segmentOutsideWindow() = host.compareWindow(true)
 }
