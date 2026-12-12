@@ -12,7 +12,6 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -230,9 +229,9 @@ class ProductionPlaybackRecoveryTest {
             }
             activity.addContentView(grid, android.view.ViewGroup.LayoutParams(-1, -1))
         }
-        compose.onNodeWithText(context.getString(R.string.live_recent)).performClick()
-        compose.onNodeWithText(context.getString(R.string.live_all_providers)).performClick()
-        compose.onNode(hasText(addon.displayName) and hasAnyAncestor(isPopup())).performClick()
+        compose.onNodeWithText(context.getString(R.string.live_recent)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(context.getString(R.string.live_all_providers)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNode(hasText(addon.displayName) and hasAnyAncestor(isPopup())).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText(first.title).performSemanticsAction(SemanticsActions.RequestFocus)
         compose.runOnIdle { lists.value = lists.value.watched(other.copy(accessed = first.accessed + 1)) }
         compose.onNodeWithText(other.title).performSemanticsAction(SemanticsActions.RequestFocus)
@@ -248,6 +247,21 @@ class ProductionPlaybackRecoveryTest {
         assertEquals(probes, fixture.probes.get())
         android.util.Log.i("C15Fixture", "grid extraLookups=0 extraProbes=0 newAttempts=0 idleTransitions=0 rebuiltPlayers=0")
     }
+
+    @Test(timeout = 65_000)
+    fun signaledHlsDiscontinuityChangesVideoDimensionsWithoutReselectingTheSource() =
+        channelPlayer { scenario, controller, fixture ->
+            scenario.awaitPlayback(controller, "320x180 representation") { _exoPlayer?.videoSize?.width == 320 }
+            val initial = recentPlaybackAttempts.read(controller.profileId).first().id
+            fixture.largerSegments.set(true)
+            scenario.awaitPlayback(controller, "640x360 after EXT-X-DISCONTINUITY") {
+                _exoPlayer?.let { it.videoSize.width == 640 && it.videoSize.height == 360 && it.isPlaying &&
+                    it.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO) } == true
+            }
+            assertEquals(initial, recentPlaybackAttempts.read(controller.profileId).first().id)
+            assertEquals(0, fixture.lookups.get())
+            android.util.Log.i("C15Fixture", "hlsDiscontinuity=320x180-to-640x360 sameAttempt=true audioSelected=true")
+        }
 
     @Test(timeout = 65_000)
     fun opaqueHlsWithMp4HeaderExercisesTheProductionRecoveryProbe() = channelPlayer { scenario, controller, fixture ->
@@ -690,6 +704,10 @@ class ProductionPlaybackRecoveryTest {
         val slow = http.url("/slow.m3u8").toString()
         val slowStarted = AtomicBoolean()
         val serveMp4 = AtomicBoolean()
+        val largerSegments = AtomicBoolean()
+        private val larger by lazy {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("c15-360p.ts").use { it.readBytes() }
+        }
         val opaqueGets = AtomicInteger()
         val opaqueHeads = AtomicInteger()
 
@@ -781,7 +799,7 @@ class ProductionPlaybackRecoveryTest {
                             }
                             val number = path.substringAfterLast('/').substringBefore('.').toInt()
                             MockResponse().setHeader("Content-Type", "video/mp2t")
-                                .setBody(Buffer().write(segments[number % segments.size]))
+                                .setBody(Buffer().write(if (largerSegments.get()) larger else segments[number % segments.size]))
                                 .apply {
                                     if (delayNextMediaSegment.compareAndSet(true, false)) setBodyDelay(6, TimeUnit.SECONDS)
                                 }
