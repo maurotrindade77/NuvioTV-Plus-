@@ -20,14 +20,14 @@ cp local.dev.properties "$control/"
 )
 adb=("$ANDROID_HOME/platform-tools/adb" -s emulator-5554)
 round=0
+failed=0
 for edition in C15 C16 C16 C15 C15 C16; do
     round=$((round+1))
     if [[ "$edition" == C15 ]]; then cd "$control"; else cd "$root"; fi
     target="$results/$round-$edition"
     mkdir -p "$target"
     git rev-parse HEAD > "$target/revision.txt"
-    "${adb[@]}" logcat -b main -c
-    "${adb[@]}" logcat -b main -v brief -s C16Window:I > "$target/observations.txt" &
+    "${adb[@]}" logcat -b main -v brief -T 1 -s C16Window:I > "$target/observations.txt" &
     logger=$!
     status=0
     ./gradlew --max-workers=2 -Pdebuggable=true -PtclUnsignedRelease=true \
@@ -38,12 +38,13 @@ for edition in C15 C16 C16 C15 C15 C16; do
     kill "$logger" 2>/dev/null || true
     wait "$logger" || true
     cat "$target/observations.txt"
-    if ((status != 0)); then exit "$status"; fi
-    test "$(grep -c 'C16Window.*loss=' "$target/observations.txt")" = 2
-    python3 - "$target" <<'PY'
+    if ((status != 0)); then failed=1; fi
+    test "$(grep -c 'C16Window.*loss=' "$target/observations.txt")" = 2 || failed=1
+    python3 - "$target" <<'PY' || failed=1
 import sys, pathlib, xml.etree.ElementTree as ET
 tests = [t for p in pathlib.Path(sys.argv[1]).glob("TEST-*.xml") for t in ET.parse(p).findall("testcase")]
 assert sorted(t.get('name') for t in tests) == ['delayInsideWindow', 'segmentOutsideWindow']
 assert not any(e.tag in ("failure", "error", "skipped") for t in tests for e in t)
 PY
 done
+exit "$failed"

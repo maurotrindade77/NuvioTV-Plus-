@@ -118,7 +118,8 @@ for path in sorted(Path(argv[1]).glob("*.png")):
     assert kind == b"IEND" and offset == len(capture), "Incomplete PNG"
     assert len(zlib.decompress(pixels)) == height * (width * channels + 1), "Invalid PNG image data"
 PY
+# Preserve independent comparison evidence even if a regression failed in the UI suite.
+bash scripts/test-tcl-window-pairs.sh
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi
-bash scripts/test-tcl-window-pairs.sh
 report 'Android TV fixtures passed on API 36. See the test XML and the seven screen captures.'

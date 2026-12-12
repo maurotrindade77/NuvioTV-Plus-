@@ -668,12 +668,17 @@ class ProductionPlaybackRecoveryTest {
         onActivity { host = it }
         val hash = liveOrigin(fixture.addonUrl)
         return runBlocking {
-            withTimeout(5_000L) {
-                val snapshot = host.stores.get(controller.profileId, LiveTvLists.FEATURE).data.first { prefs ->
+            // Wait for the actual progress tick and asynchronous DataStore write on the emulator.
+            val started = SystemClock.elapsedRealtime()
+            val snapshot = kotlinx.coroutines.withTimeoutOrNull(12_000L) {
+                host.stores.get(controller.profileId, LiveTvLists.FEATURE).data.first { prefs ->
                     LiveTvLists.read(prefs).recent.any { it.origin == hash }
                 }
-                LiveTvLists.read(snapshot).recent.single { it.origin == hash }
-            }
+            } ?: error("No persisted visit for the playing origin after 12 s")
+            val visit = LiveTvLists.read(snapshot).recent.single { it.origin == hash }
+            assertTrue("Confirmed visit needs an actual timestamp", visit.accessed > 0)
+            android.util.Log.i("C15Fixture", "visitConfirmed waitMs=${SystemClock.elapsedRealtime() - started}")
+            visit
         }
     }
 
