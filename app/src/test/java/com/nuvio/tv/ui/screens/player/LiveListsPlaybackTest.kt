@@ -75,6 +75,19 @@ class LiveListsPlaybackTest {
         assertNotEquals(a.origin, liveOrigin("a?config=other"))
     }
 
+    @Test fun restoredBackupRequiresLegacyConfirmationAndKeepsAccountIsolation() {
+        val backup = mutablePreferencesOf(legacy to Json.encodeToString(LiveTvLists(listOf(a))))
+        val restored = LiveLocal.recovered(backup).toMutablePreferences()
+        assertEquals(LiveImport.CONFIRM, LiveLocal.read(restored, scope, 100).migration)
+        assertTrue(LiveLocal.edit(restored, scope, 100, claim = true) { it })
+        val old = LiveLocal.recovered(restored)
+        assertEquals(LiveImport.RESTORED, LiveLocal.read(old, scope, 100).migration)
+        assertEquals(a, LiveLocal.read(old, scope, 100).lists.favorites.single())
+        assertTrue(LiveLocal.read(old, scope.copy(binding = "other"), 100).lists.favorites.isEmpty())
+        assertEquals(LiveImport.UNREADABLE, LiveLocal.read(LiveLocal.recovered(null), scope, 100).migration)
+        assertEquals(LiveImport.NONE, LiveLocal.read(emptyPreferences(), scope, 100).migration)
+    }
+
     @Test fun logoutDrainsBackupsAndRejectsLatePlayerEdits() = runBlocking {
         val dir = Files.createTempDirectory("live-logout").toFile()
         val context = io.mockk.mockk<android.content.Context>(relaxed = true) {

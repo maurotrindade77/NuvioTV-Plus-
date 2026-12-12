@@ -44,13 +44,19 @@ internal class LiveSessions {
     }
 }
 
-internal enum class LiveImport { NONE, CONFIRM, UNREADABLE }
+internal enum class LiveImport { NONE, CONFIRM, UNREADABLE, RESTORED }
 internal data class LiveShelf(val lists: LiveTvLists, val migration: LiveImport, val writable: Boolean)
 
 /** Preserve the original bytes. Only an explicit confirmation can claim unbound data. */
 internal object LiveLocal {
     private val legacy = stringPreferencesKey("channel_lists_v1")
     private val claimed = stringPreferencesKey("channel_lists_v1_claim")
+    private val recovery = stringPreferencesKey("live_restored")
+    fun recovered(old: Preferences?): Preferences =
+        (old ?: androidx.datastore.preferences.core.emptyPreferences()).toMutablePreferences().apply {
+            this[recovery] = if (old == null) "damaged" else "backup"
+        }
+
     private val format = stringPreferencesKey("live_schema")
     private val migrationJson = Json { ignoreUnknownKeys = false }
 
@@ -79,7 +85,8 @@ internal object LiveLocal {
         val pending = candidates(p, scope).map { decode(checkNotNull(p[it]), now) }
         val status = when {
             pending.any { it != null && it != LiveTvLists() } -> LiveImport.CONFIRM
-            pending.any { it == null } -> LiveImport.UNREADABLE
+            pending.any { it == null } || p[recovery] == "damaged" -> LiveImport.UNREADABLE
+            p[recovery] == "backup" -> LiveImport.RESTORED
             else -> LiveImport.NONE
         }
         return LiveShelf(current, status, true)

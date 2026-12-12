@@ -77,13 +77,15 @@ internal fun LiveTvContent(
             }
         }
         if (tab != TvTab.CATALOG) {
-            var confirming by remember { mutableStateOf(false) }
+            var confirming by remember(guide.scope) { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.live_local_only), color = Color.White)
                 when (guide.migration) {
                     com.nuvio.tv.data.local.LiveImport.CONFIRM -> Button(onClick = { confirming = true }) {
                         Text(stringResource(R.string.live_import))
                     }
+                    com.nuvio.tv.data.local.LiveImport.RESTORED ->
+                        Text(stringResource(R.string.live_restored), color = Color.White)
                     com.nuvio.tv.data.local.LiveImport.UNREADABLE ->
                         Text(stringResource(R.string.live_import_invalid), color = Color.White)
                     else -> Unit

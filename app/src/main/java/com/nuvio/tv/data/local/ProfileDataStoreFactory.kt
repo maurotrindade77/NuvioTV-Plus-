@@ -117,6 +117,12 @@ class ProfileDataStoreFactory @Inject constructor(
             scoped.job.cancel()
             scoped.job.join()
         }
+        withContext(Dispatchers.IO) {
+            val live = "live_tv_p$profileId.preferences_pb"
+            File(context.filesDir, "datastore").listFiles()?.filter {
+                it.name == live || it.name.startsWith("$live.")
+            }?.forEach { it.delete() }
+        }
     }
 
     suspend fun clearProfileScopedData() = withContext(Dispatchers.IO) {
@@ -187,16 +193,23 @@ class ProfileDataStoreFactory @Inject constructor(
                 Log.e("ProfileDataStoreFactory", "DataStore corrupted ($fileName): ${ex.message} — attempting shadow copy recovery")
                 if (fileName == "live_tv" || fileName.startsWith("live_tv_p")) {
                     val damaged = context.preferencesDataStoreFile(fileName)
-                    if (damaged.exists()) damaged.copyTo(File(damaged.path + ".damaged"), overwrite = false)
+                    if (damaged.exists()) {
+                        val archive = File.createTempFile(damaged.name + ".damaged", ".pb", damaged.parentFile)
+                        damaged.copyTo(archive, overwrite = true)
+                    }
                 }
                 val recovered = recoverFromShadowCopy(fileName)
                 if (recovered != null) {
                     Log.i("ProfileDataStoreFactory", "DataStore recovered from shadow copy ($fileName)")
-                    recovered
+                    if (fileName == "live_tv" || fileName.startsWith("live_tv_p")) {
+                        LiveLocal.recovered(recovered)
+                    } else recovered
                 } else {
                     Log.e("ProfileDataStoreFactory", "DataStore shadow copy unavailable ($fileName) — resetting to empty preferences")
                     corruptedFileNames.add(fileName)
-                    emptyPreferences()
+                    if (fileName == "live_tv" || fileName.startsWith("live_tv_p")) {
+                        LiveLocal.recovered(null)
+                    } else emptyPreferences()
                 }
             },
             scope = scope,
