@@ -97,7 +97,11 @@ import zlib
 for path in sorted(Path(argv[1]).glob("*.png")):
     capture = path.read_bytes()
     assert capture[:8] == b"\x89PNG\r\n\x1a\n", "Invalid PNG signature"
-    assert unpack_from(">2I5B", capture, 16) == (1920, 1080, 8, 6, 0, 0, 0), "Unexpected Android TV capture format"
+    # UiAutomation takes an opaque RGB screenshot. The Compose sources captures use RGBA.
+    width, height, depth, color, compression, filtering, interlace = unpack_from(">2I5B", capture, 16)
+    assert (width, height, depth, compression, filtering, interlace) == (1920, 1080, 8, 0, 0, 0)
+    assert color in ((2, 6) if path.name.startswith("c15-") else (6,)), "Unexpected Android TV capture format"
+    channels = {2: 3, 6: 4}[color]
     offset = 8
     pixels = bytearray()
     while offset < len(capture):
@@ -112,7 +116,7 @@ for path in sorted(Path(argv[1]).glob("*.png")):
         if kind == b"IEND":
             break
     assert kind == b"IEND" and offset == len(capture), "Incomplete PNG"
-    assert len(zlib.decompress(pixels)) == 1080 * (1920 * 4 + 1), "Invalid PNG image data"
+    assert len(zlib.decompress(pixels)) == height * (width * channels + 1), "Invalid PNG image data"
 PY
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi

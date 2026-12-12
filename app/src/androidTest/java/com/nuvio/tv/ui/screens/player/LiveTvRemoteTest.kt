@@ -26,7 +26,18 @@ import org.junit.runner.RunWith
 class LiveTvRemoteTest {
     @get:Rule val compose = createComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val context = instrumentation.targetContext
+    private val context = instrumentation.targetContext.createConfigurationContext(
+        android.content.res.Configuration(instrumentation.targetContext.resources.configuration).apply {
+            setLocale(java.util.Locale.forLanguageTag("pt-BR"))
+        }
+    )
+
+    @Composable
+    private fun PortugueseFixture(content: @Composable () -> Unit) {
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalResources provides context.resources) {
+            NuvioTheme { content() }
+        }
+    }
 
     @Test fun favoritesAndFilteredRecentKeepSeparateOriginsUntilConfirmation() {
         val providers = listOf("BestCine", "Fênixtv").map {
@@ -42,16 +53,21 @@ class LiveTvRemoteTest {
             }
         }
         var selected: LiveChannel? = null
+        var displayed by mutableStateOf(lists)
         compose.setContent {
-            NuvioTheme {
-                LiveTvContent(TvGuide(1, origins = providers, lists = lists, loading = false),
-                    { _, _ -> error("unexpected catalog") }, { error("unexpected request") }, {}) { item, _ -> selected = item }
+            PortugueseFixture {
+                LiveTvContent(TvGuide(1, origins = providers, lists = displayed, loading = false),
+                    { _, _ -> error("unexpected catalog") }, { error("unexpected request") }, { displayed = displayed.toggle(it) }) { item, _ -> selected = item }
             }
         }
         press(R.string.live_favorites)
         compose.onAllNodesWithText("SporTV").assertCountEquals(2)
         compose.onAllNodesWithText("SporTV")[0].performSemanticsAction(SemanticsActions.RequestFocus)
         capture("favorites")
+        compose.onNode(isFocused()).performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("SporTV").assertCountEquals(1)
+        compose.onNode(isFocused()).assertIsDisplayed()
         press(R.string.live_recent)
         press(R.string.live_all_providers)
         compose.onNode(hasText("BestCine") and hasAnyAncestor(isPopup()))
@@ -84,7 +100,7 @@ class LiveTvRemoteTest {
         var live by mutableStateOf(true)
         var reducedHeight by mutableStateOf(false)
         compose.setContent {
-            NuvioTheme {
+            PortugueseFixture {
                 val config = android.content.res.Configuration(androidx.compose.ui.platform.LocalConfiguration.current)
                 if (reducedHeight) config.screenHeightDp = 400
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalConfiguration provides config) {
