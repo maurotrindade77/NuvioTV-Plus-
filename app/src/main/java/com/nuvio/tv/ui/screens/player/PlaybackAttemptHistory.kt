@@ -6,6 +6,9 @@ import com.nuvio.tv.core.network.MediaConnectionTrace
 import java.util.UUID
 import java.util.WeakHashMap
 
+internal enum class SeekOrigin { INTERVAL, STEP, PREVIEW, ABSOLUTE }
+internal enum class SeekSync { EXACT, PREVIOUS, NEXT, CLOSEST }
+internal enum class SeekOutcome { READY, PAUSED_READY, ADVANCED, ABANDONED }
 internal enum class AttemptEngine { MEDIA3, MPV }
 internal enum class AttemptDns { SYSTEM, CLOUDFLARE, UNOBSERVED }
 
@@ -24,6 +27,7 @@ internal data class AttemptTimelineEvent(
     val failure: PlaybackTraceFailure? = null,
     val recovery: TraceRecoveryAction? = null,
     val livePoint: TraceLivePoint? = null,
+    val metrics: String? = null,
 )
 internal data class AttemptTimeline(
     val id: Long,
@@ -86,6 +90,49 @@ internal class PlaybackAttemptRecord(
     private val loads = WeakHashMap<Throwable, TraceLoad>()
     private var playlist: TraceHlsPlaylist? = null
 
+    private val recentErrors = linkedMapOf<Long, Pair<Int, Long>>()
+    private var firstFailure: AttemptTimelineEvent? = null
+    private var firstRange = true
+    private var command = 0
+
+    @Synchronized
+    fun generation(value: Long) {
+        if (closedAt == null) events[0] = events[0].copy(metrics = "generation=$value")
+    }
+
+    @Synchronized
+    fun requestSeek(origin: SeekOrigin, from: Long, target: Long, sync: SeekSync, paused: Boolean) {
+        if (closedAt != null) return
+        firstRange = true
+        command++
+        append(AttemptTimelineEvent(clock()-start, AttemptEvent.SEEK, target,
+            metrics = "cmd=$command $origin fromMs=$from $sync paused=$paused pending"))
+    }
+
+    @Synchronized
+    fun seekResult(position: Long, outcome: SeekOutcome) {
+        if (closedAt == null && command > 0) append(AttemptTimelineEvent(clock()-start, AttemptEvent.SEEK,
+            position, metrics = "cmd=$command $outcome"))
+    }
+
+    // Only numeric byte intervals survive parsing. Never keep response or request headers.
+    @Synchronized
+    fun range(status: Int, requested: String?, served: String?) {
+        if (closedAt != null || requested == null || status !in 200..599 || status in 300..399) return
+        if (!firstRange && status < 400) return
+        val ask = requested.takeIf { it.length <= 48 }?.let { REQUEST.matchEntire(it) } ?: return
+        val begin = ask.groupValues[1].toLongOrNull() ?: return
+        val end = ask.groupValues[2].toLongOrNull()
+        if (end != null && end < begin) return
+        val response = if (status == 206 && served != null && served.length <= 72) CONTENT.matchEntire(served) else null
+        val lo = response?.groupValues?.get(1)?.toLongOrNull()
+        val hi = response?.groupValues?.get(2)?.toLongOrNull()
+        val actual = if (lo != null && hi != null && hi >= lo) "$lo-$hi" else "?"
+        firstRange = false
+        append(AttemptTimelineEvent(clock()-start, AttemptEvent.HTTP_RESPONSE, status.toLong(),
+            metrics = "Range=$begin-${end ?: ""} Content-Range=$actual"))
+    }
+
     fun startedBefore(timeMs: Long) = start <= timeMs
 
     @Synchronized
@@ -99,7 +146,8 @@ internal class PlaybackAttemptRecord(
     }
 
     @Synchronized
-    fun loadFault(now: Long, resource: TraceResource, id: Long, error: Throwable?, point: TraceLivePoint? = null): PlaybackTraceFailure? {
+    fun loadFault(now: Long, resource: TraceResource, id: Long, error: Throwable?, point: TraceLivePoint? = null,
+        bytes: Long? = null, durationMs: Long? = null): PlaybackTraceFailure? {
         if (closedAt != null || now < start) return null
         val load = TraceLoad(id, resource)
         if (error != null) {
@@ -108,8 +156,16 @@ internal class PlaybackAttemptRecord(
         }
         val evidence = if (error != null) PlaybackTraceFailure.classify(error, load)
             else PlaybackTraceFailure(TraceCause.UNKNOWN, load.resource, null, load.id)
+        val previous = recentErrors.remove(id)
+        val count = (previous?.first ?: 0) + if (error != null) 1 else 0
+        if (error != null) {
+            if (recentErrors.size >= 16) recentErrors.remove(recentErrors.keys.first())
+            recentErrors[id] = count to now
+        }
+        val interval = previous?.let { " sinceErrorMs=${now-it.second}" }.orEmpty()
         append(AttemptTimelineEvent(now - start, if (error == null) AttemptEvent.LOAD_CANCELED else AttemptEvent.LOAD_ERROR,
-            failure = evidence, livePoint = point))
+            failure = evidence, livePoint = point,
+            metrics = "taskErrors=$count$interval bytes=${bytes ?: "?"} elapsedMs=${durationMs ?: "?"}"))
         return evidence
     }
 
@@ -178,12 +234,17 @@ internal class PlaybackAttemptRecord(
 
     private fun append(event: AttemptTimelineEvent) {
         if (events.size == PlaybackAttemptHistory.MAX_EVENTS) {
-            events.removeAt(events.indexOfFirst { !it.kind.keep })
+            events.removeAt(events.indexOfFirst { !it.kind.keep && it !== firstFailure })
+        }
+        if (firstFailure == null && (event.kind == AttemptEvent.LOAD_ERROR || event.kind == AttemptEvent.PLAYER_ERROR)) {
+            firstFailure = event
         }
         events.add(event)
     }
 
     private companion object {
+        val REQUEST = Regex("bytes=([0-9]{1,19})-([0-9]{0,19})", RegexOption.IGNORE_CASE)
+        val CONTENT = Regex("bytes ([0-9]{1,19})-([0-9]{1,19})/([0-9]{1,19}|[*])", RegexOption.IGNORE_CASE)
         val RESPONSE_EVENTS = setOf(AttemptEvent.FIRST_RESPONSE, AttemptEvent.HTTP_RESPONSE)
     }
 }
@@ -200,7 +261,7 @@ internal class PlaybackAttemptDiagnostics(private val profileId: Int) {
 
     fun open(generation: Long, engine: AttemptEngine, dns: AttemptDns) {
         close()
-        active = Active(generation, recentPlaybackAttempts.open(profileId, engine, dns, sessionId))
+        active = Active(generation, recentPlaybackAttempts.open(profileId, engine, dns, sessionId).also { it.generation(generation) })
     }
 
     fun close(terminal: Boolean = false, code: Int? = null) {

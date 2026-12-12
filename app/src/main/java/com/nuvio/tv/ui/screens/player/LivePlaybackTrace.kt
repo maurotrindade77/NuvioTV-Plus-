@@ -38,18 +38,36 @@ internal class LivePlaybackTrace {
     private var playlist: TraceHlsPlaylist? = null
     private var variantFingerprint: Int? = null
     private var variant = 0
-    private data class ActiveLoad(val kind: String, val started: Long)
+    private data class ActiveLoad(val kind: String, val started: Long, var bytes: Long? = null)
     private val activeLoads = linkedMapOf<Long, ActiveLoad>()
     private var lastSegment: Pair<Long, Long>? = null
 
-    fun started(id: Long, type: Int, now: Long) {
+    private var completedBytes: Long? = null
+    private var loading: Boolean? = null
+    private var frameAt: Long? = null
+    private var lastAhead: Long? = null
+    private var firstFault: Long? = null
+
+    fun started(id: Long, type: Int, now: Long, track: Int = -1) {
         if (generation == null) return
         if (activeLoads.size >= 16) activeLoads.remove(activeLoads.keys.first())
-        activeLoads[id] = ActiveLoad(type.dataTypeName(), now)
+        val trackName = when (track) {
+            androidx.media3.common.C.TRACK_TYPE_VIDEO -> "/video"
+            androidx.media3.common.C.TRACK_TYPE_AUDIO -> "/audio"
+            else -> ""
+        }
+        activeLoads[id] = ActiveLoad(type.dataTypeName() + trackName, now)
     }
 
-    fun finished(id: Long, now: Long, segment: Boolean) {
-        if (activeLoads.remove(id) != null && segment) lastSegment = id to now
+    fun finished(id: Long, now: Long, segment: Boolean, bytes: Long? = null) {
+        if (activeLoads.remove(id) != null && segment) {
+            lastSegment = id to now
+            completedBytes = bytes
+        }
+    }
+
+    fun observedBytes(id: Long, bytes: Long) {
+        activeLoads[id]?.bytes = bytes.takeIf { it >= 0 }
     }
 
     fun beginAttempt(now: Long, generation: Long, sessionId: String? = null, attemptId: Long? = null) {
@@ -67,6 +85,10 @@ internal class LivePlaybackTrace {
         lastLoad = null
         activeLoads.clear()
         lastSegment = null
+        completedBytes = null
+        loading = null
+        frameAt = null
+        lastAhead = null
         lastRenderedFrames = null
         audioClockStartAtMs = null
         audioTrackSelected = null
@@ -122,7 +144,22 @@ internal class LivePlaybackTrace {
         readyToPlay = playWhenReady
     }
 
-    fun firstFrame(now: Long) = record(now, "video-first-frame")
+    fun firstFrame(now: Long) {
+        if (frameAt == null) frameAt = now
+        record(now, "video-first-frame")
+    }
+
+    // Sample only crossings, from the existing progress tick. No transport polling.
+    fun reserve(now: Long, ahead: Long, isLoading: Boolean) {
+        if (generation == null) return
+        loading = isLoading
+        val before = lastAhead
+        lastAhead = ahead
+        if (before == null || !everReady || readyToPlay != true) return
+        if ((before > 15000 && ahead <= 15000) || (before > 5000 && ahead <= 5000)) {
+            record(now, "reserve $before->$ahead " + point(-1, ahead, null, now).describe(), sample = true)
+        }
+    }
 
     fun audioClockAdvanced(now: Long) {
         if (generation == null) return
@@ -158,9 +195,9 @@ internal class LivePlaybackTrace {
     fun point(position: Long, ahead: Long, liveOffset: Long?, now: Long? = null): TraceLivePoint {
         val details = now?.let {
             val oldest = activeLoads.entries.firstOrNull()
-            val current = oldest?.let { "${it.value.kind}#${it.key} ageMs=${(now - it.value.started).measure()}" }
-            val segment = lastSegment?.let { "#${it.first} ageMs=${(now - it.second).measure()}" }
-            "lastSegment=${segment ?: UNKNOWN} inFlight=${activeLoads.size} oldest=${current ?: UNKNOWN}"
+            val current = oldest?.let { "${it.value.kind}#${it.key} ageMs=${(now - it.value.started).measure()} lastObservedBytes=${it.value.bytes ?: UNKNOWN}" }
+            val segment = lastSegment?.let { "#${it.first} ageMs=${(now - it.second).measure()} bytes=${completedBytes ?: UNKNOWN}" }
+            "lastSegment=${segment ?: UNKNOWN} inFlight=${activeLoads.size} oldest=${current ?: UNKNOWN} loading=${loading ?: UNKNOWN}"
         }
         return TraceLivePoint(position, ahead, liveOffset, playlist, details)
     }
@@ -168,6 +205,7 @@ internal class LivePlaybackTrace {
     fun playerError(now: Long, code: Int, evidence: PlaybackTraceFailure, point: TraceLivePoint) {
         if (generation == null) return
         errorCount++
+        if (firstFault == null) firstFault = order + 1
         markIncident(now, "player-error code=$code ${evidence.describe()} ${point.describe()}")
     }
 
@@ -176,6 +214,7 @@ internal class LivePlaybackTrace {
         val result = if (canceled) "canceled" else "error"
         val detail = "load=$result elapsedMs=${durationMs.measure()} ${evidence.describe()}"
         lastLoad = detail
+        if (!canceled && firstFault == null) firstFault = order + 1
         markIncident(now, "$detail ${point.describe()}")
     }
 
@@ -226,7 +265,9 @@ internal class LivePlaybackTrace {
         closeInterval(now, rebufferAtMs, "rebuffer-end", "attempt-ended")
         pausedAtMs = null
         rebufferAtMs = null
-        record(now, "attempt-end")
+        val observed = frameAt?.let { now - it }
+        record(now, "attempt-end sinceFrameMs=${observed ?: UNKNOWN} observation=" +
+            if (observed == null || observed < 30000) "incomplete" else "30s-elapsed")
         generation = null
         return true
     }
@@ -237,6 +278,7 @@ internal class LivePlaybackTrace {
         val snapshot = snapshot(now, closed = true)
         sessionStartMs = null
         incidents.clear()
+        firstFault = null
         observations.clear()
         order = 0L
         attempt = 0
@@ -293,7 +335,7 @@ internal class LivePlaybackTrace {
             val oldSample = incidents.indexOfFirst { it.sample }
             if (oldSample >= 0) incidents.removeAt(oldSample)
             else if (entry.sample) return
-            else incidents.removeFirst()
+            else incidents.removeAt(if (incidents.first().order == firstFault) 1 else 0)
         }
         incidents.addLast(entry)
     }

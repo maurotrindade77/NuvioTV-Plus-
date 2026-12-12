@@ -2146,7 +2146,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         currentRecord()?.let {
                             if (loadOwners.size >= 64) loadOwners.remove(loadOwners.keys.first())
                             loadOwners[loadEventInfo.loadTaskId] = it
-                            liveTrace()?.started(loadEventInfo.loadTaskId, mediaLoadData.dataType, eventTime.realtimeMs)
+                            liveTrace()?.started(loadEventInfo.loadTaskId, mediaLoadData.dataType, eventTime.realtimeMs, mediaLoadData.trackType)
                         }
                     }
 
@@ -2159,7 +2159,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (loadRecord(loadEventInfo, finished = true) != null) {
                             liveTrace()?.apply {
                                 finished(loadEventInfo.loadTaskId, eventTime.realtimeMs,
-                                    mediaLoadData.dataType == C.DATA_TYPE_MEDIA && currentManifest is androidx.media3.exoplayer.hls.HlsManifest)
+                                    mediaLoadData.dataType == C.DATA_TYPE_MEDIA && currentManifest is androidx.media3.exoplayer.hls.HlsManifest,
+                                    loadEventInfo.bytesLoaded)
                                 load(eventTime.realtimeMs, mediaLoadData.dataType, loadEventInfo.loadDurationMs)
                             }
                         }
@@ -2203,11 +2204,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val adaptive = trace != null || currentStreamMimeType in listOf(
                             MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS,
                         )
+                        trace?.observedBytes(load.loadTaskId, load.bytesLoaded)
                         val point = trace?.point(eventTime.currentPlaybackPositionMs, eventTime.totalBufferedDurationMs,
                             currentLiveOffset.takeUnless { it == C.TIME_UNSET }, eventTime.realtimeMs)
                         if (finished) trace?.finished(load.loadTaskId, eventTime.realtimeMs, false)
                         val evidence = record.loadFault(eventTime.realtimeMs,
-                            TraceResource.fromLoad(data.dataType, adaptive), load.loadTaskId, error, point)
+                            TraceResource.fromLoad(data.dataType, adaptive), load.loadTaskId, error, point, load.bytesLoaded, load.loadDurationMs)
                         if (trace != null && point != null && evidence != null) {
                             trace.loadFault(eventTime.realtimeMs, evidence, load.loadDurationMs, error == null, point)
                         }

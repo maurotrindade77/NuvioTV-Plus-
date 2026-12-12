@@ -506,6 +506,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                 observeLiveAttempt(player, playbackHttpConsent.generation)?.let { trace ->
                     val now = SystemClock.elapsedRealtime()
                     val ahead = player.totalBufferedDuration
+                    trace.reserve(now, ahead, player.isLoading)
                     trace.state(now, player.playbackState, player.playWhenReady, pos, ahead)
                     trace.sample(now, pos, ahead, player.isPlaying) {
                         player.videoDecoderCounters?.let { counters ->

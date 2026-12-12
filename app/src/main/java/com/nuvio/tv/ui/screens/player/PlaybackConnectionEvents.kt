@@ -129,6 +129,7 @@ internal class PlaybackConnectionEventListener(
         headersMs = if (callT0 > 0L) (headersT - callT0).coerceAtLeast(0L) else -1L
         code = response.code
         trace?.network(MediaConnectionPhase.HEADERS, code)
+        (trace as? PlaybackAttemptRecord)?.range(response.code, response.request.header("Range"), response.header("Content-Range"))
         if (!response.isRedirect) {
             PlaybackConnectionEvents.setResolvedHost(response.request.url.host)
         }

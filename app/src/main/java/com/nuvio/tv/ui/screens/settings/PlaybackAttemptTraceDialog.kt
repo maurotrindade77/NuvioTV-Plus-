@@ -53,6 +53,7 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
             val detail = listOfNotNull(
                 event.recovery?.label,
                 event.value?.let { if (event.recovery != null) "waitMs=$it" else it.toString() },
+                event.metrics,
                 event.failure?.describe(),
                 event.livePoint?.describe(),
             ).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
