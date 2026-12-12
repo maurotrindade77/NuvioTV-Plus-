@@ -1941,7 +1941,7 @@
     <string name="stream_filter_clear">Clear filters</string>
     <string name="stream_filter_empty">No sources match the filters</string>
     <string name="live_trace_title">Live playback diagnostics</string>
-    <string name="live_trace_summary">View the last local ExoPlayer session and its source attempts.</string>
+    <string name="live_trace_summary">Review the three latest live sessions for this profile.</string>
     <string name="live_trace_signal_help">Times are in milliseconds. Video counters are internal. The audio clock event marks a start or resume. Confirm actual image and sound on the TV. “unknown” means the signal was unavailable.</string>
     <string name="live_trace_empty">No live session has been saved yet.</string>
     <string name="live_trace_page">Page %1$d of %2$d</string>
@@ -3626,4 +3626,29 @@
         <item quantity="one">Language unspecified for %d source</item>
         <item quantity="other">Language unspecified for %d sources</item>
     </plurals>
+    <string name="nav_live_tv">Live TV</string>
+    <string name="live_catalog">Catalog</string>
+    <string name="live_favorites">Favorites</string>
+    <string name="live_recent">Recent</string>
+    <string name="live_category">Category</string>
+    <string name="live_all_categories">All categories</string>
+    <string name="live_provider">Add-on</string>
+    <string name="live_all_providers">All add-ons</string>
+    <string name="live_hint">Hold OK to add or remove a favorite</string>
+    <string name="live_save_error">Could not save favorite</string>
+    <string name="live_loading">Loading channels…</string>
+    <string name="live_missing_catalog">No TV catalog available</string>
+    <string name="live_empty">No channels in this selection</string>
+    <string name="live_more">More channels</string>
+    <string name="live_unavailable">Unavailable · %1$s</string>
+    <string name="trace_text">Text</string>
+    <string name="trace_help">Help</string>
+    <string name="trace_compact">Compact</string>
+    <string name="trace_normal">Default</string>
+    <string name="trace_large">Large</string>
+    <string name="trace_reading">Reading</string>
+    <string name="trace_technical">Technical</string>
+    <string name="trace_previous">Previous</string>
+    <string name="trace_next">Next</string>
+    <string name="trace_back">Back</string>
 </resources>

@@ -1830,7 +1830,7 @@
     <string name="stream_filter_clear">Limpar filtros</string>
     <string name="stream_filter_empty">Nenhuma fonte corresponde aos filtros</string>
     <string name="live_trace_title">Diagnóstico da reprodução ao vivo</string>
-    <string name="live_trace_summary">Consulte a última sessão local do ExoPlayer e suas tentativas de fonte.</string>
+    <string name="live_trace_summary">Consulte as três últimas sessões ao vivo por perfil.</string>
     <string name="live_trace_signal_help">Os tempos estão em milissegundos. Os contadores de vídeo são internos. O evento do relógio de áudio marca início ou retomada. Confirme imagem e som na TV. “unknown” indica sinal indisponível.</string>
     <string name="live_trace_empty">Ainda não há uma sessão ao vivo salva.</string>
     <string name="live_trace_page">Página %1$d de %2$d</string>
@@ -3478,4 +3478,29 @@
         <item quantity="one">Idioma não informado em %d fonte</item>
         <item quantity="other">Idioma não informado nas %d fontes</item>
     </plurals>
+    <string name="nav_live_tv">TV ao vivo</string>
+    <string name="live_catalog">Catálogo</string>
+    <string name="live_favorites">Favoritos</string>
+    <string name="live_recent">Recentes</string>
+    <string name="live_category">Categoria</string>
+    <string name="live_all_categories">Todas as categorias</string>
+    <string name="live_provider">Add-on</string>
+    <string name="live_all_providers">Todos os add-ons</string>
+    <string name="live_hint">Segure OK para favoritar ou remover</string>
+    <string name="live_save_error">Não foi possível salvar o favorito</string>
+    <string name="live_loading">Carregando canais…</string>
+    <string name="live_missing_catalog">Nenhum catálogo de TV disponível</string>
+    <string name="live_empty">Nenhum canal nesta seleção</string>
+    <string name="live_more">Mais canais</string>
+    <string name="live_unavailable">Indisponível · %1$s</string>
+    <string name="trace_text">Texto</string>
+    <string name="trace_help">Ajuda</string>
+    <string name="trace_compact">Compacto</string>
+    <string name="trace_normal">Padrão</string>
+    <string name="trace_large">Ampliado</string>
+    <string name="trace_reading">Leitura</string>
+    <string name="trace_technical">Técnico</string>
+    <string name="trace_previous">Anterior</string>
+    <string name="trace_next">Seguinte</string>
+    <string name="trace_back">Voltar</string>
 </resources>

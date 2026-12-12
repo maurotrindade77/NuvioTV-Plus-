@@ -336,6 +336,11 @@ private fun PlaybackNavHost(
         composable(
             route = Screen.Detail.route,
             arguments = listOf(
+                navArgument("liveChannel") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
                 navArgument("itemId") { type = NavType.StringType },
                 navArgument("itemType") { type = NavType.StringType },
                 navArgument("addonBaseUrl") {
@@ -376,6 +381,9 @@ private fun PlaybackNavHost(
             )
         ) { backStackEntry ->
             val detailArgs = backStackEntry.arguments
+            val liveChannel = detailArgs?.getString("liveChannel")
+            val channelType = liveChannel?.let { detailArgs.getString("itemType") }
+            val channelId = liveChannel?.let { detailArgs.getString("itemId") }
             if (ServerCatalog.isCollection(detailArgs?.getString("itemId"), detailArgs?.getString("itemType"))) {
                 ServerCatalogDestination(navController, backStackEntry)
                 return@composable
@@ -439,8 +447,9 @@ private fun PlaybackNavHost(
                 onPlayClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
                     navController.navigate(
                         Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
+                            liveChannel = liveChannel,
+                            videoId = if (season == null && episode == null) channelId ?: videoId else videoId,
+                            contentType = channelType ?: contentType,
                             title = title,
                             poster = poster,
                             backdrop = backdrop,
@@ -450,9 +459,10 @@ private fun PlaybackNavHost(
                             episodeName = episodeName,
                             genres = genres,
                             year = year,
-                            contentId = contentId,
+                            contentId = channelId ?: contentId,
                             contentName = title,
                             runtime = runtime,
+                            manualSelection = liveChannel != null,
                             returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
                             contentLanguage = contentLanguage
                         )
@@ -461,8 +471,9 @@ private fun PlaybackNavHost(
                 onPlayManuallyClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
                     navController.navigate(
                         Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
+                            liveChannel = liveChannel,
+                            videoId = if (season == null && episode == null) channelId ?: videoId else videoId,
+                            contentType = channelType ?: contentType,
                             title = title,
                             poster = poster,
                             backdrop = backdrop,
@@ -472,7 +483,7 @@ private fun PlaybackNavHost(
                             episodeName = episodeName,
                             genres = genres,
                             year = year,
-                            contentId = contentId,
+                            contentId = channelId ?: contentId,
                             contentName = title,
                             runtime = runtime,
                             manualSelection = true,
@@ -484,8 +495,9 @@ private fun PlaybackNavHost(
                 onPlayStartFromBeginningClick = { videoId, contentType, contentId, title, poster, backdrop, logo, season, episode, episodeName, genres, year, runtime, contentLanguage ->
                     navController.navigate(
                         Screen.Stream.createRoute(
-                            videoId = videoId,
-                            contentType = contentType,
+                            liveChannel = liveChannel,
+                            videoId = if (season == null && episode == null) channelId ?: videoId else videoId,
+                            contentType = channelType ?: contentType,
                             title = title,
                             poster = poster,
                             backdrop = backdrop,
@@ -495,9 +507,10 @@ private fun PlaybackNavHost(
                             episodeName = episodeName,
                             genres = genres,
                             year = year,
-                            contentId = contentId,
+                            contentId = channelId ?: contentId,
                             contentName = title,
                             runtime = runtime,
+                            manualSelection = liveChannel != null,
                             startFromBeginning = true,
                             returnToDetailOnBack = contentType.equals("series", ignoreCase = true),
                             contentLanguage = contentLanguage
@@ -511,6 +524,11 @@ private fun PlaybackNavHost(
         composable(
             route = Screen.Stream.route,
             arguments = listOf(
+                navArgument("liveChannel") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
                 navArgument("videoId") { type = NavType.StringType },
                 navArgument("contentType") { type = NavType.StringType },
                 navArgument("title") {
@@ -685,6 +703,7 @@ private fun PlaybackNavHost(
                                 videoSize = playbackInfo.videoSize,
                                 startFromBeginning = startFromBeginning,
                                 addonName = playbackInfo.addonName,
+                                liveChannel = streamArgs?.getString("liveChannel"),
                                 addonSourceKey = playbackInfo.addonSourceKey,
                                 addonLogo = playbackInfo.addonLogo,
                                 streamDescription = playbackInfo.streamDescription,
@@ -731,6 +750,7 @@ private fun PlaybackNavHost(
                                 videoSize = playbackInfo.videoSize,
                                 startFromBeginning = startFromBeginning,
                                 addonName = playbackInfo.addonName,
+                                liveChannel = streamArgs?.getString("liveChannel"),
                                 addonSourceKey = playbackInfo.addonSourceKey,
                                 addonLogo = playbackInfo.addonLogo,
                                 streamDescription = playbackInfo.streamDescription,
@@ -756,6 +776,11 @@ private fun PlaybackNavHost(
         composable(
             route = Screen.Player.route,
             arguments = listOf(
+                navArgument("liveChannel") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
                 navArgument("streamUrl") { type = NavType.StringType },
                 navArgument("title") {
                     type = NavType.StringType
@@ -1298,6 +1323,17 @@ private fun PlaybackNavHost(
                     )
                 }
             )
+        }
+
+        rootComposable(Screen.LiveTv.route) {
+            com.nuvio.tv.ui.screens.livetv.LiveTvScreen { channel, baseUrl ->
+                navController.navigate(
+                    Screen.Detail.createRoute(
+                        channel.id, channel.type, baseUrl,
+                        liveChannel = kotlinx.serialization.json.Json.encodeToString(channel)
+                    )
+                )
+            }
         }
 
         rootComposable(Screen.Library.route) {

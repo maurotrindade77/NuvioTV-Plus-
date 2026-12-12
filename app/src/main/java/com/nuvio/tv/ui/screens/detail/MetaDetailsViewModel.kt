@@ -138,6 +138,7 @@ class MetaDetailsViewModel @Inject constructor(
     private val itemId: String = savedStateHandle["itemId"] ?: ""
     private val isServerItem = ServerItemRef.isServerId(itemId)
     private val itemType: String = savedStateHandle["itemType"] ?: ""
+    private val fromLiveTv = savedStateHandle.get<String>("liveChannel") != null
     private val preferredAddonBaseUrl: String? = savedStateHandle["addonBaseUrl"]
 
     private val _uiState = MutableStateFlow(MetaDetailsUiState())
@@ -866,13 +867,13 @@ class MetaDetailsViewModel @Inject constructor(
                 )
             }
 
-            val metaLookupId = resolveMetaLookupId(itemId = itemId, itemType = itemType)
+            val metaLookupId = if (fromLiveTv) itemId else resolveMetaLookupId(itemId = itemId, itemType = itemType)
             // Update effective content ID as early as possible so watch-progress
             // observers use the canonical (usually IMDB) ID, not the navigation ID.
             if (metaLookupId != itemId) {
                 _effectiveContentId.value = metaLookupId
             }
-            val preferExternal = layoutPreferenceDataStore.preferExternalMetaAddonDetail.first()
+            val preferExternal = !fromLiveTv && layoutPreferenceDataStore.preferExternalMetaAddonDetail.first()
 
             if (preferExternal) {
                 // 1) Try meta addons first

@@ -178,6 +178,16 @@ class PlayerRuntimeController(
         val selection: RememberedSubtitleSelection
     )
 
+    private val liveVisit = savedStateHandle.get<String>("liveChannel")?.let {
+        com.nuvio.tv.data.local.LiveVisit(kotlinx.serialization.json.Json.decodeFromString(it))
+    }
+
+    internal fun confirmLiveVisit(active: Boolean, live: Boolean) {
+        liveVisit?.confirm(currentAddonSourceKey, currentAddonName, active, live, System.currentTimeMillis())?.let {
+            playerSettingsDataStore.recordLiveVisit(profileId, it)
+        }
+    }
+
     internal val navigationArgs = PlayerNavigationArgs.from(savedStateHandle)
     internal val initialStreamUrl: String = navigationArgs.streamUrl
     internal val title: String = navigationArgs.title

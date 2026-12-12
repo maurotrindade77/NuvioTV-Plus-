@@ -1,0 +1,223 @@
+package com.nuvio.tv.ui.screens.livetv
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.tv.material3.*
+import kotlinx.coroutines.flow.first
+import com.nuvio.tv.domain.model.supportsExtra
+import coil3.compose.AsyncImage
+import com.nuvio.tv.R
+import com.nuvio.tv.data.local.LiveChannel
+import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
+import com.nuvio.tv.ui.screens.search.DiscoverDropdownPicker
+import com.nuvio.tv.ui.screens.search.DiscoverOption
+import com.nuvio.tv.ui.screens.stream.FocusedSourceCardBackground
+import com.nuvio.tv.ui.screens.stream.SourceCardBackground
+import com.nuvio.tv.ui.screens.stream.sourceCardFocusBorder
+
+@Composable
+internal fun LiveTvScreen(model: LiveTvViewModel = hiltViewModel(), open: (LiveChannel, String) -> Unit) {
+    val guide = model.guide
+    key(guide.profile) {
+        LiveTvContent(guide, model::select, model::load, model::toggle, open)
+    }
+}
+
+internal enum class TvTab(val label: Int) {
+    CATALOG(R.string.live_catalog), FAVORITES(R.string.live_favorites), RECENT(R.string.live_recent)
+}
+
+@Composable
+internal fun LiveTvContent(
+    guide: TvGuide,
+    select: (TvCatalog?, String?) -> Unit,
+    load: () -> Unit,
+    toggle: (LiveChannel) -> Unit,
+    open: (LiveChannel, String) -> Unit,
+) {
+    var tab by rememberSaveable { mutableStateOf(TvTab.CATALOG) }
+    val holder = rememberSaveableStateHolder()
+    val tabs = remember { TvTab.entries.associateWith { FocusRequester() } }
+    val catalog = guide.catalog
+    var hasRestoredCard by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.nav_live_tv), style = MaterialTheme.typography.headlineMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TvTab.entries.forEach { entry ->
+                Column(Modifier.width(IntrinsicSize.Max)) {
+                    Button(onClick = { tab = entry }, modifier = Modifier.focusRequester(tabs.getValue(entry)),
+                        colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White),
+                        scale = ButtonDefaults.scale(focusedScale = 1f)) {
+                        Text(stringResource(entry.label))
+                    }
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(
+                        if (tab == entry) Color(0xFF47AFFF) else Color.Transparent))
+                }
+            }
+        }
+        holder.SaveableStateProvider(tab.name) {
+            var filter by rememberSaveable { mutableStateOf<String?>(null) }
+            val currentFilter = filter?.takeIf { guide.origins.containsKey(it) }
+            val browsing = tab == TvTab.CATALOG
+            val channels = remember(tab, guide.row, catalog, guide.lists, currentFilter) {
+                if (browsing && catalog != null) guide.row?.items.orEmpty().map { item ->
+                    LiveChannel(catalog.origin, item.apiType, item.id, item.name, catalog.addon.displayName)
+                } else if (browsing) emptyList() else guide.lists.visible(tab == TvTab.FAVORITES, currentFilter)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (browsing && catalog != null) {
+                    TvPicker(Modifier.weight(1f), R.string.live_catalog, catalog.key,
+                        guide.catalogs.map { DiscoverOption(it.label, it.key) }) { value ->
+                        val next = guide.catalogs.first { it.key == value }
+                        select(next, next.initial)
+                    }
+                    if (catalog.categories.isNotEmpty()) {
+                        val choices = buildList {
+                            if (!catalog.required) add(DiscoverOption(stringResource(R.string.live_all_categories), ""))
+                            addAll(catalog.categories.map { DiscoverOption(it, it) })
+                        }
+                        TvPicker(Modifier.weight(1f), R.string.live_category, guide.category.orEmpty(), choices) {
+                            select(catalog, it.ifEmpty { null })
+                        }
+                    }
+                } else if (!browsing) {
+                    TvPicker(Modifier.weight(1f), R.string.live_provider, currentFilter.orEmpty(),
+                        listOf(DiscoverOption(stringResource(R.string.live_all_providers), "")) +
+                            guide.origins.map { DiscoverOption(it.value.displayName, it.key) }) {
+                        filter = it.ifEmpty { null }
+                    }
+                }
+                Text(stringResource(if (guide.saveFailed) R.string.live_save_error else R.string.live_hint),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            val selection = if (browsing) listOf(catalog?.key, guide.category) else listOf(currentFilter)
+            key(selection) {
+                val grid = rememberLazyGridState()
+                var lastKey by rememberSaveable { mutableStateOf<String?>(null) }
+                var lastIndex by rememberSaveable { mutableIntStateOf(0) }
+                var gridFocused by remember { mutableStateOf(false) }
+                val target = remember { FocusRequester() }
+                val activeTab = tabs.getValue(tab)
+                val restoreIndex = if (channels.getOrNull(lastIndex)?.key == lastKey) lastIndex else
+                    channels.indexOfFirst { it.key == lastKey }.takeIf { it >= 0 }
+                        ?: lastIndex.coerceAtMost(channels.lastIndex)
+                val missing = lastKey != null && channels.getOrNull(restoreIndex)?.key != lastKey
+                LaunchedEffect(missing) {
+                    if (lastKey != null && restoreIndex >= 0) {
+                        hasRestoredCard = true
+                        withFrameNanos { }
+                        if (grid.layoutInfo.visibleItemsInfo.none { it.index == restoreIndex }) {
+                            grid.scrollToItem(restoreIndex)
+                        }
+                        if (!target.requestFocusAfterFrames()) activeTab.requestFocusAfterFrames()
+                    } else if (missing) {
+                        lastKey = null
+                        activeTab.requestFocusAfterFrames()
+                    }
+                }
+                BackHandler(gridFocused) { activeTab.requestFocus() }
+                val favorites = remember(guide.lists) { guide.lists.favorites.mapTo(hashSetOf()) { it.key } }
+                val canLoad = browsing && guide.row?.hasMore == true && catalog?.descriptor?.supportsExtra("skip") == true
+                LaunchedEffect(grid, channels.size, canLoad, guide.failed) {
+                    if (canLoad && !guide.failed) {
+                        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+                            .first { it >= 0 && it >= channels.size - 5 }
+                        load()
+                    }
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(170.dp), state = grid,
+                    modifier = Modifier.fillMaxSize().onFocusChanged { gridFocused = it.hasFocus },
+                    contentPadding = PaddingValues(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    itemsIndexed(channels, key = { _, item -> item.key }) { index, item ->
+                        val source = guide.origins[item.origin]
+                        val image = if (browsing) guide.row?.items?.getOrNull(index)?.let { it.logo ?: it.poster } else null
+                        ChannelCard(
+                            item, source?.displayName, image, item.key in favorites,
+                            Modifier.then(if (index == restoreIndex) Modifier.focusRequester(target) else Modifier)
+                                .onFocusChanged {
+                                    if (it.isFocused) {
+                                        lastKey = item.key
+                                        lastIndex = index
+                                    }
+                                },
+                            onClick = { if (source != null) open(item, source.baseUrl) },
+                            toggle = { toggle(item) }
+                        )
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        when {
+                            browsing && guide.loading -> Text(stringResource(R.string.live_loading))
+                            browsing && guide.failed -> Button(onClick = load) { Text(stringResource(R.string.stream_retry)) }
+                            browsing && (catalog == null || catalog.required && guide.category == null) ->
+                                Text(stringResource(R.string.live_missing_catalog))
+                            channels.isEmpty() -> Text(stringResource(R.string.live_empty))
+                            canLoad -> Button(onClick = load) { Text(stringResource(R.string.live_more)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (!hasRestoredCard) tabs.getValue(tab).requestFocusAfterFrames()
+    }
+}
+
+@Composable
+private fun TvPicker(modifier: Modifier, title: Int, selected: String, options: List<DiscoverOption>, choose: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    DiscoverDropdownPicker(modifier, stringResource(title), options.firstOrNull { it.value == selected }?.label.orEmpty(),
+        selected, expanded, options, { expanded = it }, { expanded = false; choose(it.value) })
+}
+
+@Composable
+private fun ChannelCard(
+    item: LiveChannel, provider: String?, image: String?, favorite: Boolean,
+    modifier: Modifier, onClick: () -> Unit, toggle: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Card(
+        onClick = onClick, onLongClick = toggle, modifier = modifier.height(124.dp),
+        colors = CardDefaults.colors(containerColor = SourceCardBackground, focusedContainerColor = FocusedSourceCardBackground),
+        border = CardDefaults.border(focusedBorder = sourceCardFocusBorder(shape)),
+        shape = CardDefaults.shape(shape), scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+    ) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (image != null) AsyncImage(image, null, Modifier.fillMaxSize().padding(end = 22.dp), contentScale = ContentScale.Fit)
+                else Text(item.title.take(2).uppercase(), style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFA4D6FF))
+                if (favorite) Text("★", Modifier.align(Alignment.TopEnd), color = Color(0xFFFFD45B))
+            }
+            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White,
+                style = MaterialTheme.typography.titleMedium)
+            Text(provider ?: stringResource(R.string.live_unavailable, item.addon), maxLines = 1,
+                overflow = TextOverflow.Ellipsis, color = Color(0xFFE0E9F2), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}

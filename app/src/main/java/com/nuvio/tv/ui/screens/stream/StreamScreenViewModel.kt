@@ -138,6 +138,9 @@ class StreamScreenViewModel @Inject constructor(
         context.getString(R.string.stream_embedded_fallback_name)
     }
 
+    private val liveOrigin = savedStateHandle.get<String>("liveChannel")?.let {
+        kotlinx.serialization.json.Json.decodeFromString<com.nuvio.tv.data.local.LiveChannel>(it).origin
+    }
     private val videoId: String = savedStateHandle["videoId"] ?: ""
     private val contentType: String = savedStateHandle["contentType"] ?: ""
     private val title: String = savedStateHandle["title"] ?: ""
@@ -614,7 +617,11 @@ class StreamScreenViewModel @Inject constructor(
                     addonStreamGroups,
                     sourceOrder,
                     preferredServerNames
-                )
+                ).let { groups ->
+                    if (liveOrigin == null) groups else groups.sortedByDescending { group ->
+                        group.streams.any { it.addonSourceKey == liveOrigin }
+                    }
+                }
 
                 // Preserve badges already computed by prior badge jobs so they
                 // don't vanish when repository emits fresh (badge-less) streams.

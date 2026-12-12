@@ -420,6 +420,10 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                         durationMs = playerDuration,
                         fromRequestedMedia = view.isPositionFromRequestedMedia()
                     )
+                    confirmLiveVisit(
+                        playingForWatchClock && view.isPositionFromRequestedMedia() && pos > 0,
+                        view.isLiveStreamNow() || mpvDurationGrowth.grew
+                    )
                     publishPlaybackTimeline(
                         currentPosition = displayPosition,
                         duration = playerDuration,
@@ -492,6 +496,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     playerReportsLive = player.isCurrentMediaItemLive,
                     isPlaying = player.isPlaying
                 )
+                confirmLiveVisit(player.isPlaying, player.isCurrentMediaItemLive && player.isCurrentMediaItemDynamic)
                 playbackAnalyticsDiagnostics.recordProgressSnapshot(
                     player = player,
                     hasRenderedFirstFrame = hasRenderedFirstFrame,
