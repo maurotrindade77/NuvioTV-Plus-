@@ -81,7 +81,7 @@ internal fun TraceReader(
     }
     NuvioDialog(onDismiss = dismiss, title = title, width = 896.dp, usePlatformDefaultWidth = false,
         contentPadding = 20.dp, contentSpacing = 8.dp) {
-        Text(header, style = MaterialTheme.typography.bodyMedium)
+        Text(header, color = Color.White, style = MaterialTheme.typography.bodyMedium)
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val width = constraints.maxWidth
             val height = (constraints.maxHeight - with(density) { 4.dp.roundToPx() }).coerceAtLeast(1)
@@ -134,7 +134,7 @@ internal fun TraceReader(
                 ReaderButton(stringResource(R.string.action_close), Modifier.focusRequester(closeFocus)) { close() }
                 if (nextRecord != null && !helping) ReaderButton(nextRecord) { advance() }
                 ReaderButton(stringResource(R.string.trace_previous)) { move(-1) }
-                Text("${nav.index + 1}/${nav.pages.size}", style = MaterialTheme.typography.labelMedium)
+                Text("${nav.index + 1}/${nav.pages.size}", color = Color.White, style = MaterialTheme.typography.labelMedium)
                 ReaderButton(stringResource(R.string.trace_next)) { move(1) }
                 ReaderButton(stringResource(R.string.trace_text), Modifier.focusRequester(textFocus)) { menu = true }
                 ReaderButton(stringResource(if (helping) R.string.trace_back else R.string.trace_help),

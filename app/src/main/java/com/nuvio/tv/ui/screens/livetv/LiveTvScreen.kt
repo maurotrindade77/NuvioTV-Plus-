@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import com.nuvio.tv.domain.model.supportsExtra
 import coil3.compose.AsyncImage
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.data.local.LiveChannel
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.search.DiscoverDropdownPicker
@@ -58,9 +59,9 @@ internal fun LiveTvContent(
     val tabs = remember { TvTab.entries.associateWith { FocusRequester() } }
     val catalog = guide.catalog
     var hasRestoredCard by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 16.dp),
+    Column(Modifier.fillMaxSize().background(NuvioTheme.colors.Background).padding(horizontal = 32.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.nav_live_tv), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.nav_live_tv), color = NuvioTheme.colors.TextPrimary, style = MaterialTheme.typography.headlineMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TvTab.entries.forEach { entry ->
                 Column(Modifier.width(IntrinsicSize.Max)) {
@@ -108,7 +109,7 @@ internal fun LiveTvContent(
                     }
                 }
                 Text(stringResource(if (guide.saveFailed) R.string.live_save_error else R.string.live_hint),
-                    style = MaterialTheme.typography.bodySmall)
+                    color = NuvioTheme.colors.TextPrimary, style = MaterialTheme.typography.bodySmall)
             }
             val selection = if (browsing) listOf(catalog?.key, guide.category) else listOf(currentFilter)
             key(selection) {
@@ -170,11 +171,11 @@ internal fun LiveTvContent(
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         when {
-                            browsing && guide.loading -> Text(stringResource(R.string.live_loading))
+                            browsing && guide.loading -> Text(stringResource(R.string.live_loading), color = NuvioTheme.colors.TextPrimary)
                             browsing && guide.failed -> Button(onClick = load) { Text(stringResource(R.string.stream_retry)) }
                             browsing && (catalog == null || catalog.required && guide.category == null) ->
-                                Text(stringResource(R.string.live_missing_catalog))
-                            channels.isEmpty() -> Text(stringResource(R.string.live_empty))
+                                Text(stringResource(R.string.live_missing_catalog), color = NuvioTheme.colors.TextPrimary)
+                            channels.isEmpty() -> Text(stringResource(R.string.live_empty), color = NuvioTheme.colors.TextPrimary)
                             canLoad -> Button(onClick = load) { Text(stringResource(R.string.live_more)) }
                         }
                     }
