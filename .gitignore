@@ -62,6 +62,7 @@ avatars/
 local-assets/supporter-profile-backgrounds/
 logs
 AGENTS.md
+/app/src/androidTest/assets/c17-*
 /PR.md
 docs/
 status-page/

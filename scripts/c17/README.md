@@ -1,0 +1,7 @@
+# Protocolo TCL C17, antes das medições
+
+Controle a863ec98b9a2fc1d3d25e894f76437e44880b9ee. Identificar cada candidata pelo git rev-parse no diretório de teste. Servidor reiniciado, rede local do emulador, sem contas, perfil e mídia iguais. O controle recebe só código e assets de instrumentação.
+
+- Hipótese VOD. Uma posição solicitada pode ser salva antes de carregar mídia, inclusive se houver 406. Comparar posição persistida, última posição reproduzida, alvo, 700 ms, saída e nova abertura. Exigir avanço de pelo menos 3 s em 5,2 s, quadros novos, áudio selecionado, nenhuma conclusão, sem espera visual e nenhuma interferência de A em B. Só corrigir a camada com contraexemplo.
+- Hipótese ao vivo. A falta de mídia útil pode consumir a reserva enquanto a sequência avança. Variar resposta, corpo e faixa, com controle saudável. Contar a união dos intervalos sem reprodução, excluindo partida e pausas do usuário. Três pares alternados C16/C17 por cenário curto. Ruído de referência pela mediana das diferenças absolutas entre repetições C16. Aceitar otimização de tempo só com dez novos pares, ganho em oito, mediana acima do ruído e pelo menos 250 ms para redução de espera de 500 ms. Rejeitar ganho devido a salto de programação ou piora de qualidade. Exigir 30 s observáveis após recuperação, sem duplicação ou troca automática.
+- Verificar CPU, memória, tarefas e seleção em partida aquecida e após uma hora real. Não extrapolar para ARM32 nem confundir uma faixa selecionada com saída audível. Dados inconclusivos preservam a política da C16.

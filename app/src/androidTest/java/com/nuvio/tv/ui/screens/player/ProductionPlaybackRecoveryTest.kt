@@ -67,6 +67,299 @@ import org.junit.runner.RunWith
 class ProductionPlaybackRecoveryTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    // C17 diagnostics only. Use a disposable Android TV emulator without accounts.
+    @Test(timeout = 105_000)
+    fun c17MovieHealthySeek() = c17Probe("movie", "healthy")
+
+    @Test(timeout = 105_000)
+    fun c17SeriesTransient406() = c17Probe("series", "transient")
+
+    @Test(timeout = 105_000)
+    fun c17SeriesPersistent406Switch() = c17Probe("series", "persistent")
+
+    @Test(timeout = 105_000)
+    fun c17MoviePersistent406Switch() = c17Probe("movie", "persistent")
+
+    @Test(timeout = 105_000)
+    fun c17SeriesShortRewindKeys() = c17Probe("series", "rewind")
+
+    @Test(timeout = 105_000)
+    fun c17SeriesShortLeftKeys() = c17Probe("series", "left")
+
+    @Test(timeout = 120_000)
+    fun c17SeriesOrderedRefusal() = c17Probe("series", "ordered")
+
+    @Test(timeout = 120_000)
+    fun c17MovieDirect206() = c17Probe("movie", "direct")
+
+    @Test(timeout = 120_000)
+    fun c17SeriesRefusalExitAndResume() = c17Probe("series", "exit")
+
+    private fun c17Probe(kind: String, mode: String) {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val context = inst.targetContext
+        val bytes = inst.context.assets.open("c17-vod.mp4").use { it.readBytes() }
+        val id = "c17-$kind-$mode-${SystemClock.elapsedRealtime()}"
+        val interrupted = mode in setOf("ordered", "exit")
+        val persistent = mode == "persistent" || interrupted
+        val armed = AtomicBoolean()
+        val denied = AtomicInteger()
+        val eligible = AtomicInteger()
+        val bGets = AtomicInteger()
+        val bRanges = AtomicInteger()
+        val bActive = AtomicBoolean()
+        val oldCalls = AtomicInteger()
+        val startTime = SystemClock.elapsedRealtime()
+        fun note(s: String) {
+            android.util.Log.i("C17Vod", "$kind $mode t=${SystemClock.elapsedRealtime()-startTime} $s")
+        }
+        MockWebServer().use { http ->
+            http.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val path = request.requestUrl?.encodedPath
+                    val head = request.method == "HEAD"
+                    if (path == "/a.mp4" && mode != "direct") {
+                        note("redirect=302")
+                        return MockResponse().setResponseCode(302).setHeader("Location", "/data.mp4")
+                    }
+                    if (path != "/a.mp4" && path != "/data.mp4" && path != "/b.mp4") return MockResponse().setResponseCode(404)
+                    val range = request.getHeader("Range")
+                    val match = range?.let { Regex("bytes=([0-9]+)-([0-9]*)").matchEntire(it) }
+                    val from = match?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                    val end = minOf(match?.groupValues?.get(2)?.toLongOrNull() ?: bytes.lastIndex.toLong(),
+                        bytes.lastIndex.toLong())
+                    if ((range != null && match == null) || from > end) {
+                        return MockResponse().setResponseCode(416).setHeader("Content-Range","bytes */${bytes.size}")
+                    }
+                    if (!head) note("getB=${path == "/b.mp4"} from=$from end=$end ranged=${match != null}")
+                    if (!head && path == "/b.mp4") {
+                        bGets.incrementAndGet()
+                        if (from > 0) bRanges.incrementAndGet()
+                    }
+                    if (!head && path == "/data.mp4") {
+                        if (bActive.get()) oldCalls.incrementAndGet()
+                        val inFaultBand = from > bytes.size / 3 && from < bytes.size * 3 / 4
+                        if (armed.get() && inFaultBand && (persistent || mode == "transient")) {
+                            // In the transient case only fault the last destination.
+                            val n = if (mode == "transient" && from >= bytes.size * 3 / 5) 3
+                                else eligible.incrementAndGet()
+                            if (persistent || n <= 2) {
+                                denied.incrementAndGet()
+                                note("A response=406 ordinal=$n offset=$from")
+                                return MockResponse().setResponseCode(406).setHeadersDelay(100, TimeUnit.MILLISECONDS)
+                            }
+                        }
+                    }
+                    val count = (end-from+1).toInt()
+                    val response = MockResponse().setHeader("Content-Type","video/mp4")
+                        .setHeader("Accept-Ranges","bytes")
+                    if (range != null) response.setResponseCode(206)
+                        .setHeader("Content-Range", "bytes $from-$end/${bytes.size}")
+                    if (head) return response.setHeader("Content-Length", count)
+                    return response.setBody(Buffer().write(bytes, from.toInt(), count))
+                        .throttleBody(64 * 1024L, 200, TimeUnit.MILLISECONDS)
+                }
+            }
+            http.start()
+            val a = http.url("/a.mp4").toString()
+            val b = http.url("/b.mp4").toString()
+            val intent = Intent(context, TclPlaybackFixtureActivity::class.java).apply {
+                putExtra("streamUrl", a)
+                putExtra("contentId", id)
+                putExtra("videoId", if (kind == "series") "$id:4:7" else id)
+                putExtra("title", "C17 VOD")
+                putExtra("contentType", kind)
+                putExtra("startFromBeginning", "true")
+                if (kind == "series") {
+                    putExtra("season", "4")
+                    putExtra("episode", "7")
+                }
+            }
+            ActivityScenario.launch<TclPlaybackFixtureActivity>(intent).use initial@{ scenario ->
+                val (model, originalMode) = scenario.prepareFixturePlayer()
+                val c = model.controller
+                val pref = c.deviceLocalPlayerPreferences.playbackHttpMode
+                val isRemote = mode == "left" || mode == "rewind"
+                val observedSeeks = java.util.concurrent.CopyOnWriteArrayList<Long>()
+                fun readSaved(): Long? = runBlocking {
+                    withTimeout(4_000L) {
+                        val repo = c.watchProgressRepository
+                        val progress = if (kind == "series") repo.getEpisodeProgress(id,4,7,c.profileId)
+                            else repo.getProgress(id,c.profileId)
+                        progress.first()?.position
+                    }
+                }
+                fun reported406(): Int = c.attemptDiagnostics.current(c.playbackHttpConsent.generation)
+                    ?.snapshot(SystemClock.elapsedRealtime())?.events?.count {
+                        it.kind == AttemptEvent.LOAD_ERROR && it.failure?.http == 406
+                    } ?: 0
+                fun observe(label: String) {
+                    val saved = readSaved()
+                    val posted = SystemClock.elapsedRealtime()
+                    scenario.onActivity {
+                        val p = c._exoPlayer
+                        note("$label logged406=${reported406()} mainMs=${SystemClock.elapsedRealtime()-posted} saved=$saved " +
+                            "position=${p?.currentPosition} ready=${p?.playbackState == Player.STATE_READY} " +
+                            "playing=${p?.isPlaying} spinner=${c.uiState.value.isBuffering} " +
+                            "generation=${c.playbackHttpConsent.generation} completed=${c.hasMarkedCurrentEpisodeCompleted}")
+                    }
+                }
+                try {
+                    scenario.showPlayer(model)
+                    scenario.awaitPlayback(c, "C17 initial video") {
+                        _exoPlayer?.let { it.isPlaying && it.isCurrentMediaItemSeekable &&
+                            it.duration >= 899_000 && it.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO) &&
+                            it.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && it.currentPosition > 300 } == true
+                    }
+                    scenario.onActivity { c.onEvent(PlayerEvent.OnSeekTo(690_000L), false) }
+                    scenario.awaitPlayback(c, "C17 stable initial position") {
+                        _exoPlayer?.let { it.isPlaying && it.currentPosition in 691_000L..710_000L } == true
+                    }
+                    var before = 0L
+                    scenario.onActivity {
+                        c.hideControls()
+                        val p = checkNotNull(c._exoPlayer)
+                        p.addListener(object : Player.Listener {
+                            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,
+                                newPosition: Player.PositionInfo, reason: Int) {
+                                if (reason == Player.DISCONTINUITY_REASON_SEEK) observedSeeks.add(newPosition.positionMs)
+                                note("position old=${oldPosition.positionMs} new=${newPosition.positionMs} reason=$reason")
+                            }
+                        })
+                        before = p.currentPosition
+                    }
+                    compose.waitForIdle()
+                    observe("before")
+                    armed.set(true)
+                    val t0 = SystemClock.elapsedRealtime()
+                    val points = listOf(593958L,583531L,575189L,462259L)
+                    val offsets = listOf(0L,156L,352L,1109L)
+                    for ((index, target) in points.withIndex()) {
+                        if (index == 3 && interrupted) {
+                            scenario.awaitPlayback(c, "first 406 before final seek", 5000) { reported406() > 0 && denied.get() > 0 }
+                            note("before-fourth refused=${denied.get()} observed=${reported406()}")
+                        }
+                        val wait = t0 + offsets[index] - SystemClock.elapsedRealtime()
+                        if (wait > 0L) Thread.sleep(wait)
+                        note("command=$index elapsed=${SystemClock.elapsedRealtime()-t0}")
+                        if (isRemote) {
+                            val key = if (mode == "left") KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_MEDIA_REWIND
+                            val down = SystemClock.uptimeMillis()
+                            for (action in listOf(KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP)) {
+                                inst.sendKeySync(KeyEvent(down,SystemClock.uptimeMillis(),action,key,0,0,
+                                    KeyCharacterMap.VIRTUAL_KEYBOARD,0,0,InputDevice.SOURCE_DPAD))
+                            }
+                        } else scenario.onActivity { c.onEvent(PlayerEvent.OnSeekTo(target), false) }
+                    }
+                    if (persistent) {
+                        scenario.awaitPlayback(c,"C17 repeated refusal",10_000L) {
+                            denied.get() >= 2 && reported406() >= 1 && _exoPlayer?.playbackState == Player.STATE_BUFFERING
+                        }
+                        observe("early-refusal")
+                        Thread.sleep(950)
+                        observe("after-refusal")
+                        val saved = readSaved()
+                        scenario.onActivity {
+                            assertTrue("Need a stalled A before switching", c._exoPlayer?.playbackState == Player.STATE_BUFFERING)
+                            assertEquals(a, c.currentStreamUrl)
+                            assertFalse(c.hasMarkedCurrentEpisodeCompleted)
+                        }
+                        note("before-switch savedNearFailedTarget=${saved != null && kotlin.math.abs(saved-points.last()) < 3000L}")
+                        if (interrupted) {
+                            val dispatched = SystemClock.elapsedRealtime()
+                            scenario.onActivity { c.onEvent(PlayerEvent.OnShowSourcesPanel, false) }
+                            scenario.awaitPlayback(c, "sources open on stalled player", 4000) { uiState.value.showSourcesPanel }
+                            note("sourcesMs=${SystemClock.elapsedRealtime()-dispatched}")
+                            val back = SystemClock.elapsedRealtime()
+                            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                            scenario.awaitPlayback(c, "back closes sources", 4000) { !uiState.value.showSourcesPanel }
+                            note("backMs=${SystemClock.elapsedRealtime()-back}")
+                        }
+                        if (mode == "exit") return@initial
+                        scenario.onActivity {
+                            val next = com.nuvio.tv.data.remote.dto.StreamDto(url=b).toDomain("C17",null)
+                            c.switchToSourceStream(next)
+                        }
+                        scenario.awaitPlayback(c, "C17 B started at meaningful position") {
+                            currentStreamUrl == b && bGets.get() > 0 && _exoPlayer?.let {
+                                it.isPlaying && it.currentPosition > 450000L &&
+                                    it.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO) &&
+                                    it.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+                            } == true
+                        }
+                        bActive.set(true)
+                    } else {
+                        scenario.awaitPlayback(c,"C17 final seek") {
+                            _exoPlayer?.let {
+                                it.isPlaying && (if (isRemote) it.currentPosition in (before-55_000L)..(before-24_000L)
+                                    else it.currentPosition in 459_000L..474_000L)
+                            } == true
+                        }
+                        if (mode == "transient") scenario.onActivity {
+                            assertEquals("Expected two refusals", 2, denied.get())
+                            assertTrue("Need a player-observed 406", reported406() > 0)
+                        }
+                        if (isRemote) assertTrue("No seek after short key presses",observedSeeks.isNotEmpty())
+                    }
+                    observe("resumed")
+                    var active: Player? = null
+                    var pos = 0L
+                    var frames = 0
+                    scenario.onActivity {
+                        val p = checkNotNull(c._exoPlayer)
+                        active = p
+                        pos = p.currentPosition
+                        frames = checkNotNull(p.videoDecoderCounters).apply { ensureUpdated() }.renderedOutputBufferCount
+                    }
+                    Thread.sleep(5200)
+                    observe("stable")
+                    scenario.onActivity {
+                        val p = checkNotNull(c._exoPlayer)
+                        val delta = checkNotNull(p.videoDecoderCounters).apply { ensureUpdated() }.renderedOutputBufferCount - frames
+                        note("deltaFrames=$delta advance=${p.currentPosition-pos} oldCalls=${oldCalls.get()} " +
+                            "bRanges=${bRanges.get()} seeks=${observedSeeks.size}")
+                        assertTrue(active === p && p.isPlaying && p.currentPosition-pos >= 3000L && delta > 0)
+                        assertTrue(p.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO))
+                        assertFalse(c.hasMarkedCurrentEpisodeCompleted)
+                        assertNull(c.uiState.value.error)
+                        assertFalse(c.uiState.value.isBuffering)
+                        if (persistent) {
+                            assertEquals(b,c.currentStreamUrl)
+                            assertEquals(0,oldCalls.get())
+                        } else assertEquals(a,c.currentStreamUrl)
+                    }
+                    val finalSaved = readSaved()
+                    note("PASS transport-and-frames savedObserved=${finalSaved != null}")
+                } finally {
+                    scenario.onActivity { try { c.stopAndRelease() } finally { pref.save(originalMode) } }
+                }
+            }
+            if (mode == "exit" || mode == "healthy") {
+                armed.set(false)
+                Thread.sleep(800)
+                intent.putExtra("startFromBeginning", "false")
+                ActivityScenario.launch<TclPlaybackFixtureActivity>(intent).use { reopen ->
+                    val (model, originalMode) = reopen.prepareFixturePlayer()
+                    val c = model.controller
+                    try {
+                        reopen.showPlayer(model)
+                        reopen.awaitPlayback(c, "resume from storage") {
+                            _exoPlayer?.let { it.isPlaying && it.currentPosition > 1000L } == true
+                        }
+                        Thread.sleep(1200)
+                        reopen.onActivity {
+                            val position = checkNotNull(c._exoPlayer).currentPosition
+                            note("reopened position=$position completed=${c.hasMarkedCurrentEpisodeCompleted}")
+                            assertFalse(c.hasMarkedCurrentEpisodeCompleted)
+                        }
+                    } finally {
+                        reopen.onActivity { c.stopAndRelease(); c.deviceLocalPlayerPreferences.playbackHttpMode.save(originalMode) }
+                    }
+                }
+            }
+        }
+    }
+
     @Test(timeout = 45_000)
     fun canceledRemotePreviewKeepsPositionAndPlayIntentWithAudioAndVideo() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -802,7 +1095,7 @@ class ProductionPlaybackRecoveryTest {
                     "preparing=${controller.playbackPreparationJob?.isActive} " +
                     "duration=${player?.duration} video=${player?.videoSize?.width} " +
                     "audioSelected=${player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_AUDIO)} " +
-                    "videoSelected=${player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_VIDEO)} error=${controller.uiState.value.error}"
+                    "videoSelected=${player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_VIDEO)} errorPresent=${controller.uiState.value.error != null}"
             }
             if (observed) return
             Thread.sleep(50)

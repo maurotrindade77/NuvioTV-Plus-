@@ -60,6 +60,15 @@ done
 "${adb[@]}" shell wm dismiss-keyguard
 "${adb[@]}" shell getprop ro.product.cpu.abilist > "$results/abis.txt"
 
+source scripts/c17/lab.sh
+# Preliminary characterization of the immutable production release before candidate changes.
+control_tree
+cd "$control"
+assemble_lab
+run_lab pilot-C16 "$vod_methods"
+report 'C16 characterization only.'
+exit 0
+
 tests=(
     com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest
     com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest
@@ -80,7 +89,7 @@ test_status=0
 if [[ -d app/build/outputs/androidTest-results ]]; then
     find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
 fi
-"${adb[@]}" logcat -d -v brief -s A11Fixture:I C12Fixture:I C14Fixture:I C15Fixture:I > "$results/playback-counters.txt" || true
+"${adb[@]}" logcat -d -v brief -s A11Fixture:I C12Fixture:I C14Fixture:I C15Fixture:I C17Vod:I > "$results/playback-counters.txt" || true
 capture_status=0
 for screen in initial current episode; do
     "${adb[@]}" pull "/data/local/tmp/c12-sources-$screen.png" "$results/sources-$screen.png" || capture_status=1
