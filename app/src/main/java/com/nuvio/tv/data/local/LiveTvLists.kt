@@ -59,10 +59,10 @@ internal data class LiveTvLists(
         }
 
         // A device without an account has a separate, local namespace.
-        fun read(data: Preferences) = LiveLocal.read(data, LiveSession().scope(1), System.currentTimeMillis()).lists
+        fun read(data: Preferences) = LiveLocal.read(data, LiveSession().scope(1), liveTime()).lists
 
         fun update(data: MutablePreferences, change: (LiveTvLists) -> LiveTvLists) =
-            LiveLocal.edit(data, LiveSession().scope(1), System.currentTimeMillis(), transform = change)
+            LiveLocal.edit(data, LiveSession().scope(1), liveTime(), transform = change)
     }
 }
 
