@@ -92,13 +92,18 @@ class LiveTvPlaybackTest {
             advanceUntilIdle()
             assertNull(vm.guide.row)
             profile.value = 2
+            // collectLatest joins the preceding reader on Default, outside the virtual clock.
+            while (vm.guide.profile != 2) withContext(Dispatchers.Default) { yield() }
             advanceUntilIdle()
             assertEquals(2, vm.guide.profile)
             assertTrue(vm.guide.catalogs.isEmpty())
             assertEquals(3, requests.size)
         } finally {
-            vm.viewModelScope.cancel()
-            Dispatchers.resetMain()
+            try {
+                vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+            } finally {
+                Dispatchers.resetMain()
+            }
         }
     }
 
