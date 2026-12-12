@@ -1,0 +1,153 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import androidx.compose.runtime.*
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nuvio.tv.R
+import com.nuvio.tv.data.local.*
+import com.nuvio.tv.domain.model.Addon
+import com.nuvio.tv.ui.screens.livetv.*
+import com.nuvio.tv.ui.screens.settings.LivePlaybackTraceDialog
+import com.nuvio.tv.ui.screens.settings.PlaybackAttemptTraceDialog
+import com.nuvio.tv.ui.theme.NuvioTheme
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LiveTvRemoteTest {
+    @get:Rule val compose = createComposeRule()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+
+    @Test fun favoritesAndFilteredRecentKeepSeparateOriginsUntilConfirmation() {
+        val providers = listOf("BestCine", "Fênixtv").map {
+            Addon(it, it, version = "1", description = null, logo = null, baseUrl = "https://fixture.invalid/$it",
+                catalogs = emptyList(), types = emptyList(), resources = emptyList())
+        }.associateBy { liveOrigin(it.baseUrl) }
+        var lists = LiveTvLists()
+        for ((origin, addon) in providers) {
+            listOf("SporTV", "Cinema", "Notícias", "Natureza", "Música", "Cultura").forEachIndexed { index, title ->
+                val channel = LiveChannel(origin, "channel", "id-$index", title, addon.name, index + 1L)
+                lists = lists.watched(channel)
+                if (index < 3) lists = lists.toggle(channel)
+            }
+        }
+        var selected: LiveChannel? = null
+        compose.setContent {
+            NuvioTheme {
+                LiveTvContent(TvGuide(1, origins = providers, lists = lists, loading = false),
+                    { _, _ -> error("unexpected catalog") }, { error("unexpected request") }, {}) { item, _ -> selected = item }
+            }
+        }
+        press(R.string.live_favorites)
+        compose.onAllNodesWithText("SporTV").assertCountEquals(2)
+        compose.onAllNodesWithText("SporTV")[0].performSemanticsAction(SemanticsActions.RequestFocus)
+        capture("favorites")
+        press(R.string.live_recent)
+        compose.onNodeWithText(context.getString(R.string.live_all_providers)).performClick()
+        compose.onNode(hasText("BestCine") and hasAnyAncestor(isPopup())).performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Fênixtv").assertCountEquals(0)
+        compose.onNodeWithText("Natureza").performSemanticsAction(SemanticsActions.RequestFocus)
+        capture("recent")
+        assertNull(selected)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        assertEquals("BestCine", selected?.addon)
+        assertEquals("id-3", selected?.id)
+    }
+
+    @Test fun bothReadersKeepDenseEventsAndShareTheTechnicalStyle() {
+        val id = "c15a9540"
+        val profile = 7081
+        val point = TraceLivePoint(59954, 168, 2100, TraceHlsPlaylist(1, 32048, 7, 30))
+        val attempt = recentPlaybackAttempts.open(profile, AttemptEngine.MEDIA3, AttemptDns.CLOUDFLARE, id)
+        repeat(12) {
+            attempt.playerFault(SystemClock.elapsedRealtime(), 2000, java.net.SocketTimeoutException(), point)
+        }
+        attempt.close()
+        val saved = SavedLivePlaybackSession(id, null, 1, 60000, true, 1, 1, buildString {
+            appendLine("live-session elapsedMs=60000 closed=true attempts=1")
+            repeat(11) { appendLine("t+${it * 5000}ms #1 sample ${point.describe()}") }
+            append("t+60000ms #1 player-error code=2000 cause=timeout resource=manifest http=unknown load=13 ${point.describe()}")
+        })
+        var live by mutableStateOf(true)
+        var reducedHeight by mutableStateOf(false)
+        compose.setContent {
+            NuvioTheme {
+                val config = android.content.res.Configuration(androidx.compose.ui.platform.LocalConfiguration.current)
+                if (reducedHeight) config.screenHeightDp = 400
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalConfiguration provides config) {
+                    if (live) LivePlaybackTraceDialog(listOf(saved, saved.copy(id = "previous"))) {}
+                    else PlaybackAttemptTraceDialog(profile) {}
+                }
+            }
+        }
+        press(R.string.trace_help)
+        compose.onNodeWithText(context.getString(R.string.live_trace_signal_help)).assertExists()
+        press(R.string.trace_back)
+        for (size in listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)) {
+            press(R.string.trace_text)
+            press(size)
+            compose.onNodeWithText(id, substring = true).assertExists()
+        }
+        press(R.string.trace_text)
+        press(R.string.trace_technical)
+        repeat(14) { press(R.string.trace_next) }
+        compose.onNodeWithText("segments=30", substring = true).assertExists()
+        compose.onNodeWithText("code=2000", substring = true).assertExists()
+        capture("live")
+        compose.runOnIdle { reducedHeight = true }
+        repeat(6) { press(R.string.trace_next) }
+        compose.onNodeWithText("segments=30", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(id, substring = true).assertIsDisplayed()
+        compose.runOnIdle { reducedHeight = false }
+        press(R.string.live_trace_next_session)
+        compose.onNodeWithText("previous", substring = true).assertExists()
+        compose.runOnIdle { live = false }
+        press(R.string.trace_text)
+        compose.onNodeWithText("✓ " + context.getString(R.string.trace_technical)).assertExists()
+        press(R.string.trace_large)
+        press(R.string.trace_next)
+        compose.onNodeWithText("aheadMs=168", substring = true).assertExists()
+        capture("attempt")
+        for (size in listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)) {
+            press(R.string.trace_text)
+            press(size)
+            compose.onNodeWithText(id, substring = true).assertExists()
+        }
+        press(R.string.trace_text)
+        press(R.string.trace_reading)
+        press(R.string.trace_text)
+        press(R.string.trace_normal)
+    }
+
+    private fun press(label: Int) {
+        compose.onNodeWithText(context.getString(label)).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+    }
+
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        val automation = instrumentation.uiAutomation
+        val bitmap = checkNotNull(automation.takeScreenshot())
+        val (out, input) = automation.executeShellCommandRw("dd of=/data/local/tmp/c15-$name.png bs=65536")
+        ParcelFileDescriptor.AutoCloseInputStream(out).use { output ->
+            ParcelFileDescriptor.AutoCloseOutputStream(input).use { stream ->
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+            }
+            output.readBytes()
+        }
+        bitmap.recycle()
+    }
+}

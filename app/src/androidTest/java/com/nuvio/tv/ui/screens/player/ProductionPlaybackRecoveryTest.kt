@@ -2,6 +2,9 @@ package com.nuvio.tv.ui.screens.player
 
 import android.content.Context
 import android.content.Intent
+import com.nuvio.tv.data.local.LiveTvLists
+import com.nuvio.tv.data.local.LiveChannel
+import com.nuvio.tv.data.local.liveOrigin
 import android.net.ConnectivityManager
 import android.os.SystemClock
 import android.view.InputDevice
@@ -9,6 +12,13 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.platform.ComposeView
+import com.nuvio.tv.ui.screens.livetv.LiveTvContent
+import com.nuvio.tv.ui.screens.livetv.TvGuide
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -140,6 +150,8 @@ class ProductionPlaybackRecoveryTest {
     fun finishedHttpWarningRenewsThroughInstalledAddonAndKeepsTheChannelBudget() = channelPlayer { scenario, controller, fixture ->
         var healthyGeneration = 0L
         scenario.onActivity { healthyGeneration = controller.playbackHttpConsent.generation }
+        val firstVisit = scenario.readVisit(controller, fixture)
+        assertEquals("tv", firstVisit.type)
         val before = fixture.media.get()
         val startupProbes = fixture.probes.get()
         scenario.awaitPlayback(controller, "healthy media read") { fixture.media.get() > before }
@@ -154,6 +166,7 @@ class ProductionPlaybackRecoveryTest {
         scenario.awaitPlayback(controller, "warning clip progressed at least five seconds") {
             _exoPlayer?.let { it.isPlaying && !it.isCurrentMediaItemDynamic && it.currentPosition >= 5_000L } == true
         }
+        assertEquals(firstVisit, scenario.readVisit(controller, fixture))
         scenario.awaitPlayback(controller, "renewed live source after ENDED", 33_000L) {
             currentStreamUrl == fixture.sourceB && _exoPlayer?.isPlaying == true &&
                 _exoPlayer?.isCurrentMediaItemDynamic == true
@@ -165,6 +178,7 @@ class ProductionPlaybackRecoveryTest {
             playbackRecovery == null && _exoPlayer?.isPlaying == true
         }
 
+        assertEquals(firstVisit, scenario.readVisit(controller, fixture))
         val secondEnd = scenario.reopenWithWarning(controller, fixture, fixture.sourceB)
         scenario.awaitPlayback(controller, "second warning reached ENDED and opened recovery", 20_000L) {
             secondEnd.get() != null && playbackRecovery != null && uiState.value.isRenewingPlaybackSource
@@ -183,6 +197,99 @@ class ProductionPlaybackRecoveryTest {
     @Test(timeout = 55_000)
     fun productionFiltersDuringLivePlaybackDoNotConsultSourcesOrReplaceMedia() = channelPlayer { scenario, controller, fixture ->
         assertEquals(1, exerciseFiltersWhilePlaying(scenario, controller, fixture))
+    }
+
+    @Test(timeout = 65_000)
+    fun gridAndHistoryLeaveAnActiveTransmissionAlone() = channelPlayer { scenario, controller, fixture ->
+        val first = scenario.readVisit(controller, fixture)
+        val other = first.copy(id = "other", title = "Other")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val installed = runBlocking { controller.addonRepository.getInstalledAddons().first() }
+        val addon = installed.single { it.displayName == PlaybackFixture.ADDON }
+        val lists = androidx.compose.runtime.mutableStateOf(LiveTvLists().watched(first))
+        val lookups = fixture.lookups.get()
+        val probes = fixture.probes.get()
+        val resets = AtomicInteger()
+        val attempts = recentPlaybackAttempts.read(controller.profileId).map { it.id }
+        lateinit var active: Player
+        scenario.onActivity { activity ->
+            active = checkNotNull(controller._exoPlayer)
+            active.addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_IDLE) resets.incrementAndGet()
+                }
+            })
+            val grid = ComposeView(activity).apply {
+                setContent {
+                    NuvioTheme {
+                        LiveTvContent(TvGuide(controller.profileId, origins = mapOf(first.origin to addon),
+                            lists = lists.value, loading = false), { _, _ -> error("unexpected catalog") },
+                            { error("unexpected page") }, {}) { _, _ -> error("unexpected selection") }
+                    }
+                }
+            }
+            activity.addContentView(grid, android.view.ViewGroup.LayoutParams(-1, -1))
+        }
+        compose.onNodeWithText(context.getString(R.string.live_recent)).performClick()
+        compose.onNodeWithText(context.getString(R.string.live_all_providers)).performClick()
+        compose.onNode(hasText(addon.displayName) and hasAnyAncestor(isPopup())).performClick()
+        compose.onNodeWithText(first.title).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { lists.value = lists.value.watched(other.copy(accessed = first.accessed + 1)) }
+        compose.onNodeWithText(other.title).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitForIdle()
+        scenario.onActivity {
+            assertTrue(controller._exoPlayer === active)
+            assertTrue(active.isPlaying)
+            assertEquals(fixture.sourceA, controller.currentStreamUrl)
+        }
+        assertEquals(attempts, recentPlaybackAttempts.read(controller.profileId).map { it.id })
+        assertEquals(0, resets.get())
+        assertEquals(lookups, fixture.lookups.get())
+        assertEquals(probes, fixture.probes.get())
+        android.util.Log.i("C15Fixture", "grid extraLookups=0 extraProbes=0 newAttempts=0 idleTransitions=0 rebuiltPlayers=0")
+    }
+
+    @Test(timeout = 65_000)
+    fun opaqueHlsWithMp4HeaderExercisesTheProductionRecoveryProbe() = channelPlayer { scenario, controller, fixture ->
+        scenario.onActivity { controller.switchToSourceStream(fixture.stream(fixture.opaque)) }
+        scenario.awaitPlayback(controller, "opaque HLS format detection") {
+            fixture.opaqueHeads.get() > 0 || (currentStreamUrl == fixture.opaque &&
+                _exoPlayer?.isPlaying == true && _exoPlayer?.isCurrentMediaItemDynamic == true)
+        }
+        assertTrue(fixture.opaqueGets.get() > 0)
+        android.util.Log.i("C15Fixture", "opaqueHls gets=${fixture.opaqueGets.get()} heads=${fixture.opaqueHeads.get()}")
+    }
+
+    @Test(timeout = 75_000)
+    fun explicitRepresentationChangeAndDelayedSelectionKeepLastPlayer() = channelPlayer { scenario, controller, fixture ->
+        scenario.onActivity { controller.switchToSourceStream(fixture.stream(fixture.opaque, "hls")) }
+        scenario.awaitPlayback(controller, "declared HLS on opaque URL") {
+            currentStreamUrl == fixture.opaque && _exoPlayer?.isCurrentMediaItemDynamic == true && _exoPlayer?.isPlaying == true
+        }
+        fixture.serveMp4.set(true)
+        scenario.onActivity { controller.switchToSourceStream(fixture.stream(fixture.opaque)) }
+        scenario.awaitPlayback(controller, "same URL now plays finite MP4") {
+            currentStreamUrl == fixture.opaque && _exoPlayer?.let {
+                !it.isCurrentMediaItemDynamic && it.isPlaying && it.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO)
+            } == true
+        }
+        scenario.onActivity { controller.switchToSourceStream(fixture.stream(fixture.slow)) }
+        scenario.awaitPlayback(controller, "late playlist requested") { fixture.slowStarted.get() }
+        scenario.onActivity { controller.switchToSourceStream(fixture.stream(fixture.sourceB)) }
+        scenario.awaitPlayback(controller, "final source active") {
+            currentStreamUrl == fixture.sourceB && _exoPlayer?.isPlaying == true
+        }
+        var active: Player? = null
+        scenario.onActivity { active = controller._exoPlayer }
+        Thread.sleep(3200)
+        scenario.onActivity {
+            assertTrue(active === controller._exoPlayer)
+            assertEquals(fixture.sourceB, controller.currentStreamUrl)
+            assertTrue(active!!.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO))
+            assertTrue(active!!.isPlaying)
+            assertNull(controller.uiState.value.error)
+        }
+        android.util.Log.i("C15Fixture", "explicitHlsToMp4=true delayedSelectionDiscarded=true audioSelected=true")
     }
 
     @Test(timeout = 65_000)
@@ -399,6 +506,9 @@ class ProductionPlaybackRecoveryTest {
                 putExtra("startFromBeginning", "true")
                 putExtra("addonName", PlaybackFixture.ADDON)
                 putExtra("addonSourceKey", addonKey)
+                if (live) putExtra("liveChannel", kotlinx.serialization.json.Json.encodeToString(
+                    LiveChannel(addonKey, "tv", "a11-fixture", "Synthetic channel", PlaybackFixture.ADDON)
+                ))
                 putExtra("streamName", PlaybackFixture.STREAM)
             }
             ActivityScenario.launch<TclPlaybackFixtureActivity>(intent).use { scenario ->
@@ -424,6 +534,22 @@ class ProductionPlaybackRecoveryTest {
                     scenario.onActivity { controller.stopAndRelease(); httpMode.save(originalMode) }
                     runBlocking { withTimeout(5_000L) { controller.addonRepository.removeAddon(fixture.addonUrl) } }
                 }
+            }
+        }
+    }
+
+    private fun ActivityScenario<TclPlaybackFixtureActivity>.readVisit(
+        controller: PlayerRuntimeController, fixture: PlaybackFixture
+    ): LiveChannel {
+        lateinit var host: TclPlaybackFixtureActivity
+        onActivity { host = it }
+        val hash = liveOrigin(fixture.addonUrl)
+        return runBlocking {
+            withTimeout(5_000L) {
+                val snapshot = host.stores.get(controller.profileId, LiveTvLists.FEATURE).data.first { prefs ->
+                    LiveTvLists.read(prefs).recent.any { it.origin == hash }
+                }
+                LiveTvLists.read(snapshot).recent.single { it.origin == hash }
             }
         }
     }
@@ -560,6 +686,17 @@ class ProductionPlaybackRecoveryTest {
         val addonUrl = http.url("/addon").toString()
         val sourceA = http.url("/a.m3u8").toString()
         val sourceB = http.url("/b.m3u8").toString()
+        val opaque = http.url("/opaque").toString()
+        val slow = http.url("/slow.m3u8").toString()
+        val slowStarted = AtomicBoolean()
+        val serveMp4 = AtomicBoolean()
+        val opaqueGets = AtomicInteger()
+        val opaqueHeads = AtomicInteger()
+
+        fun stream(url: String, type: String? = null) =
+            com.nuvio.tv.data.remote.dto.StreamDto(url = url).toDomain(ADDON, null)
+                .copy(declaredType = type, addonSourceKey = liveOrigin(addonUrl))
+
         val vod = http.url("/vod.m3u8").toString()
         val episode = http.url("/episode.m3u8").toString()
         val warningUrl = AtomicReference<String?>()
@@ -593,6 +730,27 @@ class ProductionPlaybackRecoveryTest {
                             } else {
                                 json("""{"streams":[{"name":"$STREAM","url":"$sourceB"}]}""")
                             }
+                        }
+                        path == "/slow.m3u8" -> {
+                            slowStarted.set(true)
+                            MockResponse().setBody(playlist(false)).setBodyDelay(3, TimeUnit.SECONDS)
+                        }
+                        path == "/opaque" -> {
+                            val response = MockResponse().setHeader("Content-Type", "video/mp4")
+                            if (request.method == "HEAD") {
+                                opaqueHeads.incrementAndGet()
+                                return response
+                            }
+                            opaqueGets.incrementAndGet()
+                            if (serveMp4.get()) {
+                                val bytes = InstrumentationRegistry.getInstrumentation().context.assets
+                                    .open("c15-fixture.mp4").use { it.readBytes() }
+                                val start = request.getHeader("Range")?.substringAfter("bytes=")?.substringBefore("-")
+                                    ?.toIntOrNull() ?: 0
+                                if (start > 0) response.setResponseCode(206)
+                                    .setHeader("Content-Range", "bytes $start-${bytes.lastIndex}/${bytes.size}")
+                                response.setBody(Buffer().write(bytes, start, bytes.size - start))
+                            } else response.setBody(playlist(false))
                         }
                         path == "/a.m3u8" || path == "/b.m3u8" -> {
                             if (request.method == "HEAD" || request.getHeader("Range") == "bytes=0-2048") probes.incrementAndGet()

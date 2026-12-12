@@ -64,6 +64,7 @@ tests=(
     com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest
     com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest
     com.nuvio.tv.ui.screens.player.DashPreambleIntegrationTest
+    com.nuvio.tv.ui.screens.player.LiveTvRemoteTest
     com.nuvio.tv.ui.screens.player.StreamSourcesPanelRemoteTest
     com.nuvio.tv.ui.screens.player.EpisodeSourcesRemoteTest
     com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest
@@ -79,10 +80,13 @@ test_status=0
 if [[ -d app/build/outputs/androidTest-results ]]; then
     find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
 fi
-"${adb[@]}" logcat -d -v brief -s A11Fixture:I C12Fixture:I C14Fixture:I > "$results/playback-counters.txt" || true
+"${adb[@]}" logcat -d -v brief -s A11Fixture:I C12Fixture:I C14Fixture:I C15Fixture:I > "$results/playback-counters.txt" || true
 capture_status=0
 for screen in initial current episode; do
     "${adb[@]}" pull "/data/local/tmp/c12-sources-$screen.png" "$results/sources-$screen.png" || capture_status=1
+done
+for screen in favorites recent live attempt; do
+    "${adb[@]}" pull "/data/local/tmp/c15-$screen.png" "$results/c15-$screen.png" || capture_status=1
 done
 python3 - "$results" <<'PY' || capture_status=1
 from pathlib import Path
@@ -90,7 +94,7 @@ from struct import unpack_from
 from sys import argv
 import zlib
 
-for path in sorted(Path(argv[1]).glob("sources-*.png")):
+for path in sorted(Path(argv[1]).glob("*.png")):
     capture = path.read_bytes()
     assert capture[:8] == b"\x89PNG\r\n\x1a\n", "Invalid PNG signature"
     assert unpack_from(">2I5B", capture, 16) == (1920, 1080, 8, 6, 0, 0, 0), "Unexpected Android TV capture format"
@@ -112,4 +116,4 @@ for path in sorted(Path(argv[1]).glob("sources-*.png")):
 PY
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi
-report 'Android TV fixtures passed on API 36. See the test XML and the three source screen captures.'
+report 'Android TV fixtures passed on API 36. See the test XML and the seven screen captures.'

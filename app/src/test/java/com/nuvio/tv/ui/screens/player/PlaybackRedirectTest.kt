@@ -23,6 +23,8 @@ import com.nuvio.tv.core.network.MediaHttpPermitState
 import com.nuvio.tv.core.util.findCause
 import com.nuvio.tv.data.local.PlaybackHttpMode
 import com.nuvio.tv.data.local.PlaybackHttpModeFixture
+import com.nuvio.tv.data.remote.api.createPlaybackAddonApi
+import com.nuvio.tv.data.remote.api.getStreamsForPlayback
 import com.nuvio.tv.domain.model.Stream
 import io.mockk.every
 import io.mockk.mockk
@@ -173,6 +175,37 @@ class PlaybackRedirectTest {
                     consent.endSource()
                 } }
             }
+        }
+    }
+
+    @Test(timeout = 15000)
+    fun `opaque recovery trusts MP4 HEAD while a bounded prefix separates HLS DASH and IPTV`() = runBlocking {
+        val fixtures = listOf(
+            "#EXTM3U\n#EXT-X-TARGETDURATION:2\n" to MimeTypes.APPLICATION_M3U8,
+            "<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\">" to MimeTypes.APPLICATION_MPD,
+            "#EXTM3U\n#EXTINF:-1,Channel\nstream\n" to null,
+            "\u0000\u0000\u0000\u0018ftypisom" to null
+        )
+        server().use { server ->
+            val url = server.url("/opaque").toString()
+            val access = MediaHttpAccess(MediaHttpPermit())
+            assertNull(PlayerMediaSourceFactory.probeMimeType(url, emptyMap()))
+            assertEquals(0, server.requestCount)
+            for ((body, expected) in fixtures) {
+                server.enqueue(MockResponse().setHeader("Content-Type", "video/mp4"))
+                server.enqueue(MockResponse().setHeader("Content-Type", "video/mp4").setBody(body))
+                assertEquals(MimeTypes.VIDEO_MP4, PlayerMediaSourceFactory.probeNetworkMimeType(url, httpAccess = access))
+                assertEquals("HEAD", server.takeRequest(2, SECONDS)?.method)
+                // Test-only comparison after the failed opening. Never sent by the release player.
+                val client = PlayerPlaybackNetworking.createHttpClient(sourceUrl = url, httpAccess = access)
+                client.newCall(Request.Builder().url(url).header("Range", "bytes=0-511").build()).execute().use {
+                    val inspector = ManifestPrefix()
+                    assertEquals(expected, inspector.probeMimeType(it.body!!.byteStream()::read))
+                    assertTrue(inspector.size <= 512)
+                }
+                assertEquals("bytes=0-511", server.takeRequest(2, SECONDS)?.getHeader("Range"))
+            }
+            assertEquals(8, server.requestCount)
         }
     }
 
@@ -957,6 +990,36 @@ class PlaybackRedirectTest {
         assertEquals(entry, redirectResumeUrl(entry, "https://fixture.invalid/video"))
         assertEquals(entry, redirectResumeUrl(entry, "http://fixture.invalid:81/video"))
         assertEquals("http://fixture.invalid/alternate", redirectResumeUrl(entry, "http://fixture.invalid/alternate"))
+    }
+
+    @Test(timeout = 20000)
+    fun addonLookupUsesOnlyPersistentConsentAcrossUpgradeAndDowngrade() = runBlocking {
+        val tls = TlsFixture()
+        PlaybackHttpModeFixture().use { settings ->
+            for (mode in PlaybackHttpMode.entries) {
+                settings.save(mode)
+                server().use { start -> tls.server().use { middle -> server().use { end ->
+                    start.enqueue(redirect(307, middle.url("/tls").newBuilder().host("127.0.0.1").toString()))
+                    middle.enqueue(redirect(308, end.url("/stream").toString()))
+                    end.enqueue(MockResponse().setBody("""{"streams":[]}"""))
+                    val retrofit = retrofit2.Retrofit.Builder().baseUrl(start.url("/"))
+                        .addConverterFactory(retrofit2.converter.moshi.MoshiConverterFactory.create()).build()
+                    val api = createPlaybackAddonApi(retrofit, tls.client())
+                    val result = runCatching {
+                        api.getStreamsForPlayback(start.url("/lookup").toString(), settings.preferences)
+                    }
+                    assertEquals(1, start.requestCount)
+                    assertEquals(1, middle.requestCount)
+                    if (mode == PlaybackHttpMode.ALLOW) {
+                        assertEquals(end.url("/stream"), result.getOrThrow().raw().request.url)
+                        assertEquals(1, end.requestCount)
+                    } else {
+                        assertEquals(MediaRedirectStop.DOWNGRADE, (result.exceptionOrNull() as MediaRedirectFailure).reason)
+                        assertEquals(0, end.requestCount)
+                    }
+                } } }
+            }
+        }
     }
 
     private fun failure(factory: DataSource.Factory, url: String, reason: MediaRedirectStop): MediaRedirectFailure {
