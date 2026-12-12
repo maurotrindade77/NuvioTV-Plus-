@@ -164,10 +164,15 @@ jobs:
           retention-days: 7
 
   full-debug-build:
-    name: ${{ inputs.tcl_android_fixtures_only && 'Verify TCL on Android TV' || inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}
+    name: ${{ matrix.lab != 'main' && format('TCL lab {0}', matrix.lab) || inputs.tcl_android_fixtures_only && 'Verify TCL on Android TV' || inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}
     if: github.event_name != 'workflow_dispatch' || (inputs.tcl_candidate_manifest == '' && inputs.tcl_signing_mode != 'probe' && inputs.tcl_signing_mode != 'publish')
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && '["main","pairs","live16","live17"]' || '["main"]') }}
     env:
+      C17_LAB: ${{ matrix.lab }}
       TCL_UNSIGNED_RELEASE: ${{ inputs.tcl_unsigned_release || false }}
       TCL_ANDROID_FIXTURES_ONLY: ${{ inputs.tcl_android_fixtures_only || false }}
 
@@ -371,7 +376,7 @@ jobs:
         if: ${{ always() && (env.TCL_UNSIGNED_RELEASE == 'true' || env.TCL_ANDROID_FIXTURES_ONLY == 'true') }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ inputs.tcl_android_fixtures_only && 'tcl-android-fixtures' || 'tcl-jvm-tests' }}
+          name: ${{ matrix.lab != 'main' && format('tcl-{0}', matrix.lab) || inputs.tcl_android_fixtures_only && 'tcl-android-fixtures' || 'tcl-jvm-tests' }}
           path: ${{ runner.temp }}/tcl-android-fixtures/
           if-no-files-found: ignore
           retention-days: 7
