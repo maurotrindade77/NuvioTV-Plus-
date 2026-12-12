@@ -209,6 +209,30 @@ class PlaybackRedirectTest {
         }
     }
 
+    @Test(timeout = 20000)
+    fun c17RefusedRangeAndTimeoutDoNotPoisonNextOpen() {
+        server().use { server ->
+            val entry = server.url("/movie.mp4").toString()
+            val base = PlayerPlaybackNetworking.playbackHttpClient.newBuilder()
+                .readTimeout(800, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .retryOnConnectionFailure(false).build()
+            fun open() = PlayerPlaybackNetworking.createHttpClient(sourceUrl = entry,
+                baseClient = base, httpAccess = MediaHttpAccess(MediaHttpPermit()))
+                .newCall(Request.Builder().url(entry).header("Range","bytes=5-").build())
+            server.enqueue(MockResponse().setResponseCode(416).setHeader("Content-Range","bytes */4"))
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+            server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range","bytes 5-7/8").setBody("567"))
+            open().execute().use { assertEquals(416,it.code) }
+            assertThrows(SocketTimeoutException::class.java) { open().execute().close() }
+            open().execute().use {
+                assertEquals(206,it.code)
+                assertEquals("567",it.body.string())
+            }
+            assertEquals(3,server.requestCount)
+            repeat(3) { assertEquals("bytes=5-",server.takeRequest(1,SECONDS)?.getHeader("Range")) }
+        }
+    }
+
     @Before fun installUriFixture() {
         mockkStatic(Uri::class)
         every { Uri.parse(any()) } answers {

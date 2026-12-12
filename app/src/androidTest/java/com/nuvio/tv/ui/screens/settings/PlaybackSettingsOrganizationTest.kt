@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
@@ -57,6 +58,49 @@ class PlaybackSettingsOrganizationTest {
             pressKey(Key.DirectionCenter)
         }
         composeRule.onNodeWithText("libmpv", substring = true).assertExists()
+    }
+
+    @Test
+    fun c17ReadLongTraceToLastPageAndBack() {
+        val prefs = context.getSharedPreferences("trace_reading", 0)
+        val oldSize = prefs.getInt("size", 1)
+        val oldMono = prefs.getBoolean("mono", false)
+        val lines = listOf("FIRST17", "1234567890".repeat(170), "LAST17")
+        try {
+            composeRule.setContent {
+                NuvioTheme { TraceReader("C17", "fixture", "TCL", lines, "HELP17", null, {}, {}) }
+            }
+            fun select(id: Int) {
+                composeRule.onNodeWithText(context.getString(id))
+                    .performSemanticsAction(SemanticsActions.RequestFocus)
+                composeRule.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+                composeRule.waitForIdle()
+            }
+            fun until(marker: String, key: Int) {
+                repeat(50) {
+                    if (composeRule.onAllNodesWithText(marker, substring = true).fetchSemanticsNodes().isNotEmpty()) return
+                    select(key)
+                }
+                throw AssertionError("Missing page $marker")
+            }
+            for (size in listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)) {
+                select(R.string.trace_text)
+                select(size)
+            }
+            if (!oldMono) {
+                select(R.string.trace_text)
+                select(R.string.trace_technical)
+            }
+            assertTrue(prefs.getBoolean("mono", false))
+            assertEquals(2,prefs.getInt("size",0))
+            until("LAST17", R.string.trace_next)
+            select(R.string.trace_help)
+            composeRule.onNodeWithText("HELP17").assertExists()
+            select(R.string.trace_back)
+            until("FIRST17", R.string.trace_previous)
+        } finally {
+            prefs.edit().putBoolean("mono",oldMono).putInt("size",oldSize).apply()
+        }
     }
 
     @Test

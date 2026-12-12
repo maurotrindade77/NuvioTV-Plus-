@@ -91,6 +91,7 @@ tests=(
     com.nuvio.tv.ui.components.ContinueWatchingCoilTest
     com.nuvio.tv.ui.screens.detail.EpisodeRatingsSurfacesTest
     com.nuvio.tv.ui.screens.settings.DnsDiagnosticLayoutTest
+    com.nuvio.tv.ui.screens.settings.PlaybackSettingsOrganizationTest#c17ReadLongTraceToLastPageAndBack
     com.nuvio.tv.ui.screens.settings.PlaybackSettingsOrganizationTest#attemptHistoryOpensOnCloseAndNavigatesWithDpad
 )
 classes=$(IFS=,; printf '%s' "${tests[*]}")

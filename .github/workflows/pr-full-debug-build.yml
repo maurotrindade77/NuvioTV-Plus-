@@ -303,6 +303,17 @@ jobs:
               if not files:
                   raise SystemExit(f"Missing results for {task}")
               suites = [ElementTree.parse(path).getroot() for path in files]
+              evidence = Path(__import__("os").environ["RUNNER_TEMP"]) / "tcl-android-fixtures" / (task + ".xml")
+              report = ElementTree.Element("testsuites")
+              for suite in suites:
+                  result = ElementTree.SubElement(report, "testsuite", suite.attrib)
+                  for case in suite.findall("testcase"):
+                      item = ElementTree.SubElement(result, "testcase", case.attrib)
+                      if case.find("skipped") is not None:
+                          ElementTree.SubElement(item, "skipped")
+              ElementTree.ElementTree(report).write(evidence, encoding="utf-8")
+              if not any("C17PlaybackEvidenceTest" in s.get("name","") for s in suites):
+                  raise SystemExit(f"Missing C17 diagnostics in {task}")
               totals = {key: sum(int(suite.get(key, "0")) for suite in suites)
                         for key in ("tests", "failures", "errors", "skipped")}
               print(f"{task}: {totals['tests']} tests, {totals['failures']} failures, "
