@@ -1,9 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
 import android.os.SystemClock
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,17 +8,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import com.nuvio.tv.R
-import com.nuvio.tv.ui.components.NuvioDialog
-import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.player.AttemptDns
 import com.nuvio.tv.ui.screens.player.AttemptEngine
 import com.nuvio.tv.ui.screens.player.AttemptEvent
@@ -33,9 +21,6 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
     var attempts by remember(profile) { mutableStateOf(recentPlaybackAttempts.read(profile)) }
     var index by remember(profile) { mutableIntStateOf(0) }
     val selected = attempts.getOrNull(index.coerceAtMost(attempts.lastIndex))
-    val pages = remember(selected) { selected?.events?.chunked(5).orEmpty() }
-    var page by remember(selected?.id) { mutableIntStateOf(0) }
-    val close = remember { FocusRequester() }
     LaunchedEffect(profile) {
         while (true) {
             val expiry = attempts.mapNotNull { it.expiresAtMs }.minOrNull() ?: break
@@ -44,68 +29,44 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
             index = index.coerceAtMost(attempts.lastIndex.coerceAtLeast(0))
         }
     }
-    LaunchedEffect(profile, selected == null) { close.requestFocusAfterFrames() }
-    NuvioDialog(
-        onDismiss = onClose,
-        title = stringResource(R.string.attempt_trace_title),
-        subtitle = stringResource(R.string.attempt_trace_help),
-        width = 780.dp,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (selected == null) {
-                Text(stringResource(R.string.attempt_trace_empty))
-            } else {
-                val engine = if (selected.engine == AttemptEngine.MEDIA3) "Media3" else "libmpv"
-                val dns = when (selected.dns) {
-                    AttemptDns.SYSTEM -> stringResource(R.string.attempt_trace_system_dns)
-                    AttemptDns.CLOUDFLARE -> "Cloudflare"
-                    AttemptDns.UNOBSERVED -> stringResource(R.string.attempt_trace_unobserved)
-                }
-                Text(stringResource(R.string.attempt_trace_header, index + 1, attempts.size, engine, dns, selected.elapsedMs))
-                selected.sessionId?.let {
-                    Text(stringResource(R.string.attempt_trace_correlation, it.take(8), selected.id, selected.startedAtElapsedMs),
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                selected.lastAppliedPlaylist?.let {
-                    Text(stringResource(R.string.live_trace_applied, it.describe()), style = MaterialTheme.typography.bodySmall)
-                }
-                for (milestones in listOf(NETWORK_MILESTONES, MEDIA_MILESTONES)) {
-                    val summaries = milestones.map { kind ->
-                        val timestamp = selected.events.firstOrNull { it.kind == kind }?.atMs
-                        val value = if (timestamp == null) stringResource(R.string.attempt_trace_unobserved) else "$timestamp ms"
-                        stringResource(kind.label()) + " · " + value
-                    }
-                    Text(summaries.joinToString("  |  "), style = MaterialTheme.typography.bodySmall)
-                }
-                pages.getOrNull(page).orEmpty().forEach { event ->
-                    val detail = listOfNotNull(
-                        event.recovery?.label,
-                        event.value?.let { if (event.recovery != null) "waitMs=$it" else it.toString() },
-                        event.failure?.describe(),
-                        event.livePoint?.describe(),
-                    ).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
-                    Text("${event.atMs} ms  ·  ${stringResource(event.kind.label())}$detail",
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-                Text(stringResource(R.string.live_trace_page, page + 1, pages.size))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onClose, modifier = Modifier.focusRequester(close)) {
-                    Text(stringResource(R.string.action_close))
-                }
-                if (attempts.size > 1) {
-                    Button(onClick = { index = (index + 1) % attempts.size }) {
-                        Text(stringResource(R.string.attempt_trace_next_attempt))
-                    }
-                }
-                if (pages.size > 1) {
-                    Button(onClick = { page = (page + 1) % pages.size }) {
-                        Text(stringResource(R.string.live_trace_next))
-                    }
-                }
-            }
+    val lines = mutableListOf<String>()
+    val header = if (selected == null) {
+        stringResource(R.string.attempt_trace_empty)
+    } else {
+        val engine = if (selected.engine == AttemptEngine.MEDIA3) "Media3" else "libmpv"
+        val dns = when (selected.dns) {
+            AttemptDns.SYSTEM -> stringResource(R.string.attempt_trace_system_dns)
+            AttemptDns.CLOUDFLARE -> "Cloudflare"
+            AttemptDns.UNOBSERVED -> stringResource(R.string.attempt_trace_unobserved)
         }
+        val summary = stringResource(R.string.attempt_trace_header, index + 1, attempts.size, engine, dns, selected.elapsedMs)
+        selected.lastAppliedPlaylist?.let { lines += stringResource(R.string.live_trace_applied, it.describe()) }
+        for (milestones in listOf(NETWORK_MILESTONES, MEDIA_MILESTONES)) {
+            val summaries = milestones.map { kind ->
+                val timestamp = selected.events.firstOrNull { it.kind == kind }?.atMs
+                val value = if (timestamp == null) stringResource(R.string.attempt_trace_unobserved) else "$timestamp ms"
+                stringResource(kind.label()) + " · " + value
+            }
+            lines += summaries.joinToString("  |  ")
+        }
+        selected.events.forEach { event ->
+            val detail = listOfNotNull(
+                event.recovery?.label,
+                event.value?.let { if (event.recovery != null) "waitMs=$it" else it.toString() },
+                event.failure?.describe(),
+                event.livePoint?.describe(),
+            ).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
+            lines += "${event.atMs} ms  ·  ${stringResource(event.kind.label())}$detail"
+        }
+        summary + "\n" + stringResource(R.string.attempt_trace_correlation,
+            selected.sessionId?.take(8) ?: "unknown", selected.id, selected.startedAtElapsedMs)
     }
+    TraceReader(
+        stringResource(R.string.attempt_trace_title), selected?.id.toString(), header, lines,
+        stringResource(R.string.attempt_trace_help),
+        if (attempts.size > 1) stringResource(R.string.attempt_trace_next_attempt) else null,
+        { index = (index + 1) % attempts.size }, onClose
+    )
 }
 
 private val NETWORK_MILESTONES = listOf(
