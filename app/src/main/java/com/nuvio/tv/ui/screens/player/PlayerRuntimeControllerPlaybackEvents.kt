@@ -877,12 +877,20 @@ private fun String.reportSafeHost(): String {
     return runCatching { Uri.parse(this).host ?: "unknown" }.getOrDefault("unknown")
 }
 
+// currentPosition includes Media3's optimistic seek target even when the new read is refused.
+// Use the last prepared position for persistence, leaving the requested target available to
+// an explicit same-content source switch. An unprepared start has no safe checkpoint.
+private fun PlayerRuntimeController.confirmedProgressPosition(): Long? {
+    val current = currentPlaybackPositionMs() ?: return null
+    return vodSeek.confirmed(_exoPlayer, current)
+}
+
 internal fun PlayerRuntimeController.saveWatchProgressIfNeeded() {
     if (!hasRenderedFirstFrame) return
     // A live stream's position is no point to come back to: resuming there seeks past what the
     // stream holds and nothing plays
     if (_playbackTimeline.value.isLive) return
-    val currentPosition = currentPlaybackPositionMs() ?: return
+    val currentPosition = confirmedProgressPosition() ?: return
     val duration = getEffectiveDuration(currentPosition)
     // Don't save progress for very short streams (< 2:01) — these are
     // typically error/warning messages or "stream not ready" placeholders that
@@ -898,7 +906,7 @@ internal fun PlayerRuntimeController.saveWatchProgressIfNeeded() {
 internal fun PlayerRuntimeController.saveWatchProgress(naturalEnd: Boolean = false) {
     if (!hasRenderedFirstFrame) return
     if (_playbackTimeline.value.isLive) return
-    val currentPosition = currentPlaybackPositionMs() ?: return
+    val currentPosition = confirmedProgressPosition() ?: return
     val duration = getEffectiveDuration(currentPosition)
     if (isShortPlaceholderStream()) return
     saveWatchProgressInternal(currentPosition, duration, naturalEnd = naturalEnd)
@@ -1099,7 +1107,7 @@ private fun PlayerRuntimeController.saveCloudLibraryProgress(
 
 internal fun PlayerRuntimeController.currentPlaybackProgressPercent(): Float {
     if (!hasRenderedFirstFrame) return 0f
-    val position = currentPlaybackPositionMs() ?: return 0f
+    val position = confirmedProgressPosition() ?: return 0f
     val duration = currentPlaybackDurationMs().takeIf { it > 0 } ?: lastKnownDuration
     if (duration <= 0L) return 0f
     return ((position.toFloat() / duration.toFloat()) * 100f).coerceIn(0f, 100f)
@@ -1145,7 +1153,7 @@ internal fun PlayerRuntimeController.emitAddonPlayerEvent(
     resend: Boolean = false
 ) {
     if (isShortPlaceholderStream()) return
-    val positionMs = currentPlaybackPositionMs() ?: 0L
+    val positionMs = confirmedProgressPosition() ?: 0L
     val durationMs = currentPlaybackDurationMs().takeIf { it > 0 } ?: lastKnownDuration
     val active = activeAddonPlayerEventTarget
     if (action == AddonPlayerAction.STOP) {

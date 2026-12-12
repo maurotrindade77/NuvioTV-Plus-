@@ -122,6 +122,10 @@ class ProductionPlaybackRecoveryTest {
         val late = mode == "late" || mode == "reverse"
         val persistent = mode == "persistent" || interrupted || late
         val lateDelivery = AtomicBoolean()
+        val finalBand = AtomicInteger()
+        val waiting = AtomicBoolean()
+        val releaseLate = java.util.concurrent.CountDownLatch(1)
+        val candidate = inst.targetContext.packageManager.getPackageInfo(inst.targetContext.packageName,0).versionCode > 1101
         val ignored = AtomicInteger()
         val armed = AtomicBoolean()
         val denied = AtomicInteger()
@@ -171,8 +175,9 @@ class ProductionPlaybackRecoveryTest {
                             if (persistent || n <= 2) {
                                 denied.incrementAndGet()
                                 note("A response=406 ordinal=$n offset=$from")
-                                if (late && n >= 3) {
-                                    Thread.sleep(3200)
+                                if (late && from < bytes.size * 3 / 5 && finalBand.incrementAndGet() >= 2 && waiting.compareAndSet(false,true)) {
+                                    releaseLate.await(18,TimeUnit.SECONDS)
+                                    Thread.sleep(350)
                                     lateDelivery.set(bActive.get())
                                     note("lateResponseAfterSwitch="+lateDelivery.get())
                                 }
@@ -297,6 +302,8 @@ class ProductionPlaybackRecoveryTest {
                         }
                         Thread.sleep(1350)
                         observe("paused-rewind")
+                        val paused = checkNotNull(readSaved())
+                        assertTrue(paused in (before-73500)..(before-66500))
                         scenario.onActivity { c.hideControls() }
                         compose.waitForIdle()
                         inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -342,6 +349,7 @@ class ProductionPlaybackRecoveryTest {
                             assertFalse(c.hasMarkedCurrentEpisodeCompleted)
                         }
                         note("before-switch savedNearFailedTarget=${saved != null && kotlin.math.abs(saved-points.last()) < 3000L}")
+                        if (candidate) assertTrue("unprepared target persisted: $saved", saved != null && saved in 680000L..720000L)
                         if (interrupted) {
                             val dispatched = SystemClock.elapsedRealtime()
                             scenario.onActivity { c.onEvent(PlayerEvent.OnShowSourcesPanel, false) }
@@ -353,7 +361,7 @@ class ProductionPlaybackRecoveryTest {
                             note("backMs=${SystemClock.elapsedRealtime()-back}")
                         }
                         if (mode == "exit") return@initial
-                        if (late) scenario.awaitPlayback(c, "response pending at switch", 7000) { denied.get() >= 3 }
+                        if (late) scenario.awaitPlayback(c, "response pending at switch", 7000) { waiting.get() }
                         scenario.onActivity {
                             val next = com.nuvio.tv.data.remote.dto.StreamDto(url=b).toDomain("C17",null)
                             c.switchToSourceStream(next)
@@ -366,6 +374,7 @@ class ProductionPlaybackRecoveryTest {
                             } == true
                         }
                         bActive.set(true)
+                        releaseLate.countDown()
                     } else {
                         scenario.awaitPlayback(c,"C17 final seek") {
                             _exoPlayer?.let {
@@ -411,6 +420,7 @@ class ProductionPlaybackRecoveryTest {
                     val finalSaved = readSaved()
                     note("PASS transport-and-frames savedObserved=${finalSaved != null}")
                 } finally {
+                    releaseLate.countDown()
                     scenario.onActivity { try { c.stopAndRelease() } finally { pref.save(originalMode) } }
                     if (options != null) runBlocking {
                         store.setVodCacheEnabled(options.vodCacheEnabled)
@@ -434,6 +444,8 @@ class ProductionPlaybackRecoveryTest {
                         Thread.sleep(1200)
                         reopen.onActivity {
                             val position = checkNotNull(c._exoPlayer).currentPosition
+                            if (candidate && mode == "exit") assertTrue("refused target resumed",position in 680000L..720000L)
+                            if (mode == "healthy") assertTrue("lost valid resume",position in 460000L..490000L)
                             note("reopened position=$position completed=${c.hasMarkedCurrentEpisodeCompleted}")
                             assertFalse(c.hasMarkedCurrentEpisodeCompleted)
                         }
