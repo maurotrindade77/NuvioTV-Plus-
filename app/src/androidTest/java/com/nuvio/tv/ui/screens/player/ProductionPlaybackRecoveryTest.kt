@@ -398,10 +398,13 @@ class ProductionPlaybackRecoveryTest {
             assertEquals(fixture.sourceA, controller.currentStreamUrl)
             controller.stopAndRelease()
         }
+        // The DataStore still emits the preceding session until the exit write commits.
+        val expectedSession = controller.attemptDiagnostics.sessionId
         val recorded = runBlocking {
             withTimeout(8_000L) {
                 controller.playerSettingsDataStore.lastLivePlaybackTrace.first {
-                    it.contains("closed=true") && it.contains("rebuffer-end durationMs=")
+                    it.contains("session=$expectedSession ") && it.contains("closed=true") &&
+                        it.contains("rebuffer-end durationMs=")
                 }
             }
         }
@@ -419,6 +422,7 @@ class ProductionPlaybackRecoveryTest {
         assertTrue(history.events.any { it.kind == AttemptEvent.CLOSED })
         assertFalse(history.toString().contains(fixture.sourceA))
         assertTrue(history.lastAppliedPlaylist != null)
+        assertEquals(expectedSession, history.sessionId)
         assertTrue(recorded.contains("session=${history.sessionId}"))
         assertTrue(recorded.contains("attempt-start id=${history.id}"))
         android.util.Log.i("C12Fixture", "live-delay savedAfterExit=true samePlayer=true renewals=0")

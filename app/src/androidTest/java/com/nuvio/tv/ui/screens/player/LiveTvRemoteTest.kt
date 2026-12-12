@@ -109,16 +109,24 @@ class LiveTvRemoteTest {
                 }
             }
         }
+        val sizes = listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)
+        val closed = context.getString(R.string.attempt_event_closed)
         press(R.string.trace_help)
         compose.onNodeWithText(context.getString(R.string.live_trace_signal_help)).assertExists()
         press(R.string.trace_back)
-        for (size in listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)) {
+        for (size in sizes) {
             press(R.string.trace_text)
             press(size)
             compose.onNodeWithText(id, substring = true).assertExists()
+            reachLastPage("windowMs=unknown")
         }
         press(R.string.trace_text)
         press(R.string.trace_technical)
+        for (size in sizes) {
+            press(R.string.trace_text)
+            press(size)
+            reachLastPage("windowMs=unknown")
+        }
         repeat(14) { press(R.string.trace_next) }
         compose.onNodeWithText("segments=30", substring = true).assertExists()
         compose.onNodeWithText("code=2000", substring = true).assertExists()
@@ -137,15 +145,38 @@ class LiveTvRemoteTest {
         press(R.string.trace_next)
         compose.onNodeWithText("aheadMs=168", substring = true).assertExists()
         capture("attempt")
-        for (size in listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)) {
+        for (size in sizes) {
             press(R.string.trace_text)
             press(size)
             compose.onNodeWithText(id, substring = true).assertExists()
+            reachLastPage(closed)
         }
         press(R.string.trace_text)
         press(R.string.trace_reading)
+        for (size in sizes) {
+            press(R.string.trace_text)
+            press(size)
+            reachLastPage(closed)
+        }
         press(R.string.trace_text)
         press(R.string.trace_normal)
+    }
+
+    private fun reachLastPage(marker: String) {
+        val last = SemanticsMatcher("last page") { node ->
+            if (!node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text)) return@SemanticsMatcher false
+            node.config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+                .any { label ->
+                    val fields = label.text.split('/')
+                    fields.size == 2 && fields[0].toIntOrNull() != null && fields[0] == fields[1]
+                }
+        }
+        for (page in 1..40) {
+            if (compose.onAllNodes(last).fetchSemanticsNodes().isNotEmpty()) break
+            press(R.string.trace_next)
+        }
+        compose.onNode(last).assertIsDisplayed()
+        compose.onNodeWithText(marker, substring = true).assertIsDisplayed()
     }
 
     private fun press(label: Int) {

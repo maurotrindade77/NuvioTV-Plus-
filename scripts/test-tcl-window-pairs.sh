@@ -26,14 +26,18 @@ for edition in C15 C16 C16 C15 C15 C16; do
     target="$results/$round-$edition"
     mkdir -p "$target"
     git rev-parse HEAD > "$target/revision.txt"
-    "${adb[@]}" logcat -b main -c || true
+    "${adb[@]}" logcat -b main -c
+    "${adb[@]}" logcat -b main -v brief -s C16Window:I > "$target/observations.txt" &
+    logger=$!
     status=0
     ./gradlew --max-workers=2 -Pdebuggable=true -PtclUnsignedRelease=true \
         "-Pandroid.testInstrumentationRunnerArguments.class=com.nuvio.tv.ui.screens.player.WindowPairTest" \
         "-Pandroid.testInstrumentationRunnerArguments.windowTrial=$round" \
         :app:connectedFullDebugAndroidTest --rerun || status=$?
     find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$target" \;
-    "${adb[@]}" logcat -d -b main -v brief -s C16Window:I | tail -n 2 | tee "$target/observations.txt"
+    kill "$logger" 2>/dev/null || true
+    wait "$logger" || true
+    cat "$target/observations.txt"
     if ((status != 0)); then exit "$status"; fi
     test "$(grep -c 'C16Window.*loss=' "$target/observations.txt")" = 2
     python3 - "$target" <<'PY'
