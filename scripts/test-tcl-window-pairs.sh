@@ -24,4 +24,8 @@ assert sorted(t.get('name') for t in tests) == ['delayInsideWindow', 'segmentOut
 assert not any(e.tag in ("failure", "error", "skipped") for t in tests for e in t)
 PY
 done
+for edition in C17 C16; do
+    if [[ "$edition" == C16 ]]; then cd "$control"; else cd "$root"; fi
+    run_lab "boundary/$edition" "$package.WindowBoundaryTest" || failed=1
+done
 exit "$failed"

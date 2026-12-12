@@ -95,13 +95,34 @@ class ProductionPlaybackRecoveryTest {
     @Test(timeout = 120_000)
     fun c17SeriesRefusalExitAndResume() = c17Probe("series", "exit")
 
+    @Test(timeout = 120_000)
+    fun c17MoviePausedCancelAndHeldReverse() = c17Probe("movie", "paused")
+
+    @Test(timeout = 120_000)
+    fun c17MovieServerIgnoresRange() = c17Probe("movie", "ignore")
+
+    @Test(timeout = 120_000)
+    fun c17MovieParallel() = c17Probe("movie", "parallel")
+
+    @Test(timeout = 120_000)
+    fun c17MovieCache() = c17Probe("movie", "cache")
+
+    @Test(timeout = 120_000)
+    fun c17MovieLateResponse() = c17Probe("movie", "late")
+
+    @Test(timeout = 120_000)
+    fun c17MovieLateResponseReversed() = c17Probe("movie", "reverse")
+
     private fun c17Probe(kind: String, mode: String) {
         val inst = InstrumentationRegistry.getInstrumentation()
         val context = inst.targetContext
         val bytes = inst.context.assets.open("c17-vod.mp4").use { it.readBytes() }
         val id = "c17-$kind-$mode-${SystemClock.elapsedRealtime()}"
         val interrupted = mode in setOf("ordered", "exit")
-        val persistent = mode == "persistent" || interrupted
+        val late = mode == "late" || mode == "reverse"
+        val persistent = mode == "persistent" || interrupted || late
+        val lateDelivery = AtomicBoolean()
+        val ignored = AtomicInteger()
         val armed = AtomicBoolean()
         val denied = AtomicInteger()
         val eligible = AtomicInteger()
@@ -116,7 +137,11 @@ class ProductionPlaybackRecoveryTest {
         MockWebServer().use { http ->
             http.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
-                    val path = request.requestUrl?.encodedPath
+                    val path = when (val raw = request.requestUrl?.encodedPath) {
+                        "/a.mp4" -> if (mode == "reverse") "/b.mp4" else raw
+                        "/b.mp4" -> if (mode == "reverse") "/a.mp4" else raw
+                        else -> raw
+                    }
                     val head = request.method == "HEAD"
                     if (path == "/a.mp4" && mode != "direct") {
                         note("redirect=302")
@@ -146,6 +171,11 @@ class ProductionPlaybackRecoveryTest {
                             if (persistent || n <= 2) {
                                 denied.incrementAndGet()
                                 note("A response=406 ordinal=$n offset=$from")
+                                if (late && n >= 3) {
+                                    Thread.sleep(3200)
+                                    lateDelivery.set(bActive.get())
+                                    note("lateResponseAfterSwitch="+lateDelivery.get())
+                                }
                                 return MockResponse().setResponseCode(406).setHeadersDelay(100, TimeUnit.MILLISECONDS)
                             }
                         }
@@ -153,6 +183,11 @@ class ProductionPlaybackRecoveryTest {
                     val count = (end-from+1).toInt()
                     val response = MockResponse().setHeader("Content-Type","video/mp4")
                         .setHeader("Accept-Ranges","bytes")
+                    if (mode == "ignore" && from > 0 && !head) {
+                        ignored.incrementAndGet()
+                        note("200 ignoring Range")
+                        return MockResponse().setHeader("Content-Type","video/mp4").setBody(Buffer().write(bytes))
+                    }
                     if (range != null) response.setResponseCode(206)
                         .setHeader("Content-Range", "bytes $from-$end/${bytes.size}")
                     if (head) return response.setHeader("Content-Length", count)
@@ -161,8 +196,8 @@ class ProductionPlaybackRecoveryTest {
                 }
             }
             http.start()
-            val a = http.url("/a.mp4").toString()
-            val b = http.url("/b.mp4").toString()
+            val a = http.url(if (mode == "reverse") "/b.mp4" else "/a.mp4").toString()
+            val b = http.url(if (mode == "reverse") "/a.mp4" else "/b.mp4").toString()
             val intent = Intent(context, TclPlaybackFixtureActivity::class.java).apply {
                 putExtra("streamUrl", a)
                 putExtra("contentId", id)
@@ -179,6 +214,14 @@ class ProductionPlaybackRecoveryTest {
                 val (model, originalMode) = scenario.prepareFixturePlayer()
                 val c = model.controller
                 val pref = c.deviceLocalPlayerPreferences.playbackHttpMode
+                val store = c.playerSettingsDataStore
+                val options = if (mode == "parallel" || mode == "cache") runBlocking {
+                    val settings = store.playerSettings.first()
+                    store.setVodCacheEnabled(mode == "cache")
+                    store.setUseParallelConnections(mode == "parallel")
+                    store.setParallelNetworkEnabled(mode == "parallel")
+                    settings
+                } else null
                 val isRemote = mode == "left" || mode == "rewind"
                 val observedSeeks = java.util.concurrent.CopyOnWriteArrayList<Long>()
                 fun readSaved(): Long? = runBlocking {
@@ -229,6 +272,40 @@ class ProductionPlaybackRecoveryTest {
                         before = p.currentPosition
                     }
                     compose.waitForIdle()
+                    if (mode == "paused") {
+                        scenario.onActivity { c.onEvent(PlayerEvent.OnSetPaused(true),false) }
+                        scenario.awaitPlayback(c,"manual pause") { _exoPlayer?.playWhenReady == false }
+                        scenario.onActivity {
+                            val original = checkNotNull(c._exoPlayer).currentPosition
+                            c.onEvent(PlayerEvent.OnPreviewSeekBy(-10000),false)
+                            c.onEvent(PlayerEvent.OnCancelPreviewSeek,false)
+                            assertEquals(original, checkNotNull(c._exoPlayer).currentPosition)
+                            c.hideControls()
+                        }
+                        compose.waitForIdle()
+                        val down = SystemClock.uptimeMillis()
+                        repeat(5) { repeat ->
+                            inst.sendKeySync(KeyEvent(down,SystemClock.uptimeMillis(),KeyEvent.ACTION_DOWN,
+                                KeyEvent.KEYCODE_DPAD_LEFT,repeat,0,KeyCharacterMap.VIRTUAL_KEYBOARD,0,0,InputDevice.SOURCE_DPAD))
+                            Thread.sleep(130)
+                        }
+                        inst.sendKeySync(KeyEvent(down,SystemClock.uptimeMillis(),KeyEvent.ACTION_UP,
+                            KeyEvent.KEYCODE_DPAD_LEFT,0,0,KeyCharacterMap.VIRTUAL_KEYBOARD,0,0,InputDevice.SOURCE_DPAD))
+                        scenario.awaitPlayback(c,"held preview committed") {
+                            _exoPlayer?.let { it.playbackState == Player.STATE_READY && !it.playWhenReady &&
+                                it.currentPosition in (before-73500)..(before-66500) } == true
+                        }
+                        Thread.sleep(1350)
+                        observe("paused-rewind")
+                        scenario.onActivity { c.hideControls() }
+                        compose.waitForIdle()
+                        inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        scenario.awaitPlayback(c,"direction inverted") {
+                            _exoPlayer?.let { it.playbackState == Player.STATE_READY && !it.playWhenReady &&
+                                it.currentPosition in (before-64500)..(before-55500) } == true
+                        }
+                        scenario.onActivity { c.onEvent(PlayerEvent.OnSetPaused(false),false) }
+                    }
                     observe("before")
                     armed.set(true)
                     val t0 = SystemClock.elapsedRealtime()
@@ -276,6 +353,7 @@ class ProductionPlaybackRecoveryTest {
                             note("backMs=${SystemClock.elapsedRealtime()-back}")
                         }
                         if (mode == "exit") return@initial
+                        if (late) scenario.awaitPlayback(c, "response pending at switch", 7000) { denied.get() >= 3 }
                         scenario.onActivity {
                             val next = com.nuvio.tv.data.remote.dto.StreamDto(url=b).toDomain("C17",null)
                             c.switchToSourceStream(next)
@@ -328,10 +406,17 @@ class ProductionPlaybackRecoveryTest {
                             assertEquals(0,oldCalls.get())
                         } else assertEquals(a,c.currentStreamUrl)
                     }
+                    if (late) assertTrue("delayed response did not overlap B",lateDelivery.get())
+                    if (mode == "ignore") assertTrue(ignored.get() > 0)
                     val finalSaved = readSaved()
                     note("PASS transport-and-frames savedObserved=${finalSaved != null}")
                 } finally {
                     scenario.onActivity { try { c.stopAndRelease() } finally { pref.save(originalMode) } }
+                    if (options != null) runBlocking {
+                        store.setVodCacheEnabled(options.vodCacheEnabled)
+                        store.setUseParallelConnections(options.useParallelConnections)
+                        store.setParallelNetworkEnabled(options.parallelNetworkEnabled)
+                    }
                 }
             }
             if (mode == "exit" || mode == "healthy") {
@@ -807,18 +892,37 @@ class ProductionPlaybackRecoveryTest {
             }
         }
 
-    internal fun compareWindow(loss: Boolean) = channelPlayer(startSequence = 100) { scenario, controller, fixture ->
+    internal fun compareWindow(loss: Boolean, edge: Boolean = false, twice: Boolean = false) =
+        channelPlayer(startSequence = 100) { scenario, controller, fixture ->
+        fixture.includeNext.set(edge)
         lateinit var player: Player
         scenario.onActivity { player = checkNotNull(controller._exoPlayer) }
         val start = SystemClock.elapsedRealtime()
         val first = recentPlaybackAttempts.read(controller.profileId).first()
         val code = AtomicInteger()
+        var inactiveAt = 0L
+        var interrupted = 0L
+        val cpu = android.os.Process.getElapsedCpuTime()
+        val pss = android.os.Debug.getPss()
         scenario.onActivity {
             player.addListener(object : Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     code.compareAndSet(0, error.errorCode)
                 }
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    val t = SystemClock.elapsedRealtime()
+                    if (!isPlaying && inactiveAt == 0L) inactiveAt = t
+                    if (isPlaying && inactiveAt != 0L) { interrupted += t-inactiveAt; inactiveAt=0 }
+                }
             })
+        }
+        if (twice) {
+            fixture.delayNextMediaSegment.set(true)
+            scenario.awaitPlayback(controller, "recovery before second delivery fault", 40000) {
+                livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())?.contains("rebuffer-end durationMs=") == true &&
+                    _exoPlayer?.isPlaying == true
+            }
+            Thread.sleep(5000)
         }
         if (loss) fixture.loseNext.set(true) else fixture.delayNextMediaSegment.set(true)
         scenario.awaitPlayback(controller, "held segment completed and playback active", 45000) {
@@ -873,6 +977,9 @@ class ProductionPlaybackRecoveryTest {
                 code.get() != 0 -> "other_error"
                 else -> "buffering"
             }
+            android.util.Log.i("C17Live", "edge=$edge twice=$twice sameInstance=${player === controller._exoPlayer} " +
+                "inactiveMs=$interrupted cpuMs=${android.os.Process.getElapsedCpuTime()-cpu} pssKiB=$pss " +
+                "dropped=${controller._exoPlayer?.videoDecoderCounters?.droppedBufferCount}")
             android.util.Log.i("C16Window", "loss=$loss kind=$result code=${code.get()} held=${fixture.held.get()} " +
                 "firstAtRelease=${fixture.firstAtRelease.get()} segments=4 durationMs=8000 " +
                 "resumeMs=${resumed-start} observeMs=${SystemClock.elapsedRealtime()-resumed} pausesMs=$pauses " +
@@ -880,6 +987,7 @@ class ProductionPlaybackRecoveryTest {
                 "audioClockMs=${at(AttemptEvent.FIRST_AUDIO_CLOCK)} frames=${frames-beforeFrames} audioBuffers=${audio-beforeAudio} " +
                 "activeSamples=$playing/7 sequence=$sequence..$endSequence positionMs=$firstPosition..$lastPosition " +
                 "offsetMs=$offset..$endOffset attempts=${attempts.size} fast=$fast changedPlayerSamples=$discontinuities lookups=${fixture.lookups.get()}")
+            if (edge) assertEquals(fixture.held.get()+1, fixture.firstAtRelease.get())
             assertTrue(frames > beforeFrames)
             assertTrue(endSequence > sequence)
             assertTrue(controller._exoPlayer?.isPlaying == true)
@@ -1137,6 +1245,7 @@ class ProductionPlaybackRecoveryTest {
         val warningUrl = AtomicReference<String?>()
         val browseSources = AtomicBoolean()
         val delayNextMediaSegment = AtomicBoolean()
+        val includeNext = AtomicBoolean()
         val loseNext = AtomicBoolean()
         val held = AtomicInteger(-1)
         val firstAtRelease = AtomicInteger(-1)
@@ -1224,7 +1333,7 @@ class ProductionPlaybackRecoveryTest {
                                 // Keep updates overlapping until the next required sequence falls outside the window.
                                 held.set(number)
                                 val deadline = SystemClock.elapsedRealtime() + 11500
-                                while (lastSequence.get() < number + 2 && SystemClock.elapsedRealtime() < deadline) {
+                                while (lastSequence.get() < number + (if (includeNext.get()) 1 else 2) && SystemClock.elapsedRealtime() < deadline) {
                                     Thread.sleep(50)
                                 }
                                 Thread.sleep(400)
@@ -1247,7 +1356,7 @@ class ProductionPlaybackRecoveryTest {
             val first = if (finite) 0 else sequenceOverride.get().takeIf { it >= 0 }
                 ?: when {
                     releasedAt.get() > 0 -> firstAtRelease.get() + ((SystemClock.elapsedRealtime() - releasedAt.get()) / 2000).toInt()
-                    held.get() >= 0 -> minOf(lastSequence.get() + 2, held.get() + 2)
+                    held.get() >= 0 -> minOf(lastSequence.get() + 2, held.get() + (if (includeNext.get()) 1 else 2))
                     else -> startSequence + ((SystemClock.elapsedRealtime() - openedAt) / 2_000L).toInt()
                 }
             if (!finite) lastSequence.set(first)
@@ -1271,6 +1380,13 @@ class ProductionPlaybackRecoveryTest {
 
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
+class WindowBoundaryTest {
+    private val host = ProductionPlaybackRecoveryTest()
+    @get:Rule val compose = host.compose
+    @Test(timeout = 125000) fun justInside() = host.compareWindow(true, edge = true)
+    @Test(timeout = 140000) fun refillThenLoss() = host.compareWindow(true, twice = true)
+}
+
 class WindowPairTest {
     private val host = ProductionPlaybackRecoveryTest()
     @get:Rule val compose = host.compose
