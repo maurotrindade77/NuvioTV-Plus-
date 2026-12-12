@@ -6,7 +6,7 @@ import com.nuvio.tv.core.network.MediaConnectionTrace
 import java.util.UUID
 import java.util.WeakHashMap
 
-internal enum class SeekOrigin { INTERVAL, STEP, PREVIEW, ABSOLUTE }
+internal enum class SeekOrigin { CHAPTER, INTERVAL, STEP, PREVIEW, ABSOLUTE }
 internal enum class SeekSync { EXACT, PREVIOUS, NEXT, CLOSEST }
 internal enum class SeekOutcome { READY, PAUSED_READY, ADVANCED, ABANDONED }
 internal enum class AttemptEngine { MEDIA3, MPV }

@@ -222,7 +222,7 @@ internal fun PlayerRuntimeController.skipInterval(interval: SkipInterval): Boole
     } else SeekParameters.NEXT_SYNC
     val requested = seekMs.coerceAtMost(duration)
     val target = if (isPartyControlLocked) ownSeekTarget(requested) ?: return false else requested
-    seekPlaybackTo(target, seekParameters)
+    commandSeek(target, seekParameters, SeekOrigin.INTERVAL)
     scheduleProgressSyncAfterSeek()
     publishPartyPlayback(positionMs = target)
     _uiState.update { it.copy(activeSkipInterval = null, skipIntervalDismissed = true) }
@@ -483,6 +483,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
             }
 
             _exoPlayer?.let { player ->
+                observeVodSeek(player)
                 val pos = player.currentPosition.coerceAtLeast(0L)
                 val playerDuration = player.duration
                 if (playerDuration > lastKnownDuration) {
@@ -1772,7 +1773,7 @@ fun PlayerRuntimeController.onEvent(
             } else {
                 SeekParameters.NEXT_SYNC
             }
-            seekPlaybackTo(target, seekParameters)
+            commandSeek(target, seekParameters, SeekOrigin.STEP)
             updatePlaybackTimeline(currentPosition = target)
             scheduleProgressSyncAfterSeek()
             publishPartyPlayback(positionMs = target)
@@ -1810,7 +1811,7 @@ fun PlayerRuntimeController.onEvent(
                     updatePlaybackTimeline(currentPosition = currentPlaybackPositionMs() ?: 0L)
                     return
                 }
-                seekPlaybackTo(target, SeekParameters.CLOSEST_SYNC)
+                commandSeek(target, SeekParameters.CLOSEST_SYNC, SeekOrigin.PREVIEW)
                 updatePlaybackTimeline(currentPosition = target)
                 pendingPreviewSeekPosition = null
                 scheduleProgressSyncAfterSeek()
@@ -1826,7 +1827,7 @@ fun PlayerRuntimeController.onEvent(
             if (_playbackTimeline.value.isLive) return
             pendingPreviewSeekPosition = null
             val target = if (isPartyControlLocked) ownSeekTarget(event.position) ?: return else event.position
-            seekPlaybackTo(target, SeekParameters.CLOSEST_SYNC)
+            commandSeek(target, SeekParameters.CLOSEST_SYNC, SeekOrigin.ABSOLUTE)
             updatePlaybackTimeline(currentPosition = target)
             scheduleProgressSyncAfterSeek()
             publishPartyPlayback(positionMs = target)

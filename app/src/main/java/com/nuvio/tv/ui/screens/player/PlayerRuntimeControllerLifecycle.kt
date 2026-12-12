@@ -19,6 +19,9 @@ internal fun PlayerRuntimeController.releasePlayer(
 ) {
     val traceTime = android.os.SystemClock.elapsedRealtime()
     livePlaybackTrace.endAttempt(traceTime)
+    _exoPlayer?.takeIf { vodSeek.awaiting(it) }?.let {
+        attemptDiagnostics.current(playbackHttpConsent.generation)?.seekResult(it.currentPosition, SeekOutcome.ABANDONED)
+    }
     attemptDiagnostics.close()
     playbackHttpConsent.beginAttempt()
     clearLiveWindowRecovery()
@@ -83,6 +86,7 @@ internal fun PlayerRuntimeController.releasePlayer(
         flushPlaybackSnapshotForSwitchOrExit()
     }
 
+    vodSeek.clear()
     notifyAudioSessionUpdate(false)
     unregisterAudioDelayRouteCallback()
     audioRouteChangeJob?.cancel()

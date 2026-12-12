@@ -1307,6 +1307,7 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (!windowRecovery.onPlaybackStateChanged(playbackState)) return
+                        if (playbackState == Player.STATE_READY) observeVodSeek(this@apply)
                         observeWindow()
                         if (playbackState == Player.STATE_ENDED && !isPlayingDiscExtra() &&
                             playbackRecoverySession.continuity.dispatchEnd(
