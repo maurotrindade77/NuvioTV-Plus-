@@ -25,6 +25,8 @@ class AccountLocalDataResetService @Inject constructor(
     private val credentialStores: Set<@JvmSuppressWildcards ProfileScopedCredentialStore>,
     private val androidTvChannelManager: AndroidTvChannelManager
 ) {
+    internal val liveSessions get() = profileDataStoreFactory.liveSessions
+
     suspend fun clearAfterSignOut() = withContext(Dispatchers.IO) {
         runCatching { androidTvChannelManager.clearAll() }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Android TV channel data", it) }

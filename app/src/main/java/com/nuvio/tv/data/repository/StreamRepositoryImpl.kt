@@ -762,8 +762,9 @@ class StreamRepositoryImpl @Inject constructor(
 
         return when (val result = safeApiCall(context) { playbackAddonStreams.getStreams(streamUrl, httpPolicy) }) {
             is NetworkResult.Success -> {
-                val streams = result.data.streams?.map { 
-                    it.toDomain(addonName, addonLogo) 
+                val origin = com.nuvio.tv.data.local.liveOrigin(addon.baseUrl)
+                val streams = result.data.streams?.map {
+                    it.toDomain(addonName, addonLogo).copy(addonSourceKey = origin)
                 } ?: emptyList()
                 Log.d(TAG, "Streams success addon=$addonName count=${streams.size}")
                 NetworkResult.Success(streams)
@@ -827,8 +828,9 @@ class StreamRepositoryImpl @Inject constructor(
                 is NetworkResult.Success -> {
                     val metaDto = result.data.meta ?: return emptyList()
                     val matchingVideo = metaDto.videos?.firstOrNull { it.id == videoId }
+                    val origin = com.nuvio.tv.data.local.liveOrigin(addon.baseUrl)
                     val streams = matchingVideo?.streams
-                        ?.mapNotNull { it.toDomain(addon.displayName, addon.logo) }
+                        ?.mapNotNull { it.toDomain(addon.displayName, addon.logo).copy(addonSourceKey = origin) }
                         ?: emptyList()
                     Log.d(TAG, "Inline streams from meta: addon=${addon.displayName} videoId=$videoId found=${streams.size}")
                     streams

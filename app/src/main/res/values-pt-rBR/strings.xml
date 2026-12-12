@@ -3397,4 +3397,25 @@
     </plurals>
     <string name="stream_resume_from_time">Continuar a partir de %1$s</string>
     <string name="stream_resume_from_percent">Continuar a partir de %1$d%%</string>
+    <string name="nav_live_tv">TV ao vivo</string>
+    <string name="live_catalog">Catálogo</string>
+    <string name="live_favorites">Favoritos</string>
+    <string name="live_recent">Recentes</string>
+    <string name="live_category">Categoria</string>
+    <string name="live_all_categories">Todas as categorias</string>
+    <string name="live_provider">Add-on</string>
+    <string name="live_all_providers">Todos os add-ons</string>
+    <string name="live_hint">Segure OK para favoritar ou remover</string>
+    <string name="live_save_error">Não foi possível salvar o favorito</string>
+    <string name="live_loading">Carregando canais…</string>
+    <string name="live_missing_catalog">Nenhum catálogo de TV disponível</string>
+    <string name="live_empty">Nenhum canal nesta seleção</string>
+    <string name="live_more">Mais canais</string>
+    <string name="live_unavailable">Indisponível · %1$s</string>
+    <string name="live_local_only">Somente nesta TV</string>
+    <string name="live_import">Importar listas anteriores</string>
+    <string name="live_restored">Cópia local restaurada. Confira as últimas alterações.</string>
+    <string name="live_import_invalid">Falha ao ler as listas anteriores. Original preservado.</string>
+    <string name="live_import_confirm">Os favoritos e o histórico anteriores desta TV pertencem a este perfil? Importe somente se reconhecer os dados. Nada será enviado à nuvem.</string>
+    <string name="live_import_yes">Sim, importar aqui</string>
 </resources>

@@ -95,6 +95,7 @@ class AuthManager @Inject constructor(
     private val startupAuthLock = Any()
     private val authHttpClient = if (serverConfiguration.isCustom) customServerHttpClient else httpClient
 
+    internal val liveSessions get() = accountLocalDataResetService.liveSessions
     private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
@@ -136,6 +137,7 @@ class AuthManager @Inject constructor(
                             } else if (!validateAuthenticatedSession(force = false)) {
                                 finishStartupAuthDiagnostics("signed_out", "authenticated_session_invalid")
                             } else {
+                                liveSessions.login(serverConfiguration.backendUrl, user.id)
                                 _authState.value = AuthState.FullAccount(userId = user.id, email = user.email!!)
                                 authSessionNoticeDataStore.markNuvioAuthenticated()
                                 finishStartupAuthDiagnostics("success", "authenticated_session_validated")
@@ -389,6 +391,7 @@ class AuthManager @Inject constructor(
         }
         cachedEffectiveUserId = null
         cachedEffectiveUserSourceUserId = null
+        liveSessions.invalidate()
         _authState.value = AuthState.SignedOut
         accountLocalDataResetService.clearAfterSignOut()
     }
@@ -400,6 +403,7 @@ class AuthManager @Inject constructor(
         if (sessionClearResult.isFailure) return sessionClearResult
         cachedEffectiveUserId = null
         cachedEffectiveUserSourceUserId = null
+        liveSessions.invalidate()
         _authState.value = AuthState.SignedOut
         authSessionNoticeDataStore.markNuvioExplicitLogout()
         if (hadSession) accountLocalDataResetService.clearAfterSignOut()
@@ -415,6 +419,7 @@ class AuthManager @Inject constructor(
         sessionValidator.reset()
         cachedEffectiveUserId = null
         cachedEffectiveUserSourceUserId = null
+        liveSessions.invalidate()
         _authState.value = AuthState.SignedOut
         if (authSessionNoticeDataStore.markUnexpectedNuvioLogoutIfNeeded()) {
             accountLocalDataResetService.clearAfterSignOut()

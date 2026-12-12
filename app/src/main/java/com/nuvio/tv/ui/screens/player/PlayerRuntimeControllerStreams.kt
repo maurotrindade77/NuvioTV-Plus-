@@ -689,6 +689,7 @@ private fun PlayerRuntimeController.applyStreamMetadata(stream: Stream) {
     currentVideoSize = stream.behaviorHints?.videoSize
     streamSubtitles = stream.subtitles
     currentAddonName = stream.addonName
+    currentAddonSourceKey = stream.addonSourceKey
     currentAddonLogo = stream.addonLogo
     currentStreamDescription = stream.description
     currentVideoCodec = null
@@ -747,6 +748,7 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
         currentVideoSize = target.behaviorHints?.videoSize
         currentStreamBingeGroup = target.behaviorHints?.bingeGroup
         currentAddonName = target.addonName
+        currentAddonSourceKey = target.addonSourceKey
         currentAddonLogo = target.addonLogo
         currentStreamDescription = target.description
         persistBingeGroup(currentStreamBingeGroup)

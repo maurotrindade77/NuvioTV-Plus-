@@ -2142,6 +2142,20 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setBufferBudgetManaged(enabled: Boolean) {
         store().edit { it[bufferBudgetManagedKey] = enabled }
     }
+    internal fun captureLiveScope(profileId: Int) = factory.liveSessions.state.value.scope(profileId)
+
+    internal fun recordLiveVisit(scope: LiveScope, item: LiveChannel) {
+        ioScope.launch {
+            try {
+                factory.editLive(scope) { it.watched(item) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Never fail playback or retry in a different account.
+            }
+        }
+    }
+
     suspend fun setLastPlaybackDiagnostics(diagnostics: LastPlaybackDiagnostics) {
         store().edit { it[lastPlaybackDiagnosticsKey] = diagnostics.toJson() }
     }

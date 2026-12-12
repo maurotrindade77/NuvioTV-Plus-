@@ -289,7 +289,7 @@ internal fun DiscoverSection(
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun DiscoverDropdownPicker(
+internal fun DiscoverDropdownPicker(
     modifier: Modifier = Modifier,
     title: String,
     value: String,
@@ -474,7 +474,7 @@ private fun DiscoverDropdownPicker(
     }
 }
 
-private data class DiscoverOption(
+internal data class DiscoverOption(
     val label: String,
     val value: String
 )

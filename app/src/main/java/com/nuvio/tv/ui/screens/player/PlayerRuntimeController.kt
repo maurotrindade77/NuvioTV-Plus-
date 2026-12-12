@@ -179,6 +179,18 @@ class PlayerRuntimeController(
         val selection: RememberedSubtitleSelection
     )
 
+    private val liveVisit = savedStateHandle.get<String>("liveChannel")?.let {
+        com.nuvio.tv.data.local.LiveVisit(kotlinx.serialization.json.Json.decodeFromString(it))
+    }
+
+    private val visitScope = liveVisit?.let { playerSettingsDataStore.captureLiveScope(profileId) }
+
+    internal fun confirmLiveVisit(active: Boolean, live: Boolean) {
+        liveVisit?.confirm(currentAddonSourceKey, currentAddonName, active, live, com.nuvio.tv.data.local.liveTime())?.let {
+            playerSettingsDataStore.recordLiveVisit(checkNotNull(visitScope), it)
+        }
+    }
+
     internal val navigationArgs = PlayerNavigationArgs.from(savedStateHandle)
     internal val initialStreamUrl: String = navigationArgs.streamUrl
     internal val title: String = navigationArgs.title
@@ -229,6 +241,7 @@ class PlayerRuntimeController(
     internal var currentVideoSize: Long? = navigationArgs.videoSize
     internal var currentFilename: String? = navigationArgs.filename
         ?: streamFilenameFromUrl(initialStreamUrl)
+    internal var currentAddonSourceKey = savedStateHandle.get<String>("addonSourceKey")?.takeIf { it.isNotBlank() }
     internal var currentAddonName: String? = navigationArgs.addonName
     internal var currentAddonLogo: String? = navigationArgs.addonLogo
     internal var currentStreamDescription: String? = navigationArgs.streamDescription

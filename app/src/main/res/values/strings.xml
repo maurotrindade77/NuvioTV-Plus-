@@ -3545,4 +3545,25 @@
         <item quantity="one">%d clip</item>
         <item quantity="other">%d clips</item>
     </plurals>
+    <string name="nav_live_tv">Live TV</string>
+    <string name="live_catalog">Catalog</string>
+    <string name="live_favorites">Favorites</string>
+    <string name="live_recent">Recent</string>
+    <string name="live_category">Category</string>
+    <string name="live_all_categories">All categories</string>
+    <string name="live_provider">Add-on</string>
+    <string name="live_all_providers">All add-ons</string>
+    <string name="live_hint">Hold OK to add or remove a favorite</string>
+    <string name="live_save_error">Could not save favorite</string>
+    <string name="live_loading">Loading channels…</string>
+    <string name="live_missing_catalog">No TV catalog available</string>
+    <string name="live_empty">No channels in this selection</string>
+    <string name="live_more">More channels</string>
+    <string name="live_unavailable">Unavailable · %1$s</string>
+    <string name="live_local_only">Only on this TV</string>
+    <string name="live_import">Import previous lists</string>
+    <string name="live_restored">Recovered from a local backup. Check recent changes.</string>
+    <string name="live_import_invalid">The previous lists could not be read. Original preserved.</string>
+    <string name="live_import_confirm">Do the previous favorites and history on this TV belong to this profile? Import them locally only if you recognize them. Nothing will be sent.</string>
+    <string name="live_import_yes">Yes, import here</string>
 </resources>

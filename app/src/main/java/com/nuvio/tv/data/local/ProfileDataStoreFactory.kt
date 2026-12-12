@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -58,6 +59,20 @@ internal val discoverLocationMigration = object : DataMigration<Preferences> {
 class ProfileDataStoreFactory @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    internal val liveSessions = LiveSessions()
+    private val liveWrites = kotlinx.coroutines.sync.Mutex()
+
+    internal suspend fun editLive(scope: LiveScope, claim: Boolean = false, change: (LiveTvLists) -> LiveTvLists): Boolean =
+        liveWrites.withLock {
+            fun current() = !isProfileDeleted(scope.profile) && liveSessions.state.value.scope(scope.profile) == scope
+            if (!current()) return@withLock false
+            var saved = false
+            get(scope.profile, LiveTvLists.FEATURE).edit {
+                if (current()) saved = LiveLocal.edit(it, scope, liveTime(), claim, change)
+            }
+            saved && current()
+        }
+
     private val cache = ConcurrentHashMap<String, ScopedDataStore>()
     private val deletedProfileIds = ConcurrentHashMap.newKeySet<Int>()
     private val lock = Any()
@@ -86,7 +101,9 @@ class ProfileDataStoreFactory @Inject constructor(
 
     suspend fun clearProfile(profileId: Int) {
         if (profileId == 1) return
+        liveSessions.invalidate(profileId)
         deletedProfileIds.add(profileId)
+        liveWrites.withLock { /* Drain an edit accepted before invalidation. */ }
         val suffix = "_p$profileId"
         val keysToRemove = synchronized(lock) {
             cache.keys.filter { it.endsWith(suffix) }
@@ -100,9 +117,27 @@ class ProfileDataStoreFactory @Inject constructor(
             scoped.job.cancel()
             scoped.job.join()
         }
+        withContext(Dispatchers.IO) {
+            val live = "live_tv_p$profileId.preferences_pb"
+            File(context.filesDir, "datastore").listFiles()?.filter {
+                it.name == live || it.name.startsWith("$live.")
+            }?.forEach { it.delete() }
+        }
     }
 
     suspend fun clearProfileScopedData() = withContext(Dispatchers.IO) {
+        liveSessions.invalidate()
+        liveWrites.withLock {
+            val live = synchronized(lock) {
+                cache.filterKeys { it == "live_tv" || it.startsWith("live_tv_p") }.also { stores ->
+                    stores.keys.forEach { cache.remove(it) }
+                }
+            }
+            live.values.forEach { it.job.cancel(); it.job.join() }
+            File(context.filesDir, "datastore").listFiles()?.filter {
+                it.name.matches(Regex("""live_tv(_p[0-9]+)?\.preferences_pb(\..*)?"""))
+            }?.forEach { it.delete() }
+        }
         val cachedStores = synchronized(lock) { cache.toMap() }
         cachedStores.values.forEach { scoped ->
             runCatching { scoped.store.edit { it.clear() } }
@@ -156,14 +191,25 @@ class ProfileDataStoreFactory @Inject constructor(
         val store = PreferenceDataStoreFactory.create(
             corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { ex ->
                 Log.e("ProfileDataStoreFactory", "DataStore corrupted ($fileName): ${ex.message} — attempting shadow copy recovery")
+                if (fileName == "live_tv" || fileName.startsWith("live_tv_p")) {
+                    val damaged = context.preferencesDataStoreFile(fileName)
+                    if (damaged.exists()) {
+                        val archive = File.createTempFile(damaged.name + ".damaged", ".pb", damaged.parentFile)
+                        damaged.copyTo(archive, overwrite = true)
+                    }
+                }
                 val recovered = recoverFromShadowCopy(fileName)
                 if (recovered != null) {
                     Log.i("ProfileDataStoreFactory", "DataStore recovered from shadow copy ($fileName)")
-                    recovered
+                    if (fileName == "live_tv" || fileName.startsWith("live_tv_p")) {
+                        LiveLocal.recovered(recovered)
+                    } else recovered
                 } else {
                     Log.e("ProfileDataStoreFactory", "DataStore shadow copy unavailable ($fileName) — resetting to empty preferences")
                     corruptedFileNames.add(fileName)
-                    emptyPreferences()
+                    if (fileName == "live_tv" || fileName.startsWith("live_tv_p")) {
+                        LiveLocal.recovered(null)
+                    } else emptyPreferences()
                 }
             },
             scope = scope,
@@ -185,6 +231,15 @@ class ProfileDataStoreFactory @Inject constructor(
         val sourceFile = File(File(context.filesDir, "datastore"), "$fileName.preferences_pb")
         val backupFile = File(File(context.filesDir, "datastore"), "$fileName.preferences_pb.bak")
         try {
+            if (fileName == "live_tv" || fileName.startsWith("live_tv_p")) {
+                synchronized(lock) {
+                    if (cache[fileName]?.job?.isActive != true || !sourceFile.exists()) return
+                    val temp = File(backupFile.path + ".tmp")
+                    sourceFile.copyTo(temp, overwrite = true)
+                    check(temp.renameTo(backupFile))
+                }
+                return
+            }
             if (sourceFile.exists() && sourceFile.length() > 0) {
                 sourceFile.copyTo(backupFile, overwrite = true)
             }
