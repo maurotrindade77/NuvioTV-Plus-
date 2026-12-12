@@ -889,9 +889,18 @@ class ProductionPlaybackRecoveryTest {
         }
     }
 
+    internal fun bench(mode: String) {
+        val lab = C17Live(mode)
+        channelPlayer(lab = lab) { scenario, c, fixture ->
+            lab.observe(c) { read -> scenario.onActivity { read() } }
+            assertEquals(0, fixture.lookups.get())
+        }
+    }
+
     private fun channelPlayer(
         contentType: String = "channel",
         startSequence: Int = 0,
+        lab: C17Live? = null,
         exercise: (ActivityScenario<TclPlaybackFixtureActivity>, PlayerRuntimeController, PlaybackFixture) -> Unit,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -900,17 +909,18 @@ class ProductionPlaybackRecoveryTest {
         val address = checkNotNull(network.getLinkProperties(network.activeNetwork))
             .linkAddresses.map { it.address }.filterIsInstance<Inet4Address>().first { !it.isLoopbackAddress }
         val segments = List(4) { index ->
-            instrumentation.context.assets.open("a11-fixture-$index.ts").use { it.readBytes() }
+            instrumentation.context.assets.open(if (startSequence == 100) "c17-step-$index.ts" else "a11-fixture-$index.ts").use { it.readBytes() }
         }
         MockWebServer().use { http ->
             http.start(address, 0)
-            val fixture = PlaybackFixture(http, segments, startSequence)
+            val fixture = PlaybackFixture(http, segments, startSequence, lab)
             val live = contentType == "channel"
             val initialUrl = if (live) fixture.sourceA else fixture.vod
             val addonKey = MessageDigest.getInstance("SHA-256").digest(fixture.addonUrl.toByteArray())
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
             val intent = Intent(context, TclPlaybackFixtureActivity::class.java).apply {
                 putExtra("streamUrl", initialUrl)
+                if (lab?.declared == true) putExtra("streamType", "hls")
                 putExtra("title", "A11 fixture")
                 putExtra("contentType", contentType)
                 if (!live) {
@@ -1103,7 +1113,7 @@ class ProductionPlaybackRecoveryTest {
         throw AssertionError("Timed out at $milestone ($status)")
     }
 
-    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int = 0) {
+    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int = 0, private val lab: C17Live? = null) {
         val addonUrl = http.url("/addon").toString()
         val sourceA = http.url("/a.m3u8").toString()
         val sourceB = http.url("/b.m3u8").toString()
@@ -1143,6 +1153,7 @@ class ProductionPlaybackRecoveryTest {
             http.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     val path = request.requestUrl?.encodedPath.orEmpty()
+                    lab?.respond(path, request)?.let { media.incrementAndGet(); return it }
                     return when {
                         path == "/addon/manifest.json" -> json("""{
                             "id":"local.a11.fixture","version":"1.0.0","name":"$ADDON",

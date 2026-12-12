@@ -11,17 +11,17 @@ mkdir -p "$ANDROID_AVD_HOME"
 
 if [[ ! -e /dev/kvm ]]; then
     report 'Android TV fixtures unavailable: the GitHub runner has no /dev/kvm.'
-    exit 0
+    exit 1
 fi
 sudo chmod a+rw /dev/kvm
 if ! "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'emulator' 'system-images;android-36;android-tv;x86_64' \
     > "$results/sdk.log" 2>&1; then
     report 'Android TV fixtures unavailable: sdkmanager could not install the Android TV image. See sdk.log.'
-    exit 0
+    exit 1
 fi
 if ! "$ANDROID_HOME/emulator/emulator" -accel-check > "$results/acceleration.log" 2>&1; then
     report 'Android TV fixtures unavailable: emulator -accel-check failed. See acceleration.log.'
-    exit 0
+    exit 1
 fi
 printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
     -n c11_test_tv -k 'system-images;android-36;android-tv;x86_64' -d tv_1080p \
@@ -29,7 +29,7 @@ printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
 "$ANDROID_HOME/emulator/emulator" -list-avds > "$results/avds.log" 2>&1
 if ! grep -Fxq c11_test_tv "$results/avds.log"; then
     report 'Android TV fixtures unavailable: the emulator could not locate the created AVD. See avds.log.'
-    exit 0
+    exit 1
 fi
 "$ANDROID_HOME/platform-tools/adb" start-server
 "$ANDROID_HOME/emulator/emulator" -avd c11_test_tv -port 5554 \
@@ -50,7 +50,7 @@ done
 if [[ "$booted" != true ]]; then
     "${adb[@]}" devices -l > "$results/adb.log" 2>&1 || true
     report 'Android TV fixtures unavailable: emulator boot did not finish within the runner limit. See emulator.log and adb.log.'
-    exit 0
+    exit 1
 fi
 
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
@@ -61,13 +61,24 @@ done
 "${adb[@]}" shell getprop ro.product.cpu.abilist > "$results/abis.txt"
 
 source scripts/c17/lab.sh
-# Preliminary characterization of the immutable production release before candidate changes.
-control_tree
-cd "$control"
-assemble_lab
-run_lab pilot-C16 "$vod_methods"
-report 'C16 characterization only.'
-exit 0
+case "$C17_LAB" in
+    pairs) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
+    live16|live17|stress16|stress17)
+        edition=C${C17_LAB: -2}
+        if [[ "$edition" == C16 ]]; then control_tree; cd "$control"; fi
+        assemble_lab
+        if [[ "$C17_LAB" == live* ]]; then
+            run_lab "hour-$edition" "$package.C17HourTest"
+            grep -q 'end elapsed=36[0-9]* hits=2' "$results/hour-$edition/observations.txt"
+        else
+            run_lab "stress-$edition" "$package.C17StressTest"
+            test "$(grep -c 'end elapsed=' "$results/stress-$edition/observations.txt")" -eq 11
+        fi
+        report "$C17_LAB passed on API 36."
+        exit 0 ;;
+    main) assemble_lab ;;
+    *) exit 1 ;;
+esac
 
 tests=(
     com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest
@@ -84,12 +95,8 @@ tests=(
 )
 classes=$(IFS=,; printf '%s' "${tests[*]}")
 test_status=0
-./gradlew --max-workers=2 -Pdebuggable=true -PtclUnsignedRelease=true \
-    "-Pandroid.testInstrumentationRunnerArguments.class=$classes" :app:connectedFullDebugAndroidTest || test_status=$?
-if [[ -d app/build/outputs/androidTest-results ]]; then
-    find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$results" \;
-fi
-"${adb[@]}" logcat -d -v brief -s A11Fixture:I C12Fixture:I C14Fixture:I C15Fixture:I C17Vod:I > "$results/playback-counters.txt" || true
+run_lab suite "$classes" || test_status=$?
+cp "$results/suite/observations.txt" "$results/playback-counters.txt"
 capture_status=0
 for screen in initial current episode; do
     "${adb[@]}" pull "/data/local/tmp/c12-sources-$screen.png" "$results/sources-$screen.png" || capture_status=1
@@ -127,8 +134,6 @@ for path in sorted(Path(argv[1]).glob("*.png")):
     assert kind == b"IEND" and offset == len(capture), "Incomplete PNG"
     assert len(zlib.decompress(pixels)) == height * (width * channels + 1), "Invalid PNG image data"
 PY
-# Preserve independent comparison evidence even if a regression failed in the UI suite.
-bash scripts/test-tcl-window-pairs.sh
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi
 report 'Android TV fixtures passed on API 36. See the test XML and the seven screen captures.'

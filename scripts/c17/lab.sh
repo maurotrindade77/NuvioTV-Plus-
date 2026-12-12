@@ -14,6 +14,7 @@ if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
     sudo apt-get install -y --no-install-recommends ffmpeg
 fi
 bash scripts/c17/gerar-midia.sh
+bash scripts/c17/live.sh
 python3 scripts/c17/validar.py > "$results/transport.json"
 cp scripts/c17/c17-vod.mp4 "$assets/"
 sha256sum "$assets"/c17-* > "$results/media.sha256"
@@ -22,7 +23,7 @@ control_tree() {
     git fetch --no-tags --depth=1 origin "$base"
     git worktree add --detach "$control" "$base"
     test "$(git -C "$control" rev-parse HEAD)" = "$base"
-    cp "$fixture" "$control/$fixture"
+    cp "$fixture" "$(dirname "$fixture")"/C17*.kt "$control/$(dirname "$fixture")/"
     cp "$assets"/c17-* "$control/$assets/"
     cp local.dev.properties "$control/"
     (
