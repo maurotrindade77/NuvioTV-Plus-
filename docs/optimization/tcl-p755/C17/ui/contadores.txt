@@ -1,0 +1,18 @@
+I/C14Fixture( 3611): segment status=503 sameAttempt=true addonLookups=0
+I/C15Fixture( 3611): explicitHlsToMp4=true delayedSelectionDiscarded=true audioSelected=true
+I/C14Fixture( 3611): frozen hls responses=200 fastReopens=2 delayedReopens=3 replacement=true addonLookups=0 terminal=true
+I/C12Fixture( 3611): live-delay savedAfterExit=true samePlayer=true renewals=0
+I/C15Fixture( 3611): opaqueHls gets=3 heads=2
+I/C15Fixture( 3611): visitConfirmed waitMs=18
+I/C15Fixture( 3611): grid modes=off,active,delayed,unavailable extraLookups=0 extraProbes=0 newAttempts=0 idleTransitions=0 rebuiltPlayers=0
+I/C15Fixture( 3611): visitConfirmed waitMs=89
+I/A11Fixture( 3611): healthy media=2 extraLookups=0 extraProbes=0 rebuilds=0
+I/C15Fixture( 3611): visitConfirmed waitMs=7
+I/A11Fixture( 3611): warning endedWithoutError=true directedLookups=1 renewedLive=true
+I/C15Fixture( 3611): visitConfirmed waitMs=6
+I/A11Fixture( 3611): recovery media=42 directedLookups=1 probes=4 swaps=1 injectedReopens=2
+I/C14Fixture( 3611): playlist_reset firstFrame=true fastReopens=1 addonLookups=0
+I/A11Fixture( 3611): filters total=108 matched=105 page=100 extraLookups=0 probes=0 rebuiltPlayers=0 swaps=0
+I/C15Fixture( 3611): hlsDiscontinuity=320x180-to-640x360 sameAttempt=true audioSelected=true
+I/C12Fixture( 3611): episode-filters openLookups=1 extraLookups=0 extraProbes=0 rebuilds=0 swaps=0
+I/C12Fixture( 3611): episode-source-confirmed=true

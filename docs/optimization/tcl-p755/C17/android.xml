@@ -1,0 +1,156 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite round="pilot-C16" sha="a863ec98b9a2fc1d3d25e894f76437e44880b9ee">
+    <testcase name="c17SeriesPersistent406Switch" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="18.308" />
+    <testcase name="c17SeriesOrderedRefusal" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="15.292" />
+    <testcase name="c17SeriesTransient406" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.697" />
+    <testcase name="c17SeriesRefusalExitAndResume" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.641" />
+    <testcase name="c17MoviePersistent406Switch" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.311" />
+    <testcase name="c17SeriesShortRewindKeys" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.512" />
+    <testcase name="c17SeriesShortLeftKeys" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.594" />
+    <testcase name="c17MovieHealthySeek" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="16.476" />
+    <testcase name="c17MovieDirect206" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.171" />
+  </testsuite>
+  <testsuite round="suite" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="realLiveTimelineThenHttp200ClipDispatchesRecoveryWithoutPlayerError" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest" time="2.531" />
+    <testcase name="segmentHttpErrorIsRetriedWithoutClassifyingItAsAPlaylistReset" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="7.727" />
+    <testcase name="c17SeriesPersistent406Switch" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="15.479" />
+    <testcase name="c17SeriesOrderedRefusal" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="15.369" />
+    <testcase name="explicitRepresentationChangeAndDelayedSelectionKeepLastPlayer" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.69" />
+    <testcase name="frozenPlaylistStopsAfterTheSameIncidentBudgetSurvivesRecreation" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="67.28" />
+    <testcase name="c17MovieParallel" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.456" />
+    <testcase name="c17SeriesTransient406" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.145" />
+    <testcase name="c17MovieCache" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.714" />
+    <testcase name="controlledMediaDelayIsSavedWithItsLiveAttemptAfterExit" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="10.137" />
+    <testcase name="c17MovieServerIgnoresRange" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.562" />
+    <testcase name="c17SeriesRefusalExitAndResume" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.521" />
+    <testcase name="c17MoviePersistent406Switch" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="14.922" />
+    <testcase name="opaqueHlsWithMp4HeaderExercisesTheProductionRecoveryProbe" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="3.983" />
+    <testcase name="gridAndHistoryLeaveAnActiveTransmissionAlone" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="7.714" />
+    <testcase name="canceledRemotePreviewKeepsPositionAndPlayIntentWithAudioAndVideo" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="4.568" />
+    <testcase name="c17SeriesShortRewindKeys" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.837" />
+    <testcase name="c17MoviePausedCancelAndHeldReverse" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="14.334" />
+    <testcase name="finishedHttpWarningRenewsThroughInstalledAddonAndKeepsTheChannelBudget" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="38.297" />
+    <testcase name="c17SeriesShortLeftKeys" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.915" />
+    <testcase name="playlistSequenceResetIsDistinctAndTheSameSourceCanRecoverOnce" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="9.563" />
+    <testcase name="c17MovieHealthySeek" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="17.36" />
+    <testcase name="c17MovieLateResponse" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="14.237" />
+    <testcase name="productionFiltersDuringLivePlaybackDoNotConsultSourcesOrReplaceMedia" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="6.893" />
+    <testcase name="c17MovieDirect206" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.761" />
+    <testcase name="streamSubtitleDtoKeepsItsLabelAndHeadersThroughSelectionAndRouteDeduplication" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="3.276" />
+    <testcase name="signaledHlsDiscontinuityChangesVideoDimensionsWithoutReselectingTheSource" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="8.741" />
+    <testcase name="episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="8.733" />
+    <testcase name="c17MovieLateResponseReversed" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="15.069" />
+    <testcase name="completeDashManifestsAreAcceptedByParserAndPrefixProbe" classname="com.nuvio.tv.ui.screens.player.DashPreambleIntegrationTest" time="0.029" />
+    <testcase name="favoritesAndFilteredRecentKeepSeparateOriginsUntilConfirmation" classname="com.nuvio.tv.ui.screens.player.LiveTvRemoteTest" time="2.904" />
+    <testcase name="bothReadersKeepDenseEventsAndShareTheTechnicalStyle" classname="com.nuvio.tv.ui.screens.player.LiveTvRemoteTest" time="10.87" />
+    <testcase name="opensOnPlayingSourceThenFiltersWithoutSelectingOrReloading" classname="com.nuvio.tv.ui.screens.player.StreamSourcesPanelRemoteTest" time="2.349" />
+    <testcase name="projectsProgressiveEpisodeSourcesAndKeepsFiltersLocal" classname="com.nuvio.tv.ui.screens.player.EpisodeSourcesRemoteTest" time="3.422" />
+    <testcase name="dpadReachesFiltersAndClearsAnEmptyResultAfterAnUpdate" classname="com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest" time="1.915" />
+    <testcase name="progressiveResultsKeepTheTopUntilTheRemoteMovesFocus" classname="com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest" time="1.833" />
+    <testcase name="prefetchIsReusedAndAModifiedFallbackHasItsOwnCacheIdentity" classname="com.nuvio.tv.ui.components.ContinueWatchingCoilTest" time="0.057" />
+    <testcase name="prefetchAndCardRecoverAThumbnailFailureUsingTheOriginalPoster" classname="com.nuvio.tv.ui.components.ContinueWatchingCoilTest" time="0.011" />
+    <testcase name="aRatingReturnedByTheRepositoryAppearsInBothEpisodeSurfaces" classname="com.nuvio.tv.ui.screens.detail.EpisodeRatingsSurfacesTest" time="1.344" />
+    <testcase name="longIpv6RouteDurationAndResolvedAddressFitTheDiagnostic" classname="com.nuvio.tv.ui.screens.settings.DnsDiagnosticLayoutTest" time="1.004" />
+    <testcase name="attemptHistoryOpensOnCloseAndNavigatesWithDpad" classname="com.nuvio.tv.ui.screens.settings.PlaybackSettingsOrganizationTest" time="1.605" />
+    <testcase name="c17ReadLongTraceToLastPageAndBack" classname="com.nuvio.tv.ui.screens.settings.PlaybackSettingsOrganizationTest" time="3.539" />
+  </testsuite>
+  <testsuite round="boundary/C16" sha="a863ec98b9a2fc1d3d25e894f76437e44880b9ee">
+    <testcase name="refillThenLoss" classname="com.nuvio.tv.ui.screens.player.WindowBoundaryTest" time="58.207" />
+    <testcase name="justInside" classname="com.nuvio.tv.ui.screens.player.WindowBoundaryTest" time="40.958" />
+  </testsuite>
+  <testsuite round="boundary/C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="refillThenLoss" classname="com.nuvio.tv.ui.screens.player.WindowBoundaryTest" time="55.976" />
+    <testcase name="justInside" classname="com.nuvio.tv.ui.screens.player.WindowBoundaryTest" time="40.935" />
+  </testsuite>
+  <testsuite round="vod-C16" sha="a863ec98b9a2fc1d3d25e894f76437e44880b9ee">
+    <testcase name="c17SeriesPersistent406Switch" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="16.266" />
+    <testcase name="c17SeriesOrderedRefusal" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="14.509" />
+    <testcase name="c17MovieParallel" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.601" />
+    <testcase name="c17SeriesTransient406" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.482" />
+    <testcase name="c17MovieCache" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.299" />
+    <testcase name="c17MovieServerIgnoresRange" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.22" />
+    <testcase name="c17SeriesRefusalExitAndResume" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.328" />
+    <testcase name="c17MoviePersistent406Switch" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.516" />
+    <testcase name="c17SeriesShortRewindKeys" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.363" />
+    <testcase name="c17MoviePausedCancelAndHeldReverse" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.532" />
+    <testcase name="c17SeriesShortLeftKeys" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="10.975" />
+    <testcase name="c17MovieHealthySeek" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="16.009" />
+    <testcase name="c17MovieLateResponse" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.405" />
+    <testcase name="c17MovieDirect206" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.107" />
+    <testcase name="c17MovieLateResponseReversed" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.493" />
+  </testsuite>
+  <testsuite round="vod-C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="c17SeriesPersistent406Switch" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="16.195" />
+    <testcase name="c17SeriesOrderedRefusal" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="14.488" />
+    <testcase name="c17MovieParallel" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.423" />
+    <testcase name="c17SeriesTransient406" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.694" />
+    <testcase name="c17MovieCache" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.26" />
+    <testcase name="c17MovieServerIgnoresRange" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="12.012" />
+    <testcase name="c17SeriesRefusalExitAndResume" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.776" />
+    <testcase name="c17MoviePersistent406Switch" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.602" />
+    <testcase name="c17SeriesShortRewindKeys" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.618" />
+    <testcase name="c17MoviePausedCancelAndHeldReverse" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.9" />
+    <testcase name="c17SeriesShortLeftKeys" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.036" />
+    <testcase name="c17MovieHealthySeek" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="16.497" />
+    <testcase name="c17MovieLateResponse" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="13.927" />
+    <testcase name="c17MovieDirect206" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="11.271" />
+    <testcase name="c17MovieLateResponseReversed" classname="com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest" time="14.289" />
+  </testsuite>
+  <testsuite round="window/1-C16" sha="a863ec98b9a2fc1d3d25e894f76437e44880b9ee">
+    <testcase name="delayInsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="41.657" />
+    <testcase name="segmentOutsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="43.528" />
+  </testsuite>
+  <testsuite round="window/2-C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="delayInsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="41.688" />
+    <testcase name="segmentOutsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="45.125" />
+  </testsuite>
+  <testsuite round="window/3-C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="delayInsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="41.747" />
+    <testcase name="segmentOutsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="43.37" />
+  </testsuite>
+  <testsuite round="window/4-C16" sha="a863ec98b9a2fc1d3d25e894f76437e44880b9ee">
+    <testcase name="delayInsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="42.631" />
+    <testcase name="segmentOutsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="43.192" />
+  </testsuite>
+  <testsuite round="window/5-C16" sha="a863ec98b9a2fc1d3d25e894f76437e44880b9ee">
+    <testcase name="delayInsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="42.614" />
+    <testcase name="segmentOutsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="43.133" />
+  </testsuite>
+  <testsuite round="window/6-C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="delayInsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="41.716" />
+    <testcase name="segmentOutsideWindow" classname="com.nuvio.tv.ui.screens.player.WindowPairTest" time="43.632" />
+  </testsuite>
+  <testsuite round="hour-C16" sha="a863ec98b9a2fc1d3d25e894f76437e44880b9ee">
+    <testcase name="warmedThenHour" classname="com.nuvio.tv.ui.screens.player.C17HourTest" time="3675.909" />
+  </testsuite>
+  <testsuite round="hour-C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="warmedThenHour" classname="com.nuvio.tv.ui.screens.player.C17HourTest" time="3675.663" />
+  </testsuite>
+  <testsuite round="stress-C16" sha="a863ec98b9a2fc1d3d25e894f76437e44880b9ee">
+    <testcase name="pressure" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="91.155" />
+    <testcase name="slowBody" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="120.669" />
+    <testcase name="sustainedInferred" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="120.025" />
+    <testcase name="separateAudio" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="86.076" />
+    <testcase name="sustainedDeclared" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="120.586" />
+    <testcase name="healthy" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="85.926" />
+    <testcase name="interruptBody" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="88.755" />
+    <testcase name="headerDelay" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="86.25" />
+    <testcase name="frozenList" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="86.26" />
+    <testcase name="transientInferred" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="120.879" />
+    <testcase name="transientDeclared" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="120.046" />
+  </testsuite>
+  <testsuite round="stress-C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="pressure" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="87.307" />
+    <testcase name="slowBody" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="119.258" />
+    <testcase name="sustainedInferred" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="119.317" />
+    <testcase name="separateAudio" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="84.731" />
+    <testcase name="sustainedDeclared" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="119.186" />
+    <testcase name="healthy" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="84.844" />
+    <testcase name="interruptBody" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="84.75" />
+    <testcase name="headerDelay" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="84.528" />
+    <testcase name="frozenList" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="84.32" />
+    <testcase name="transientInferred" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="119.064" />
+    <testcase name="transientDeclared" classname="com.nuvio.tv.ui.screens.player.C17StressTest" time="118.893" />
+  </testsuite>
+</testsuites>

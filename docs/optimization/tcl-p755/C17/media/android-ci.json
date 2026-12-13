@@ -1,0 +1,53 @@
+{
+  "sha256": "aaa8ba27cab98c4318be0727fa6096139e4c7a9e61f979633dc2480f22b2a355",
+  "cases": [
+    {
+      "target_ms": 593958,
+      "A_start_ms": 690000,
+      "A_result": 406,
+      "B_result": 206,
+      "range_start": 6205220,
+      "av_match": true,
+      "hashes": [
+        "0,v,SHA256=25c4c730ae6e01415c2bc68d80792a76e11c3b863fbdbe4be49d0d720497e344",
+        "1,a,SHA256=1da278a53dbf6366833c32ee96b7b6129637af883148ec17a23cd80336bd2f2f"
+      ]
+    },
+    {
+      "target_ms": 583531,
+      "A_start_ms": 690000,
+      "A_result": 406,
+      "B_result": 206,
+      "range_start": 6105157,
+      "av_match": true,
+      "hashes": [
+        "0,v,SHA256=39f74136265567da1f21d1d6130b4ff3a28921d7f3b0009fd5a795628b437495",
+        "1,a,SHA256=02dd1a9270c5e9955a702ec81d8ae5c179d437bd0d997e6e2238c005d52cfb42"
+      ]
+    },
+    {
+      "target_ms": 575189,
+      "A_start_ms": 690000,
+      "A_result": 406,
+      "B_result": 206,
+      "range_start": 6026815,
+      "av_match": true,
+      "hashes": [
+        "0,v,SHA256=07caf407f93656df09fc5be435bfe3115c5f9a9390f36396ad7065a25868f04b",
+        "1,a,SHA256=f4adca573b6610b8f17092aae707dd4fe37e765417a91980e3bf26f4f3116387"
+      ]
+    },
+    {
+      "target_ms": 462259,
+      "A_start_ms": 690000,
+      "A_result": 406,
+      "B_result": 206,
+      "range_start": 4899500,
+      "av_match": true,
+      "hashes": [
+        "0,v,SHA256=7c4fb61b363ccbc70d451adff6677ce6b121a404aa508a895a1700ff54bd4a08",
+        "1,a,SHA256=6df9df485746ddde56e327e22cf6ff56d15c1eae1042b5324d2e121f0cfe361a"
+      ]
+    }
+  ]
+}
