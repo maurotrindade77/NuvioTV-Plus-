@@ -112,7 +112,7 @@ internal class CloudflareDns(
         val nxDomain: Boolean = false,
     )
 
-    private data class FamilyResult(val probe: QueryProbe, val answer: Answer? = null)
+    private data class FamilyResult(val probe: QueryProbe, val answer: Answer? = null, val skippedUntil: Long? = null)
     private data class Cached(val answer: Answer?, val expires: Long)
 
     private class FamilyWork {
@@ -371,7 +371,13 @@ internal class CloudflareDns(
         // A valid NXDOMAIN covers the name. A single NODATA reply only covers
         // its own family and cannot establish a negative answer for the name.
         val negative = responses.filter { it.nxDomain }.ifEmpty { responses.takeIf { it.size == 2 }.orEmpty() }
-        if (negative.isEmpty()) return Cached(null, finished + FAILURE_MS)
+        if (negative.isEmpty()) {
+            // Only a fully synthetic refusal can be shortened. Any attempted exchange,
+            // malformed reply, cancellation or timeout retains the usual protection.
+            val skipped = flight.families.values.mapNotNull { it.result?.skippedUntil }
+            val expires = finished + FAILURE_MS
+            return Cached(null, if (skipped.size == Family.entries.size) minOf(expires, skipped.min()) else expires)
+        }
         val expires = negative.minOf { it.expires }
         return Cached(Answer(emptyList(), expires, nxDomain = negative.first().nxDomain), expires)
     }
@@ -381,6 +387,8 @@ internal class CloudflareDns(
         val request = Message.newQuery(Record.newRecord(flight.name, family.type, DClass.IN))
         val wire = request.toWire()
         var timedOut = false
+        var skipped = 0
+        var nextRoute = Long.MAX_VALUE
         for (endpoint in ENDPOINTS.indices) {
             val remaining = flight.deadline - now()
             if (remaining <= 0) {
@@ -389,7 +397,14 @@ internal class CloudflareDns(
             }
             if (cancellation.cancelled || closed || Thread.currentThread().isInterrupted) break
             val routeCooldown = cooldown.getValue(family)
-            if (!flight.diagnostic && synchronized(lock) { routeCooldown[endpoint] > now() }) continue
+            if (!flight.diagnostic) {
+                val until = synchronized(lock) { routeCooldown[endpoint] }
+                if (until > now()) {
+                    skipped++
+                    nextRoute = minOf(nextRoute, until)
+                    continue
+                }
+            }
             val reply = try {
                 exchange.exchange(endpoint, wire, minOf(remaining, ATTEMPT_MS), cancellation)
             } catch (error: IOException) {
@@ -406,7 +421,8 @@ internal class CloudflareDns(
             return FamilyResult(QueryProbe(state, ENDPOINTS[endpoint], elapsed(start, now()), firstAddress), answer)
         }
         val state = if (timedOut) QueryState.TIMEOUT else QueryState.NO_RESPONSE
-        return FamilyResult(QueryProbe(state, elapsedMs = elapsed(start, now())))
+        return FamilyResult(QueryProbe(state, elapsedMs = elapsed(start, now())),
+            skippedUntil = nextRoute.takeIf { skipped == ENDPOINTS.size })
     }
 
     private fun elapsed(start: Long, end: Long): Int =
