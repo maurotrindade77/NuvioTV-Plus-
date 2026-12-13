@@ -62,7 +62,7 @@ class CloudflareDnsTlsTest {
                         CloudflareDohTransport.executeDoh(defaultTrust, url, request, 2_000, DohCancellation())
                     }
                     server.enqueue(MockResponse().setHeader("Content-Type", "application/dns-message").setBody(response.decodeToString()))
-                    assertArrayEquals(response, CloudflareDohTransport.executeDoh(client, url, request, 2_000, DohCancellation()))
+                    assertArrayEquals(response, CloudflareDohTransport.executeDoh(client, url, request, 2_000, DohCancellation()).wire)
                     assertEquals(host + ":" + server.port, server.takeRequest(2, TimeUnit.SECONDS)?.getHeader("Host"))
                 } else {
                     assertThrows(SSLPeerUnverifiedException::class.java) {

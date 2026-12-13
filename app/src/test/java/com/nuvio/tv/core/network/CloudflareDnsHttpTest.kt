@@ -71,7 +71,7 @@ class CloudflareDnsHttpTest {
                     else -> "fresh"
                 }
                 triedRoutes += path to route
-                CloudflareDohTransport.executeDoh(client, server.url("/$path").toString(), wire, timeout, cancellation)
+                CloudflareDohTransport.executeDoh(client, server.url("/$path").toString(), wire, timeout, cancellation).wire
             })
             try {
                 val independent = dnsCaller { dns.lookup("independent.example") }
@@ -111,7 +111,7 @@ class CloudflareDnsHttpTest {
                         .setBody("unread response").setBodyDelay(2, TimeUnit.SECONDS))
                 }
                 val dns = CloudflareDns({ _, wire, timeout, cancellation ->
-                    CloudflareDohTransport.executeDoh(client, server.url("/dns-query").toString(), wire, timeout, cancellation)
+                    CloudflareDohTransport.executeDoh(client, server.url("/dns-query").toString(), wire, timeout, cancellation).wire
                 })
                 try {
                     val lookup = dnsCaller { dns.lookup(DNS_TEST_HOST, monotonicDnsMs() + 700) }

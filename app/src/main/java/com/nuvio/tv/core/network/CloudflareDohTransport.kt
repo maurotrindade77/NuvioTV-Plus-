@@ -21,7 +21,7 @@ internal class DohCancellation {
         private set
     private var current: Call? = null
 
-    fun execute(call: Call, read: (Call) -> ByteArray): ByteArray {
+    fun <T> execute(call: Call, read: (Call) -> T): T {
         synchronized(this) {
             if (cancelled) {
                 call.cancel()
@@ -45,10 +45,16 @@ internal class DohCancellation {
     }
 }
 
+internal data class DohResponse(val wire: ByteArray, val ageSeconds: Long = 0)
+
+internal fun interface DohSender {
+    fun exchange(endpoint: Int, wire: ByteArray, timeout: Long, cancellation: DohCancellation): DohResponse
+}
+
 internal class CloudflareDohTransport {
     private val clients = CloudflareDns.ENDPOINTS.map { address -> lazy { bootstrapClient(address) } }
 
-    fun send(endpoint: Int, wire: ByteArray, timeout: Long, cancellation: DohCancellation): ByteArray =
+    fun send(endpoint: Int, wire: ByteArray, timeout: Long, cancellation: DohCancellation): DohResponse =
         executeDoh(clients[endpoint].value, ENDPOINT, wire, timeout, cancellation)
 
     fun close() {
@@ -82,7 +88,7 @@ internal class CloudflareDohTransport {
             wire: ByteArray,
             timeout: Long,
             cancellation: DohCancellation,
-        ): ByteArray {
+        ): DohResponse {
             val request = Request.Builder().url(url)
                 .header("Accept", DNS_WIRE.toString()).post(wire.toRequestBody(DNS_WIRE)).build()
             val call = client.newCall(request)
@@ -97,7 +103,11 @@ internal class CloudflareDohTransport {
                     }
                     val source = body.source()
                     if (source.request(MAX_WIRE + 1)) throw IOException("DoH response too large")
-                    source.readByteArray()
+                    // RFC 9111 §5.1: consider only the first member and ignore invalid values.
+                    val age = response.headers.values("Age").firstOrNull()?.substringBefore(',')?.trim()
+                    val seconds = if (age.isNullOrEmpty() || age.any { it !in '0'..'9' }) 0L
+                        else age.toLongOrNull() ?: Long.MAX_VALUE
+                    DohResponse(source.readByteArray(), seconds)
                 }
             }
         }
