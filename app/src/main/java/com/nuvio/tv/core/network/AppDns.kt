@@ -147,6 +147,8 @@ internal object AppDns {
 
     fun test() = session.test()
 
+    fun isSessionResolver(dns: Dns) = session.dns === dns
+
     fun configure(builder: OkHttpClient.Builder): OkHttpClient.Builder = builder
         .dns(session.dns)
         .apply {

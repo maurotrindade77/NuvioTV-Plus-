@@ -121,7 +121,7 @@ internal object PlayerPlaybackNetworking {
         }
         builder.bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders, httpAccess = httpAccess)
             .followPlaybackRedirects(httpAccess)
-        if (httpAccess.transportOwner != null) builder.eventListenerFactory(PlaybackConnectionEvents.scopedTo(httpAccess))
+        if (httpAccess.transportOwner != null) builder.eventListenerFactory(PlaybackConnectionEvents.scopedTo(httpAccess, resolverMode(baseClient.dns)))
         val http1Client = builder
             .let { NuvioExoPlayerPerformanceHelper.applyNetworkOptimizations(it) }
             .build()

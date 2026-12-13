@@ -16,6 +16,7 @@ internal data class SavedLivePlaybackSession(
     val rebuffers: Int,
     val errors: Int,
     val trace: String,
+    val dns: List<com.nuvio.tv.ui.screens.player.PlaybackDnsSummary> = emptyList(),
 )
 
 internal object LivePlaybackSessions {

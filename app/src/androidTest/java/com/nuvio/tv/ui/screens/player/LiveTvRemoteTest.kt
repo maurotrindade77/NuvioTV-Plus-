@@ -1,5 +1,8 @@
 package com.nuvio.tv.ui.screens.player
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import com.nuvio.tv.ui.navigation.Screen
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -112,7 +115,8 @@ class LiveTvRemoteTest {
         val sizes = listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)
         val closed = context.getString(R.string.attempt_event_closed)
         press(R.string.trace_help)
-        compose.onNodeWithText(context.getString(R.string.live_trace_signal_help)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.live_trace_signal_help), substring = true).assertExists()
+        compose.onNodeWithText("Os tempos de DNS", substring = true).assertExists()
         press(R.string.trace_back)
         for (size in sizes) {
             press(R.string.trace_text)
@@ -161,6 +165,102 @@ class LiveTvRemoteTest {
         press(R.string.trace_text)
         press(R.string.trace_normal)
     }
+
+    @Test fun localizedSidebarFocusAndDestination() {
+        val english = instrumentation.targetContext.createConfigurationContext(
+            android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale.US) }
+        )
+        assertEquals("TV ao vivo", context.getString(R.string.nav_live_tv))
+        assertEquals("Tv Ao Vivo", context.getString(R.string.sidebar_live_tv))
+        assertEquals("Live TV", english.getString(R.string.sidebar_live_tv))
+        var open by mutableStateOf(true)
+        var route by mutableStateOf(Screen.Search.route)
+        compose.setContent {
+            PortugueseFixture {
+                val items = com.nuvio.tv.localizedSidebarItems(com.nuvio.tv.domain.model.DiscoverLocation.IN_SIDEBAR)
+                val index = items.indexOfFirst { it.route == Screen.LiveTv.route }
+                check(items[index-1].route == Screen.Search.route && items[index+1].route == Screen.Library.route)
+                val focus = remember { items.associate { it.route to androidx.compose.ui.focus.FocusRequester() } }
+                val selected = items.single { it.route == route }
+                androidx.activity.compose.BackHandler(enabled = !open) { open = true }
+                if (open) {
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.width(com.nuvio.tv.ui.theme.NuvioComponents.tokens.sidebar.expandedWidth)
+                    ) {
+                        com.nuvio.tv.ModernSidebarBlurPanel(items, route, true, 1f, 1f, 1f, false,
+                            remember { dev.chrisbanes.haze.HazeState() },
+                            androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+                            focus, {}, { route = it; open = false }, "TCL", "#000000", null, false, {})
+                    }
+                    LaunchedEffect(Unit) { focus.getValue(route).requestFocus() }
+                } else {
+                    com.nuvio.tv.CollapsedSidebarPill(selected.label, selected.iconRes, selected.icon, true, false) {
+                        open = true
+                    }
+                }
+            }
+        }
+        fun key(k: Key) {
+            compose.onNode(isFocused()).performKeyInput { pressKey(k) }
+            compose.waitForIdle()
+        }
+        compose.waitForIdle()
+        key(Key.DirectionDown)
+        compose.onNodeWithText("Tv Ao Vivo").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tv Ao Vivo").assertIsDisplayed()
+        capture("menu")
+        key(Key.DirectionDown)
+        key(Key.DirectionUp)
+        key(Key.DirectionCenter)
+        compose.runOnIdle { assertEquals(Screen.LiveTv.route, route); assertFalse(open) }
+        compose.onNodeWithContentDescription("Tv Ao Vivo").assertExists()
+        capture("collapsed")
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+        compose.onNodeWithText("Tv Ao Vivo").assertIsDisplayed()
+    }
+
+    @Test fun bothReadersShowTheSameCompletedLookupAndFirstFailure() {
+        val profile = 81993
+        val session = "c1800001"
+        val trace = LivePlaybackTrace()
+        val record = recentPlaybackAttempts.open(profile,AttemptEngine.MEDIA3,AttemptDns.CLOUDFLARE,session)
+        val t = record.snapshot(SystemClock.elapsedRealtime()).startedAtElapsedMs
+        val query = CallDnsTiming(record.dnsEvidence,AttemptDns.CLOUDFLARE)
+        query.start("fixture",t+100)
+        query.end("fixture",t+122,true)
+        trace.beginAttempt(t+300,1,session,record.id,record.dnsEvidence)
+        trace.firstFrame(t+400)
+        record.loadFault(t+3492000,TraceResource.SEGMENT,23,com.nuvio.tv.core.network.CloudflareDns.Unavailable())
+        val saved = checkNotNull(trace.finishSession(t+3500000))
+        record.close()
+        assertEquals(saved.dns.single(),record.snapshot(t+3500001).dnsSummary)
+        var live by mutableStateOf(true)
+        val prefs=instrumentation.targetContext.getSharedPreferences("trace_reading",0)
+        val previous=prefs.getBoolean("mono",false)
+        val size=prefs.getInt("size",1)
+        prefs.edit().putBoolean("mono",true).putInt("size",2).commit()
+        try {
+            compose.setContent {
+                PortugueseFixture {
+                    if (live) LivePlaybackTraceDialog(listOf(saved)) {}
+                    else PlaybackAttemptTraceDialog(profile) {}
+                }
+            }
+            for (reader in listOf("dns-live","dns-attempt")) {
+                compose.waitForIdle()
+                for (label in listOf("Tentativa 1 · DNS Cloudflare", "1ª resolução em 22 ms",
+                    "1ª falha DNS aos 58 min 12 s","Segmento · Resolução indisponível")) {
+                    compose.onNodeWithText(label,substring = true).assertIsDisplayed()
+                }
+                capture(reader)
+                compose.runOnIdle { live = false }
+            }
+        } finally {
+            prefs.edit().putBoolean("mono",previous).putInt("size",size).commit()
+        }
+    }
+
 
     private fun reachLastPage(marker: String) {
         val last = SemanticsMatcher("last page") { node ->

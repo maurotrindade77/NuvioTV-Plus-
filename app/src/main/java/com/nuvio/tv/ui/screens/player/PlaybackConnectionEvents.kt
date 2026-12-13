@@ -26,12 +26,14 @@ internal class PlaybackConnectionEventListener(
     private val id: Long,
     private val httpPermit: MediaHttpPermit? = null,
     private val trace: MediaConnectionTrace? = null,
+    private val mode: AttemptDns = AttemptDns.UNOBSERVED,
 ) : EventListener() {
 
     private val emitted = AtomicBoolean(false)
 
     private var callT0 = 0L
-    private var dnsT0 = 0L
+    private var dnsT0 = -1L
+    private var timing: CallDnsTiming? = null
     private var connT0 = 0L
     private var tlsT0 = 0L
 
@@ -69,13 +71,20 @@ internal class PlaybackConnectionEventListener(
     }
 
     override fun dnsStart(call: Call, domainName: String) {
+        if (call.isCanceled() || emitted.get()) return
         dnsT0 = now()
+        if (trace is PlaybackAttemptRecord) {
+            val current = timing ?: CallDnsTiming(trace.dnsEvidence, mode).also { timing = it }
+            current.start(domainName, dnsT0)
+        }
         trace?.network(MediaConnectionPhase.DNS_START, null)
     }
 
     override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) {
         dnsEndT = now()
-        dnsMs = if (dnsT0 > 0L) (dnsEndT - dnsT0).coerceAtLeast(0L) else -1L
+        if (call.isCanceled() || emitted.get()) return
+        timing?.end(domainName, dnsEndT, inetAddressList.isNotEmpty())
+        dnsMs = if (dnsT0 >= 0L && dnsEndT >= dnsT0) dnsEndT - dnsT0 else -1L
         trace?.network(MediaConnectionPhase.DNS_END, null)
     }
 
@@ -142,6 +151,7 @@ internal class PlaybackConnectionEventListener(
 
     override fun callFailed(call: Call, ioe: IOException) {
         httpPermit?.finish(call)
+        if (!call.isCanceled() && !emitted.get()) (trace as? PlaybackAttemptRecord)?.dnsEvidence?.failed(now(), ioe)
         emit("failed")
     }
 
@@ -223,11 +233,11 @@ internal object PlaybackConnectionEvents : EventListener.Factory {
 
     fun bindingOf(call: Call): TraceBinding? = synchronized(bindings) { bindings[call] }
 
-    fun scopedTo(access: MediaHttpAccess): EventListener.Factory = EventListener.Factory { call ->
+    fun scopedTo(access: MediaHttpAccess, mode: AttemptDns = AttemptDns.UNOBSERVED): EventListener.Factory = EventListener.Factory { call ->
         // An HTTP/2 fallback inherits the parent Call's record even if the player reopened meanwhile.
         val binding = call.request().tag(TraceBinding::class.java)
             ?: access.connectionTrace?.let { TraceBinding(it()) }
         if (binding != null) synchronized(bindings) { bindings[call] = binding }
-        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace)
+        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace, mode)
     }
 }

@@ -39,6 +39,7 @@ internal data class AttemptTimeline(
     val sessionId: String?,
     val startedAtElapsedMs: Long,
     val lastAppliedPlaylist: TraceHlsPlaylist?,
+    val dnsSummary: PlaybackDnsSummary? = null,
 )
 
 /** Process-local. Inputs contain only typed events, monotonic time and numeric codes/positions. */
@@ -85,6 +86,7 @@ internal class PlaybackAttemptRecord(
     private val sessionId: String?,
 ) : MediaConnectionTrace {
     private val events = mutableListOf(AttemptTimelineEvent(0, AttemptEvent.OPEN))
+    val dnsEvidence = PlaybackDnsEvidence(start, dns)
     private val seen = mutableSetOf<AttemptEvent>()
     private var closedAt: Long? = null
     private val loads = WeakHashMap<Throwable, TraceLoad>()
@@ -149,6 +151,7 @@ internal class PlaybackAttemptRecord(
     fun loadFault(now: Long, resource: TraceResource, id: Long, error: Throwable?, point: TraceLivePoint? = null,
         bytes: Long? = null, durationMs: Long? = null): PlaybackTraceFailure? {
         if (closedAt != null || now < start) return null
+        if (error != null) dnsEvidence.failed(now, error, resource)
         val load = TraceLoad(id, resource)
         if (error != null) {
             if (loads.size >= 32) loads.clear()
@@ -173,6 +176,7 @@ internal class PlaybackAttemptRecord(
     fun playerFault(now: Long, code: Int, error: Throwable, point: TraceLivePoint? = null): PlaybackTraceFailure? {
         if (closedAt != null || now < start) return null
         val load = generateSequence(error, Throwable::cause).take(16).firstNotNullOfOrNull { loads[it] }
+        if (engine == AttemptEngine.MEDIA3) dnsEvidence.failed(now, error, load?.resource ?: TraceResource.UNKNOWN)
         val evidence = PlaybackTraceFailure.classify(error, load)
         append(AttemptTimelineEvent(now - start, AttemptEvent.PLAYER_ERROR, code.toLong(), evidence, livePoint = point))
         return evidence
@@ -218,6 +222,7 @@ internal class PlaybackAttemptRecord(
             event(AttemptEvent.TERMINAL, errorCode, now)
         }
         event(AttemptEvent.CLOSED, now = now)
+        dnsEvidence.close()
         closedAt = now
         loads.clear()
     }
@@ -229,7 +234,7 @@ internal class PlaybackAttemptRecord(
     fun snapshot(now: Long): AttemptTimeline = AttemptTimeline(
         id, engine, dns, (closedAt ?: now) - start, closedAt?.plus(PlaybackAttemptHistory.TTL_MS),
         events.sortedBy(AttemptTimelineEvent::atMs),
-        sessionId, start, playlist,
+        sessionId, start, playlist, dnsEvidence.snapshot(),
     )
 
     private fun append(event: AttemptTimelineEvent) {

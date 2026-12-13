@@ -1121,68 +1121,7 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val strNavHome = stringResource(R.string.nav_home)
-                    val strNavDiscover = stringResource(R.string.nav_discover)
-                    val strNavSearch = stringResource(R.string.nav_search)
-                    val strNavLive = stringResource(R.string.nav_live_tv)
-                    val strNavLibrary = stringResource(R.string.nav_library)
-                    val strNavSettings = stringResource(R.string.nav_settings)
-                    val drawerItems = remember(
-                        strNavHome,
-                        strNavDiscover,
-                        strNavSearch,
-                        strNavLive,
-                        strNavLibrary,
-                        strNavSettings,
-                        discoverLocation
-                    ) {
-                        buildList {
-                            add(
-                                DrawerItem(
-                                    route = Screen.Home.route,
-                                    label = strNavHome,
-                                    icon = Icons.Default.Home
-                                )
-                            )
-                            if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
-                                add(
-                                    DrawerItem(
-                                        route = Screen.Discover.route,
-                                        label = strNavDiscover,
-                                        icon = Icons.Default.Explore
-                                    )
-                                )
-                            }
-                            add(
-                                DrawerItem(
-                                    route = Screen.Search.route,
-                                    label = strNavSearch,
-                                    iconRes = R.raw.sidebar_search
-                                )
-                            )
-                            add(
-                                DrawerItem(
-                                    route = Screen.LiveTv.route,
-                                    label = strNavLive,
-                                    icon = Icons.Default.LiveTv
-                                )
-                            )
-                            add(
-                                DrawerItem(
-                                    route = Screen.Library.route,
-                                    label = strNavLibrary,
-                                    iconRes = R.raw.sidebar_library
-                                )
-                            )
-                            add(
-                                DrawerItem(
-                                    route = Screen.Settings.route,
-                                    label = strNavSettings,
-                                    iconRes = R.raw.sidebar_settings
-                                )
-                            )
-                        }
-                    }
+                    val drawerItems = localizedSidebarItems(discoverLocation)
                     val selectedDrawerRoute = drawerItems.firstOrNull { item ->
                         currentRoute == item.route || currentRoute?.startsWith("${item.route}/") == true
                     }?.route
@@ -2345,7 +2284,7 @@ private fun ModernSidebarScaffold(
 }
 
 @Composable
-private fun CollapsedSidebarPill(
+internal fun CollapsedSidebarPill(
     label: String,
     iconRes: Int?,
     icon: ImageVector?,
@@ -2532,4 +2471,70 @@ object LocaleCache {
 
     @Volatile
     var localeTag: String = UNSET
+}
+
+@Composable
+internal fun localizedSidebarItems(discoverLocation: DiscoverLocation?): List<DrawerItem> {
+    val strNavHome = stringResource(R.string.nav_home)
+    val strNavDiscover = stringResource(R.string.nav_discover)
+    val strNavSearch = stringResource(R.string.nav_search)
+    val strNavLive = stringResource(R.string.sidebar_live_tv)
+    val strNavLibrary = stringResource(R.string.nav_library)
+    val strNavSettings = stringResource(R.string.nav_settings)
+    return remember(
+        strNavHome,
+        strNavDiscover,
+        strNavSearch,
+        strNavLive,
+        strNavLibrary,
+        strNavSettings,
+        discoverLocation
+    ) {
+        buildList {
+            add(
+                DrawerItem(
+                    route = Screen.Home.route,
+                    label = strNavHome,
+                    icon = Icons.Default.Home
+                )
+            )
+            if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
+                add(
+                    DrawerItem(
+                        route = Screen.Discover.route,
+                        label = strNavDiscover,
+                        icon = Icons.Default.Explore
+                    )
+                )
+            }
+            add(
+                DrawerItem(
+                    route = Screen.Search.route,
+                    label = strNavSearch,
+                    iconRes = R.raw.sidebar_search
+                )
+            )
+            add(
+                DrawerItem(
+                    route = Screen.LiveTv.route,
+                    label = strNavLive,
+                    icon = Icons.Default.LiveTv
+                )
+            )
+            add(
+                DrawerItem(
+                    route = Screen.Library.route,
+                    label = strNavLibrary,
+                    iconRes = R.raw.sidebar_library
+                )
+            )
+            add(
+                DrawerItem(
+                    route = Screen.Settings.route,
+                    label = strNavSettings,
+                    iconRes = R.raw.sidebar_settings
+                )
+            )
+        }
+    }
 }

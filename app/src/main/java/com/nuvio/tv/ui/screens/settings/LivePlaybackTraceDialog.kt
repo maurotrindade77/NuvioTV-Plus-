@@ -15,7 +15,22 @@ import java.util.Date
 internal fun LivePlaybackTraceDialog(sessions: List<SavedLivePlaybackSession>, onClose: () -> Unit) {
     var index by remember(sessions) { mutableIntStateOf(0) }
     val selected = sessions.getOrNull(index)
-    val lines = remember(selected) { selected?.trace.orEmpty().lineSequence().filter(String::isNotBlank).toList() }
+    val timeline = remember(selected) { selected?.trace.orEmpty().lineSequence().filter(String::isNotBlank).toList() }
+    val lines = mutableListOf<String>()
+    if (selected != null && selected.dns.isEmpty()) lines += stringResource(R.string.dns_media_unavailable)
+    val summaries = selected?.dns.orEmpty()
+    val shown = mutableSetOf<Int>()
+    summaries.firstOrNull()?.let { lines += playbackDnsText(it); shown += it.number }
+    for (line in timeline) {
+        if (line.startsWith("t+")) {
+            val number = line.substringAfter(" #", "").substringBefore(' ').toIntOrNull()
+            if (number != null && shown.add(number)) {
+                summaries.firstOrNull { it.number == number }?.let { lines += playbackDnsText(it) }
+            }
+        }
+        lines += line
+    }
+    for (summary in summaries) if (shown.add(summary.number)) lines += playbackDnsText(summary)
     val header = if (selected == null) {
         stringResource(R.string.live_trace_empty)
     } else {
@@ -30,7 +45,7 @@ internal fun LivePlaybackTraceDialog(sessions: List<SavedLivePlaybackSession>, o
     }
     TraceReader(
         stringResource(R.string.live_trace_title), selected?.id.orEmpty(), header, lines,
-        stringResource(R.string.live_trace_signal_help),
+        stringResource(R.string.live_trace_signal_help) + "\n" + stringResource(R.string.dns_media_help),
         if (sessions.size > 1) stringResource(R.string.live_trace_next_session) else null,
         { index = (index + 1) % sessions.size }, onClose
     )

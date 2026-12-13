@@ -12,6 +12,8 @@ import com.nuvio.tv.data.local.SavedLivePlaybackSession
 internal class LivePlaybackTrace {
     private data class Entry(val elapsedMs: Long, val order: Long, val attempt: Int, val detail: String, val sample: Boolean)
 
+    private val dnsHistory = ArrayDeque<PlaybackDnsSummary>()
+    private var currentDns: PlaybackDnsEvidence? = null
     private val incidents = ArrayDeque<Entry>()
     private val observations = ArrayDeque<Entry>()
     private var sessionStartMs: Long? = null
@@ -70,8 +72,9 @@ internal class LivePlaybackTrace {
         activeLoads[id]?.bytes = bytes.takeIf { it >= 0 }
     }
 
-    fun beginAttempt(now: Long, generation: Long, sessionId: String? = null, attemptId: Long? = null) {
-        if (this.generation == generation) return
+    fun beginAttempt(now: Long, generation: Long, sessionId: String? = null, attemptId: Long? = null,
+        dns: PlaybackDnsEvidence? = null) {
+        if (this.generation == generation && (dns == null || currentDns === dns)) return
         endAttempt(now)
         if (sessionStartMs == null) {
             sessionStartMs = now
@@ -80,6 +83,7 @@ internal class LivePlaybackTrace {
         }
         this.generation = generation
         attempt++
+        currentDns = dns?.also { it.number(attempt) }
         lastSampleMs = null
         lastLoadSampleMs = null
         lastLoad = null
@@ -268,6 +272,11 @@ internal class LivePlaybackTrace {
         val observed = frameAt?.let { now - it }
         record(now, "attempt-end sinceFrameMs=${observed ?: UNKNOWN} observation=" +
             if (observed == null || observed < 30000) "incomplete" else "30s-elapsed")
+        currentDns?.let {
+            if (dnsHistory.size == 128) dnsHistory.removeAt(1)
+            dnsHistory.addLast(it.close())
+        }
+        currentDns = null
         generation = null
         return true
     }
@@ -277,6 +286,7 @@ internal class LivePlaybackTrace {
         endAttempt(now)
         val snapshot = snapshot(now, closed = true)
         sessionStartMs = null
+        dnsHistory.clear()
         incidents.clear()
         firstFault = null
         observations.clear()
@@ -290,15 +300,18 @@ internal class LivePlaybackTrace {
         return snapshot
     }
 
+    @Synchronized
     fun finishSession(now: Long): SavedLivePlaybackSession? {
         val start = sessionStartMs ?: return null
         val id = checkNotNull(sessionId)
         val started = startedAtEpochMs
         val rebuffers = rebufferCount
         val errors = errorCount
+        endAttempt(now)
+        val summaries = dnsHistory.toList()
         val trace = finish(now) ?: return null
         return SavedLivePlaybackSession(id, started, System.currentTimeMillis(),
-            (now - start).coerceAtLeast(0), true, rebuffers, errors, trace)
+            (now - start).coerceAtLeast(0), true, rebuffers, errors, trace, summaries)
     }
 
     fun snapshot(now: Long, closed: Boolean = false): String? {
@@ -360,8 +373,9 @@ internal fun PlayerRuntimeController.observeLiveAttempt(player: ExoPlayer, gener
     if (isReleasingPlayer || _exoPlayer !== player || generation != playbackHttpConsent.generation ||
         !LivePlaybackUiPolicy.isLivePlayback(player.isCurrentMediaItemLive, contentType, livePlaybackLatched)
     ) return null
+    val record = attemptDiagnostics.current(generation)
     livePlaybackTrace.beginAttempt(SystemClock.elapsedRealtime(), generation, attemptDiagnostics.sessionId,
-        attemptDiagnostics.current(generation)?.id)
+        record?.id, record?.dnsEvidence)
     return livePlaybackTrace
 }
 
