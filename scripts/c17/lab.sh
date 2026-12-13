@@ -3,8 +3,8 @@
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$GITHUB_REF" == refs/heads/nuviotv-tv-p755 ]]
 root=$PWD
-base=a863ec98b9a2fc1d3d25e894f76437e44880b9ee
-control="$RUNNER_TEMP/c16-control"
+base=b051452f342bd8f58319d97d4915f46f5437fbf8
+control="$RUNNER_TEMP/c17-control"
 fixture=app/src/androidTest/java/com/nuvio/tv/ui/screens/player/ProductionPlaybackRecoveryTest.kt
 assets=app/src/androidTest/assets
 package=com.nuvio.tv.ui.screens.player
@@ -23,7 +23,7 @@ control_tree() {
     git fetch --no-tags --depth=1 origin "$base"
     git worktree add --detach "$control" "$base"
     test "$(git -C "$control" rev-parse HEAD)" = "$base"
-    cp "$fixture" "$(dirname "$fixture")"/C17*.kt "$control/$(dirname "$fixture")/"
+    cp "$fixture" "$(dirname "$fixture")"/C17*.kt "$(dirname "$fixture")"/C18Openings.kt "$control/$(dirname "$fixture")/"
     cp "$assets"/c17-* "$control/$assets/"
     cp local.dev.properties "$control/"
     (
@@ -46,15 +46,24 @@ run_lab() {
     local out="$results/$1" selected="$2" rc=0 logger
     mkdir -p "$out"
     git rev-parse HEAD > "$out/revision.txt"
-    "${adb[@]}" logcat -b main -v brief -T 1 -s C16Window:I C17Vod:I C17Live:I C15Fixture:I C14Fixture:I A11Fixture:I C12Fixture:I > "$out/observations.txt" &
+    "${adb[@]}" logcat -b main -v brief -T 1 -s C18Lab:I C16Window:I C17Vod:I C17Live:I C15Fixture:I C14Fixture:I A11Fixture:I C12Fixture:I > "$out/observations.txt" &
     logger=$!
     "${gradle[@]}" "-Pandroid.testInstrumentationRunnerArguments.class=$selected" \
+        "-Pandroid.testInstrumentationRunnerArguments.listener=$package.C18Installed" \
         "-Pandroid.testInstrumentationRunnerArguments.trial=$1" :app:connectedFullDebugAndroidTest --rerun || rc=$?
     find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$out" \;
     kill "$logger" 2>/dev/null || true
     wait "$logger" || true
     test -s "$out/observations.txt" || return 1
-    return "$rc"
+    local app_apk digest
+    for app_apk in app/build/outputs/apk/full/debug/*.apk; do
+        digest=$(sha256sum "$app_apk" | cut -d ' ' -f1)
+        if grep -F "trial=$1 sha256=$digest " "$out/observations.txt" > "$out/installation.txt"; then
+            return "$rc"
+        fi
+    done
+    echo 'No installed base APK matches this checkout' >&2
+    return 1
 }
 vod_methods=$(sed -n 's/^    fun \(c17[A-Za-z0-9]*\)().*/\1/p' "$fixture" | sed "s/^/$package.ProductionPlaybackRecoveryTest#/" | paste -sd ,)
 test -n "$vod_methods"

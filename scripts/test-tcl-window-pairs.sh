@@ -5,14 +5,14 @@ control_tree
 cd "$control"
 assemble_lab
 failed=0
-run_lab vod-C16 "$vod_methods" || failed=1
+run_lab vod-C17 "$vod_methods" || failed=1
 cd "$root"
 assemble_lab
-run_lab vod-C17 "$vod_methods" || failed=1
+run_lab vod-C18 "$vod_methods" || failed=1
 round=0
-for edition in C16 C17 C17 C16 C16 C17; do
+for edition in C17 C18 C18 C17 C17 C18; do
     round=$((round+1))
-    if [[ "$edition" == C16 ]]; then cd "$control"; expected=$base; else cd "$root"; expected=$GITHUB_SHA; fi
+    if [[ "$edition" == C17 ]]; then cd "$control"; expected=$base; else cd "$root"; expected=$GITHUB_SHA; fi
     target="$results/window/$round-$edition"
     run_lab "window/$round-$edition" "$package.WindowPairTest" || failed=1
     test "$(cat "$target/revision.txt")" = "$expected" || failed=1
@@ -24,8 +24,8 @@ assert sorted(t.get('name') for t in tests) == ['delayInsideWindow', 'segmentOut
 assert not any(e.tag in ("failure", "error", "skipped") for t in tests for e in t)
 PY
 done
-for edition in C17 C16; do
-    if [[ "$edition" == C16 ]]; then cd "$control"; else cd "$root"; fi
+for edition in C18 C17; do
+    if [[ "$edition" == C17 ]]; then cd "$control"; else cd "$root"; fi
     run_lab "boundary/$edition" "$package.WindowBoundaryTest" || failed=1
 done
 exit "$failed"

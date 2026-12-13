@@ -138,6 +138,56 @@ class C18PlaybackDnsTest {
         assertTrue(LivePlaybackSessions.read(old).single().dns.isEmpty())
     }
 
+    @Test fun fallbackAndConcurrentCloseKeepOriginalBinding() {
+        val history = PlaybackAttemptHistory { monotonicDnsMs() }
+        val original = history.open(2,AttemptEngine.MEDIA3,AttemptDns.SYSTEM)
+        var current = original
+        val events = PlaybackConnectionEvents.scopedTo(MediaHttpAccess(MediaHttpPermit(),connectionTrace={current}),AttemptDns.SYSTEM)
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("ok"))
+            val child = okhttp3.OkHttpClient.Builder().proxy(Proxy.NO_PROXY).eventListenerFactory(events)
+                .addInterceptor { it.proceed(it.request().newBuilder().url(server.url("/")).build()) }.build()
+            val parent = child.newBuilder().apply { interceptors().clear() }.addInterceptor {
+                current = history.open(2,AttemptEngine.MEDIA3,AttemptDns.CLOUDFLARE)
+                PlaybackFallbackCalls.execute(it.call(),child,it.request())
+            }.build()
+            parent.newCall(Request.Builder().url("https://fixture.invalid").build()).execute().use { assertEquals("ok",it.body.string()) }
+            assertEquals(1,server.requestCount)
+            assertEquals(AttemptDns.SYSTEM,original.dnsEvidence.snapshot().observed)
+            assertNull(current.dnsEvidence.snapshot().durationMs)
+            val trace = LivePlaybackTrace()
+            trace.beginAttempt(monotonicDnsMs(),1,"fixture",original.id,original.dnsEvidence)
+            val saved = List(8) { dnsCaller { original.close(); trace.finishSession(monotonicDnsMs()) } }
+                .mapNotNull { it.dnsResult() }.single()
+            assertEquals(saved.dns.single(),original.dnsEvidence.snapshot())
+            assertEquals(1,server.requestCount)
+        }
+    }
+
+    @Test fun manualProbeDoesNotMeasurePlaybackAndClosedEvidenceIsImmutable() {
+        val dns = CloudflareDns({ _,wire,_,_ -> dnsReply(wire) })
+        try {
+            assertTrue(dns.probe().a.responded)
+            assertNull(state.snapshot().durationMs)
+            assertFalse(state.snapshot().started)
+            assertEquals(AttemptDns.SYSTEM,resolverMode(okhttp3.Dns.SYSTEM))
+            assertEquals(cf,resolverMode(dns))
+            val history=PlaybackAttemptHistory { 0L }
+            val trace=LivePlaybackTrace()
+            repeat(140) {
+                val record=history.open(7,AttemptEngine.MEDIA3,cf)
+                trace.beginAttempt(it.toLong(),3,"channel",record.id,record.dnsEvidence)
+                record.dnsEvidence.completed(1,2,cf)
+                record.close()
+            }
+            val saved=checkNotNull(trace.finishSession(150))
+            assertEquals(128,saved.dns.size)
+            assertEquals(1,saved.dns.first().number)
+            assertEquals(140,saved.dns.last().number)
+            assertEquals(3,history.read(7).size)
+        } finally { dns.close() }
+    }
+
     @Test fun scopedClientUsesRealListenerOnRedirectAndReusedSocket() {
         MockWebServer().use { server ->
             server.start(InetAddress.getByName("127.0.0.1"),0)

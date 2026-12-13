@@ -63,17 +63,31 @@ done
 source scripts/c17/lab.sh
 case "$C17_LAB" in
     pairs) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
-    live16|live17|stress16|stress17)
+    hour|openings)
+        control_tree
+        editions=(C17 C18)
+        if [[ "$C17_LAB" == openings ]]; then editions+=(C18 C17); fi
+        trial=0
+        for edition in "${editions[@]}"; do
+            trial=$((trial+1))
+            if [[ "$edition" == C17 ]]; then cd "$control"; else cd "$root"; fi
+            assemble_lab
+            if [[ "$C17_LAB" == hour ]]; then
+                run_lab "hour-$edition" "$package.C17HourTest"
+                grep -Eq 'end elapsed=36[0-9]+ hits=0 interruptedMs=0' "$results/hour-$edition/observations.txt"
+            else
+                run_lab "open/$trial-$edition" "$package.C18Openings"
+                test "$(grep -c 'C18Lab.*condition=' "$results/open/$trial-$edition/observations.txt")" -eq 24
+            fi
+        done
+        report "$C17_LAB passed on API 36."
+        exit 0 ;;
+    stress17|stress18)
         edition=C${C17_LAB: -2}
-        if [[ "$edition" == C16 ]]; then control_tree; cd "$control"; fi
+        if [[ "$edition" == C17 ]]; then control_tree; cd "$control"; fi
         assemble_lab
-        if [[ "$C17_LAB" == live* ]]; then
-            run_lab "hour-$edition" "$package.C17HourTest"
-            grep -q 'end elapsed=36[0-9]* hits=2' "$results/hour-$edition/observations.txt"
-        else
-            run_lab "stress-$edition" "$package.C17StressTest"
-            test "$(grep -c 'end elapsed=' "$results/stress-$edition/observations.txt")" -eq 11
-        fi
+        run_lab "stress-$edition" "$package.C17StressTest"
+        test "$(grep -c 'end elapsed=' "$results/stress-$edition/observations.txt")" -eq 11
         report "$C17_LAB passed on API 36."
         exit 0 ;;
     main) assemble_lab ;;
@@ -102,7 +116,7 @@ capture_status=0
 for screen in initial current episode; do
     "${adb[@]}" pull "/data/local/tmp/c12-sources-$screen.png" "$results/sources-$screen.png" || capture_status=1
 done
-for screen in favorites recent live attempt; do
+for screen in favorites recent live attempt menu collapsed dns-live dns-attempt; do
     "${adb[@]}" pull "/data/local/tmp/c15-$screen.png" "$results/c15-$screen.png" || capture_status=1
 done
 python3 - "$results" <<'PY' || capture_status=1
@@ -137,4 +151,4 @@ for path in sorted(Path(argv[1]).glob("*.png")):
 PY
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi
-report 'Android TV fixtures passed on API 36. See the test XML and the seven screen captures.'
+report 'Android TV fixtures passed on API 36. See the test XML and the eleven screen captures.'

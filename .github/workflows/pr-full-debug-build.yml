@@ -170,7 +170,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && '["main","pairs","live16","live17","stress16","stress17"]' || '["main"]') }}
+        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && '["main","pairs","hour","openings","stress17","stress18"]' || '["main"]') }}
     env:
       C17_LAB: ${{ matrix.lab }}
       TCL_UNSIGNED_RELEASE: ${{ inputs.tcl_unsigned_release || false }}

@@ -1,0 +1,255 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+package com.nuvio.tv.ui.screens.player
+
+import android.graphics.Bitmap
+import android.os.Debug
+import android.os.Process
+import android.os.SystemClock.elapsedRealtime as now
+import android.util.Log
+import android.view.SurfaceView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import com.nuvio.tv.NuvioApplication
+import com.nuvio.tv.core.di.NetworkModule
+import com.nuvio.tv.core.network.*
+import com.nuvio.tv.debug.TclPlaybackFixtureActivity
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.InetAddress
+import java.security.MessageDigest
+import java.util.concurrent.*
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
+import okhttp3.ConnectionPool
+import okhttp3.Request
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
+import org.junit.Test
+import org.junit.runner.Description
+import org.junit.runner.notification.RunListener
+import org.xbill.DNS.*
+
+/** Fingerprint the installed target, not the instrumentation APK or the build directory. */
+class C18Installed : RunListener() {
+    override fun testRunStarted(description: Description) {
+        val c = InstrumentationRegistry.getInstrumentation().targetContext
+        val trial = InstrumentationRegistry.getArguments().getString("trial")
+        val hash = MessageDigest.getInstance("SHA-256")
+        File(c.applicationInfo.sourceDir).inputStream().use { input ->
+            val buf = ByteArray(65536)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                hash.update(buf,0,n)
+            }
+        }
+        val sha = hash.digest().joinToString("") { "%02x".format(it) }
+        val code = c.packageManager.getPackageInfo(c.packageName,0).longVersionCode
+        Log.i("C18Lab","trial=$trial sha256=$sha code=$code package="+c.packageName)
+    }
+}
+
+class C18Openings {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val app = inst.targetContext.applicationContext as NuvioApplication
+    private val segment by lazy { inst.context.assets.open("c17-low.ts").use { it.readBytes() } }
+    private val png by lazy {
+        ByteArrayOutputStream().apply {
+            Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG,100,this)
+        }.toByteArray()
+    }
+
+    @Test fun pairedColdWarmAndGrid() {
+        ActivityScenario.launch(TclPlaybackFixtureActivity::class.java).use { activity ->
+            lateinit var surface: SurfaceView
+            activity.onActivity { surface=SurfaceView(it); it.setContentView(surface) }
+            val limit=now()+5000
+            while (!surface.holder.surface.isValid && now()<limit) Thread.sleep(10)
+            check(surface.holder.surface.isValid)
+            check(segment.isNotEmpty() && png.isNotEmpty())
+            repeat(10) {
+                for (condition in if (it%2==0) listOf("cold","warm") else listOf("warm","cold"))
+                    sample(condition,surface,it)
+            }
+            repeat(2) { sample("shared",surface,it); sample("distinct",surface,it) }
+        }
+    }
+
+    private fun sample(condition:String, surface:SurfaceView, index:Int) {
+        val grid=condition=="shared" || condition=="distinct"
+        val loopback=InetAddress.getByName("127.0.0.1")
+        val a=AtomicInteger()
+        val aaaa=AtomicInteger()
+        val media=AtomicInteger()
+        val reused=AtomicInteger()
+        val covers=AtomicInteger()
+        val catalogs=AtomicInteger()
+        val dns=CloudflareDns({_,wire,_,_ ->
+            val question=Message(wire)
+            val q=question.question
+            val v4=q.type==Type.A
+            (if(v4) a else aaaa).incrementAndGet()
+            Thread.sleep(if(grid) 100 else 40)
+            Message(question.header.id).apply {
+                header.setFlag(Flags.QR.toInt())
+                addRecord(q,Section.QUESTION)
+                if(v4) addRecord(ARecord(q.name,DClass.IN,60,loopback),Section.ANSWER)
+                else addRecord(SOARecord(q.name,DClass.IN,60,q.name,q.name,1,1,1,1,60),Section.AUTHORITY)
+            }.toWire()
+        })
+        val session=AppDns.Session(true,createResolver={dns})
+        // Process-local injection only in this isolated test. No setting is written.
+        val field=AppDns::class.java.getDeclaredField("session").apply { isAccessible=true }
+        val previous=field.get(null)
+        val pool=ConnectionPool()
+        val executor=Executors.newFixedThreadPool(12)
+        var player: ExoPlayer?=null
+        var loader: coil3.ImageLoader?=null
+        try {
+            field.set(null,session)
+            MockWebServer().use { server ->
+                server.start(loopback,0)
+                server.dispatcher=object:okhttp3.mockwebserver.Dispatcher() {
+                    override fun dispatch(request:RecordedRequest):MockResponse {
+                        val path=request.path.orEmpty()
+                        val reply=MockResponse().setHeader("Cache-Control","no-store")
+                        if(path.startsWith("/cover")) {
+                            covers.incrementAndGet()
+                            return reply.setHeader("Content-Type","image/png").setBody(Buffer().write(png))
+                        }
+                        if(path.startsWith("/catalog")) {
+                            catalogs.incrementAndGet()
+                            return reply.setHeader("Content-Type","application/json").setBody("{\"metas\":[]}")
+                        }
+                        media.incrementAndGet()
+                        if(request.sequenceNumber>0) reused.incrementAndGet()
+                        if (path=="/live.m3u8") return reply.setHeader("Content-Type","application/vnd.apple.mpegurl")
+                            .setBody("#EXTM3U\n#EXT-X-TARGETDURATION:9\n#EXT-X-MEDIA-SEQUENCE:1\n"+
+                                (1..3).joinToString("#EXT-X-DISCONTINUITY\n") { "#EXTINF:9,\n/$it.ts\n" })
+                        return reply.setHeader("Content-Type","video/mp2t").setBody(Buffer().write(segment))
+                    }
+                }
+                fun url(host:String,path:String)=server.url(path).newBuilder().host(host).build()
+                val entry=url("video.example","/live.m3u8").toString()
+                if(condition=="warm") {
+                    session.dns.lookup("video.example")
+                    check(a.getAndSet(0)==1 && aaaa.getAndSet(0)==1)
+                }
+                val base=AppDns.configure(PlayerPlaybackNetworking.playbackHttpClient.newBuilder())
+                    .connectionPool(pool).build()
+                val record=recentPlaybackAttempts.open(8031,AttemptEngine.MEDIA3,AttemptDns.CLOUDFLARE)
+                val factory=PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl=entry,baseClient=base,
+                    httpAccess=MediaHttpAccess(MediaHttpPermit(),connectionTrace={record}))
+                val source=HlsMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(entry))
+                val addon=if(grid) NetworkModule.provideAddonValidatedOkHttpClient(app,
+                    NetworkModule.provideOkHttpClient(app)).newBuilder().cache(null).build() else null
+                if (grid) loader=app.newImageLoader(app)
+                val gridStart=now()
+                val jobs=if(!grid) emptyList() else List(12) { i ->
+                    executor.submit(Callable {
+                        val host=if(condition=="shared") "tile.example" else "tile$i.example"
+                        if(i<8) {
+                            val req=ImageRequest.Builder(app).data(url(host,"/cover$i.png").toString())
+                                .size(32,32).build()
+                            check(runBlocking { loader!!.execute(req) } is SuccessResult)
+                        } else {
+                            addon!!.newCall(Request.Builder().url(url(host,"/catalog$i")).build())
+                                .execute().use { check(it.isSuccessful); it.body.string() }
+                        }
+                        now()-gridStart
+                    })
+                }
+                var ready=-1L
+                var frame=-1L
+                var playing=-1L
+                var stopped=-1L
+                var stalls=0
+                var lost=0L
+                val opened=CountDownLatch(2)
+                val cpu=Process.getElapsedCpuTime()
+                val start=now()
+                inst.runOnMainSync {
+                    val p=ExoPlayer.Builder(app).build()
+                    player=p
+                    p.setVideoSurfaceView(surface)
+                    p.addListener(object:Player.Listener {
+                        override fun onRenderedFirstFrame() {
+                            if(frame<0) { frame=now()-start; opened.countDown() }
+                        }
+                        override fun onPlaybackStateChanged(state:Int) {
+                            if(state==Player.STATE_READY && ready<0) ready=now()-start
+                            if(state==Player.STATE_BUFFERING && playing>=0) stalls++
+                        }
+                        override fun onIsPlayingChanged(isPlaying:Boolean) {
+                            if(isPlaying && playing<0) { playing=now()-start; opened.countDown() }
+                            if(playing<0) return
+                            if(isPlaying && stopped>=0) { lost+=now()-stopped; stopped=-1 }
+                            if(!isPlaying && stopped<0) stopped=now()
+                        }
+                    })
+                    p.setMediaSource(source)
+                    p.prepare()
+                    p.play()
+                }
+                var active=0
+                var waiting=0
+                var shared=0
+                do {
+                    val load=dns.load()
+                    active=maxOf(active,load.active)
+                    waiting=maxOf(waiting,load.waiting)
+                    shared=maxOf(shared,load.callers-load.active-load.waiting)
+                } while (!opened.await(5,TimeUnit.MILLISECONDS) && now()-start<10000)
+                check(opened.count==0L)
+                Thread.sleep(1000)
+                val times=jobs.map { it.get(10,TimeUnit.SECONDS) }
+                val snap=record.snapshot(now())
+                fun at(kind:AttemptEvent)=snap.events.first { it.kind==kind }.atMs
+                val duration=at(AttemptEvent.DNS_END)-at(AttemptEvent.DNS_START)
+                var typed = -1L
+                // Compare the same one-origin call on C17 and C18. Only C18 has typed evidence.
+                snap.javaClass.methods.firstOrNull { it.name=="getDnsSummary" }?.let { method ->
+                    val summary=checkNotNull(method.invoke(snap))
+                    typed = summary.javaClass.getMethod("getDurationMs").invoke(summary) as Long
+                    check(summary.javaClass.getMethod("getObserved").invoke(summary)==AttemptDns.CLOUDFLARE)
+                }
+                inst.runOnMainSync {
+                    val p=player!!
+                    check(p.isPlaying && p.playerError==null && stalls==0)
+                    val elapsed=now()-start
+                    val counters=p.videoDecoderCounters!!.apply { ensureUpdated() }
+                    Log.i("C18Lab","condition=$condition index=$index dns=$duration typed=$typed frame=$frame ready=$ready playing=$playing"+
+                        " elapsed=$elapsed stalls=$stalls lost=$lost ahead="+p.totalBufferedDuration+
+                        " dropped="+counters.droppedBufferCount+" rendered="+counters.renderedOutputBufferCount+
+                        " cpu="+(Process.getElapsedCpuTime()-cpu)+" pss="+Debug.getPss()+
+                        " media=$media reused=$reused a=$a aaaa=$aaaa active=$active waiting=$waiting shared=$shared"+
+                        " covers=$covers catalogs=$catalogs coverMs="+(times.take(8).maxOrNull()?:0)+
+                        " catalogMs="+(times.drop(8).maxOrNull()?:0))
+                    p.release()
+                    player=null
+                }
+                record.close()
+                check(reused.get()>0 && media.get() in 2..4)
+                if(!grid) {
+                    val expected=if(condition=="warm") 0 else 1
+                    check(a.get()==expected && aaaa.get()==expected)
+                } else check(covers.get()==8 && catalogs.get()==4)
+            }
+        } finally {
+            inst.runOnMainSync { player?.release() }
+            executor.shutdownNow()
+            loader?.shutdown()
+            field.set(null,previous)
+            pool.evictAll()
+            dns.close()
+        }
+    }
+}

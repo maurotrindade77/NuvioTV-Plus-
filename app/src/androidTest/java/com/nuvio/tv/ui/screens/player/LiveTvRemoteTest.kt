@@ -1,3 +1,4 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 package com.nuvio.tv.ui.screens.player
 
 import androidx.compose.foundation.layout.width
@@ -63,27 +64,51 @@ class LiveTvRemoteTest {
                     { _, _ -> error("unexpected catalog") }, { error("unexpected request") }, { displayed = displayed.toggle(it) }) { item, _ -> selected = item }
             }
         }
-        press(R.string.live_favorites)
-        compose.onAllNodesWithText("SporTV").assertCountEquals(2)
-        compose.onAllNodesWithText("SporTV")[0].performSemanticsAction(SemanticsActions.RequestFocus)
-        capture("favorites")
-        compose.onNode(isFocused()).performSemanticsAction(SemanticsActions.OnLongClick)
-        compose.waitForIdle()
-        compose.onAllNodesWithText("SporTV").assertCountEquals(1)
-        compose.onNode(isFocused()).assertIsDisplayed()
-        press(R.string.live_recent)
-        press(R.string.live_all_providers)
-        compose.onNode(hasText("BestCine") and hasAnyAncestor(isPopup()))
-            .performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        compose.onAllNodesWithText("Fênixtv").assertCountEquals(0)
-        compose.onNodeWithText("Natureza").performSemanticsAction(SemanticsActions.RequestFocus)
-        capture("recent")
-        assertNull(selected)
-        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
-        compose.waitForIdle()
-        assertEquals("BestCine", selected?.addon)
-        assertEquals("id-3", selected?.id)
+        val data = instrumentation.context.assets.open("c17-low.ts").use { it.readBytes() }
+        val background = compose.runOnIdle {
+            val source = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory {
+                androidx.media3.datasource.ByteArrayDataSource(data)
+            }.createMediaSource(androidx.media3.common.MediaItem.fromUri("memory:///channel.ts"))
+            androidx.media3.exoplayer.ExoPlayer.Builder(instrumentation.targetContext).build().apply {
+                repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+                setMediaSource(source)
+                prepare()
+                play()
+            }
+        }
+        try {
+            val playing = java.util.concurrent.atomic.AtomicBoolean()
+            compose.runOnIdle {
+                playing.set(background.isPlaying)
+                background.addListener(object : androidx.media3.common.Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) { playing.set(isPlaying) }
+                })
+            }
+            compose.waitUntil(15000) { playing.get() }
+            press(R.string.live_favorites)
+            compose.onAllNodesWithText("SporTV").assertCountEquals(2)
+            compose.onAllNodesWithText("SporTV")[0].performSemanticsAction(SemanticsActions.RequestFocus)
+            capture("favorites")
+            compose.onNode(isFocused()).performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.waitForIdle()
+            compose.onAllNodesWithText("SporTV").assertCountEquals(1)
+            compose.onNode(isFocused()).assertIsDisplayed()
+            press(R.string.live_recent)
+            press(R.string.live_all_providers)
+            compose.onNode(hasText("BestCine") and hasAnyAncestor(isPopup()))
+                .performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+            compose.onAllNodesWithText("Fênixtv").assertCountEquals(0)
+            compose.onNodeWithText("Natureza").performSemanticsAction(SemanticsActions.RequestFocus)
+            capture("recent")
+            assertNull(selected)
+            assertEquals(lists.recent, displayed.recent)
+            compose.runOnIdle { assertTrue(background.isPlaying) }
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+            assertEquals("BestCine", selected?.addon)
+            assertEquals("id-3", selected?.id)
+        } finally { compose.runOnIdle { background.release() } }
     }
 
     @Test fun bothReadersKeepDenseEventsAndShareTheTechnicalStyle() {
@@ -146,7 +171,10 @@ class LiveTvRemoteTest {
         press(R.string.trace_text)
         compose.onNodeWithText("✓ " + context.getString(R.string.trace_technical)).assertExists()
         press(R.string.trace_large)
-        press(R.string.trace_next)
+        for (page in 1..5) {
+            press(R.string.trace_next)
+            if (compose.onAllNodesWithText("aheadMs=168", substring = true).fetchSemanticsNodes().isNotEmpty()) break
+        }
         compose.onNodeWithText("aheadMs=168", substring = true).assertExists()
         capture("attempt")
         for (size in sizes) {

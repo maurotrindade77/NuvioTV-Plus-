@@ -145,7 +145,7 @@ internal class C17Live(private val mode: String) {
                 phase++
                 when (mode) {
                     "memory" -> pressure = ByteArray(8*1024*1024) { 1 }
-                    "healthy" -> Unit
+                    "healthy", "hour" -> Unit
                     "freeze" -> freeze = now()
                     else -> pending.set(if (mode.startsWith("adaptiveLong") || mode == "slow") 3 else 1)
                 }
@@ -154,7 +154,7 @@ internal class C17Live(private val mode: String) {
         } while (now()-start < end)
         log("end elapsed="+(now()-start)+" hits="+hits.get()+" interruptedMs=$lost")
         check(phase == if (hour) 2 else 1)
-        if (mode !in listOf("freeze","healthy","memory")) check(hits.get() >= phase)
+        if (mode !in listOf("freeze","healthy","memory","hour")) check(hits.get() >= phase)
         ui { check(c._exoPlayer?.isPlaying == true) }
     }
 }

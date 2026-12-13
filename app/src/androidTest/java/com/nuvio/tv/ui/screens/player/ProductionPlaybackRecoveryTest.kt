@@ -984,6 +984,13 @@ class ProductionPlaybackRecoveryTest {
             fun at(kind: AttemptEvent) = last.events.firstOrNull { it.kind == kind }?.atMs ?: -1L
             val pauses = trace.lineSequence().filter { "rebuffer-end" in it }.map { it.substringAfter("durationMs=").substringBefore(" ") }.toList()
             val fast = trace.lineSequence().count { "recovery=window_fast" in it }
+            for (attempt in attempts) {
+                val network = attempt.events.filter { it.kind in listOf(AttemptEvent.DNS_START, AttemptEvent.DNS_END, AttemptEvent.LOAD_ERROR) }
+                android.util.Log.i("C18Lab", "window id="+attempt.id+" events="+network.map { it.kind.name+"@"+it.atMs })
+                check(network.none { it.kind == AttemptEvent.DNS_START })
+            }
+            trace.lineSequence().filter { it.contains("aheadMs=") || it.contains("recovery=") || it.contains("player-error") }
+                .forEach { android.util.Log.i("C18Lab", "window "+it) }
             val result = when {
                 code.get() == 1002 -> "behind_window"
                 code.get() != 0 -> "other_error"
