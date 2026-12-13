@@ -53,7 +53,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_signing_mode == 'publish' && '-tcl-signing' || inputs.tcl_candidate_manifest && '-tcl-candidate' || inputs.tcl_android_fixtures_only && '-tcl-android' || inputs.tcl_unsigned_release && '-tcl-release' || '' }}
+  group: pr-full-debug-build-${{ github.event.pull_request.number || github.ref }}${{ inputs.tcl_signing_mode == 'publish' && '-tcl-signing' || inputs.tcl_candidate_manifest && '-tcl-candidate' || inputs.tcl_android_fixtures_only && format('-tcl-android-{0}', github.sha) || inputs.tcl_unsigned_release && '-tcl-release' || '' }}
   cancel-in-progress: true
 
 jobs:

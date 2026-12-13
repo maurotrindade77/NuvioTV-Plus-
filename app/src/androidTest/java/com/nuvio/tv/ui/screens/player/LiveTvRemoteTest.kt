@@ -242,6 +242,7 @@ class LiveTvRemoteTest {
         key(Key.DirectionCenter)
         compose.runOnIdle { assertEquals(Screen.LiveTv.route, route); assertFalse(open) }
         compose.onNodeWithContentDescription("Tv Ao Vivo").assertExists()
+        compose.onNodeWithText("Tv Ao Vivo").assertDoesNotExist()
         capture("collapsed")
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
@@ -257,18 +258,33 @@ class LiveTvRemoteTest {
         val query = CallDnsTiming(record.dnsEvidence,AttemptDns.CLOUDFLARE)
         query.start("fixture",t+100)
         query.end("fixture",t+122,true)
+        record.event(AttemptEvent.DNS_START,now=t+100)
+        record.event(AttemptEvent.DNS_END,now=t+122)
         trace.beginAttempt(t+300,1,session,record.id,record.dnsEvidence)
         trace.firstFrame(t+400)
-        record.loadFault(t+3492000,TraceResource.SEGMENT,23,com.nuvio.tv.core.network.CloudflareDns.Unavailable())
-        val saved = checkNotNull(trace.finishSession(t+3500000))
+        record.event(AttemptEvent.FIRST_FRAME,now=t+400)
+        SystemClock.sleep(1300)
+        val point = TraceLivePoint(850,3000,null,null)
+        val failure = checkNotNull(record.loadFault(t+1250,TraceResource.SEGMENT,23,
+            com.nuvio.tv.core.network.CloudflareDns.Unavailable(),point))
+        trace.loadFault(t+1250,failure,50,false,point)
+        val saved = checkNotNull(trace.finishSession(SystemClock.elapsedRealtime()))
         record.close()
-        assertEquals(saved.dns.single(),record.snapshot(t+3500001).dnsSummary)
+        assertEquals(saved.dns.single(),record.snapshot(SystemClock.elapsedRealtime()).dnsSummary)
         var live by mutableStateOf(true)
         val prefs=instrumentation.targetContext.getSharedPreferences("trace_reading",0)
         val previous=prefs.getBoolean("mono",false)
         val size=prefs.getInt("size",1)
         prefs.edit().putBoolean("mono",true).putInt("size",2).commit()
+        val sends = java.util.concurrent.atomic.AtomicInteger()
+        val network = com.nuvio.tv.core.network.AppDns::class.java.getDeclaredField("session").apply { isAccessible=true }
+        val previousNetwork = network.get(null)
+        val resolver = com.nuvio.tv.core.network.CloudflareDns({ _,_,_,_ ->
+            sends.incrementAndGet()
+            throw java.io.IOException()
+        })
         try {
+            network.set(null,com.nuvio.tv.core.network.AppDns.Session(true,createResolver={resolver}))
             compose.setContent {
                 PortugueseFixture {
                     if (live) LivePlaybackTraceDialog(listOf(saved)) {}
@@ -278,13 +294,16 @@ class LiveTvRemoteTest {
             for (reader in listOf("dns-live","dns-attempt")) {
                 compose.waitForIdle()
                 for (label in listOf("Tentativa 1 · DNS Cloudflare", "1ª resolução em 22 ms",
-                    "1ª falha DNS aos 58 min 12 s","Segmento · Resolução indisponível")) {
+                    "1ª falha DNS aos 1250 ms","Segmento · Resolução indisponível")) {
                     compose.onNodeWithText(label,substring = true).assertIsDisplayed()
                 }
                 capture(reader)
                 compose.runOnIdle { live = false }
             }
+            assertEquals(0,sends.get())
         } finally {
+            network.set(null,previousNetwork)
+            resolver.close()
             prefs.edit().putBoolean("mono",previous).putInt("size",size).commit()
         }
     }
@@ -315,6 +334,9 @@ class LiveTvRemoteTest {
 
     private fun capture(name: String) {
         compose.waitForIdle()
+        // Compose semantics can precede the corresponding SurfaceFlinger frame.
+        SystemClock.sleep(350)
+        instrumentation.waitForIdleSync()
         val automation = instrumentation.uiAutomation
         val bitmap = checkNotNull(automation.takeScreenshot())
         val (out, input) = automation.executeShellCommandRw("dd of=/data/local/tmp/c15-$name.png bs=65536")

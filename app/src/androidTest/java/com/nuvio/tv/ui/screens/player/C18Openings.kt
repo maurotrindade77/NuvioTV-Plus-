@@ -90,6 +90,9 @@ class C18Openings {
         val aaaa=AtomicInteger()
         val media=AtomicInteger()
         val reused=AtomicInteger()
+        val playlists=AtomicInteger()
+        val segments=AtomicInteger()
+        val observed=ConcurrentHashMap.newKeySet<String>()
         val covers=AtomicInteger()
         val catalogs=AtomicInteger()
         val dns=CloudflareDns({_,wire,_,_ ->
@@ -131,9 +134,15 @@ class C18Openings {
                         }
                         media.incrementAndGet()
                         if(request.sequenceNumber>0) reused.incrementAndGet()
-                        if (path=="/live.m3u8") return reply.setHeader("Content-Type","application/vnd.apple.mpegurl")
+                        if (path=="/live.m3u8") {
+                            playlists.incrementAndGet()
+                            return reply.setHeader("Content-Type","application/vnd.apple.mpegurl")
                             .setBody("#EXTM3U\n#EXT-X-TARGETDURATION:9\n#EXT-X-MEDIA-SEQUENCE:1\n"+
                                 (1..3).joinToString("#EXT-X-DISCONTINUITY\n") { "#EXTINF:9,\n/$it.ts\n" })
+                        }
+                        if (path !in listOf("/1.ts","/2.ts","/3.ts")) return reply.setResponseCode(404)
+                        segments.incrementAndGet()
+                        observed.add(path)
                         return reply.setHeader("Content-Type","video/mp2t").setBody(Buffer().write(segment))
                     }
                 }
@@ -230,14 +239,15 @@ class C18Openings {
                         " elapsed=$elapsed stalls=$stalls lost=$lost ahead="+p.totalBufferedDuration+
                         " dropped="+counters.droppedBufferCount+" rendered="+counters.renderedOutputBufferCount+
                         " cpu="+(Process.getElapsedCpuTime()-cpu)+" pss="+Debug.getPss()+
-                        " media=$media reused=$reused a=$a aaaa=$aaaa active=$active waiting=$waiting shared=$shared"+
+                        " media=$media playlists=$playlists segments=$segments unique="+observed.size+" reused=$reused a=$a aaaa=$aaaa active=$active waiting=$waiting shared=$shared"+
                         " covers=$covers catalogs=$catalogs coverMs="+(times.take(8).maxOrNull()?:0)+
                         " catalogMs="+(times.drop(8).maxOrNull()?:0))
                     p.release()
                     player=null
                 }
                 record.close()
-                check(reused.get()>0 && media.get() in 2..4)
+                check(reused.get()>0 && playlists.get()>0 && observed.isNotEmpty())
+                check(media.get()==playlists.get()+segments.get())
                 if(!grid) {
                     val expected=if(condition=="warm") 0 else 1
                     check(a.get()==expected && aaaa.get()==expected)
