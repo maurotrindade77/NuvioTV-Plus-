@@ -4,7 +4,7 @@ umask 077
 
 repo=maurotrindade77/NuvioTV-Plus-
 branch=nuviotv-tv-p755
-signer_tag=tcl-signing-v3
+signer_tag=tcl-signing-v4
 signing_env=tcl-p755-signing
 certificate=d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d
 key_alias=nuvioplus-tcl-p755
@@ -37,18 +37,23 @@ check_release_inputs() {
         "${TCL_UNSIGNED_SHA256:-}" =~ ^[0-9a-f]{64}$ &&
         "${TCL_CANDIDATE_TAG:-}" =~ ^tcl-p755-candidato-[0-9]{2,}[a-z]?$ &&
         "${TCL_VERSION_CODE:-}" =~ ^[1-9][0-9]{0,9}$ ]] || fail "Invalid TCL release inputs."
-    (( TCL_VERSION_CODE > 1097 )) || fail "This signer only distributes TCL ARM32 releases newer than C12."
+    local candidate=${TCL_CANDIDATE_TAG#tcl-p755-candidato-}
+    candidate=${candidate%[a-z]}
+    (( 10#$candidate >= 18 && TCL_VERSION_CODE > 1102 )) ||
+        fail "This signer only distributes C18 and later."
+    [[ -z "${TCL_UNSIGNED_ARM64_SHA256:-}" || "$TCL_UNSIGNED_ARM64_SHA256" =~ ^[0-9a-f]{64}$ ]] ||
+        fail "Invalid unsigned ARM64 digest."
 }
 
 check_badging() {
-    local apk="$1" suffix
+    local apk="$1" abi="$2" suffix
     "$bt/aapt2" dump badging "$apk" > "$work/badging.txt"
     suffix=${TCL_CANDIDATE_TAG#tcl-p755-candidato-}
     grep -Eq "^package: name='com\.nuvioplus\.tv\.tclp755' versionCode='$TCL_VERSION_CODE' versionName='[^']+-tcl-c${suffix}'" "$work/badging.txt" ||
         fail "The APK package or version does not match the approved TCL release."
-    grep -Fxq "native-code: 'armeabi-v7a'" "$work/badging.txt" ||
-        fail "The APK must contain only armeabi-v7a native libraries."
-    python3 "$RUNNER_TEMP/verify_tcl_arm32.py" "$apk"
+    grep -Fxq "native-code: '$abi'" "$work/badging.txt" ||
+        fail "The APK must contain only $abi native libraries."
+    python3 "$RUNNER_TEMP/verify_tcl_abi.py" "$apk" "$abi"
     if grep -Eq 'application-debuggable|android\.permission\.REQUEST_INSTALL_PACKAGES' "$work/badging.txt"; then
         fail "Unexpected debug or updater configuration in the TCL APK."
     fi
@@ -96,32 +101,59 @@ EOF
         jq -er '[.artifacts[] | select(.name == "tcl-full-release-unsigned" and .expired == false)] |
                 if length == 1 then .[0].id else error("Expected one unsigned TCL artifact") end')
     gh api "repos/$repo/actions/artifacts/$artifact/zip" > "$work/artifact.zip"
-    python3 - "$work" "$TCL_SOURCE_SHA" "$TCL_UNSIGNED_SHA256" <<'PY'
+    python3 - "$work" "$TCL_SOURCE_SHA" "$TCL_UNSIGNED_SHA256" "${TCL_UNSIGNED_ARM64_SHA256:-}" <<'PY'
 import hashlib
 import shutil
 import sys
 from pathlib import Path
 from zipfile import ZipFile
 
-work, revision, digest = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-apk = "tcl-full-release-unsigned.apk"
+work = Path(sys.argv[1])
+revision, digest, arm64_digest = sys.argv[2:]
+apks = {"tcl-full-release-unsigned.apk": (digest, "unsigned.apk")}
+if arm64_digest:
+    apks["tcl-full-release-unsigned-arm64.apk"] = (arm64_digest, "unsigned-arm64.apk")
 with ZipFile(work / "artifact.zip") as archive:
-    if sorted(archive.namelist()) != sorted((apk, "revision.txt", "sha256.txt")):
+    if sorted(archive.namelist()) != sorted((*apks, "revision.txt", "sha256.txt")):
         sys.exit("Unexpected files in the unsigned build artifact.")
-    if any(archive.getinfo(name).file_size > 128 for name in ("revision.txt", "sha256.txt")):
+    if archive.getinfo("revision.txt").file_size > 128 or archive.getinfo("sha256.txt").file_size > 256:
         sys.exit("Invalid build receipt.")
     if archive.read("revision.txt").decode().strip() != revision:
         sys.exit("The artifact revision differs from the approved commit.")
-    if archive.read("sha256.txt").decode().split() != [digest, apk]:
-        sys.exit("The artifact receipt differs from the approved APK hash.")
-    with archive.open(apk) as source, (work / "unsigned.apk").open("xb") as output:
-        shutil.copyfileobj(source, output)
-with (work / "unsigned.apk").open("rb") as source:
-    if hashlib.file_digest(source, "sha256").hexdigest() != digest:
-        sys.exit("Unsigned APK checksum mismatch.")
+    approved = sorted([digest, apk] for apk, (digest, _) in apks.items())
+    recorded = sorted(line.split() for line in archive.read("sha256.txt").decode().splitlines())
+    if approved != recorded:
+        sys.exit("The artifact receipt differs from the approved APK hashes.")
+    for apk, (digest, name) in apks.items():
+        path = work / name
+        with archive.open(apk) as source, path.open("xb") as output:
+            shutil.copyfileobj(source, output)
+        with path.open("rb") as source:
+            if hashlib.file_digest(source, "sha256").hexdigest() != digest:
+                sys.exit(f"Unsigned APK checksum mismatch: {apk}")
 PY
     rm -- "$work/artifact.zip"
-    check_badging "$work/unsigned.apk"
+    check_badging "$work/unsigned.apk" armeabi-v7a
+    if [[ -n "${TCL_UNSIGNED_ARM64_SHA256:-}" ]]; then
+        check_badging "$work/unsigned-arm64.apk" arm64-v8a
+    fi
+}
+
+sign_apk() {
+    local input="$1" output="$2" abi="$3"
+    "$bt/zipalign" -P 16 -f 4 "$input" "$private/aligned.apk"
+    "$bt/apksigner" sign --ks "$private/key.p12" --ks-type PKCS12 --ks-key-alias "$key_alias" \
+        --ks-pass env:TCL_SIGNING_PASSWORD --key-pass env:TCL_SIGNING_PASSWORD \
+        --v4-signing-enabled false --out "$output" "$private/aligned.apk"
+    "$bt/apksigner" verify --verbose --print-certs "$output" > "$private/certificate.txt"
+    grep -Fxq "Signer #1 certificate SHA-256 digest: $certificate" "$private/certificate.txt" &&
+        grep -Fxq 'Number of signers: 1' "$private/certificate.txt" ||
+        fail "The signing certificate does not match the current TCL identity."
+    "$bt/zipalign" -c -P 16 4 "$output"
+    if [[ "$TCL_MODE" == publish ]]; then
+        check_badging "$output" "$abi"
+    fi
+    printf 'TCL %s signature verified with certificate %s.\n' "$abi" "$certificate" | tee -a "${GITHUB_STEP_SUMMARY:?}"
 }
 
 sign() (
@@ -130,25 +162,24 @@ sign() (
     if [[ "$TCL_MODE" == publish ]]; then
         check_release_inputs
         printf '%s  %s\n' "$TCL_UNSIGNED_SHA256" "$work/unsigned.apk" | sha256sum --check --status
+        if [[ -n "${TCL_UNSIGNED_ARM64_SHA256:-}" ]]; then
+            printf '%s  %s\n' "$TCL_UNSIGNED_ARM64_SHA256" "$work/unsigned-arm64.apk" | sha256sum --check --status
+        fi
     fi
     private=$(mktemp -d "$work/private.XXXXXX")
     trap 'rm -rf -- "$private"' EXIT
     printf '%s' "$TCL_SIGNING_P12_BASE64" | base64 --decode > "$private/key.p12"
     unset TCL_SIGNING_P12_BASE64
-    "$bt/zipalign" -P 16 -f 4 "$work/unsigned.apk" "$private/aligned.apk"
-    "$bt/apksigner" sign --ks "$private/key.p12" --ks-type PKCS12 --ks-key-alias "$key_alias" \
-        --ks-pass env:TCL_SIGNING_PASSWORD --key-pass env:TCL_SIGNING_PASSWORD \
-        --v4-signing-enabled false --out "$private/signed.apk" "$private/aligned.apk"
+    sign_apk "$work/unsigned.apk" "$private/signed.apk" armeabi-v7a
+    if [[ "$TCL_MODE" == publish && -n "${TCL_UNSIGNED_ARM64_SHA256:-}" ]]; then
+        sign_apk "$work/unsigned-arm64.apk" "$private/signed-arm64.apk" arm64-v8a
+    fi
     unset TCL_SIGNING_PASSWORD
-    "$bt/apksigner" verify --verbose --print-certs "$private/signed.apk" > "$private/certificate.txt"
-    grep -Fxq "Signer #1 certificate SHA-256 digest: $certificate" "$private/certificate.txt" &&
-        grep -Fxq 'Number of signers: 1' "$private/certificate.txt" ||
-        fail "The signing certificate does not match the current TCL identity."
-    "$bt/zipalign" -c -P 16 4 "$private/signed.apk"
-    printf 'TCL signature verified with certificate %s.\n' "$certificate" | tee -a "${GITHUB_STEP_SUMMARY:?}"
     if [[ "$TCL_MODE" == publish ]]; then
-        check_badging "$private/signed.apk"
         mv "$private/signed.apk" "$work/signed.apk"
+        if [[ -n "${TCL_UNSIGNED_ARM64_SHA256:-}" ]]; then
+            mv "$private/signed-arm64.apk" "$work/signed-arm64.apk"
+        fi
     fi
 )
 
@@ -157,14 +188,19 @@ export_signed() {
     check_release_inputs
     local label file
     label=${TCL_CANDIDATE_TAG#tcl-p755-candidato-}
-    file="NuvioTV-Plus-TCL-P755-Candidato-${label^^}.apk"
+    label="NuvioTV-Plus-TCL-P755-Candidato-${label^^}"
     mkdir -m 700 "$work/export"
-    mv -- "$work/signed.apk" "$work/export/$file"
+    mv -- "$work/signed.apk" "$work/export/$label.apk"
+    if [[ -n "${TCL_UNSIGNED_ARM64_SHA256:-}" ]]; then
+        mv -- "$work/signed-arm64.apk" "$work/export/$label-ARM64.apk"
+    fi
     printf '%s\n' "$TCL_SOURCE_SHA" > "$work/export/revision.txt"
     (
         cd "$work/export"
-        sha256sum "$file" > sha256.txt
-        printf 'Signed TCL FullRelease SHA-256: `%s`\n' "$(cut -d ' ' -f1 sha256.txt)" >> "${GITHUB_STEP_SUMMARY:?}"
+        sha256sum ./*.apk | sed 's#  \./#  #' > sha256.txt
+        while read -r digest file; do
+            printf 'Signed `%s` SHA-256: `%s`\n' "$file" "$digest" >> "$GITHUB_STEP_SUMMARY"
+        done < sha256.txt
     )
 }
 

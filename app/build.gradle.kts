@@ -88,6 +88,8 @@ fun truthy(value: String?): Boolean {
 val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 val useDebugReleaseSigning = env("CI_USE_DEBUG_SIGNING").equals("true", ignoreCase = true)
 val tclUnsignedRelease = providers.gradleProperty("tclUnsignedRelease").orNull == "true"
+val tclIncludeArm64 = providers.gradleProperty("tclIncludeArm64").orNull == "true"
+val tclReleaseAbis = if (tclIncludeArm64) setOf("armeabi-v7a", "arm64-v8a") else setOf("armeabi-v7a")
 val useLocalFfmpegDecoder = truthy(
     providers.gradleProperty("useLocalFfmpegDecoder").orNull
         ?: env("USE_LOCAL_FFMPEG_DECODER")
@@ -191,8 +193,8 @@ android {
         create("full") {
             dimension = "distribution"
             applicationId = "com.nuvioplus.tv.tclp755"
-            versionCode = 1102
-            versionNameSuffix = "-tcl-c17"
+            versionCode = 1103
+            versionNameSuffix = "-tcl-c18"
             manifestPlaceholders["nuvioLauncherLabel"] = "@string/tcl_app_name"
             manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher_tcl"
             manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner_tcl"
@@ -384,7 +386,7 @@ androidComponents {
     onVariants(selector().withFlavor("distribution" to "full").withBuildType("release")) { variant ->
         if (!buildingAppBundle) {
             variant.outputs.forEach { output ->
-                output.enabled.set(output.filters.any { it.identifier == "armeabi-v7a" })
+                output.enabled.set(output.filters.any { it.identifier in tclReleaseAbis })
             }
         }
     }
