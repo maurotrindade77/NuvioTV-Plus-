@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" tests="6" failures="0" errors="0" skipped="0" time="1.649">
+    <testcase name="scopedClientUsesRealListenerOnRedirectAndReusedSocket" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="1.461" />
+    <testcase name="firstCompletionDespiteCallbackReorderingAndTies" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.031" />
+    <testcase name="lateLiveDetectionSameGenerationAndSaturatedHistory" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.075" />
+    <testcase name="orphanInvertedOverlapMismatchAndRedirect" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.027" />
+    <testcase name="firstFailureCanPrecedeOrFollowTheFirstSuccess" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.026" />
+    <testcase name="zeroIsMeasuredOnlyWhenPaired" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.028" />
+  </testsuite>
+</testsuites>

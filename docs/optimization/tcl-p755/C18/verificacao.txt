@@ -1,0 +1,7 @@
+package: name='com.nuvioplus.tv.tclp755' versionCode='1103' versionName='1.2.0-beta.4-tcl-c18' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+native-code: 'armeabi-v7a'
+TCL armeabi-v7a verified (28 ELF32 ARM binaries).
+  revision: "66be904d2888d582d42b81f40e8882ac7f6b1dd8"
+APK bytes=72417777
+APK SHA-256=294f6e22f7505460e3481aaf262963823c175e29d3be285adf2ccdd91f03dcf4
+Certificado SHA-256=d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d

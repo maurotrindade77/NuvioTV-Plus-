@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsC18Test" tests="12" failures="0" errors="0" skipped="0" time="12.135">
+    <testcase name="deductAgeOnce" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.538" />
+    <testcase name="independentFamiliesAndAliases" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.147" />
+    <testcase name="soaUsesMinimumBeforeDeduction" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.235" />
+    <testcase name="zeroDoesNotCache" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.238" />
+    <testcase name="eligibleAtFifteenSeconds" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.05" />
+    <testcase name="failedSendsAreNotSyntheticEvenForMalformedReplies" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.041" />
+    <testcase name="ageFieldSyntax" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.402" />
+    <testcase name="healthyAndSlowFamiliesAreParallelAndAnEmptyAnswerDoesNotStartGrace" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.248" />
+    <testcase name="probeIsIndependentAndEligibleBurstSharesOneFlight" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.046" />
+    <testcase name="capAfterAge" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.105" />
+    <testcase name="defaultQueueAndTotalDeadlines" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="8.041" />
+    <testcase name="staggeredCooldownAndSingleFamilyKeepPartialAndActualFailuresBounded" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.041" />
+    <system-out>
+TTL=60 age=[45] expected=15 negative=false sends=4
+TTL=80 age=[25] expected=15 negative=false sends=4
+TTL=60 age=[10] expected=5 negative=false sends=4
+TTL=120 age=[30] expected=40 negative=true sends=4
+TTL=120 age=[30] expected=40 negative=true sends=4
+TTL=120 age=[30] expected=0 negative=true sends=4
+TTL=25 age=[20] expected=5 negative=true sends=4
+TTL=60 age=[60] expected=0 negative=false sends=4
+TTL=60 age=[80] expected=0 negative=false sends=4
+TTL=0 age=[] expected=0 negative=false sends=4
+TTL=150 age=[999999999999999999999999] expected=0 negative=false sends=4
+t=16 same=true sends=2 t=19 total=12
+TTL=150 age=[] expected=150 negative=false sends=4
+TTL=150 age=[0] expected=150 negative=false sends=4
+TTL=150 age=[invalid] expected=150 negative=false sends=4
+TTL=150 age=[-9] expected=150 negative=false sends=4
+TTL=150 age=[0.5] expected=150 negative=false sends=4
+TTL=150 age=[10, 30] expected=140 negative=false sends=4
+TTL=150 age=[10, 30] expected=140 negative=false sends=4
+A=40 empty=false AAAA=50 elapsed=55 addresses=2
+A=40 empty=false AAAA=800 elapsed=344 addresses=1
+A=40 empty=true AAAA=800 elapsed=803 addresses=1
+TTL=600 age=[250] expected=300 negative=false sends=4
+queue=751 total=8004
+</system-out>
+  </testsuite>
+</testsuites>

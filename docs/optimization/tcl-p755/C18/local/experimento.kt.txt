@@ -1,0 +1,51 @@
+package com.nuvio.tv.core.network
+
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Rule
+import org.junit.Test
+import org.junit.Assert.*
+
+class CloudflareDnsC18Experiment {
+    @get:Rule val clock = DnsElapsedClockRule()
+
+    @Test fun orderedBurst() {
+        val variants=listOf("control","priority","capacity","wait")
+        repeat(8) { pass ->
+            for (mode in if(pass%2==0) variants else variants.reversed()) {
+                val active=if(mode=="capacity") 5 else 4
+                val limit=if(mode=="wait") 250L else 750L
+                val gate=CountDownLatch(1)
+                val started=CountDownLatch(active*2)
+                val sends=AtomicInteger()
+                val running=AtomicInteger()
+                val peak=AtomicInteger()
+                val dns=CloudflareDns({_,wire,_,_->
+                    sends.incrementAndGet()
+                    val current=running.incrementAndGet()
+                    peak.updateAndGet { maxOf(it,current) }
+                    started.countDown()
+                    gate.awaitDns()
+                    Thread.sleep(100)
+                    running.decrementAndGet()
+                    dnsReply(wire,ttl=60)
+                },limits=CloudflareDns.Limits(activeNames=active,queueWaitMs=limit))
+                try {
+                    val jobs=(1..13).map { i->
+                        val host=if(i<13) "tile$i.example" else if(mode=="priority") "priority.example" else "media.example"
+                        dnsCaller {
+                            try { assertEquals(2,dns.lookup(host).size); monotonicDnsMs() }
+                            catch(_:CloudflareDns.Busy){ -1L }
+                        }.also { waitForDns { dns.load().callers==i } }
+                    }
+                    started.awaitDns()
+                    val begin=monotonicDnsMs()
+                    gate.countDown()
+                    val result=jobs.map { it.dnsResult().let { t -> if(t<0) -1 else t-begin } }
+                    assertEquals(0,dns.load().callers)
+                    println("experiment,$pass,$mode,$sends,$peak,"+result.joinToString(","))
+                } finally { gate.countDown(); dns.close() }
+            }
+        }
+    }
+}

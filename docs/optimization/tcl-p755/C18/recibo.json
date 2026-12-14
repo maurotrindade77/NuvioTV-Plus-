@@ -1,0 +1,37 @@
+{
+  "manifest": {
+    "tag": "tcl-p755-candidato-18",
+    "build_sha": "66be904d2888d582d42b81f40e8882ac7f6b1dd8",
+    "asset": "NuvioTV-Plus-TCL-P755-Candidato-18.apk",
+    "sha256": "294f6e22f7505460e3481aaf262963823c175e29d3be285adf2ccdd91f03dcf4",
+    "size": 72417777,
+    "release_id": 480949645,
+    "signing_run": 49185507428
+  },
+  "manifest_blob": "5088607aa64671af20964d467aeb15443f750c51",
+  "published_at": "2026-12-14T00:32:24Z",
+  "prerelease": true,
+  "asset_id": 877075157,
+  "url": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-18/NuvioTV-Plus-TCL-P755-Candidato-18.apk",
+  "package": "com.nuvioplus.tv.tclp755",
+  "versionCode": 1103,
+  "versionName": "1.2.0-beta.4-tcl-c18",
+  "abi": "armeabi-v7a",
+  "cert_sha256": "d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d",
+  "build": 49166144754,
+  "android": 49165304901,
+  "upload": 49185623373,
+  "unsigned": {
+    "id": 16699320294,
+    "name": "tcl-full-release-unsigned",
+    "expires_at": "2026-12-20T21:50:49Z"
+  },
+  "signed": {
+    "id": 16706306066,
+    "name": "tcl-full-release-signed",
+    "expires_at": "2026-12-21T00:31:17Z"
+  },
+  "unsigned_sha256": "2c79437c1d5940b2c9241d841dc63ba439f0187c59f556574efe24d39e67ac95",
+  "public_download_identical": true,
+  "physical_tcl_installation_tested": false
+}

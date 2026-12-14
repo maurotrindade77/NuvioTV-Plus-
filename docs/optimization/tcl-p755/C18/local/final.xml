@@ -1,0 +1,152 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsC18Test" tests="12" failures="0" errors="0" skipped="0" time="12.553">
+    <testcase name="deductAgeOnce" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.811" />
+    <testcase name="independentFamiliesAndAliases" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.158" />
+    <testcase name="soaUsesMinimumBeforeDeduction" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.255" />
+    <testcase name="zeroDoesNotCache" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.229" />
+    <testcase name="eligibleAtFifteenSeconds" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.035" />
+    <testcase name="failedSendsAreNotSyntheticEvenForMalformedReplies" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.048" />
+    <testcase name="ageFieldSyntax" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.453" />
+    <testcase name="healthyAndSlowFamiliesAreParallelAndAnEmptyAnswerDoesNotStartGrace" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.244" />
+    <testcase name="probeIsIndependentAndEligibleBurstSharesOneFlight" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.063" />
+    <testcase name="capAfterAge" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.13" />
+    <testcase name="defaultQueueAndTotalDeadlines" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="8.065" />
+    <testcase name="staggeredCooldownAndSingleFamilyKeepPartialAndActualFailuresBounded" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.06" />
+    <system-out>
+TTL=60 age=[45] expected=15 negative=false sends=4
+TTL=80 age=[25] expected=15 negative=false sends=4
+TTL=60 age=[10] expected=5 negative=false sends=4
+TTL=120 age=[30] expected=40 negative=true sends=4
+TTL=120 age=[30] expected=40 negative=true sends=4
+TTL=120 age=[30] expected=0 negative=true sends=4
+TTL=25 age=[20] expected=5 negative=true sends=4
+TTL=60 age=[60] expected=0 negative=false sends=4
+TTL=60 age=[80] expected=0 negative=false sends=4
+TTL=0 age=[] expected=0 negative=false sends=4
+TTL=150 age=[999999999999999999999999] expected=0 negative=false sends=4
+t=16 same=true sends=2 t=19 total=12
+TTL=150 age=[] expected=150 negative=false sends=4
+TTL=150 age=[0] expected=150 negative=false sends=4
+TTL=150 age=[invalid] expected=150 negative=false sends=4
+TTL=150 age=[-9] expected=150 negative=false sends=4
+TTL=150 age=[0.5] expected=150 negative=false sends=4
+TTL=150 age=[10, 30] expected=140 negative=false sends=4
+TTL=150 age=[10, 30] expected=140 negative=false sends=4
+A=40 empty=false AAAA=50 elapsed=54 addresses=2
+A=40 empty=false AAAA=800 elapsed=344 addresses=1
+A=40 empty=true AAAA=800 elapsed=805 addresses=1
+TTL=600 age=[250] expected=300 negative=false sends=4
+queue=752 total=8009
+</system-out>
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" tests="11" failures="0" errors="0" skipped="0" time="4.212">
+    <testcase name="aFastFamilyReturnsAfterTheGracePeriodAndCancelsOnlyTheSlowFamily" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.693" />
+    <testcase name="expiredQueueEntriesAreTransientAndConsumeTheCallersOwnDeadline" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="1.084" />
+    <testcase name="executorRejectionReleasesAdmissionAndLeavesNoCachedFailure" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.128" />
+    <testcase name="anEmptyFamilyDoesNotStartTheEarlyReturnWindow" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.536" />
+    <testcase name="repeatedGenerationChangesReuseTheBoundedFamilyWorkers" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.222" />
+    <testcase name="aFastFamilyCanReturnWhenTheRemainingBudgetIsShorterThanTheGrace" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.278" />
+    <testcase name="bothSlowFamiliesAreCancelledAtTheLogicalDeadline" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.541" />
+    <testcase name="diagnosticUsesParallelWallTimeAndWaitsPastTheLookupGraceWindow" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.552" />
+    <testcase name="burstUsesFourActiveNamesAndTwentyFourQueuedAndSharesQueuedNames" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.085" />
+    <testcase name="closingDuringSubmissionCancelsTheFlightAndClearsAdmission" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.048" />
+    <testcase name="interruptionPreservesTheFlagWithoutEndingTheSharedLookup" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.042" />
+    <system-out>
+JVM burst load Load(active=4, waiting=24, callers=29), 8 family calls started
+</system-out>
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsDiagnosticTest" tests="3" failures="0" errors="0" skipped="0" time="0.019">
+    <testcase name="repeatedTestsClearThePreviousResultAndAdvanceTheAttempt" classname="com.nuvio.tv.core.network.CloudflareDnsDiagnosticTest" time="0.016" />
+    <testcase name="summaryCoversAllSixteenOrderedCombinations" classname="com.nuvio.tv.core.network.CloudflareDnsDiagnosticTest" time="0.001" />
+    <testcase name="invalidationDropsQueuedAndLateDiagnosticResults" classname="com.nuvio.tv.core.network.CloudflareDnsDiagnosticTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsHttpTest" tests="2" failures="0" errors="0" skipped="0" time="1.345">
+    <testcase name="invalidationAndTheGlobalDeadlineBothAbortTheActualHttpCalls" classname="com.nuvio.tv.core.network.CloudflareDnsHttpTest" time="0.866" />
+    <testcase name="partialReturnCancelsTheActualOkhttpCallWithoutAffectingOtherNamesOrRouteHealth" classname="com.nuvio.tv.core.network.CloudflareDnsHttpTest" time="0.479" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" tests="7" failures="0" errors="0" skipped="0" time="1.584">
+    <testcase name="androidDefaultModeDoesNotStartDohUntilAnExplicitDiagnostic" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.119" />
+    <testcase name="queuedAndSharedLookupsMoveToTheNewGenerationAndIgnoreLateAnswers" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.066" />
+    <testcase name="staleLossAndLinkCallbacksCannotInvalidateTheNewDefaultNetwork" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.034" />
+    <testcase name="queueAndReplacementWaitAndRetryShareTheOriginalBudget" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.898" />
+    <testcase name="aSecondChangeDuringRetryDoesNotCreateAThirdGeneration" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.041" />
+    <testcase name="sameGenerationFailuresAndValidNxdomainDoNotTriggerRecovery" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.035" />
+    <testcase name="lostNetworkWithoutReplacementDoesNotStartANewResolver" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.39" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsTest" tests="14" failures="0" errors="0" skipped="0" time="0.717">
+    <testcase name="repeatedDiagnosticIgnoresTheNameCache" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.038" />
+    <testcase name="literalsAndLoopbackSkipDnsQueries" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.038" />
+    <testcase name="routesAreTriedInOrderPerFamilyAndReportTheRespondingIp" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.048" />
+    <testcase name="positiveAndNegativeTtlRespectMaximums" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.042" />
+    <testcase name="emptyAnswersAreValidAndDoNotRetryAlternateRoutes" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.049" />
+    <testcase name="wireValidationRejectsWrongIdAndServfailAndTriesTheNextRoute" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.035" />
+    <testcase name="emptyWithTimeoutOrTransportErrorDiffersFromAConfirmedNegative" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.039" />
+    <testcase name="aPositiveFamilyWinsOverContradictoryNxdomainRegardlessOfFamily" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.047" />
+    <testcase name="transportFailuresAndCooldownDoNotSuppressTheOtherFamily" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.07" />
+    <testcase name="cacheEvictsTheLeastRecentlyUsedNameAbove256Entries" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.11" />
+    <testcase name="neitherFamilyRespondingCannotFallbackToSystemDns" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.038" />
+    <testcase name="cnameTtlBoundsTheResultLifetime" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.038" />
+    <testcase name="primaryProvidesBothFamiliesWithIpv4FirstAndCacheExpires" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.037" />
+    <testcase name="elapsedRealtimeExpiresCachedFamiliesAndCooldownAcrossSuspend" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.083" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsTlsTest" tests="1" failures="0" errors="0" skipped="0" time="1.276">
+    <testcase name="pinnedIpStillRequiresAValidChainAndTheCloudflareHostname" classname="com.nuvio.tv.core.network.CloudflareDnsTlsTest" time="1.276" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.local.LivePlaybackSessionsTest" tests="1" failures="0" errors="0" skipped="0" time="0.172">
+    <testcase name="only three closed sessions survive a store restart and remain isolated by profile" classname="com.nuvio.tv.data.local.LivePlaybackSessionsTest" time="0.172" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C17PlaybackEvidenceTest" tests="2" failures="0" errors="0" skipped="0" time="0.042">
+    <testcase name="boundedNumericTransportAndFirstFailureSurviveLongSession" classname="com.nuvio.tv.ui.screens.player.C17PlaybackEvidenceTest" time="0.03" />
+    <testcase name="liveBoundariesTrackRealLoadObservationsAndIncompleteExit" classname="com.nuvio.tv.ui.screens.player.C17PlaybackEvidenceTest" time="0.012" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C17PlaybackSeekTest" tests="2" failures="0" errors="0" skipped="0" time="0.0">
+    <testcase name="rapidRejectedTargetsRetainOnlyLastReadyPosition" classname="com.nuvio.tv.ui.screens.player.C17PlaybackSeekTest" time="0.0" />
+    <testcase name="pausedSeekCanCommitAndOldPlayerCannotConfirmAnotherEpisode" classname="com.nuvio.tv.ui.screens.player.C17PlaybackSeekTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" tests="8" failures="0" errors="0" skipped="0" time="0.434">
+    <testcase name="fallbackAndConcurrentCloseKeepOriginalBinding" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.089" />
+    <testcase name="scopedClientUsesRealListenerOnRedirectAndReusedSocket" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.108" />
+    <testcase name="firstCompletionDespiteCallbackReorderingAndTies" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.035" />
+    <testcase name="lateLiveDetectionSameGenerationAndSaturatedHistory" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.056" />
+    <testcase name="orphanInvertedOverlapMismatchAndRedirect" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.033" />
+    <testcase name="manualProbeDoesNotMeasurePlaybackAndClosedEvidenceIsImmutable" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.044" />
+    <testcase name="firstFailureCanPrecedeOrFollowTheFirstSuccess" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.035" />
+    <testcase name="zeroIsMeasuredOnlyWhenPaired" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.033" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" tests="5" failures="0" errors="0" skipped="0" time="0.01">
+    <testcase name="segmentAndActiveWorkBelongToOneAttemptOnly" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.003" />
+    <testcase name="briefRebufferRemainsAssociatedWithItsAttemptAfterSourceSwitchAndExit" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.001" />
+    <testcase name="reportedPlaybackWithNoOutputSignalsStaysUnknown" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.004" />
+    <testcase name="audioClockEventAgeAndSourceActionsStayDistinct" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.0" />
+    <testcase name="periodicSamplesAreBoundedAndDoNotEvictAnIncident" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" tests="10" failures="0" errors="0" skipped="0" time="0.001">
+    <testcase name="vod hls is not live without player flag or channel type" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.001" />
+    <testcase name="player live window flag marks live hls regardless of movie type" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="watch clock accumulates only while playing live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="watch clock resets when leaving live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="a new media key starts over" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="live latch sticks after the player reported live once" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="fixed vod duration does not count as growing" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="channel catalog type is live even before player reports" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="readings before the requested media are skipped" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="growing mpv duration marks live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" tests="6" failures="0" errors="0" skipped="0" time="0.538">
+    <testcase name="three per profile expire from close and actions do not start media" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.0" />
+    <testcase name="correlates only the same load exception and never stores private text" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.238" />
+    <testcase name="the scoped media client records redirects and binds each call to its original attempt" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.067" />
+    <testcase name="a cached response does not invent network milestones" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.027" />
+    <testcase name="retains frame and terminal error after a burst and ignores late events" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.0" />
+    <testcase name="HTTP2 fallback reports the real second response under the parent attempt" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.205" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" tests="6" failures="0" errors="0" skipped="0" time="4.563">
+    <testcase name="composedRejectionClosesTheLastBodyAndReturnsTheOriginal403" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.003" />
+    <testcase name="productionPlaybackClientsKeepFallbackCancellationEvents" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.0" />
+    <testcase name="cancellationAfterHeadersInterruptsTheDeliveredFallbackBody" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.111" />
+    <testcase name="cancelingHttp1ReachesHttp2AndItsActiveTlsBodyWithTheSameDeadline" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.105" />
+    <testcase name="cancelOrDeadlineStopsBlockedChildTransport" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="4.337" />
+    <testcase name="retryKeepsOriginalErrorOrLearnsSuccessfulHost" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.007" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite round="open/1-C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="33.847" />
+  </testsuite>
+  <testsuite round="open/2-C18" sha="66be904d2888d582d42b81f40e8882ac7f6b1dd8">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.329" />
+  </testsuite>
+  <testsuite round="open/3-C18" sha="66be904d2888d582d42b81f40e8882ac7f6b1dd8">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.953" />
+  </testsuite>
+  <testsuite round="open/4-C17" sha="b051452f342bd8f58319d97d4915f46f5437fbf8">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="33.532" />
+  </testsuite>
+</testsuites>

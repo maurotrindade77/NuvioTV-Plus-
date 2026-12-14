@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsC18Test" tests="7" failures="6" errors="0" skipped="0" time="2.169">
+    <testcase name="deductAgeOnce" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.481">
+      <failure type="java.lang.AssertionError" reason="java.lang.AssertionError: expected:&lt;4&gt; but was:&lt;2&gt;" />
+    </testcase>
+    <testcase name="independentFamiliesAndAliases" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.05">
+      <failure type="java.lang.AssertionError" reason="java.lang.AssertionError: expected:&lt;4&gt; but was:&lt;2&gt;" />
+    </testcase>
+    <testcase name="soaUsesMinimumBeforeDeduction" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.061">
+      <failure type="java.lang.AssertionError" reason="java.lang.AssertionError: expected:&lt;4&gt; but was:&lt;2&gt;" />
+    </testcase>
+    <testcase name="zeroDoesNotCache" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.068">
+      <failure type="java.lang.AssertionError" reason="java.lang.AssertionError: expected:&lt;4&gt; but was:&lt;2&gt;" />
+    </testcase>
+    <testcase name="eligibleAtFifteenSeconds" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.065">
+      <failure type="java.lang.AssertionError" reason="java.lang.AssertionError" />
+    </testcase>
+    <testcase name="ageFieldSyntax" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.357">
+      <failure type="java.lang.AssertionError" reason="java.lang.AssertionError: expected:&lt;4&gt; but was:&lt;2&gt;" />
+    </testcase>
+    <testcase name="capAfterAge" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.087" />
+    <system-out>
+TTL=60 age=[45] expected=15 negative=false sends=2
+TTL=80 age=[25] expected=15 negative=false sends=2
+TTL=120 age=[30] expected=40 negative=true sends=2
+TTL=60 age=[60] expected=0 negative=false sends=2
+t=16 same=false sends=0 t=19 total=12
+TTL=150 age=[] expected=150 negative=false sends=4
+TTL=150 age=[0] expected=150 negative=false sends=4
+TTL=150 age=[invalid] expected=150 negative=false sends=4
+TTL=150 age=[-9] expected=150 negative=false sends=4
+TTL=150 age=[0.5] expected=150 negative=false sends=4
+TTL=150 age=[10, 30] expected=140 negative=false sends=2
+TTL=600 age=[250] expected=300 negative=false sends=4
+</system-out>
+  </testsuite>
+</testsuites>

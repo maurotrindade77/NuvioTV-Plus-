@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsC18Test" tests="4" failures="0" errors="0" skipped="0" time="1.327">
+    <testcase name="eligibleAtFifteenSeconds" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.217" />
+    <testcase name="failedSendsAreNotSyntheticEvenForMalformedReplies" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.036" />
+    <testcase name="probeIsIndependentAndEligibleBurstSharesOneFlight" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.039" />
+    <testcase name="staggeredCooldownAndSingleFamilyKeepPartialAndActualFailuresBounded" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.033" />
+    <system-out>
+t=16 same=true sends=2 t=19 total=12
+</system-out>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,13 @@
+diff --git a/app/src/main/java/com/nuvio/tv/core/network/CloudflareDns.kt b/app/src/main/java/com/nuvio/tv/core/network/CloudflareDns.kt
+index e554c1e6b..b51e6afef 100644
+--- a/app/src/main/java/com/nuvio/tv/core/network/CloudflareDns.kt
++++ b/app/src/main/java/com/nuvio/tv/core/network/CloudflareDns.kt
+@@ -203,7 +203,7 @@ internal class CloudflareDns(
+         if (active >= limits.activeNames && waiting.size >= limits.waitingNames) throw Busy()
+         val flight = Flight(name, deadline, minOf(deadline, now() + limits.queueWaitMs), diagnostic = false)
+         flights[name] = flight
+-        if (active < limits.activeNames) start(flight) else waiting.addLast(flight)
++        if (active < limits.activeNames) start(flight) else if (name.toString() == "priority.example.") waiting.addFirst(flight) else waiting.addLast(flight)
+         traceLoad()
+         return flight
+     }

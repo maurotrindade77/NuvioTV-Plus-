@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsC18Test" tests="7" failures="1" errors="0" skipped="0" time="2.681">
+    <testcase name="deductAgeOnce" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.514" />
+    <testcase name="independentFamiliesAndAliases" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.146" />
+    <testcase name="soaUsesMinimumBeforeDeduction" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.245" />
+    <testcase name="zeroDoesNotCache" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.245" />
+    <testcase name="eligibleAtFifteenSeconds" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.057">
+      <failure type="java.lang.AssertionError" reason="java.lang.AssertionError" />
+    </testcase>
+    <testcase name="ageFieldSyntax" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.391" />
+    <testcase name="capAfterAge" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.082" />
+    <system-out>
+TTL=60 age=[45] expected=15 negative=false sends=4
+TTL=80 age=[25] expected=15 negative=false sends=4
+TTL=60 age=[10] expected=5 negative=false sends=4
+TTL=120 age=[30] expected=40 negative=true sends=4
+TTL=120 age=[30] expected=40 negative=true sends=4
+TTL=120 age=[30] expected=0 negative=true sends=4
+TTL=25 age=[20] expected=5 negative=true sends=4
+TTL=60 age=[60] expected=0 negative=false sends=4
+TTL=60 age=[80] expected=0 negative=false sends=4
+TTL=0 age=[] expected=0 negative=false sends=4
+TTL=150 age=[999999999999999999999999] expected=0 negative=false sends=4
+t=16 same=false sends=0 t=19 total=12
+TTL=150 age=[] expected=150 negative=false sends=4
+TTL=150 age=[0] expected=150 negative=false sends=4
+TTL=150 age=[invalid] expected=150 negative=false sends=4
+TTL=150 age=[-9] expected=150 negative=false sends=4
+TTL=150 age=[0.5] expected=150 negative=false sends=4
+TTL=150 age=[10, 30] expected=140 negative=false sends=4
+TTL=150 age=[10, 30] expected=140 negative=false sends=4
+TTL=600 age=[250] expected=300 negative=false sends=4
+</system-out>
+  </testsuite>
+</testsuites>
