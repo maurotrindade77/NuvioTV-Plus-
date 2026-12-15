@@ -9,14 +9,10 @@ fixture=app/src/androidTest/java/com/nuvio/tv/ui/screens/player/ProductionPlayba
 assets=app/src/androidTest/assets
 package=com.nuvio.tv.ui.screens.player
 gradle=(./gradlew --max-workers=2 -Pdebuggable=true -PtclUnsignedRelease=true)
-if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-    sudo apt-get update -qq
-    sudo apt-get install -y --no-install-recommends ffmpeg
-fi
-bash scripts/c17/gerar-midia.sh
-bash scripts/c17/live.sh
-python3 scripts/c17/validar.py > "$results/transport.json"
-cp scripts/c17/c17-vod.mp4 "$assets/"
+media="$RUNNER_TEMP/synthetic-media"
+(cd "$media" && sha256sum --check checksums.txt)
+cp "$media"/c17-* "$assets/"
+cp "$media/transport.json" "$results/"
 sha256sum "$assets"/c17-* > "$results/media.sha256"
 
 control_tree() {
@@ -26,6 +22,15 @@ control_tree() {
     # Use the original C18 instrumentation with the same media assets.
     cp "$assets"/c17-* "$control/$assets/"
     cp local.dev.properties "$control/"
+    # Use the same first-audio observer in both instrumentations. Keep C18 production intact.
+    if [[ "$C17_LAB" == openings ]]; then
+        local sources="${fixture%/*}"
+        cp "$sources/OpeningAudioClock.kt" "$control/$sources/"
+        sed -i '/var playing=-1L/i\                val audioClock = OpeningAudioClock()
+            /p.setVideoSurfaceView(surface)/i\                    audioClock.start = start\n                    p.addAnalyticsListener(audioClock)
+            s/ready=$ready playing=$playing/ready=$ready playing=$playing firstAudioMs=${audioClock.firstMs}/' "$control/$sources/C18Openings.kt"
+        grep -Fq 'firstAudioMs=' "$control/$sources/C18Openings.kt"
+    fi
     (
         cd "$control"
         python3 native/usenet/scripts/fetch_prebuilts.py
@@ -65,7 +70,7 @@ run_lab() {
     mkdir -p "$out"
     local expected="$GITHUB_SHA" mode=true code=1104
     if [[ "$PWD" == "$control" ]]; then expected=$base; code=1103; fi
-    if [[ "$1" == *-off ]]; then mode=false; fi
+    if [[ "$1" == */off || "$1" == *-off ]]; then mode=false; fi
     git rev-parse HEAD > "$out/revision.txt"
     test "$(cat "$out/revision.txt")" = "$expected" || return 1
     sha256sum --check "$results/media.sha256" > "$out/media-check.txt" || return 1

@@ -246,6 +246,61 @@ class C19PlaybackUsageAndroidTest {
         }
     }
 
+    @Test fun httpReadsAcrossLeapMidnight() {
+        val day = java.time.LocalDate.of(2024, 3, 1)
+        val midnight = day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val visit = UsageVisit("fixture", "Leap day", midnight - 500)
+        MockWebServer().use { server ->
+            server.start()
+            val factory = OkHttpDataSource.Factory(OkHttpClient())
+            // Real HTTP reads. Advance only the observation date, never the emulator clock.
+            listOf(230, 417).forEachIndexed { index, size ->
+                server.enqueue(MockResponse().setBody(Buffer().write(ByteArray(size))))
+                val observed = midnight - 1 + index
+                val source = factory.createDataSource()
+                source.addTransferListener(object : TransferListener by PlaybackUsageListener(visit, { true }) {
+                    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+                        if (isNetwork) visit.receive(bytesTransferred, observed)
+                    }
+                })
+                assertEquals(size, read(source, DataSpec(Uri.parse(server.url("/media").toString()))))
+            }
+        }
+        val batch = visit.snapshot(1)
+        assertEquals(230L, batch.days[java.time.LocalDate.of(2024, 2, 29)])
+        assertEquals(417L, batch.days[day])
+        assertEquals(647L, batch.item.bytes)
+    }
+
+    @Test fun sameProfileNumberAcrossAccountsAndRecreation() {
+        val first = LiveScope(1, "user-a", "binding-1", 1)
+        val other = LiveScope(1, "user-b", "binding-1", 2)
+        val guest = LiveSession().scope(1)
+        val unbound = LiveSession(account = "user-a").scope(1)
+        val recreated = first.copy(binding = "binding-2", generation = 3)
+        val keys = listOf(first,other,guest,unbound,recreated).map { it.usageKey() }
+        assertEquals(5, keys.toSet().size)
+        PlaybackUsageDb(app,UUID.randomUUID().toString()).use { db ->
+            val visits = keys.mapIndexed { index, key ->
+                UsageVisit(key, "Same title", now).apply {
+                    db.start(snapshot(0))
+                    receive(100 + index,now)
+                    playing(true,false,1)
+                    db.save(snapshot(2))
+                }
+            }
+            keys.forEachIndexed { i, key -> assertEquals(100L + i, db.report(key).items.single().bytes) }
+            val old = visits.first()
+            db.clear(old.scope,false)
+            old.receive(20,now)
+            db.save(old.snapshot(4))
+            assertNull(db.report(first.usageKey()).since)
+            assertEquals(104L,db.report(recreated.usageKey()).items.single().bytes)
+            db.clearProfiles(1)
+            assertTrue(keys.all { db.report(it).items.isEmpty() })
+        }
+    }
+
     @Test fun processRestartAndLateBatch() {
         val name = UUID.randomUUID().toString()
         val visit = UsageVisit("A","Title",now)

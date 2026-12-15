@@ -39,6 +39,6 @@ PY
 done
 for edition in on off C18; do
     if [[ "$edition" == C18 ]]; then cd "$control"; else cd "$root"; fi
-    run_lab "boundary/$edition" "$package.WindowBoundaryTest" || failed=1
+    run_lab "boundary/edge-$edition" "$package.WindowBoundaryTest" || failed=1
 done
 exit "$failed"

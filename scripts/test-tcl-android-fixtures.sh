@@ -66,7 +66,8 @@ case "$C17_LAB" in
     openings)
         control_tree
         trial=0
-        for edition in C18 off on on off C18; do
+        # Balance the position of each variant across three blocks of six trials.
+        for edition in C18 off on on off C18 off on C18 C18 on off on C18 off off C18 on; do
             trial=$((trial+1))
             if [[ "$edition" == C18 ]]; then cd "$control"; else cd "$root"; fi
             assemble_lab

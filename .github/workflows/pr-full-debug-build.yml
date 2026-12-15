@@ -163,9 +163,37 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  tcl-lab-media:
+    if: github.event_name == 'workflow_dispatch' && inputs.tcl_android_fixtures_only && !inputs.tcl_unsigned_release && github.ref == 'refs/heads/nuviotv-tv-p755'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the synthetic media once for all TV runners
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          bash scripts/c17/gerar-midia.sh
+          bash scripts/c17/live.sh
+          mkdir -p "$RUNNER_TEMP/synthetic-media"
+          cp app/src/androidTest/assets/c17-*.ts scripts/c17/c17-vod.mp4 "$RUNNER_TEMP/synthetic-media/"
+          python3 scripts/c17/validar.py > "$RUNNER_TEMP/synthetic-media/transport.json"
+          cd "$RUNNER_TEMP/synthetic-media"
+          sha256sum c17-* > checksums.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: synthetic-media
+          path: ${{ runner.temp }}/synthetic-media/
+          if-no-files-found: error
+          retention-days: 7
+
   full-debug-build:
+    needs: tcl-lab-media
     name: ${{ matrix.lab != 'main' && format('TCL lab {0}', matrix.lab) || inputs.tcl_android_fixtures_only && 'Verify TCL on Android TV' || inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}
-    if: github.event_name != 'workflow_dispatch' || (inputs.tcl_candidate_manifest == '' && inputs.tcl_signing_mode != 'probe' && inputs.tcl_signing_mode != 'publish')
+    if: >-
+      !cancelled() && (!inputs.tcl_android_fixtures_only || needs.tcl-lab-media.result == 'success') &&
+      (github.event_name != 'workflow_dispatch' || (inputs.tcl_candidate_manifest == '' && inputs.tcl_signing_mode != 'probe' && inputs.tcl_signing_mode != 'publish'))
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -378,6 +406,13 @@ jobs:
           printf '%s\n' "$TMDB_PUBLIC_CLIENT_KEY" > "$approved_key"
           python3 scripts/verify-tmdb-collections.py "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" \
             "$RUNNER_TEMP/tcl-build/tcl-full-release-unsigned.apk" --approved-client-key-file "$approved_key"
+
+      - name: Use the same synthetic bytes on every TV runner
+        if: env.TCL_ANDROID_FIXTURES_ONLY == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: synthetic-media
+          path: ${{ runner.temp }}/synthetic-media
 
       - name: Run the TCL Android TV fixtures
         if: env.TCL_ANDROID_FIXTURES_ONLY == 'true'

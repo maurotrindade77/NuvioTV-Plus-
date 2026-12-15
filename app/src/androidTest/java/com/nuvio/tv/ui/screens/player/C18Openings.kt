@@ -191,6 +191,7 @@ class C18Openings {
                 }
                 var ready=-1L
                 var frame=-1L
+                val audioClock = OpeningAudioClock()
                 var playing=-1L
                 var stopped=-1L
                 var stalls=0
@@ -201,6 +202,8 @@ class C18Openings {
                 inst.runOnMainSync {
                     val p=ExoPlayer.Builder(app).build()
                     player=p
+                    audioClock.start = start
+                    p.addAnalyticsListener(audioClock)
                     p.setVideoSurfaceView(surface)
                     p.addListener(object:Player.Listener {
                         override fun onRenderedFirstFrame() {
@@ -248,7 +251,7 @@ class C18Openings {
                     check(p.isPlaying && p.playerError==null && stalls==0)
                     val elapsed=now()-start
                     val counters=p.videoDecoderCounters!!.apply { ensureUpdated() }
-                    Log.i("C18Lab","condition=$condition index=$index dns=$duration typed=$typed frame=$frame ready=$ready playing=$playing"+
+                    Log.i("C18Lab","condition=$condition index=$index dns=$duration typed=$typed frame=$frame ready=$ready playing=$playing firstAudioMs=${audioClock.firstMs}"+
                         " elapsed=$elapsed stalls=$stalls lost=$lost ahead="+p.totalBufferedDuration+
                         " dropped="+counters.droppedBufferCount+" rendered="+counters.renderedOutputBufferCount+
                         " cpu="+(Process.getElapsedCpuTime()-cpu)+" pss="+Debug.getPss()+
