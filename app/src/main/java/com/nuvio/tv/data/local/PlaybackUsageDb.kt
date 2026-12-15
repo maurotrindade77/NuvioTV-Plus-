@@ -45,7 +45,7 @@ internal class PlaybackUsageDb(context: Context, name: String = "playback_usage.
     }
 
     fun start(batch: UsageBatch) = writableDatabase.transaction {
-        execSQL("INSERT OR IGNORE INTO coverage VALUES(?,?,0)", arrayOf(batch.scope, batch.item.started))
+        execSQL("INSERT OR IGNORE INTO coverage VALUES(?,?,0)", arrayOf<Any>(batch.scope, batch.item.started))
         execSQL("INSERT OR IGNORE INTO active VALUES(?,0)", arrayOf(batch.item.id))
         saveInside(batch, false)
     }
@@ -63,18 +63,18 @@ internal class PlaybackUsageDb(context: Context, name: String = "playback_usage.
         }
         if (previous >= batch.sequence) return
         for ((day, count) in batch.days) {
-            execSQL("INSERT OR REPLACE INTO ledger VALUES(?,?,?,?,?,?)", arrayOf(owner, day.toString(), id,
+            execSQL("INSERT OR REPLACE INTO ledger VALUES(?,?,?,?,?,?)", arrayOf<Any>(owner, day.toString(), id,
                 if (batch.confirmed) count else 0L, if (batch.confirmed) 0L else count, item.partial))
         }
         if (batch.confirmed && !batch.hidden) {
             execSQL("""INSERT OR REPLACE INTO history VALUES(?,?,?,?,?,?,?,?,?,?,?,
-                (SELECT position FROM history WHERE id=?))""", arrayOf(id, owner, item.started, item.title,
+                (SELECT position FROM history WHERE id=?))""", arrayOf<Any>(id, owner, item.started, item.title,
                 item.source, item.live, item.bytes, item.played, item.attempts, item.partial, item.measured, id))
             execSQL("""DELETE FROM history WHERE owner=? AND position NOT IN
                 (SELECT position FROM history WHERE owner=? ORDER BY started DESC,position DESC LIMIT 10)""",
                 arrayOf(owner,owner))
         }
-        execSQL("UPDATE active SET lastBatch=? WHERE id=?", arrayOf(batch.sequence,id))
+        execSQL("UPDATE active SET lastBatch=? WHERE id=?", arrayOf<Any>(batch.sequence,id))
         if (finish) {
             compact(id)
             delete("ledger", "id='' AND day<?", arrayOf(LocalDate.now().minusMonths(13).withDayOfMonth(1).toString()))
