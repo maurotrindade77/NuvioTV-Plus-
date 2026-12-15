@@ -42,6 +42,16 @@ class C18Installed : RunListener() {
     override fun testRunStarted(description: Description) {
         val c = InstrumentationRegistry.getInstrumentation().targetContext
         val trial = InstrumentationRegistry.getArguments().getString("trial")
+        val meter = (c.applicationContext as NuvioApplication).profileStores.get().usageMeter
+        val enabled = trial?.endsWith("-off") != true
+        val before = meter.version.value
+        meter.fixtureHost = { it == "localhost" || it == "127.0.0.1" || remoteMedia(it) }
+        meter.setEnabled(enabled)
+        val end = android.os.SystemClock.elapsedRealtime() + 5000
+        while (meter.version.value == before && android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(10)
+        check(!meter.unavailable.value && meter.enabled.value == enabled)
+        check(c.getSharedPreferences("playback_meter", 0).getBoolean("enabled", !enabled) == enabled)
+        Log.i("C18Lab","trial=$trial enabled=$enabled")
         val hash = MessageDigest.getInstance("SHA-256")
         File(c.applicationInfo.sourceDir).inputStream().use { input ->
             val buf = ByteArray(65536)
@@ -155,8 +165,11 @@ class C18Openings {
                 val base=AppDns.configure(PlayerPlaybackNetworking.playbackHttpClient.newBuilder())
                     .connectionPool(pool).build()
                 val record=recentPlaybackAttempts.open(8031,AttemptEngine.MEDIA3,AttemptDns.CLOUDFLARE)
+                val meter = app.profileStores.get().usageMeter
+                val visit = if (meter.enabled.value) meter.begin("fixture", "HLS") else null
+                visit?.attempt(null,true)
                 val factory=PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl=entry,baseClient=base,
-                    httpAccess=MediaHttpAccess(MediaHttpPermit(),connectionTrace={record}))
+                    httpAccess=MediaHttpAccess(MediaHttpPermit(),connectionTrace={record},usage=visit?.let { PlaybackUsageListener(it) }))
                 val source=HlsMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(entry))
                 val addon=if(grid) NetworkModule.provideAddonValidatedOkHttpClient(app,
                     NetworkModule.provideOkHttpClient(app)).newBuilder().cache(null).build() else null
@@ -244,6 +257,16 @@ class C18Openings {
                         " catalogMs="+(times.drop(8).maxOrNull()?:0))
                     p.release()
                     player=null
+                }
+                visit?.let {
+                    it.playing(true,true,now())
+                    val received = it.snapshot(now()).item.bytes
+                    val playlist = "#EXTM3U\n#EXT-X-TARGETDURATION:9\n#EXT-X-MEDIA-SEQUENCE:1\n"+
+                        (1..3).joinToString("#EXT-X-DISCONTINUITY\n") { "#EXTINF:9,\n/$it.ts\n" }
+                    val expected = playlist.length.toLong()*playlists.get() + segment.size.toLong()*segments.get()
+                    Log.i("C18Lab","mediaBytes=$received served=$expected")
+                    check(received == expected)
+                    meter.checkpoint(it, true)
                 }
                 record.close()
                 check(reused.get()>0 && playlists.get()>0 && observed.isNotEmpty())

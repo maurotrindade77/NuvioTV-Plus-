@@ -170,7 +170,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && '["main","pairs","hour","openings","stress17","stress18"]' || '["main"]') }}
+        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && '["hour-C18","hour-off","hour-on","main","pairs","openings","stress-C18","stress-off","stress-on"]' || '["main"]') }}
     env:
       C17_LAB: ${{ matrix.lab }}
       TCL_UNSIGNED_RELEASE: ${{ inputs.tcl_unsigned_release || false }}
@@ -314,6 +314,8 @@ jobs:
               ElementTree.ElementTree(report).write(evidence, encoding="utf-8")
               if not any("C17PlaybackEvidenceTest" in s.get("name","") for s in suites):
                   raise SystemExit(f"Missing C17 diagnostics in {task}")
+              if not any("C19PlaybackUsageTest" in s.get("name","") for s in suites):
+                  raise SystemExit(f"Missing C19 usage cases in {task}")
               totals = {key: sum(int(suite.get(key, "0")) for suite in suites)
                         for key in ("tests", "failures", "errors", "skipped")}
               print(f"{task}: {totals['tests']} tests, {totals['failures']} failures, "

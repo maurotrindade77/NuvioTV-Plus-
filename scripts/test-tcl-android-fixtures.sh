@@ -63,31 +63,29 @@ done
 source scripts/c17/lab.sh
 case "$C17_LAB" in
     pairs) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
-    hour|openings)
+    openings)
         control_tree
-        editions=(C17 C18)
-        if [[ "$C17_LAB" == openings ]]; then editions+=(C18 C17); fi
         trial=0
-        for edition in "${editions[@]}"; do
+        for edition in C18 off on on off C18; do
             trial=$((trial+1))
-            if [[ "$edition" == C17 ]]; then cd "$control"; else cd "$root"; fi
+            if [[ "$edition" == C18 ]]; then cd "$control"; else cd "$root"; fi
             assemble_lab
-            if [[ "$C17_LAB" == hour ]]; then
-                run_lab "hour-$edition" "$package.C17HourTest"
-                grep -Eq 'end elapsed=36[0-9]+ hits=0 interruptedMs=0' "$results/hour-$edition/observations.txt"
-            else
-                run_lab "open/$trial-$edition" "$package.C18Openings"
-                test "$(grep -c 'C18Lab.*condition=' "$results/open/$trial-$edition/observations.txt")" -eq 24
-            fi
+            run_lab "open/$trial-$edition" "$package.C18Openings"
+            test "$(grep -c 'C18Lab.*condition=' "$results/open/$trial-$edition/observations.txt")" -eq 24
         done
         report "$C17_LAB passed on API 36."
         exit 0 ;;
-    stress17|stress18)
-        edition=C${C17_LAB: -2}
-        if [[ "$edition" == C17 ]]; then control_tree; cd "$control"; fi
+    hour-*|stress-*)
+        edition=${C17_LAB#*-}
+        if [[ "$edition" == C18 ]]; then control_tree; cd "$control"; fi
         assemble_lab
-        run_lab "stress-$edition" "$package.C17StressTest"
-        test "$(grep -c 'end elapsed=' "$results/stress-$edition/observations.txt")" -eq 11
+        if [[ "$C17_LAB" == hour-* ]]; then
+            run_lab "$C17_LAB" "$package.C17HourTest"
+            grep -Eq 'end elapsed=36[0-9]+ hits=0 interruptedMs=0' "$results/$C17_LAB/observations.txt"
+        else
+            run_lab "$C17_LAB" "$package.C17StressTest"
+            test "$(grep -c 'end elapsed=' "$results/$C17_LAB/observations.txt")" -eq 11
+        fi
         report "$C17_LAB passed on API 36."
         exit 0 ;;
     main) assemble_lab ;;
@@ -95,6 +93,8 @@ case "$C17_LAB" in
 esac
 
 tests=(
+    com.nuvio.tv.ui.screens.player.C19PlaybackUsageAndroidTest
+    com.nuvio.tv.ui.screens.settings.C19UsagePanelTest
     com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest
     com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest
     com.nuvio.tv.ui.screens.player.DashPreambleIntegrationTest
@@ -149,6 +149,16 @@ for path in sorted(Path(argv[1]).glob("*.png")):
     assert kind == b"IEND" and offset == len(capture), "Incomplete PNG"
     assert len(zlib.decompress(pixels)) == height * (width * channels + 1), "Invalid PNG image data"
 PY
+for size in 1080 720; do
+    if [[ "$size" == 720 ]]; then
+        "${adb[@]}" shell wm size 1280x720
+        "${adb[@]}" shell wm density 213
+        run_lab panel720 "com.nuvio.tv.ui.screens.settings.C19UsagePanelTest" || test_status=1
+    fi
+    for screen in summary history detail months; do
+        "${adb[@]}" pull "/data/local/tmp/c19-$screen.png" "$results/c19-$size-$screen.png" || capture_status=1
+    done
+done
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi
 report 'Android TV fixtures passed on API 36. See the test XML and the eleven screen captures.'

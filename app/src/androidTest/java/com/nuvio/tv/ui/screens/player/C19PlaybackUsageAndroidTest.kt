@@ -1,0 +1,192 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.content.Context
+import android.net.Uri
+import androidx.media3.datasource.*
+import androidx.media3.datasource.cache.*
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nuvio.tv.data.local.*
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class C19PlaybackUsageAndroidTest {
+    private val app: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val now get() = System.currentTimeMillis()
+
+    private fun read(source: DataSource, spec: DataSpec, direct: Boolean = false, limit: Int = Int.MAX_VALUE): Int {
+        val bytes = ByteArray(8192)
+        val buffer = ByteBuffer.allocateDirect(bytes.size)
+        var n = 0
+        try {
+            source.open(spec)
+            while (n < limit) {
+                val size = minOf(limit - n, bytes.size)
+                buffer.clear()
+                val count = if (direct) (source as androidx.media3.common.ByteBufferDataReader).read(buffer, size) else source.read(bytes,0,size)
+                if (count < 0) break
+                n += count
+            }
+        } finally { source.close() }
+        return n
+    }
+
+    @Test fun cases1to3PlaylistAndGrid() {
+        val visit = UsageVisit("C","Channel",now)
+        val listener = PlaybackUsageListener(visit) { true }
+        val client = OkHttpClient()
+        val media = OkHttpDataSource.Factory(client).setTransferListener(listener)
+        val grid = OkHttpDataSource.Factory(client)
+        MockWebServer().use { server ->
+            server.start()
+            var served = 0L
+            fun transfer(factory: DataSource.Factory, n: Int) {
+                server.enqueue(MockResponse().setBody(Buffer().write(ByteArray(n))))
+                served += read(factory.createDataSource(), DataSpec(Uri.parse(server.url("/asset").toString())))
+            }
+            transfer(media,1200)
+            transfer(media,1800)
+            repeat(3) { transfer(media,300000) }
+            repeat(8) { transfer(grid,40000) }
+            repeat(4) { transfer(grid,25000) }
+            val received = visit.snapshot(0).item.bytes
+            assertEquals(903000L,received)
+            assertEquals(1323000L,served)
+            assertEquals(420000L,served - received)
+            assertEquals(17, server.requestCount)
+        }
+    }
+
+    @Test fun cases4to8RangesCacheAndCancellation() {
+        val visit = UsageVisit("A","Film",now)
+        val upstream = OkHttpDataSource.Factory(OkHttpClient()).setTransferListener(PlaybackUsageListener(visit) { true })
+        val path = File(app.cacheDir, UUID.randomUUID().toString())
+        val cache = SimpleCache(path,NoOpCacheEvictor(),StandaloneDatabaseProvider(app))
+        try {
+            val factory = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream)
+                .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE)
+            MockWebServer().use { server ->
+                server.start()
+                val uri = Uri.parse(server.url("/film").toString())
+                fun range(offset: Int, count: Int): DataSpec {
+                    server.enqueue(MockResponse().setResponseCode(206)
+                        .setHeader("Content-Range", "bytes $offset-${offset+count-1}/1000000")
+                        .setBody(Buffer().write(ByteArray(count))))
+                    return DataSpec.Builder().setUri(uri).setPosition(offset.toLong()).setLength(count.toLong()).build()
+                }
+                repeat(4) { assertEquals(250000, read(factory.createDataSource(), range(it*250000,250000))) }
+                assertEquals(1000000L,visit.snapshot(0).item.bytes)
+                val cached = DataSpec.Builder().setUri(uri).setPosition(100000).setLength(125000).build()
+                assertEquals(125000,read(factory.createDataSource(),cached))
+                assertEquals(1000000L,visit.snapshot(0).item.bytes)
+                assertEquals(4,server.requestCount)
+                read(upstream.createDataSource(),range(100000,125000),direct=true)
+                assertEquals(1125000L,visit.snapshot(0).item.bytes)
+                val other = UsageVisit("B","Film",now)
+                val source = upstream.setTransferListener(PlaybackUsageListener(other) { true }).createDataSource()
+                read(source, range(0,1000000), limit=125000)
+                read(source, range(0,1000000))
+                assertEquals(1125000L,other.snapshot(0).item.bytes)
+            }
+        } finally {
+            cache.release()
+            path.deleteRecursively()
+        }
+    }
+
+    @Test fun skipOn200AndProductionLoopback() {
+        MockWebServer().use { server ->
+            server.start()
+            val uri = Uri.parse(server.url("/range").toString())
+            val visit = UsageVisit("X","Test",now)
+            val factory = OkHttpDataSource.Factory(OkHttpClient())
+            server.enqueue(MockResponse().setBody("1234567890"))
+            read(factory.setTransferListener(PlaybackUsageListener(visit)).createDataSource(), DataSpec(uri))
+            assertEquals(0L,visit.snapshot(0).item.bytes)
+            server.enqueue(MockResponse().setBody("1234567890"))
+            val source = factory.setTransferListener(PlaybackUsageListener(visit) { true }).createDataSource()
+            assertEquals(6, read(source,DataSpec.Builder().setUri(uri).setPosition(4).build()))
+            assertEquals(10L,visit.snapshot(0).item.bytes)
+        }
+    }
+
+    @Test fun concurrentChildren() {
+        MockWebServer().use { server ->
+            server.start()
+            val visit = UsageVisit("A","Film",now)
+            val factory = OkHttpDataSource.Factory(OkHttpClient()).setTransferListener(PlaybackUsageListener(visit) { true })
+            val pool = Executors.newFixedThreadPool(4)
+            try {
+                val jobs = List(8) { i ->
+                    server.enqueue(MockResponse().setBody(Buffer().write(ByteArray(125000))))
+                    pool.submit<Int> { read(factory.createDataSource(),DataSpec(Uri.parse(server.url("/$i").toString())), i%2==0) }
+                }
+                jobs.forEach { assertEquals(125000,it.get(10,TimeUnit.SECONDS)) }
+                assertEquals(1000000L,visit.snapshot(0).item.bytes)
+            } finally { pool.shutdownNow() }
+        }
+    }
+
+    @Test fun cases9to16and20AtomicHistory() {
+        val file = UUID.randomUUID().toString()
+        PlaybackUsageDb(app,file).use { db ->
+            fun begin(owner: String, i: Int, bytes: Int, playing: Boolean = true): UsageVisit {
+                val visit = UsageVisit(owner,"Title $i",now+i,"$owner-$i")
+                db.start(visit.snapshot(0))
+                visit.receive(bytes,now)
+                if (playing) visit.playing(true,false,1)
+                return visit
+            }
+            fun total(owner: String) = db.report(owner).days.sumOf { it.bytes+it.failed }
+            repeat(11) { db.save(begin("A",it,1000000000).snapshot(5,true),true) }
+            assertEquals((10 downTo 1).map { "A-$it" },db.report("A").items.map { it.id })
+            db.save(begin("B",10,200).snapshot(2,true),true)
+            assertEquals(200L,total("B"))
+            assertEquals(11000000000L,total("A"))
+            val live = begin("C",1,100,false)
+            live.attempt("first",true)
+            db.save(live.snapshot(1))
+            live.attempt("second",true)
+            live.receive(200,now)
+            live.attempt("third",true)
+            live.receive(300,now)
+            live.playing(true,true,2)
+            val batch = live.snapshot(3)
+            db.save(batch)
+            db.save(begin("C",2,7,false).snapshot(1,true),true)
+            assertEquals(600L,db.report("C").items.single().bytes)
+            assertEquals(607L,total("C"))
+            db.save(batch)
+            assertEquals(607L,total("C"))
+            val sql = db.writableDatabase
+            sql.beginTransaction()
+            try { sql.execSQL("UPDATE ledger SET media=media+500 WHERE owner='C'") }
+            finally { sql.endTransaction() }
+            assertEquals(607L,total("C"))
+            db.save(begin("C",3,30).snapshot(2,true),true)
+            live.receive(10,now)
+            db.save(live.snapshot(5,true),true)
+            assertEquals(listOf("C-3","C-1"),db.report("C").items.map { it.id })
+            assertEquals(647L,total("C"))
+            db.clear("A",true)
+            assertTrue(db.report("A").items.isEmpty())
+            assertEquals(11000000000L,total("A"))
+            db.close()
+            db.save(batch)
+            assertEquals(647L,total("C"))
+            db.clear("C",false)
+            db.save(batch)
+            assertEquals(0L,total("C"))
+        }
+    }
+}

@@ -152,6 +152,12 @@ internal class C17Live(private val mode: String) {
             }
             Thread.sleep(if (hour && ms in 90000..3580000) 30000 else 2000)
         } while (now()-start < end)
+        ui {
+            val measured = c.usageVisit?.snapshot(now())?.item
+            log("meter=${c.usageMeter.enabled.value} bytes=${measured?.bytes} attempts=${measured?.attempts} writes=${c.usageMeter.version.value} disk="+
+                java.io.File(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir,"playback_usage.db").length())
+            if (hour && c.usageMeter.enabled.value) check((measured?.bytes ?: 0L) > 0)
+        }
         log("end elapsed="+(now()-start)+" hits="+hits.get()+" interruptedMs=$lost")
         check(phase == if (hour) 2 else 1)
         if (mode !in listOf("freeze","healthy","memory","hour")) check(hits.get() >= phase)
