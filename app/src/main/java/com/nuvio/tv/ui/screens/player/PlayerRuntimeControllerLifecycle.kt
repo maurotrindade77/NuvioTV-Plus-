@@ -17,6 +17,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     keepTorrentStream: Boolean = false,
     keepPlaybackRecovery: Boolean = false,
 ) {
+    usagePlaying(false, false)
     val traceTime = android.os.SystemClock.elapsedRealtime()
     livePlaybackTrace.endAttempt(traceTime)
     _exoPlayer?.takeIf { vodSeek.awaiting(it) }?.let {

@@ -1,0 +1,32 @@
+<resources>
+    <string name="usage_title">Data usage</string>
+    <string name="usage_summary">Media received by this profile · Last 10 plays</string>
+    <string name="usage_since">Data since %1$s</string>
+    <string name="usage_none">No data</string>
+    <string name="usage_partial">Partial</string>
+    <string name="usage_unknown">Unmeasured</string>
+    <string name="usage_today">Today</string>
+    <string name="usage_week">This week</string>
+    <string name="usage_month">This month</string>
+    <string name="usage_year">This year</string>
+    <string name="usage_months">Last 12 months</string>
+    <string name="usage_recent">Last 10 plays</string>
+    <string name="usage_pause">Pause collection on this TV</string>
+    <string name="usage_resume">Resume collection on this TV</string>
+    <string name="usage_erase">Erase usage for this profile</string>
+    <string name="usage_titles">Clear titles and keep totals</string>
+    <string name="usage_confirm">Confirm deletion</string>
+    <string name="usage_back">Back</string>
+    <string name="usage_error">Meter unavailable. History may be incomplete.</string>
+    <string name="usage_help">Media3 HTTP(S) media only. Cached reads are excluded. External subtitles, local engines, MPV and external players may be unmeasured. Provider billing may differ.</string>
+    <string name="usage_failed">Openings without playback · %1$s</string>
+    <string name="usage_detail">%1$s watched · Attempts %2$d · %3$s</string>
+    <string name="usage_live">Live TV</string>
+    <string name="usage_exact">%1$d bytes received</string>
+    <string name="usage_source">Unknown source</string>
+    <string name="usage_complete">Measured</string>
+    <string name="usage_paused">Collection paused</string>
+    <string name="usage_app">App on this TV · Latest observed interval</string>
+    <string name="usage_app_info">Received %1$s · Sent %2$s. Includes all app tasks and profiles during playback, including local traffic. Media may already be included.</string>
+    <string name="usage_reset_interval">Clear observed app interval</string>
+</resources>

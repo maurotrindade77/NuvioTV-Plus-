@@ -60,6 +60,7 @@ class ProfileDataStoreFactory @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     internal val liveSessions = LiveSessions()
+    internal val usageMeter by lazy { PlaybackUsageMeter(context) }
     private val liveWrites = kotlinx.coroutines.sync.Mutex()
 
     internal suspend fun editLive(scope: LiveScope, claim: Boolean = false, change: (LiveTvLists) -> LiveTvLists): Boolean =
@@ -102,6 +103,7 @@ class ProfileDataStoreFactory @Inject constructor(
     suspend fun clearProfile(profileId: Int) {
         if (profileId == 1) return
         liveSessions.invalidate(profileId)
+        usageMeter.delete(profileId)
         deletedProfileIds.add(profileId)
         liveWrites.withLock { /* Drain an edit accepted before invalidation. */ }
         val suffix = "_p$profileId"
@@ -127,6 +129,7 @@ class ProfileDataStoreFactory @Inject constructor(
 
     suspend fun clearProfileScopedData() = withContext(Dispatchers.IO) {
         liveSessions.invalidate()
+        usageMeter.delete(null)
         liveWrites.withLock {
             val live = synchronized(lock) {
                 cache.filterKeys { it == "live_tv" || it.startsWith("live_tv_p") }.also { stores ->

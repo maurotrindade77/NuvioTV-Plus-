@@ -384,6 +384,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
             mpvInitializationInProgress = false
             val exoAttempt = checkNotNull(mediaHttp)
+            exoAttempt.observeTransfers(usageAttempt(url, media3 = true))
 
             // ── ExoPlayer Dolby Vision Logic (mode-driven via Dv7HandlingMode) ──
             DoviBridge.resetRuntimeCounters()
@@ -1537,6 +1538,7 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         if (!isCurrentAttempt()) return
+                        usagePlaying(isPlaying, isCurrentMediaItemLive)
                         if (isPlaying && userPausedManually) {
                             pause()
                             return

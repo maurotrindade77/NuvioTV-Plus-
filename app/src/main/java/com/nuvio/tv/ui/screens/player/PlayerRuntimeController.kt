@@ -182,6 +182,10 @@ class PlayerRuntimeController(
         com.nuvio.tv.data.local.LiveVisit(kotlinx.serialization.json.Json.decodeFromString(it))
     }
 
+    internal val usageMeter = playerSettingsDataStore.usageMeter
+    internal val usageScope = playerSettingsDataStore.captureLiveScope(profileId)
+    internal var usageVisit: com.nuvio.tv.data.local.UsageVisit? = null
+    internal var usageVideo: Triple<String?, Int?, Int?>? = null
     private val visitScope = liveVisit?.let { playerSettingsDataStore.captureLiveScope(profileId) }
 
     internal fun confirmLiveVisit(active: Boolean, live: Boolean) {
@@ -309,6 +313,7 @@ class PlayerRuntimeController(
     fun getCurrentHeaders(): Map<String, String> = currentHeaders
 
     fun stopAndRelease() {
+        endUsage()
         markPlaybackAttempt(AttemptEvent.SESSION_EXIT)
         leavePartyPlayback()
         livePlaybackTrace.finishSession(android.os.SystemClock.elapsedRealtime())?.let {
@@ -443,6 +448,7 @@ class PlayerRuntimeController(
         if (!isLive && isPlaying && hasRenderedFirstFrame && _exoPlayer != null) {
             playbackRecoverySession.continuity.observeVod(duration, currentPosition)
         }
+        usagePlaying(isPlaying, isLive)
         val watched = liveWatchClock.watchedDurationMs(
             isLive = isLive,
             isPlaying = isPlaying,
@@ -934,6 +940,7 @@ class PlayerRuntimeController(
     }
 
     fun onCleared() {
+        endUsage()
         markPlaybackAttempt(AttemptEvent.SESSION_EXIT)
         playerSession.close()
         livePlaybackTrace.finishSession(android.os.SystemClock.elapsedRealtime())?.let {

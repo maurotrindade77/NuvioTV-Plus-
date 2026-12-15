@@ -39,6 +39,7 @@ internal fun PlaybackSettingsSections(
     initialFocusRequester: FocusRequester? = null,
     onOpenLiveTrace: (() -> Unit)? = null,
     onOpenAttemptTrace: (() -> Unit)? = null,
+    onOpenUsage: (() -> Unit)? = null,
 ) {
     val sections = visiblePlaybackSections(playerSettings)
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -81,6 +82,9 @@ internal fun PlaybackSettingsSections(
                         onClearTorrentCache = onClearTorrentCache
                     )
                 }
+            }
+            if (onOpenUsage != null && com.nuvio.tv.BuildConfig.FLAVOR == "full") {
+                item(key = "playback-usage") { UsageEntry(onOpenUsage) }
             }
             if (onOpenLiveTrace != null) {
                 item(key = "live-playback-trace") {

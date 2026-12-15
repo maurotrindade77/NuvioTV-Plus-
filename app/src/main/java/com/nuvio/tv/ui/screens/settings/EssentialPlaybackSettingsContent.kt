@@ -34,6 +34,8 @@ fun EssentialPlaybackSettingsContent(
 ) {
     val playerSettings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = null)
     val torrentSettings by viewModel.torrentSettingsFlow.collectAsStateWithLifecycle(initialValue = null)
+    var showUsage by remember { mutableStateOf(false) }
+    if (showUsage) UsagePanel(viewModel) { showUsage = false }
     val coroutineScope = rememberCoroutineScope()
     var showSubtitleLanguageDialog by remember { mutableStateOf(false) }
     var showAudioLanguageDialog by remember { mutableStateOf(false) }
@@ -121,6 +123,9 @@ fun EssentialPlaybackSettingsContent(
                         enabled = torrentSettings != null
                     )
                 }
+            }
+            if (com.nuvio.tv.BuildConfig.FLAVOR == "full") {
+                item(key = "playback-usage") { UsageEntry { showUsage = true } }
             }
             item(key = "subtitles_audio") {
                 SettingsGroupCard(modifier = Modifier.fillMaxWidth(), title = stringResource(R.string.essential_subtitles_and_audio)) {

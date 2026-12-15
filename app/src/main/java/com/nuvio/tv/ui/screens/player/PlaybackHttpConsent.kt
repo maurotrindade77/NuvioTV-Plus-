@@ -19,9 +19,15 @@ internal class PlaybackHttpAttempt(
     connectionTrace: (() -> MediaConnectionTrace?)? = null,
 ) {
     private val transportOwner = permit ?: MediaHttpPermit()
-    val access = MediaHttpAccess(
+    var access = MediaHttpAccess(
         permit, generation, policy.mode.name, transportOwner = transportOwner, connectionTrace = connectionTrace,
     )
+
+        private set
+
+    fun observeTransfers(listener: androidx.media3.datasource.TransferListener?) {
+        access = access.copy(usage = listener)
+    }
 
     @Volatile var transportCancelled = false
         private set

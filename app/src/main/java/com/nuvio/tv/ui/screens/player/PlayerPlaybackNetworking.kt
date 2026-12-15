@@ -150,6 +150,7 @@ internal object PlayerPlaybackNetworking {
         val client = createHttpClient(requestHeaders, useLongReadTimeout, sourceUrl, baseClient, httpAccess)
         val httpFactory = OkHttpDataSource.Factory(client).apply {
             setUserAgent(PlayerMediaSourceFactory.DEFAULT_USER_AGENT)
+            httpAccess.usage?.let { setTransferListener(it) }
         }
         return LoggingDataSourceFactory(httpFactory, "HTTP")
     }

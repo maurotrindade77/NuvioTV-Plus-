@@ -15,6 +15,7 @@ internal data class MediaHttpAccess(
     val generation: Long? = null,
     val capturedMode: String? = null,
     val resource: String? = null,
+    val usage: androidx.media3.datasource.TransferListener? = null,
     val transportOwner: MediaHttpPermit? = permit,
     val connectionTrace: (() -> MediaConnectionTrace?)? = null,
 ) {

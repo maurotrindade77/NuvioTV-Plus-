@@ -1,0 +1,32 @@
+<resources>
+    <string name="usage_title">Consumo de dados</string>
+    <string name="usage_summary">Mídia recebida por este perfil · Últimas 10 reproduções</string>
+    <string name="usage_since">Dados desde %1$s</string>
+    <string name="usage_none">Sem dados</string>
+    <string name="usage_partial">Parcial</string>
+    <string name="usage_unknown">Sem medição</string>
+    <string name="usage_today">Hoje</string>
+    <string name="usage_week">Esta semana</string>
+    <string name="usage_month">Este mês</string>
+    <string name="usage_year">Este ano</string>
+    <string name="usage_months">Últimos 12 meses</string>
+    <string name="usage_recent">Últimos 10 assistidos</string>
+    <string name="usage_pause">Pausar coleta nesta TV</string>
+    <string name="usage_resume">Retomar coleta nesta TV</string>
+    <string name="usage_erase">Apagar consumo deste perfil</string>
+    <string name="usage_titles">Limpar títulos e manter os totais</string>
+    <string name="usage_confirm">Confirmar exclusão</string>
+    <string name="usage_back">Voltar</string>
+    <string name="usage_error">Medidor indisponível. O histórico pode estar incompleto.</string>
+    <string name="usage_help">Mídia HTTP(S) do Media3. Releituras do cache ficam de fora. Legendas externas, motores locais, MPV e players externos podem ficar sem medição. A cobrança da operadora pode variar.</string>
+    <string name="usage_failed">Aberturas sem reprodução · %1$s</string>
+    <string name="usage_detail">%1$s assistidos · Tentativas %2$d · %3$s</string>
+    <string name="usage_live">Tv Ao Vivo</string>
+    <string name="usage_exact">%1$d bytes recebidos</string>
+    <string name="usage_source">Origem desconhecida</string>
+    <string name="usage_complete">Medido</string>
+    <string name="usage_paused">Coleta pausada</string>
+    <string name="usage_app">Aplicativo nesta TV · Último intervalo observado</string>
+    <string name="usage_app_info">Recebidos %1$s · Enviados %2$s. Inclui todas as tarefas e perfis do app durante a reprodução, inclusive tráfego local. A mídia pode estar incluída.</string>
+    <string name="usage_reset_interval">Limpar intervalo observado do app</string>
+</resources>

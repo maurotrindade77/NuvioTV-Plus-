@@ -77,6 +77,8 @@ fun PlaybackSettingsContent(
     )
     val installedAddonNames by viewModel.installedAddonNames.collectAsStateWithLifecycle(initialValue = emptyList())
     val enabledPluginNames by viewModel.enabledPluginNames.collectAsStateWithLifecycle(initialValue = emptyList())
+    var showUsage by remember { mutableStateOf(false) }
+    if (showUsage) UsagePanel(viewModel) { showUsage = false }
     val coroutineScope = rememberCoroutineScope()
     var openDialog by remember { mutableStateOf<PlaybackDialog?>(null) }
     var showLiveTrace by remember { mutableStateOf(false) }
@@ -128,6 +130,7 @@ fun PlaybackSettingsContent(
                 },
                 initialFocusRequester = initialFocusRequester,
                 onOpenLiveTrace = { showLiveTrace = true },
+                onOpenUsage = { showUsage = true },
                 onOpenAttemptTrace = { showAttemptTrace = true },
             )
         }

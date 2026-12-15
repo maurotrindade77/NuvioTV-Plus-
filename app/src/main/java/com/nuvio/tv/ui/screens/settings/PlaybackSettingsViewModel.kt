@@ -57,6 +57,8 @@ class PlaybackSettingsViewModel @Inject constructor(
     profileManager: com.nuvio.tv.core.profile.ProfileManager,
 ) : ViewModel() {
 
+    internal val usageMeter = playerSettingsDataStore.usageMeter
+    internal val usageOwner = playerSettingsDataStore.usageOwner
     val playerSettings: Flow<PlayerSettings> = playerSettingsDataStore.playerSettings
     val transparentLetterbox: Flow<Boolean> = deviceLocalPlayerPreferences.transparentLetterbox
     val zeroDoviLevel5: Flow<Boolean> = deviceLocalPlayerPreferences.zeroDoviLevel5

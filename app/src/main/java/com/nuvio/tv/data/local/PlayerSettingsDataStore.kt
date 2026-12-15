@@ -2152,6 +2152,11 @@ class PlayerSettingsDataStore @Inject constructor(
         store().edit { it[lastPlaybackDiagnosticsKey] = diagnostics.toJson() }
     }
 
+    internal val usageMeter = factory.usageMeter
+    internal val usageOwner = kotlinx.coroutines.flow.combine(profileManager.activeProfileId, factory.liveSessions.state) { profile, session ->
+        session.scope(profile).usageKey()
+    }
+
     internal fun captureLiveScope(profileId: Int) = factory.liveSessions.state.value.scope(profileId)
 
     internal fun recordLiveVisit(scope: LiveScope, item: LiveChannel) {

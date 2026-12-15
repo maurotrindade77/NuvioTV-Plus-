@@ -138,6 +138,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
         playbackAnalyticsDiagnostics.setStartupStartPosition(initialResumePosition)
         view.applyClearKeys(currentClearKeys)
         attemptDiagnostics.open(playbackHttpConsent.generation, AttemptEngine.MPV, AttemptDns.UNOBSERVED)
+        usageAttempt(url, media3 = false)
         view.setMedia(url, headers, initialResumePosition)
         playbackAnalyticsDiagnostics.recordRawEventLine(
             "PLAYER_INIT: engine=MPV host=${url.safeMpvTraceHost()} " +

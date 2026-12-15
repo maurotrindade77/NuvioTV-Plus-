@@ -311,6 +311,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 .apply { if (rangeAccess.transportOwner != null) eventListenerFactory(PlaybackConnectionEvents.scopedTo(rangeAccess, resolverMode(playbackHttpClient.dns))) }
                 .build()
             val okHttpFactory = OkHttpDataSource.Factory(rangeClient).setUserAgent(DEFAULT_USER_AGENT)
+            rangeAccess.usage?.let(okHttpFactory::setTransferListener)
             val sessionChunkBytes = parallelChunkSizeKb
                 .coerceAtMost(com.nuvio.tv.ui.screens.settings.MemoryBudget.tierMaxChunkMb * 1024)
                 .toLong() * 1024L
