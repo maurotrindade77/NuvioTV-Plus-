@@ -91,6 +91,8 @@ internal class C17Live(private val mode: String) {
         val end = if (hour) 3670000 else if (adaptive || mode == "slow") 115000 else 82000
         ui {
             val p = checkNotNull(c._exoPlayer)
+            val initial = c.usageVisit?.snapshot(now())?.item
+            log("initialBytes=${initial?.bytes} eligible=${initial?.measured} partial=${initial?.partial}")
             p.addAnalyticsListener(object : AnalyticsListener {
                 override fun onLoadStarted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
                     active.add(loadEventInfo.loadTaskId)

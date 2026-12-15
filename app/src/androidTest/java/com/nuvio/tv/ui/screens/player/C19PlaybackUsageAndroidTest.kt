@@ -41,6 +41,67 @@ class C19PlaybackUsageAndroidTest {
         return n
     }
 
+    @Test fun dashManifestAndMediaAcrossMeterPause() {
+        val meter = (app.applicationContext as com.nuvio.tv.NuvioApplication).profileStores.get().usageMeter
+        val owner = "fixture-" + UUID.randomUUID()
+        val visit = checkNotNull(meter.begin(owner, "DASH"))
+        val listener = PlaybackUsageListener(visit) { true }
+        val factory = DefaultDataSource.Factory(app, OkHttpDataSource.Factory(OkHttpClient()).setTransferListener(listener))
+        val clock = { android.os.SystemClock.elapsedRealtime() }
+        fun await(check: () -> Boolean) {
+            val deadline = clock() + 5000
+            while (!check()) {
+                assertTrue("meter timeout", clock() < deadline)
+                Thread.sleep(10)
+            }
+        }
+        try {
+            MockWebServer().use { server ->
+                server.start()
+                val mpd = """<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT4S">
+                  <Period><AdaptationSet mimeType="video/mp4"><Representation id="test" bandwidth="128000">
+                  <BaseURL>media.mp4</BaseURL></Representation></AdaptationSet></Period></MPD>"""
+                val manifest = Uri.parse(server.url("/test.mpd").toString())
+                server.enqueue(MockResponse().setBody(mpd))
+                val parsed = DataSourceInputStream(factory.createDataSource(), DataSpec(manifest)).use {
+                    androidx.media3.exoplayer.dash.manifest.DashManifestParser().parse(manifest, it)
+                }
+                val url = parsed.getPeriod(0).adaptationSets.single().representations.single().baseUrls.single().url
+                fun load(n: Int) {
+                    server.enqueue(MockResponse().setBody(Buffer().write(ByteArray(n))))
+                    assertEquals(n, read(factory.createDataSource(), DataSpec(Uri.parse(url))))
+                }
+                visit.playing(true, false, clock())
+                load(125)
+                meter.setEnabled(false)
+                await { !meter.enabled.value && visit.snapshot(clock()).item.partial }
+                load(200)
+                val pausedAt = visit.snapshot(clock()).item.played
+                meter.setEnabled(true)
+                await { meter.enabled.value && visit.snapshot(clock()).item.played > pausedAt }
+                load(375)
+                val expected = mpd.toByteArray().size + 500L
+                meter.checkpoint(visit)
+                fun report() = checkNotNull(kotlinx.coroutines.runBlocking { meter.read(owner) })
+                await { report().items.singleOrNull()?.bytes == expected }
+                assertEquals(expected, report().days.sumOf { it.bytes })
+                assertTrue(report().items.single().partial)
+                meter.clear(owner, true)
+                await { report().items.isEmpty() }
+                assertEquals(expected, report().days.sumOf { it.bytes })
+                meter.clear(owner, false)
+                await { report().since == null }
+                load(87)
+                assertEquals(expected, visit.snapshot(clock()).item.bytes)
+                assertEquals(5, server.requestCount)
+            }
+        } finally {
+            meter.setEnabled(true)
+            meter.checkpoint(visit, finish = true)
+            meter.clear(owner, false)
+        }
+    }
+
     @Test fun cases1to3PlaylistAndGrid() {
         val visit = UsageVisit("C","Channel",now)
         val listener = PlaybackUsageListener(visit) { true }

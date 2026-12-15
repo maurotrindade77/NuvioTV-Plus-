@@ -246,7 +246,8 @@ class ProductionPlaybackRecoveryTest {
                     val posted = SystemClock.elapsedRealtime()
                     scenario.onActivity {
                         val p = c._exoPlayer
-                        note("$label logged406=${reported406()} mainMs=${SystemClock.elapsedRealtime()-posted} saved=$saved " +
+                        val usage = c.usageVisit?.snapshot(SystemClock.elapsedRealtime())?.item
+                        note("$label mediaBytesRead=${usage?.bytes} meterAttempts=${usage?.attempts} logged406=${reported406()} mainMs=${SystemClock.elapsedRealtime()-posted} saved=$saved " +
                             "position=${p?.currentPosition} ready=${p?.playbackState == Player.STATE_READY} " +
                             "playing=${p?.isPlaying} spinner=${c.uiState.value.isBuffering} " +
                             "generation=${c.playbackHttpConsent.generation} completed=${c.hasMarkedCurrentEpisodeCompleted}")
@@ -999,13 +1000,14 @@ class ProductionPlaybackRecoveryTest {
             android.util.Log.i("C17Live", "edge=$edge twice=$twice sameInstance=${player === controller._exoPlayer} " +
                 "inactiveMs=$interrupted cpuMs=${android.os.Process.getElapsedCpuTime()-cpu} pssKiB=$pss " +
                 "dropped=${controller._exoPlayer?.videoDecoderCounters?.droppedBufferCount}")
+            val usage = controller.usageVisit?.snapshot(SystemClock.elapsedRealtime())?.item
             android.util.Log.i("C16Window", "loss=$loss kind=$result code=${code.get()} held=${fixture.held.get()} " +
                 "firstAtRelease=${fixture.firstAtRelease.get()} segments=4 durationMs=8000 " +
                 "resumeMs=${resumed-start} observeMs=${SystemClock.elapsedRealtime()-resumed} pausesMs=$pauses " +
                 "frameMs=${at(AttemptEvent.FIRST_FRAME)} readyMs=${at(AttemptEvent.READY)} playingMs=${at(AttemptEvent.PLAYING)} " +
                 "audioClockMs=${at(AttemptEvent.FIRST_AUDIO_CLOCK)} frames=${frames-beforeFrames} audioBuffers=${audio-beforeAudio} " +
                 "activeSamples=$playing/7 sequence=$sequence..$endSequence positionMs=$firstPosition..$lastPosition " +
-                "offsetMs=$offset..$endOffset attempts=${attempts.size} fast=$fast changedPlayerSamples=$discontinuities lookups=${fixture.lookups.get()}")
+                "offsetMs=$offset..$endOffset attempts=${attempts.size} meterAttempts=${usage?.attempts} mediaBytesRead=${usage?.bytes} fast=$fast changedPlayerSamples=$discontinuities lookups=${fixture.lookups.get()}")
             if (edge) assertEquals(fixture.held.get()+1, fixture.firstAtRelease.get())
             assertTrue(frames > beforeFrames)
             assertTrue(endSequence > sequence)
@@ -1043,6 +1045,11 @@ class ProductionPlaybackRecoveryTest {
             val fixture = PlaybackFixture(http, segments, startSequence, lab)
             val live = contentType == "channel"
             val initialUrl = if (live) fixture.sourceA else fixture.vod
+            // This server binds to the emulator NIC (not necessarily loopback).
+            val meter = (context.applicationContext as com.nuvio.tv.NuvioApplication).profileStores.get().usageMeter
+            val origin = android.net.Uri.parse(initialUrl).host
+            meter.fixtureHost = { it == origin || it == address.hostAddress ||
+                it == "localhost" || it == "127.0.0.1" || remoteMedia(it) }
             val addonKey = MessageDigest.getInstance("SHA-256").digest(fixture.addonUrl.toByteArray())
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
             val intent = Intent(context, TclPlaybackFixtureActivity::class.java).apply {
