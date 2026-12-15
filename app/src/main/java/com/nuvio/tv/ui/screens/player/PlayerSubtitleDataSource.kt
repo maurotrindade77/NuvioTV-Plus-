@@ -59,7 +59,8 @@ internal class SubtitleRoutingDataSourceFactory(
     private val media: DataSource.Factory,
     private val streamUrl: String,
     private val streamHeaders: Map<String, String>,
-    private val routes: Map<String, SubtitleRoute>
+    private val routes: Map<String, SubtitleRoute>,
+    private val usage: PlaybackUsageListener? = null,
 ) : DataSource.Factory {
     override fun createDataSource(): DataSource = SubtitleRoutingDataSource(media, routes) { route, dataSpec ->
         executeSubtitleRequest(subtitleRouteRequest(route, streamUrl, streamHeaders)).use { response ->
@@ -68,7 +69,9 @@ internal class SubtitleRoutingDataSourceFactory(
                     response.code, response.message, null, response.headers.toMultimap(), dataSpec, ByteArray(0)
                 )
             }
-            response.body?.bytes()?.takeIf { it.isNotEmpty() }
+            response.body?.bytes()?.also {
+                usage?.subtitle(response.request.url.host, it.size)
+            }?.takeIf { it.isNotEmpty() }
                 ?: throw IOException("Subtitle download returned no body")
         }
     }

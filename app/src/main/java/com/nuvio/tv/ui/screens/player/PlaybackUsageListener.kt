@@ -28,6 +28,14 @@ internal class PlaybackUsageListener(
 ) : TransferListener {
     private val transfers = IdentityHashMap<DataSource, Boolean>()
 
+    fun subtitle(host: String, bytes: Int) {
+        try {
+            if (eligible(host)) visit.receive(bytes, System.currentTimeMillis()) else visit.gap()
+        } catch (_: Exception) {
+            visit.gap()
+        }
+    }
+
     @Synchronized override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
         transfers.remove(source)
     }
@@ -73,7 +81,10 @@ internal fun PlayerRuntimeController.usageAttempt(url: String, media3: Boolean):
 
 internal fun PlayerRuntimeController.usagePlaying(playing: Boolean, live: Boolean) {
     val visit = usageVisit ?: return
-    if (visit.playing(playing, live, SystemClock.elapsedRealtime())) usageMeter.checkpoint(visit)
+    // A READY transition may precede video output. For audio-only media, require actual progress.
+    val advancing = playing && (hasRenderedFirstFrame ||
+        _exoPlayer?.let { it.videoFormat == null && it.audioFormat != null && it.currentPosition > 0 } == true)
+    if (visit.playing(advancing, live, SystemClock.elapsedRealtime())) usageMeter.checkpoint(visit)
 }
 
 internal fun PlayerRuntimeController.endUsage() {

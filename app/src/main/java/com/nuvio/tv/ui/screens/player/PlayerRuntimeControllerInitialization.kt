@@ -1599,6 +1599,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             !playbackHttpConsent.isCurrent(exoAttempt)) return
                         val isFirstFrame = !hasRenderedFirstFrame  // capture BEFORE flipping
                         hasRenderedFirstFrame = true
+                        usagePlaying(isPlaying, isCurrentMediaItemLive)
                         if (isFirstFrame) recordPlayedRelease()
                         tunneledFirstFrameAssumed = false
                         mediaSourceFactory.unlockStartupPrefetch()

@@ -120,6 +120,54 @@ class C19PlaybackUsageAndroidTest {
         }
     }
 
+    @Test fun refusedThenRenewedAndExternalSubtitle() {
+        val visit = UsageVisit("A","Film",now)
+        val observer = PlaybackUsageListener(visit) { true }
+        val source = OkHttpDataSource.Factory(OkHttpClient()).setTransferListener(observer).createDataSource()
+        MockWebServer().use { server ->
+            server.start()
+            val uri = Uri.parse(server.url("/film").toString())
+            for (status in listOf(403,406)) {
+                server.enqueue(MockResponse().setResponseCode(status).setBody("ignored"))
+                val error = runCatching { read(source,DataSpec(uri)) }.exceptionOrNull()
+                assertEquals(status,(error as HttpDataSource.InvalidResponseCodeException).responseCode)
+            }
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location","/renewed"))
+            server.enqueue(MockResponse().setBody("0123456789"))
+            assertEquals(10,read(source,DataSpec(uri)))
+            assertEquals(4,server.requestCount)
+            observer.subtitle("media.example",5)
+            val memory = ByteArrayDataSource(ByteArray(5))
+            assertEquals(5,read(memory,DataSpec(uri)))
+            assertEquals(15L,visit.snapshot(0).item.bytes)
+        }
+    }
+
+    @Test fun partialCache() {
+        val visit = UsageVisit("A","Film",now)
+        val upstream = OkHttpDataSource.Factory(OkHttpClient()).setTransferListener(PlaybackUsageListener(visit) { true })
+        val path = File(app.cacheDir, UUID.randomUUID().toString())
+        val cache = SimpleCache(path,NoOpCacheEvictor(),StandaloneDatabaseProvider(app))
+        try {
+            val factory = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream)
+            MockWebServer().use { server ->
+                server.start()
+                val uri = Uri.parse(server.url("/film").toString())
+                server.enqueue(MockResponse().setResponseCode(206)
+                    .setHeader("Content-Range", "bytes 0-4/10").setBody("01234"))
+                read(factory.createDataSource(),DataSpec.Builder().setUri(uri).setLength(5).build())
+                server.enqueue(MockResponse().setResponseCode(206)
+                    .setHeader("Content-Range", "bytes 5-9/10").setBody("56789"))
+                assertEquals(10,read(factory.createDataSource(),DataSpec.Builder().setUri(uri).setLength(10).build()))
+                assertEquals(10L,visit.snapshot(0).item.bytes)
+                assertEquals(2,server.requestCount)
+            }
+        } finally {
+            cache.release()
+            path.deleteRecursively()
+        }
+    }
+
     @Test fun concurrentChildren() {
         MockWebServer().use { server ->
             server.start()
@@ -134,6 +182,29 @@ class C19PlaybackUsageAndroidTest {
                 jobs.forEach { assertEquals(125000,it.get(10,TimeUnit.SECONDS)) }
                 assertEquals(1000000L,visit.snapshot(0).item.bytes)
             } finally { pool.shutdownNow() }
+        }
+    }
+
+    @Test fun processRestartAndLateBatch() {
+        val name = UUID.randomUUID().toString()
+        val visit = UsageVisit("A","Title",now)
+        val previous = PlaybackUsageDb(app,name)
+        previous.start(visit.snapshot(0))
+        visit.receive(95,now)
+        visit.playing(true,false,2)
+        val batch = visit.snapshot(3)
+        previous.save(batch)
+        previous.close()
+        PlaybackUsageDb(app,name).use { db ->
+            db.save(batch)
+            val report = db.report("A")
+            assertEquals(95L,report.days.single().bytes)
+            assertTrue(report.days.single().partial)
+            assertTrue(report.items.single().partial)
+            db.clear("A",false)
+            visit.receive(12,now)
+            db.save(visit.snapshot(4))
+            assertTrue(db.report("A").days.isEmpty())
         }
     }
 

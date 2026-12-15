@@ -382,7 +382,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         // MediaItem subtitle tracks load through this factory too; route addon subtitles through the
         // subtitle download path so they don't inherit the stream's headers and client.
         val defaultSourceFactory = if (subtitleConfigurations.isNotEmpty()) {
-            SubtitleRoutingDataSourceFactory(mediaDataFactory, url, headers, subtitleRoutes)
+            SubtitleRoutingDataSourceFactory(mediaDataFactory, url, headers, subtitleRoutes,
+                mediaAccess.usage as? PlaybackUsageListener)
         } else {
             mediaDataFactory
         }

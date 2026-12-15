@@ -35,7 +35,25 @@ control_tree() {
 }
 
 assemble_lab() {
-    "${gradle[@]}" :app:assembleFullDebugAndroidTest
+    local output="$RUNNER_TEMP/tcl-assemble.log"
+    if ! "${gradle[@]}" :app:assembleFullDebugAndroidTest 2>&1 | tee "$output"; then
+        grep -Eq 'repo.maven.apache.org.*status code 429' "$output" || return 1
+        # Use Google's Maven Central mirror only on a rate-limited runner, including the control.
+        local mirror="$RUNNER_TEMP/tcl-mirror.gradle"
+        cat > "$mirror" <<'GROOVY'
+beforeSettings { settings ->
+    [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
+        repos.withType(MavenArtifactRepository).all { repository ->
+            if (repository.url?.host == 'repo.maven.apache.org') {
+                repository.url = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+            }
+        }
+    }
+}
+GROOVY
+        gradle+=(--init-script "$mirror")
+        "${gradle[@]}" :app:assembleFullDebugAndroidTest
+    fi
     local apk
     apk=$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)
     test -n "$apk"

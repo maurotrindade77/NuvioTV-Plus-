@@ -76,6 +76,7 @@ class C19PlaybackUsageTest {
         visit.playing(true,false,10)
         visit.receive(1,morning)
         visit.pause(true,30)
+        visit.playing(false,false,35)
         visit.receive(100,morning)
         visit.hide()
         visit.pause(false,40)
@@ -85,6 +86,20 @@ class C19PlaybackUsageTest {
         assertTrue(result.hidden && result.item.partial)
         assertEquals(5L,result.item.bytes)
         assertEquals(30L,result.item.played)
+    }
+
+    @Test fun collectionPauseAloneDoesNotPauseVideo() {
+        val visit = UsageVisit("A", "Film", morning)
+        visit.playing(true,false,10)
+        visit.pause(true,30)
+        visit.receive(100,morning)
+        visit.pause(false,40)
+        visit.playing(true,false,60)
+        visit.receive(5,morning)
+        val result = visit.snapshot(70,true)
+        assertTrue(result.item.partial)
+        assertEquals(5L,result.item.bytes)
+        assertEquals(50L,result.item.played)
     }
 
     @Test fun privacyAndFormatting() {
