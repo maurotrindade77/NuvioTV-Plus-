@@ -1020,9 +1020,68 @@ class ProductionPlaybackRecoveryTest {
 
     internal fun bench(mode: String) {
         val lab = C17Live(mode)
+        var measured: com.nuvio.tv.data.local.UsageVisit? = null
+        var meter: com.nuvio.tv.data.local.PlaybackUsageMeter? = null
         channelPlayer(lab = lab) { scenario, c, fixture ->
+            measured = c.usageVisit
+            meter = c.usageMeter
+            val initialPlayer = c._exoPlayer
             lab.observe(c) { read -> scenario.onActivity { read() } }
+            if (mode in listOf("block","hour","toggle")) org.junit.Assert.assertSame(initialPlayer,c._exoPlayer)
             assertEquals(0, fixture.lookups.get())
+        }
+        if (mode in listOf("block","hour","toggle")) {
+            val v = checkNotNull(measured)
+            val m = checkNotNull(meter)
+            val final = v.snapshot(SystemClock.elapsedRealtime())
+            val deadline = SystemClock.elapsedRealtime()+6000
+            while (true) {
+                val report = checkNotNull(runBlocking { m.read(v.scope) })
+                if (!m.enabled.value) {
+                    check(report.items.isEmpty() && final.item.bytes == 0L)
+                    break
+                }
+                val saved = report.items.singleOrNull { it.id==v.id }
+                if (saved != null && saved.bytes==final.item.bytes && saved.played==final.item.played && saved.bytes>0L) {
+                    android.util.Log.i("C18Lab","controller=$mode dbBytes=${saved.bytes} watched=${saved.played} partial=${saved.partial} attempts=${saved.attempts}")
+                    break
+                }
+                check(SystemClock.elapsedRealtime()<deadline)
+                Thread.sleep(50)
+            }
+            if (mode=="block") {
+                val report = checkNotNull(runBlocking { m.read(v.scope) })
+                val enabled = m.enabled.value
+                assertEquals(if (enabled) 1 else 0, report.items.size)
+                val inst = InstrumentationRegistry.getInstrumentation()
+                val context = inst.targetContext
+                ActivityScenario.launch(TclPlaybackFixtureActivity::class.java).use { panel ->
+                    val cpu = android.os.Process.getElapsedCpuTime()
+                    val opened = SystemClock.elapsedRealtime()
+                    panel.onActivity { activity ->
+                        activity.setContent {
+                            NuvioTheme {
+                                com.nuvio.tv.ui.screens.settings.UsageContent(report,enabled,false,{}, {}, {})
+                            }
+                        }
+                    }
+                    compose.waitForIdle()
+                    val ready = SystemClock.elapsedRealtime()
+                    compose.onNodeWithText(context.getString(R.string.usage_recent))
+                        .performSemanticsAction(SemanticsActions.OnClick)
+                    val expected = report.items.singleOrNull()?.title?.ifBlank { "—" }
+                        ?: context.getString(R.string.usage_back)
+                    compose.waitForIdle()
+                    compose.onNodeWithText(expected).assertExists()
+                    val history = SystemClock.elapsedRealtime()
+                    inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    compose.waitForIdle()
+                    android.util.Log.i("C18Lab","panelMs=${ready-opened} historyMs=${history-ready} " +
+                        "flowMs=${SystemClock.elapsedRealtime()-opened} cpuMs=${android.os.Process.getElapsedCpuTime()-cpu} " +
+                        "pssKiB=${android.os.Debug.getPss()} items=${report.items.size}")
+                }
+                assertEquals(report.items,runBlocking { m.read(v.scope) }?.items)
+            }
         }
     }
 
@@ -1042,7 +1101,7 @@ class ProductionPlaybackRecoveryTest {
         }
         MockWebServer().use { http ->
             http.start(address, 0)
-            val fixture = PlaybackFixture(http, segments, startSequence, lab)
+            val fixture = PlaybackFixture(http, segments, startSequence, lab, checkNotNull(address.hostAddress))
             val live = contentType == "channel"
             val initialUrl = if (live) fixture.sourceA else fixture.vod
             // This server binds to the emulator NIC (not necessarily loopback).
@@ -1247,12 +1306,17 @@ class ProductionPlaybackRecoveryTest {
         throw AssertionError("Timed out at $milestone ($status)")
     }
 
-    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int = 0, private val lab: C17Live? = null) {
-        val addonUrl = http.url("/addon").toString()
-        val sourceA = http.url("/a.m3u8").toString()
-        val sourceB = http.url("/b.m3u8").toString()
-        val opaque = http.url("/opaque").toString()
-        val slow = http.url("/slow.m3u8").toString()
+    private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int = 0, private val lab: C17Live? = null,
+        host: String = http.url("/").host,
+    ) {
+        // Explicit numeric address keeps the no-DNS window scenario independent of emulator reverse DNS.
+        private val base = http.url("/").newBuilder().host(host).build()
+        private fun url(path: String) = checkNotNull(base.resolve(path))
+        val addonUrl = url("/addon").toString()
+        val sourceA = url("/a.m3u8").toString()
+        val sourceB = url("/b.m3u8").toString()
+        val opaque = url("/opaque").toString()
+        val slow = url("/slow.m3u8").toString()
         val slowStarted = AtomicBoolean()
         val serveMp4 = AtomicBoolean()
         val largerSegments = AtomicBoolean()
@@ -1266,8 +1330,8 @@ class ProductionPlaybackRecoveryTest {
             com.nuvio.tv.data.remote.dto.StreamDto(url = url).toDomain(ADDON, null)
                 .copy(declaredType = type, addonSourceKey = liveOrigin(addonUrl))
 
-        val vod = http.url("/vod.m3u8").toString()
-        val episode = http.url("/episode.m3u8").toString()
+        val vod = url("/vod.m3u8").toString()
+        val episode = url("/episode.m3u8").toString()
         val warningUrl = AtomicReference<String?>()
         val browseSources = AtomicBoolean()
         val delayNextMediaSegment = AtomicBoolean()

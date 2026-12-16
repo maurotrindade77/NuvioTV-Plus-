@@ -28,7 +28,7 @@ internal class C17Live(private val mode: String) {
     private val pending = AtomicInteger()
     private val hits = AtomicInteger()
     private val media = listOf("a", "v", "low", "high").associateWith { name ->
-        InstrumentationRegistry.getInstrumentation().context.assets.open("c17-$name.ts").use { it.readBytes() }
+        InstrumentationRegistry.getInstrumentation().context.assets.open(if (mode=="highRate" && name=="low") "c17-tall.ts" else "c17-$name.ts").use { it.readBytes() }
     }
     @Volatile private var freeze = -1L
     private fun log(text: String) { Log.i("C17Live", "mode=$mode t="+now()+" "+text) }
@@ -81,6 +81,7 @@ internal class C17Live(private val mode: String) {
     }
 
     fun observe(c: PlayerRuntimeController, ui: (() -> Unit) -> Unit) {
+        if (mode == "block") Thread.sleep(20000)
         val start = now()
         val active = mutableSetOf<Long>()
         var total = 0L
@@ -88,7 +89,7 @@ internal class C17Live(private val mode: String) {
         var at = 0L
         var pressure: ByteArray? = null
         val hour = mode == "hour"
-        val end = if (hour) 3670000 else if (adaptive || mode == "slow") 115000 else 82000
+        val end = if (mode=="block") 305000 else if (mode=="toggle") 42000 else if (hour) 3670000 else if (adaptive || mode == "slow") 115000 else 82000
         ui {
             val p = checkNotNull(c._exoPlayer)
             val initial = c.usageVisit?.snapshot(now())?.item
@@ -147,7 +148,21 @@ internal class C17Live(private val mode: String) {
                 phase++
                 when (mode) {
                     "memory" -> pressure = ByteArray(8*1024*1024) { 1 }
-                    "healthy", "hour" -> Unit
+                    "healthy", "hour", "block", "highRate" -> Unit
+                    "toggle" -> {
+                        val v = checkNotNull(c.usageVisit)
+                        fun toggle(enabled: Boolean) {
+                            val deadline = now()+5000
+                            c.usageMeter.setEnabled(enabled)
+                            while (c.usageMeter.enabled.value!=enabled && now()<deadline) Thread.sleep(10)
+                            check(c.usageMeter.enabled.value==enabled)
+                        }
+                        toggle(false)
+                        val previous = v.snapshot(now()).item.bytes
+                        Thread.sleep(11000)
+                        check(v.snapshot(now()).item.bytes == previous && previous>0)
+                        toggle(true)
+                    }
                     "freeze" -> freeze = now()
                     else -> pending.set(if (mode.startsWith("adaptiveLong") || mode == "slow") 3 else 1)
                 }
@@ -158,11 +173,18 @@ internal class C17Live(private val mode: String) {
             val measured = c.usageVisit?.snapshot(now())?.item
             log("meter=${c.usageMeter.enabled.value} bytes=${measured?.bytes} attempts=${measured?.attempts} writes=${c.usageMeter.version.value} disk="+
                 java.io.File(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir,"playback_usage.db").length())
+            val dir = InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir
+            val size = dir.listFiles()?.filter { it.name.startsWith("playback_usage.db") }?.sumOf { it.length() }
+            log("allDbBytes=$size activeMs=${measured?.played} partial=${measured?.partial}")
+            // C20-only metrics
+            log("transactions=${c.usageMeter.transactions} queueMs=${c.usageMeter.maxDelay} observedMs=${measured?.observedMs}")
+            if (mode=="toggle") check(measured?.partial==true)
+            if (mode=="block") check(lost==0L)
             if (hour && c.usageMeter.enabled.value) check((measured?.bytes ?: 0L) > 0)
         }
         log("end elapsed="+(now()-start)+" hits="+hits.get()+" interruptedMs=$lost")
         check(phase == if (hour) 2 else 1)
-        if (mode !in listOf("freeze","healthy","memory","hour")) check(hits.get() >= phase)
+        if (mode !in listOf("freeze","healthy","memory","hour","block","toggle","highRate")) check(hits.get() >= phase)
         ui { check(c._exoPlayer?.isPlaying == true) }
     }
 }
@@ -176,6 +198,7 @@ class C17HourTest {
 class C17StressTest {
     private val host = ProductionPlaybackRecoveryTest()
     @get:Rule val compose = host.compose
+    @Test fun higherBitrate() = host.bench("highRate")
     @Test fun healthy() = host.bench("healthy")
     @Test fun pressure() = host.bench("memory")
     @Test fun frozenList() = host.bench("freeze")
@@ -187,4 +210,11 @@ class C17StressTest {
     @Test fun sustainedInferred() = host.bench("adaptiveLong")
     @Test fun transientDeclared() = host.bench("adaptiveBriefDeclared")
     @Test fun transientInferred() = host.bench("adaptiveBrief")
+}
+
+class C20PairedTest {
+    private val host = ProductionPlaybackRecoveryTest()
+    @get:Rule val compose = host.compose
+    @Test(timeout=420000) fun healthyBlock() = host.bench("block")
+    @Test(timeout=125000) fun toggleWhilePlaying() = host.bench("toggle")
 }

@@ -43,27 +43,33 @@ class C18Installed : RunListener() {
         val c = InstrumentationRegistry.getInstrumentation().targetContext
         val trial = InstrumentationRegistry.getArguments().getString("trial")
         val meter = (c.applicationContext as NuvioApplication).profileStores.get().usageMeter
-        val enabled = trial?.endsWith("-off") != true
-        val before = meter.version.value
+        val args = InstrumentationRegistry.getArguments()
+        val enabled = requireNotNull(args.getString("meterState")).toBooleanStrict()
+        val prefs = c.getSharedPreferences("playback_meter",0)
+        val deadline = android.os.SystemClock.elapsedRealtime()+8000
         meter.fixtureHost = { it == "localhost" || it == "127.0.0.1" || remoteMedia(it) }
         meter.setEnabled(enabled)
-        val end = android.os.SystemClock.elapsedRealtime() + 5000
-        while (meter.version.value == before && android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(10)
+        while ((!prefs.contains("enabled") || prefs.getBoolean("enabled",!enabled)!=enabled ||
+                meter.enabled.value!=enabled) && android.os.SystemClock.elapsedRealtime()<deadline) Thread.sleep(10)
         check(!meter.unavailable.value && meter.enabled.value == enabled)
-        check(c.getSharedPreferences("playback_meter", 0).getBoolean("enabled", !enabled) == enabled)
-        Log.i("C18Lab","trial=$trial enabled=$enabled")
-        val hash = MessageDigest.getInstance("SHA-256")
-        File(c.applicationInfo.sourceDir).inputStream().use { input ->
-            val buf = ByteArray(65536)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                hash.update(buf,0,n)
+        check(prefs.getBoolean("enabled",!enabled) == enabled)
+        Log.i("C18Lab","trial=$trial enabled=${meter.enabled.value} persisted=${prefs.getBoolean("enabled",!enabled)} at=${System.currentTimeMillis()}")
+        fun digest(path: String): String {
+            val hash = MessageDigest.getInstance("SHA-256")
+            File(path).inputStream().use { input ->
+                val buf = ByteArray(65536)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    hash.update(buf,0,n)
+                }
             }
+            return hash.digest().joinToString("") { "%02x".format(it) }
         }
-        val sha = hash.digest().joinToString("") { "%02x".format(it) }
+        val sha = digest(c.applicationInfo.sourceDir)
+        val testSha = digest(InstrumentationRegistry.getInstrumentation().context.applicationInfo.sourceDir)
         val code = c.packageManager.getPackageInfo(c.packageName,0).longVersionCode
-        Log.i("C18Lab","trial=$trial sha256=$sha code=$code package="+c.packageName)
+        Log.i("C18Lab","trial=$trial sha256=$sha code=$code testSha=$testSha package="+c.packageName)
     }
 }
 
@@ -261,22 +267,27 @@ class C18Openings {
                     p.release()
                     player=null
                 }
+                val playlist = "#EXTM3U\n#EXT-X-TARGETDURATION:9\n#EXT-X-MEDIA-SEQUENCE:1\n"+
+                    (1..3).joinToString("#EXT-X-DISCONTINUITY\n") { "#EXTINF:9,\n/$it.ts\n" }
+                val expected = playlist.length.toLong()*playlists.get() + segment.size.toLong()*segments.get()
                 visit?.let {
                     it.playing(true,true,now())
                     val received = it.snapshot(now()).item.bytes
-                    val playlist = "#EXTM3U\n#EXT-X-TARGETDURATION:9\n#EXT-X-MEDIA-SEQUENCE:1\n"+
-                        (1..3).joinToString("#EXT-X-DISCONTINUITY\n") { "#EXTINF:9,\n/$it.ts\n" }
-                    val expected = playlist.length.toLong()*playlists.get() + segment.size.toLong()*segments.get()
                     Log.i("C18Lab","mediaBytes=$received served=$expected")
                     check(received == expected)
                     meter.checkpoint(it, true)
+                }
+                if (visit == null) {
+                    check(!meter.enabled.value)
+                    check(runBlocking { meter.read("fixture") }?.days?.isEmpty() == true)
+                    Log.i("C18Lab","mediaBytes=0 served=$expected")
                 }
                 record.close()
                 check(reused.get()>0 && playlists.get()>0 && observed.isNotEmpty())
                 check(media.get()==playlists.get()+segments.get())
                 if(!grid) {
-                    val expected=if(condition=="warm") 0 else 1
-                    check(a.get()==expected && aaaa.get()==expected)
+                    val dnsQueries=if(condition=="warm") 0 else 1
+                    check(a.get()==dnsQueries && aaaa.get()==dnsQueries)
                 } else check(covers.get()==8 && catalogs.get()==4)
             }
         } finally {

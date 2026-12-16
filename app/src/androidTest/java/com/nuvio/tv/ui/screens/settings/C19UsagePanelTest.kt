@@ -1,6 +1,13 @@
 package com.nuvio.tv.ui.screens.settings
 
 import android.graphics.Bitmap
+import android.content.res.Configuration
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import java.util.Locale
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -13,6 +20,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+
+@Composable
+internal fun PortugueseFixture(content: @Composable () -> Unit) {
+    val large = InstrumentationRegistry.getArguments().getString("trial").orEmpty().contains("large")
+    val config = Configuration(LocalConfiguration.current).apply {
+        setLocale(Locale.forLanguageTag("pt-BR"))
+        fontScale = if (large) 1.25f else 1f
+    }
+    val context = LocalContext.current.createConfigurationContext(config)
+    CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides config,
+        LocalDensity provides Density(LocalDensity.current.density,config.fontScale)) {
+        NuvioTheme { content() }
+    }
+}
 
 class C19UsagePanelTest {
     @get:Rule val compose = createComposeRule()
@@ -39,15 +60,16 @@ class C19UsagePanelTest {
         val days = List(12) { UsageDay(LocalDate.now().minusMonths(it.toLong()), 920_000_000L / (it+1), 0, it==3) }
         val visits = List(10) {
             UsageItem("test-$it", now - it*900000L, "Canal de teste $it", "Laboratório",true,
-                125000000L, 750000, 2, false,true)
+                125000000L, 750000, 2, false,true, 800000L)
         }
         val report = UsageReport(now - 370L*86400000,days,visits,false)
-        compose.setContent { NuvioTheme { UsageContent(report,true,false,{}, {}, {}) } }
+        compose.setContent { PortugueseFixture { UsageContent(report,true,false,{}, {}, {}) } }
         fun key(code: Int) {
             compose.waitForIdle()
             instrumentation.sendKeyDownUpSync(code)
             SystemClock.sleep(240)
         }
+        compose.onNodeWithText("Últimos 10 assistidos").assertIsDisplayed()
         capture("summary")
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.onNodeWithText("Canal de teste 0").assertIsDisplayed()

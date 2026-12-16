@@ -365,6 +365,8 @@ class C19PlaybackUsageAndroidTest {
             db.save(live.snapshot(5,true),true)
             assertEquals(listOf("C-3","C-1"),db.report("C").items.map { it.id })
             assertEquals(647L,total("C"))
+            assertEquals(640L,db.report("C").days.sumOf { it.bytes })
+            assertEquals(7L,db.report("C").days.sumOf { it.failed })
             db.clear("A",true)
             assertTrue(db.report("A").items.isEmpty())
             assertEquals(11000000000L,total("A"))
