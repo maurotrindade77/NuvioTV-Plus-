@@ -52,7 +52,7 @@ internal class ManualStreamFilters {
         var languageTotal = 0
         var heightTotal = 0
         for ((stream, tags) in entries) {
-            if (addon != null && stream.addonName != addon) continue
+            if (!stream.matchesOrigin(addon)) continue
             val languageMatches = selected.language == null || selected.language in tags.languages
             val heightMatches = selected.height == null || selected.height == tags.height
             if (languageMatches) {

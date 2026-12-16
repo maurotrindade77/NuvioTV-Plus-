@@ -5,7 +5,7 @@ import com.nuvio.tv.domain.model.Stream
 internal const val STREAM_FILTER_PAGE_SIZE = 100
 
 internal fun List<Stream>.forAddon(addon: String?): List<Stream> =
-    if (addon == null) this else filter { it.addonName == addon }
+    if (addon == null) this else filter { it.matchesOrigin(addon) }
 
 /** Tracks the pre-language/quality picker order used by the Usenet fallback queue. */
 data class UsenetFallbackPage(
@@ -40,5 +40,5 @@ internal fun groupStreamsByProvider(streams: List<Stream>): List<Stream> =
 internal fun streamProviderHeader(stream: Stream, previous: Stream? = null): String? =
     stream.pluginSourceName?.takeIf {
         it.isNotBlank() && it != stream.addonName &&
-            (previous?.addonName != stream.addonName || previous.pluginSourceName != it)
+            (previous?.addonName != stream.addonName || previous.addonSourceKey != stream.addonSourceKey || previous.pluginSourceName != it)
     }

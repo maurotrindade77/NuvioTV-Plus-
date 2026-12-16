@@ -38,19 +38,33 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     var selected = 0
     var reloads = 0
     var commits = 0
+    var calls = 0
+    var classCount = 0
+    var composeNs = 0L
+    var projectNs = 0L
+    var disposed = 0
+    var visible by mutableStateOf(true)
+    val observer = object : SourceObserver {
+        override fun projected(input: Int, classified: Int, nanos: Long) {
+            calls++
+            classCount = classified
+            projectNs += nanos
+        }
+        override fun composed(nanos: Long) { commits++; composeNs += nanos }
+        override fun disposed() { disposed++ }
+    }
     val addon = mutableStateOf<String?>(null)
     val choose: (Stream) -> Unit = { selected++ }
     val change: (String?) -> Unit = { addon.value = it }
     val reload: () -> Unit = { reloads++ }
     setContent {
         NuvioTheme {
-            CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            if (visible) CompositionLocalProvider(LocalSourceObserver provides observer, LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 val state = PlayerUiState(contentType="series",selectorProfile=profile,
                     sourceAllStreams=batch, sourceSelectedAddonFilter=addon.value,
                     currentStreamName=a.name,currentStreamAddonName=a.addonName,currentStreamUrl=a.url,
                     playingOrigin=a.addonSourceKey,episodeAllStreams=batch,episodeStreamsForVideoId=episode,
                     episodeSelectedAddonFilter=addon.value,showEpisodeStreams=true,currentVideoId="ep1")
-                SideEffect { commits++ }
                 val streamFocus = remember { FocusRequester() }
                 when (surface) {
                     SourceSurface.CURRENT -> StreamSourcesSidePanel(state,null,streamFocus,{},reload,change,{},
@@ -95,10 +109,24 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     node("card-1").assertIsFocused()
     val bounds = node("card-1").fetchSemanticsNode().boundsInRoot
     capture("top")
+    val frames = java.util.concurrent.atomic.AtomicInteger()
+    val slow = java.util.concurrent.atomic.AtomicInteger()
+    val listener = android.view.Window.OnFrameMetricsAvailableListener { _, frame, _ ->
+        frames.incrementAndGet()
+        if (frame.getMetric(android.view.FrameMetrics.TOTAL_DURATION) > 16666667L) slow.incrementAndGet()
+    }
+    lateinit var window: android.view.Window
+    runOnIdle {
+        window = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+            .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).first().window
+        window.addOnFrameMetricsAvailableListener(listener,android.os.Handler(android.os.Looper.getMainLooper()))
+    }
+    val projections = calls
     val start = SystemClock.elapsedRealtime()
     press("card-1",Key.DirectionDown)
     node("card-0").assertIsFocused()
     val duration = SystemClock.elapsedRealtime()-start
+    assertEquals(projections,calls)
     assertEquals(bounds,node("card-1").fetchSemanticsNode().boundsInRoot)
     press("ORDER")
     node("option-0").assertIsFocused()
@@ -151,5 +179,9 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     val target = if (surface == SourceSurface.EPISODE) "card-0" else "card-136"
     node(target).performKeyInput { pressKey(Key.DirectionCenter); pressKey(Key.DirectionCenter) }
     runOnIdle { assertEquals(1,selected) }
-    Log.i("C18Lab","selector=$surface rtl=$rtl keyToIdleMs=$duration commits=$commits pssKiB=${android.os.Debug.getPss()}")
+    runOnIdle { visible = false; window.removeOnFrameMetricsAvailableListener(listener) }
+    waitForIdle()
+    assertTrue(disposed>0)
+    Log.i("C18Lab","selector=$surface rtl=$rtl keyToIdleMs=$duration commits=$commits composeNs=$composeNs " +
+        "frames=$frames slow=$slow projects=$calls projectNs=$projectNs classified=$classCount disposed=$disposed pssKiB=${android.os.Debug.getPss()}")
 }

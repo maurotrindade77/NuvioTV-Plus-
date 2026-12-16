@@ -206,6 +206,15 @@ private fun CardBody(card: SourceCard, origin: String, active: Boolean, focused:
     }
 }
 
+// Instrumentation supplies the observer. No logging, counters or clocks on the release path.
+internal interface SourceObserver {
+    fun projected(input: Int, classified: Int, nanos: Long)
+    fun composed(nanos: Long)
+    fun disposed()
+}
+
+internal val LocalSourceObserver = staticCompositionLocalOf<SourceObserver?> { null }
+
 @Composable
 internal fun ManualSourceBrowser(
     surface: SourceSurface, profile: Int, input: List<Stream>, generation: Long,
@@ -216,16 +225,24 @@ internal fun ManualSourceBrowser(
     wide: Boolean = surface == SourceSurface.INITIAL, party: (Stream) -> Boolean = { false },
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
+    val observer = LocalSourceObserver.current
+    val started = if (observer == null) 0L else System.nanoTime()
+    if (observer != null) DisposableEffect(observer) { onDispose { observer.disposed() } }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val session = remember(profile) { ManualOrderSession.forProfile(profile) }
     val order by session.collectAsState()
     val catalog = remember { ManualCatalog() }
     var criteria by remember { mutableStateOf<Criteria>(emptyMap()) }
-    var initialized by remember { mutableStateOf(false) }
+    var initialized by remember { mutableStateOf(addon == null) }
     var revision by remember { mutableIntStateOf(0) }
     var removed by remember { mutableStateOf(false) }
     var limit by remember { mutableIntStateOf(100) }
-    val view = remember(input,criteria,order,revision) { catalog.project(input,criteria,order) }
+    val view = remember(input,criteria,order,revision) {
+        val before = if (observer == null) 0L else System.nanoTime()
+        catalog.project(input,criteria,order).also {
+            observer?.projected(input.size,catalog.classified,System.nanoTime()-before)
+        }
+    }
     val statuses = progress?.collectAsState()?.value.orEmpty()
     val origins = remember(statuses,input,chips) { manualOrigins(statuses,catalog.cards,chips) }
     val names = remember(origins) { originNames(origins) }
@@ -261,7 +278,12 @@ internal fun ManualSourceBrowser(
     }
     fun chooseOrigin(key: String?) {
         apply(if (key == null) criteria-SourceField.ORIGIN else criteria+(SourceField.ORIGIN to key))
-        onAddon(origins.firstOrNull { it.key == key }?.name)
+        val row = origins.firstOrNull { it.key == key }
+        onAddon(when {
+            row == null -> null
+            row.key.startsWith("group:") -> row.name
+            else -> "\u0000"+row.key
+        })
     }
     fun open(i: Int) {
         moved = true
@@ -285,8 +307,8 @@ internal fun ManualSourceBrowser(
 
     LaunchedEffect(origins,chosen,loading) {
         if (!initialized && origins.isNotEmpty()) {
-            initialized = true
-            origins.singleOrNull { it.name == addon }?.let { criteria = criteria + (SourceField.ORIGIN to it.key) }
+            initialized = !loading || origins.any { it.name == addon || "\u0000"+it.key == addon }
+            origins.singleOrNull { it.name == addon || "\u0000"+it.key == addon }?.let { criteria = criteria + (SourceField.ORIGIN to it.key) }
         }
         if (chosen != null && origin == null && !loading) {
             apply(criteria-SourceField.ORIGIN)
@@ -396,6 +418,7 @@ internal fun ManualSourceBrowser(
                     .onFocusChanged {
                         focused = it.isFocused
                         if (it.isFocused) {
+                            if (moved) catalog.anchor()
                             inCards = true
                             focus = card.id
                             previous = index
@@ -450,6 +473,7 @@ internal fun ManualSourceBrowser(
             }
         }
     }
+    if (observer != null) SideEffect { observer.composed(System.nanoTime()-started) }
     if (menu >= 0) Options(field,criteria,order,origins,names,view,{
         if (menu == 4 && field != null) field = null else dismiss()
     },{ field = it }) { selected,value ->
@@ -471,7 +495,7 @@ internal fun SharedChoice(host: String, onClick: () -> Unit) {
 }
 
 internal fun isManualVod(type: String?, episode: Boolean, live: Boolean) =
-    !live && when (type?.lowercase()) {
+    com.nuvio.tv.BuildConfig.FLAVOR == "full" && !live && when (type?.lowercase()) {
         "movie","series","anime" -> true
         "tv", "other" -> episode
         else -> false

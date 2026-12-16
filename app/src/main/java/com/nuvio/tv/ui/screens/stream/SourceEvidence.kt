@@ -47,7 +47,7 @@ internal object SourceClassifier {
     private val block = Regex("""\b(legendas?|legendad[oa]|subs?|subtitles?|subbed|[aá]udio(?: track)?|dublad[oa]|dubbed|idiomas?|languages?|original)\b""")
     private val negative = Regex("""\b(?:sem|n[aã]o|not|without|no)\b[^·|;\n]*""")
     private val link = Regex("""(?:[a-z][a-z0-9+.-]*:/{0,2}\S*//\S+|(?:https?|magnet|rtsp):\S+|www\.\S+)""",RegexOption.IGNORE_CASE)
-    private val delimiter = Regex("""[·|;\n]""")
+    private val delimiter = Regex("""[•·|;\n]""")
     private val dimension = Regex("""(?<!\d)(\d{3,4})\s*[x×]\s*(\d{3,4})([pi]?)(?:\d{2,3}(?:\.\d+)?(?:fps)?)?(?![a-z0-9])""")
     private val resolution = Regex("""(?<![a-z0-9])(?:[48]k|qhd|fhd|full[ .-]*hd|(\d{3,4})([pi])(?:\d{2,3}(?:\.\d+)?(?:fps)?)?)(?![a-z0-9])""")
     private val standards = setOf(240,360,480,540,576,720,900,1080,1440,2160,4320)
@@ -138,7 +138,7 @@ internal object SourceClassifier {
         }
         listOfNotNull(parsed?.resolution?.toIntOrNull(),stream.quality?.toIntOrNull()).filter { it in standards }
             .forEach { heights += it }
-        if (terms.isEmpty() && heights.isEmpty() && stream.qualityValue in standards &&
+        if (terms.isEmpty() && heights.isEmpty() && stream.qualityValue in standards && stream.quality.isNullOrBlank() &&
             !Regex("""\b(?:uhd|hd|sd|2k)\b""").containsMatchIn(technical)) heights += stream.qualityValue
         terms += scans
         val explicit = terms.singleOrNull()

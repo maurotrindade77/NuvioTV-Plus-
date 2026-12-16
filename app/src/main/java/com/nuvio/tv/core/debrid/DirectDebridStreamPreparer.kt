@@ -133,6 +133,7 @@ class DirectDebridStreamPreparer @Inject constructor(
                 if (stream.hasPreparationKeyParts(keyParts)) {
                     changed = true
                     prepared.copy(
+                        addonSourceKey = stream.addonSourceKey,
                         addonName = stream.addonName,
                         addonLogo = stream.addonLogo,
                         badges = stream.badges
@@ -182,6 +183,7 @@ private fun Stream.preparationKeyParts(): List<String> {
     val resolve = clientResolve
     if (resolve != null) {
         return listOf(
+            addonSourceKey.orEmpty(),
             resolve.service.orEmpty(),
             resolve.infoHash.orEmpty(),
             resolve.fileIdx?.toString().orEmpty(),
@@ -192,6 +194,7 @@ private fun Stream.preparationKeyParts(): List<String> {
     }
 
     return listOf(
+        addonSourceKey.orEmpty(),
         addonName,
         getEffectiveInfoHash().orEmpty(),
         torrentMagnetUri().orEmpty(),

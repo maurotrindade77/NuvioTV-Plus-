@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.screens.stream.matchesOrigin
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -16,7 +17,7 @@ internal fun PlayerRuntimeController.filterEpisodeStreamsByAddon(addonName: Stri
     val filteredStreams = if (addonName == null) {
         allStreams
     } else {
-        allStreams.filter { it.addonName == addonName }
+        allStreams.filter { it.matchesOrigin(addonName) }
     }
 
     _uiState.update {

@@ -125,4 +125,21 @@ class PlayerSourcePanelProjectionTest {
         assertEquals(true,isManualVod("tv",true,false))
     }
 
+    @Test fun c21ExplicitHomonymCannotExpandTheOtherInstallationsQueue() {
+        val a = source("One","Audio eng","Shared").copy(addonSourceKey="a")
+        val b = a.copy(addonSourceKey="b")
+        val state = PlayerUiState(sourceAllStreams=listOf(a,b), sourceSelectedAddonFilter="\u0000b",
+            sourceFallbackAddonFilter="\u0000b")
+        assertEquals(listOf(b),state.sourceFallbackCandidates())
+        assertEquals(listOf(b),ManualStreamFilters().projectPlayerSources(state).sourceFilteredStreams)
+        val active = com.nuvio.tv.core.network.OriginProgress("a","Shared",com.nuvio.tv.core.network.OriginStatus.SEARCHING)
+        val timedOut = active.copy(key="c",status=com.nuvio.tv.core.network.OriginStatus.TIMEOUT)
+        val empty = active.copy(key="d",status=com.nuvio.tv.core.network.OriginStatus.EMPTY)
+        val failed = active.copy(key="e",status=com.nuvio.tv.core.network.OriginStatus.FAILED)
+        val cards = ManualCatalog().project(listOf(b),emptyMap(),SourceOrder.ORIGINAL).cards
+        val rows = manualOrigins(listOf(active,timedOut,empty,failed),cards,emptyList())
+        assertEquals(listOf(active,timedOut,empty,failed),rows.take(4))
+        assertEquals(com.nuvio.tv.core.network.OriginStatus.READY,rows.last().status)
+    }
+
 }

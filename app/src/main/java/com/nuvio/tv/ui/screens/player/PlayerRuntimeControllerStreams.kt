@@ -4,6 +4,7 @@ import com.nuvio.tv.ui.screens.stream.withPresentedBadges
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilters
 import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
 
+import com.nuvio.tv.ui.screens.stream.matchesOrigin
 import android.content.Intent
 import android.net.Uri
 import com.nuvio.tv.core.deeplink.browsableStreamIntent
@@ -96,7 +97,7 @@ internal fun PlayerRuntimeController.scheduleEpisodeBadgeApplication() {
             val selectedAddon = current.episodeSelectedAddonFilter
             current.copy(
                 episodeAllStreams = badgedStreams,
-                episodeFilteredStreams = if (selectedAddon == null) badgedStreams else badgedStreams.filter { it.addonName == selectedAddon }
+                episodeFilteredStreams = if (selectedAddon == null) badgedStreams else badgedStreams.filter { it.matchesOrigin(selectedAddon) }
             )
         }
     }
@@ -543,8 +544,8 @@ private fun PlayerRuntimeController.markRemainingSourceChipsAsError() {
     if (!markedAnyError) return
 
     sourceChipErrorDismissJob?.cancel()
+    val owner = sourceStreamsScope
     sourceChipErrorDismissJob = scope.launch {
-        val owner = sourceStreamsScope
         delay(1600L)
         if (owner !== sourceStreamsScope) return@launch
         _uiState.update { state ->
@@ -621,8 +622,8 @@ private fun PlayerRuntimeController.markRemainingEpisodeSourceChipsAsError() {
     }
     if (!markedAnyError) return
 
+    val owner = episodeStreamsScope
     scope.launch {
-        val owner = episodeStreamsScope
         delay(1600L)
         if (owner !== episodeStreamsScope) return@launch
         _uiState.update { state ->
@@ -1422,7 +1423,7 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
                     val filteredStreams = if (currentFilter == null) {
                         allStreams
                     } else {
-                        allStreams.filter { it.addonName == currentFilter }
+                        allStreams.filter { it.matchesOrigin(currentFilter) }
                     }
                     _uiState.update {
                         it.copy(
@@ -1579,7 +1580,7 @@ private fun List<Stream>.filterByAddon(addonName: String?): List<Stream> =
     if (addonName == null) {
         this
     } else {
-        filter { it.addonName == addonName }
+        filter { it.matchesOrigin(addonName) }
     }
 
 internal fun PlayerRuntimeController.reloadEpisodeStreams() {

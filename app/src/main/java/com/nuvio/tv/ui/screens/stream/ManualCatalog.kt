@@ -14,6 +14,10 @@ internal object ManualOrderSession {
     @Synchronized fun forProfile(profile: Int) = orders.getOrPut(profile) { MutableStateFlow(SourceOrder.BRAZIL) }
 }
 
+/** Only keyed installations use this opaque token. Names remain compatible with legacy queues. */
+internal fun Stream.matchesOrigin(token: String?) =
+    token == null || if (token.startsWith("\u0000")) originKey() == token.drop(1) else addonName == token
+
 internal fun Stream.originKey() = addonSourceKey ?: serverTarget?.let { "server:${it.item.connectionId}" }
     ?: "group:$addonName"
 
@@ -51,9 +55,11 @@ internal data class SourceView(
     fun page(surface: SourceSurface, limit: Int, focus: Long?) =
         if (!surface.paged) cards else cards.take(maxOf(limit, ((cards.indexOfFirst { it.id == focus }.coerceAtLeast(0) / 100)+1)*100))
 
-    fun nearest(id: Long?, previous: Int = 0): SourceCard? =
-        cards.firstOrNull { it.id == id && it.eligible } ?:
-        cards.filter { it.eligible }.minByOrNull { kotlin.math.abs(cards.indexOf(it)-previous) }
+    fun nearest(id: Long?, previous: Int = 0): SourceCard? {
+        cards.firstOrNull { it.id == id && it.eligible }?.let { return it }
+        val index = cards.indices.filter { cards[it].eligible }.minByOrNull { kotlin.math.abs(it-previous) }
+        return index?.let(cards::get)
+    }
 }
 
 /** One owner per profile/content/screen. The only retained snapshot is the latest batch. */
