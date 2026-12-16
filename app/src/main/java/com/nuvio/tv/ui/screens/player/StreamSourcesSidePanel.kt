@@ -88,7 +88,7 @@ internal fun StreamSourcesSidePanel(
             uiState.channelRoute || uiState.isLive)) {
         androidx.compose.runtime.key(uiState.selectorProfile,uiState.currentVideoId,uiState.currentSeason,uiState.currentEpisode) {
             Column(modifier.fillMaxHeight().width(520.dp).background(NuvioTheme.colors.BackgroundElevated).padding(16.dp)) {
-                Text(stringResource(R.string.sources_title)+" · "+uiState.title,
+                Text(listOf(stringResource(R.string.sources_title), uiState.title).filter { it.isNotBlank() }.joinToString(" · "),
                     color=NuvioTheme.colors.TextPrimary,maxLines=1,overflow=TextOverflow.Ellipsis)
                 val active = remember(uiState.sourceAllStreams,uiState.currentStreamInfoHash,uiState.currentStreamFileIdx,
                     uiState.currentStreamAddonName,uiState.playingOrigin,uiState.currentStreamUrl,

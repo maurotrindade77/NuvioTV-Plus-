@@ -21,8 +21,8 @@
     <string name="manual_failed">Failed</string>
     <string name="manual_unknown">Undetermined</string>
     <string name="manual_gone">Source removed · Showing all providers</string>
-    <string name="manual_returned">Returned</string>
-    <string name="manual_declared">Declared</string>
+    <string name="manual_returned">Returned subtitles</string>
+    <string name="manual_declared">Declared subtitles</string>
     <string name="manual_active">Active audio</string>
     <string name="manual_checking">Checking</string>
     <string name="manual_unavailable">Unavailable</string>

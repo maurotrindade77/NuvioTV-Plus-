@@ -197,7 +197,7 @@ private fun CardBody(card: SourceCard, origin: String, active: Boolean, focused:
             Modifier.background(mint,shape).padding(horizontal=6.dp,vertical=2.dp),graphite,true)
     }
     Row {
-        line(origin,12,Modifier.widthIn(max=146.dp).padding(end=8.dp),mint,true)
+        line(origin,12,Modifier.widthIn(max=146.dp).padding(end=8.dp).then(marquee),mint,true)
         line(card.stream.getDisplayNameOrNull().orEmpty(),12,marquee)
     }
     if (details.isNotEmpty()) line(details.joinToString(" · "),12,marquee)

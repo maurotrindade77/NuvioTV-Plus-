@@ -21,8 +21,8 @@
     <string name="manual_failed">Falhou</string>
     <string name="manual_unknown">Indeterminado</string>
     <string name="manual_gone">Fonte removida · Todas as origens</string>
-    <string name="manual_returned">Retornada</string>
-    <string name="manual_declared">Declarada</string>
+    <string name="manual_returned">Legenda retornada</string>
+    <string name="manual_declared">Legenda declarada</string>
     <string name="manual_active">Áudio ativo</string>
     <string name="manual_checking">Verificando</string>
     <string name="manual_unavailable">Indisponível</string>
