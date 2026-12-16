@@ -75,6 +75,17 @@ fi
 source scripts/c17/lab.sh
 case "$C17_LAB" in
     film-*|live-*|stuck-*) source scripts/c17/duration.sh; exit 0 ;;
+    range)
+        assemble_both
+        prefix=range
+        if [[ "$TCL_LAB_STAGE" == transport ]]; then prefix=range-study; fi
+        round=0
+        for edition in A C C A A C; do
+            select_mode "$edition"
+            round=$((round+1))
+            run_lab "$prefix-$round-$edition" "$package.C21RangeTest"
+        done
+        exit 0 ;;
     selector)
         assemble_lab
         selection="$package.StreamSourcesPanelRemoteTest#c21Remote,$package.EpisodeSourcesRemoteTest#c21Remote,com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest#c21Remote"
@@ -137,7 +148,7 @@ PYCAP
             trial=$((trial+1))
             select_mode "$edition"
             run_lab "open/$trial-$edition" "$package.C18Openings"
-            test "$(grep -c 'C18Lab.*condition=' "$results/open/$trial-$edition/observations.txt")" -eq 24
+            test "$(grep -c 'C18Lab.*condition=' "$results/open/$trial-$edition/observations.txt")" -eq 54
         done
         report "$C17_LAB passed on API 36."
         exit 0 ;;

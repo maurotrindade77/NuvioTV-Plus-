@@ -100,7 +100,8 @@ class C18Openings {
             check(surface.holder.surface.isValid)
             check(segment.isNotEmpty() && png.isNotEmpty())
             repeat(10) {
-                for (condition in if (it%2==0) listOf("cold","warm") else listOf("warm","cold"))
+                val cases = listOf("cold","warm","reuse","cold302","reuse302")
+                for (condition in if (it%2==0) cases else cases.reversed())
                     sample(condition,surface,it)
             }
             repeat(2) { sample("shared",surface,it); sample("distinct",surface,it) }
@@ -108,6 +109,10 @@ class C18Openings {
     }
 
     private fun sample(condition:String, surface:SurfaceView, index:Int) {
+        val redirect=condition.endsWith("302")
+        val preconnect=condition.startsWith("reuse")
+        val firstSequence=AtomicInteger(-1)
+        val redirects=AtomicInteger()
         val grid=condition=="shared" || condition=="distinct"
         val loopback=InetAddress.getByName("127.0.0.1")
         val a=AtomicInteger()
@@ -156,6 +161,12 @@ class C18Openings {
                             catalogs.incrementAndGet()
                             return reply.setHeader("Content-Type","application/json").setBody("{\"metas\":[]}")
                         }
+                        if (path=="/prime") return reply.setBody("prime")
+                        firstSequence.compareAndSet(-1,request.sequenceNumber)
+                        if (path=="/move.m3u8") {
+                            redirects.incrementAndGet()
+                            return reply.setResponseCode(302).setHeader("Location","/live.m3u8")
+                        }
                         media.incrementAndGet()
                         if(request.sequenceNumber>0) reused.incrementAndGet()
                         if (path=="/live.m3u8") {
@@ -171,13 +182,19 @@ class C18Openings {
                     }
                 }
                 fun url(host:String,path:String)=server.url(path).newBuilder().host(host).build()
-                val entry=url("video.example","/live.m3u8").toString()
+                val entry=url("video.example",if (redirect) "/move.m3u8" else "/live.m3u8").toString()
                 if(condition=="warm") {
                     session.dns.lookup("video.example")
                     check(a.getAndSet(0)==1 && aaaa.getAndSet(0)==1)
                 }
                 val base=AppDns.configure(PlayerPlaybackNetworking.playbackHttpClient.newBuilder())
                     .connectionPool(pool).build()
+                if (preconnect) {
+                    base.newCall(Request.Builder().url(url("video.example","/prime")).build()).execute().use {
+                        check(it.body.string()=="prime")
+                    }
+                    check(a.getAndSet(0)==1 && aaaa.getAndSet(0)==1)
+                }
                 val record=recentPlaybackAttempts.open(8031,AttemptEngine.MEDIA3,AttemptDns.CLOUDFLARE)
                 val meter = app.profileStores.get().usageMeter
                 val visit = if (meter.enabled.value) meter.begin("fixture", "HLS") else null
@@ -252,10 +269,12 @@ class C18Openings {
                 val times=jobs.map { it.get(10,TimeUnit.SECONDS) }
                 val snap=record.snapshot(now())
                 fun at(kind:AttemptEvent)=snap.events.first { it.kind==kind }.atMs
-                val duration=at(AttemptEvent.DNS_END)-at(AttemptEvent.DNS_START)
+                check(firstSequence.get()>=0 && (firstSequence.get()>0)==preconnect)
+                check((redirects.get()>0)==redirect)
+                val duration=if (preconnect) -1L else at(AttemptEvent.DNS_END)-at(AttemptEvent.DNS_START)
                 var typed = -1L
                 // Compare the same one-origin call on C17 and C18. Only C18 has typed evidence.
-                snap.javaClass.methods.firstOrNull { it.name=="getDnsSummary" }?.let { method ->
+                if (!preconnect) snap.javaClass.methods.firstOrNull { it.name=="getDnsSummary" }?.let { method ->
                     val summary=checkNotNull(method.invoke(snap))
                     typed = summary.javaClass.getMethod("getDurationMs").invoke(summary) as Long
                     check(summary.javaClass.getMethod("getObserved").invoke(summary)==AttemptDns.CLOUDFLARE)
@@ -265,7 +284,7 @@ class C18Openings {
                     check(p.isPlaying && p.playerError==null && stalls==0)
                     val elapsed=now()-start
                     val counters=p.videoDecoderCounters!!.apply { ensureUpdated() }
-                    Log.i("C18Lab","condition=$condition index=$index dns=$duration typed=$typed frame=$frame ready=$ready playing=$playing firstAudioMs=${audioClock.firstMs}"+
+                    Log.i("C18Lab","condition=$condition index=$index firstSequence=$firstSequence redirects=$redirects dns=$duration typed=$typed frame=$frame ready=$ready playing=$playing firstAudioMs=${audioClock.firstMs}"+
                         " elapsed=$elapsed stalls=$stalls lost=$lost ahead="+p.totalBufferedDuration+
                         " dropped="+counters.droppedBufferCount+" rendered="+counters.renderedOutputBufferCount+
                         " cpu="+(Process.getElapsedCpuTime()-cpu)+" pss="+Debug.getPss()+
@@ -294,7 +313,7 @@ class C18Openings {
                 check(reused.get()>0 && playlists.get()>0 && observed.isNotEmpty())
                 check(media.get()==playlists.get()+segments.get())
                 if(!grid) {
-                    val dnsQueries=if(condition=="warm") 0 else 1
+                    val dnsQueries=if(condition=="warm" || preconnect) 0 else 1
                     check(a.get()==dnsQueries && aaaa.get()==dnsQueries)
                 } else check(covers.get()==8 && catalogs.get()==4)
             }
