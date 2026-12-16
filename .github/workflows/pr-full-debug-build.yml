@@ -179,8 +179,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/synthetic-media"
           cp app/src/androidTest/assets/c17-*.ts scripts/c17/c17-vod.mp4 "$RUNNER_TEMP/synthetic-media/"
           python3 scripts/c17/validar.py > "$RUNNER_TEMP/synthetic-media/transport.json"
+          mkdir -p "$RUNNER_TEMP/synthetic-media/c20"
+          ffmpeg -loglevel error -i scripts/c17/c17-vod.mp4 -t 8 -map 0:v -map 0:a -c copy \
+            -seg_duration 2 -f dash "$RUNNER_TEMP/synthetic-media/c20/test.mpd"
           cd "$RUNNER_TEMP/synthetic-media"
-          sha256sum c17-* > checksums.txt
+          sha256sum c17-* c20/* > checksums.txt
       - uses: actions/upload-artifact@v7
         with:
           name: synthetic-media
@@ -190,6 +193,7 @@ jobs:
 
   full-debug-build:
     needs: tcl-lab-media
+    timeout-minutes: 180
     name: ${{ matrix.lab != 'main' && format('TCL lab {0}', matrix.lab) || inputs.tcl_android_fixtures_only && 'Verify TCL on Android TV' || inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}
     if: >-
       !cancelled() && (!inputs.tcl_android_fixtures_only || needs.tcl-lab-media.result == 'success') &&
@@ -198,7 +202,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && '["hour-C18","hour-off","hour-on","main","pairs","openings","stress-C18","stress-off","stress-on"]' || '["main"]') }}
+        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && '["hour-A","hour-B","hour-C","hour-D","main","pairs","vod","upgrade","openings","block-ABCD","block-BDAC","block-CADB","block-DCBA","stress-A","stress-B","stress-C","stress-D"]' || '["main"]') }}
     env:
       C17_LAB: ${{ matrix.lab }}
       TCL_UNSIGNED_RELEASE: ${{ inputs.tcl_unsigned_release || false }}
@@ -344,6 +348,14 @@ jobs:
                   raise SystemExit(f"Missing C17 diagnostics in {task}")
               if not any("C19PlaybackUsageTest" in s.get("name","") for s in suites):
                   raise SystemExit(f"Missing C19 usage cases in {task}")
+              import re
+              for name in ("C19PlaybackUsageTest", "C20PlaybackUsageTest"):
+                  source, = Path("app/src/test").rglob(name + ".kt")
+                  expected = set(re.findall(r"@Test\s+fun (\w+)\(",source.read_text()))
+                  passed = {t.get("name") for s in suites if s.get("name","").endswith("."+name)
+                            for t in s.findall("testcase") if not len(t)}
+                  if not expected or expected != passed:
+                      raise SystemExit(f"{task}: {name} incomplete: {expected ^ passed}")
               totals = {key: sum(int(suite.get(key, "0")) for suite in suites)
                         for key in ("tests", "failures", "errors", "skipped")}
               print(f"{task}: {totals['tests']} tests, {totals['failures']} failures, "

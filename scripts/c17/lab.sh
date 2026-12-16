@@ -3,8 +3,8 @@
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$GITHUB_REF" == refs/heads/nuviotv-tv-p755 ]]
 root=$PWD
-base=66be904d2888d582d42b81f40e8882ac7f6b1dd8
-control="$RUNNER_TEMP/c18-control"
+base=0f57e118f6e3a5b9816285456e9ddbc0df67a770
+control="$RUNNER_TEMP/c19-control"
 fixture=app/src/androidTest/java/com/nuvio/tv/ui/screens/player/ProductionPlaybackRecoveryTest.kt
 assets=app/src/androidTest/assets
 package=com.nuvio.tv.ui.screens.player
@@ -12,25 +12,29 @@ gradle=(./gradlew --max-workers=2 -Pdebuggable=true -PtclUnsignedRelease=true)
 media="$RUNNER_TEMP/synthetic-media"
 (cd "$media" && sha256sum --check checksums.txt)
 cp "$media"/c17-* "$assets/"
+cp -r "$media/c20" "$assets/"
+df -h "$RUNNER_TEMP"
+date -u
+if [[ "$C17_LAB" == main ]]; then
+    # One-use TLS identity inside the instrumentation package only. No trust changes on the device.
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3 -subj /CN=localhost \
+        -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1' \
+        -keyout "$RUNNER_TEMP/lab.pem" -outform DER -out "$assets/c20/cert.der" 2>/dev/null
+    openssl pkcs8 -topk8 -nocrypt -in "$RUNNER_TEMP/lab.pem" -outform DER -out "$assets/c20/key.der"
+fi
 cp "$media/transport.json" "$results/"
-sha256sum "$assets"/c17-* > "$results/media.sha256"
+sha256sum "$assets"/c17-* "$assets"/c20/*.mpd "$assets"/c20/*.m4s > "$results/media.sha256"
 
 control_tree() {
     git fetch --no-tags --depth=1 origin "$base"
     git worktree add --detach "$control" "$base"
     test "$(git -C "$control" rev-parse HEAD)" = "$base"
-    # Use the original C18 instrumentation with the same media assets.
     cp "$assets"/c17-* "$control/$assets/"
+    cp -r "$assets/c20" "$control/$assets/"
     cp local.dev.properties "$control/"
-    # Use the same first-audio observer in both instrumentations. Keep C18 production intact.
-    if [[ "$C17_LAB" == openings ]]; then
-        local sources="${fixture%/*}"
-        cp "$sources/OpeningAudioClock.kt" "$control/$sources/"
-        sed -i '/var playing=-1L/i\                val audioClock = OpeningAudioClock()
-            /p.setVideoSurfaceView(surface)/i\                    audioClock.start = start\n                    p.addAnalyticsListener(audioClock)
-            s/ready=$ready playing=$playing/ready=$ready playing=$playing firstAudioMs=${audioClock.firstMs}/' "$control/$sources/C18Openings.kt"
-        grep -Fq 'firstAudioMs=' "$control/$sources/C18Openings.kt"
-    fi
+    local sources="${fixture%/*}"
+    cp "$sources"/{C17Live,C18Openings,ProductionPlaybackRecoveryTest,C20UpgradeFixture}.kt "$control/$sources/"
+    sed -i '/C20-only metrics/d; /log("transactions=/d' "$control/$sources/C17Live.kt"
     (
         cd "$control"
         python3 native/usenet/scripts/fetch_prebuilts.py
@@ -68,15 +72,20 @@ GROOVY
 run_lab() {
     local out="$results/$1" selected="$2" rc=0 logger
     mkdir -p "$out"
-    local expected="$GITHUB_SHA" mode=true code=1104
-    if [[ "$PWD" == "$control" ]]; then expected=$base; code=1103; fi
-    if [[ "$1" == */off || "$1" == *-off ]]; then mode=false; fi
+    local expected="$GITHUB_SHA" mode=true code=1105
+    case "$1" in
+        *-A|*-B) [[ "$PWD" == "$control" ]] || return 1 ;;
+        *) [[ "$PWD" == "$root" ]] || return 1 ;;
+    esac
+    if [[ "$PWD" == "$control" ]]; then expected=$base; code=1104; fi
+    if [[ "$1" == *-B || "$1" == *-D ]]; then mode=false; fi
     git rev-parse HEAD > "$out/revision.txt"
     test "$(cat "$out/revision.txt")" = "$expected" || return 1
     sha256sum --check "$results/media.sha256" > "$out/media-check.txt" || return 1
     "${adb[@]}" logcat -b main -v brief -T 1 -s C18Lab:I C16Window:I C17Vod:I C17Live:I C15Fixture:I C14Fixture:I A11Fixture:I C12Fixture:I > "$out/observations.txt" &
     logger=$!
     "${gradle[@]}" "-Pandroid.testInstrumentationRunnerArguments.class=$selected" \
+        "-Pandroid.testInstrumentationRunnerArguments.meterState=$mode" \
         "-Pandroid.testInstrumentationRunnerArguments.listener=$package.C18Installed" \
         "-Pandroid.testInstrumentationRunnerArguments.trial=$1" :app:connectedFullDebugAndroidTest --rerun || rc=$?
     find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$out" \;
@@ -88,9 +97,17 @@ run_lab() {
         digest=$(sha256sum "$app_apk" | cut -d ' ' -f1)
         if grep -F "trial=$1 sha256=$digest " "$out/observations.txt" > "$out/installation.txt"; then
             grep -Fq "code=$code " "$out/installation.txt" || return 1
-            if [[ "$expected" == "$GITHUB_SHA" ]]; then
-                grep -F "trial=$1 enabled=$mode" "$out/observations.txt" >> "$out/installation.txt" || return 1
+            local apk testsha
+            apk=$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)
+            testsha=$(sha256sum "$apk" | cut -d ' ' -f1)
+            grep -Fq "testSha=$testsha " "$out/installation.txt" || return 1
+            grep -F "trial=$1 enabled=$mode persisted=$mode at=" "$out/observations.txt" >> "$out/installation.txt" || return 1
+            if [[ "$C17_LAB" == block-* || "$C17_LAB" == openings ]]; then
+                local hashfile="$results/$code.sha"
+                if [[ ! -e "$hashfile" ]]; then echo "$digest $testsha" > "$hashfile"; fi
+                test "$(cat "$hashfile")" = "$digest $testsha" || return 1
             fi
+            python3 "$root/scripts/c17/check-c20.py" "$out" "$selected" || return 1
             return "$rc"
         fi
     done
@@ -99,3 +116,15 @@ run_lab() {
 }
 vod_methods=$(sed -n 's/^    fun \(c17[A-Za-z0-9]*\)().*/\1/p' "$fixture" | sed "s/^/$package.ProductionPlaybackRecoveryTest#/" | paste -sd ,)
 test -n "$vod_methods"
+
+select_mode() {
+    if [[ "$1" == A || "$1" == B ]]; then cd "$control"; else cd "$root"; fi
+}
+
+assemble_both() {
+    control_tree
+    cd "$control"
+    assemble_lab
+    cd "$root"
+    assemble_lab
+}

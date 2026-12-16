@@ -62,15 +62,25 @@ done
 
 source scripts/c17/lab.sh
 case "$C17_LAB" in
-    pairs) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
+    pairs|vod) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
+    upgrade) source scripts/c17/upgrade.sh; exit 0 ;;
+    block-*)
+        assemble_both
+        order=${C17_LAB#*-}
+        both="$order$(rev <<< "$order")"
+        for ((i=0; i<8; i++)); do
+            edition=${both:i:1}
+            select_mode "$edition"
+            run_lab "block/$order-$((i+1))-$edition" "$package.C20PairedTest#healthyBlock"
+        done
+        report "$C17_LAB passed on API 36."
+        exit 0 ;;
     openings)
-        control_tree
+        assemble_both
         trial=0
-        # Balance the position of each variant across three blocks of six trials.
-        for edition in C18 off on on off C18 off on C18 C18 on off on C18 off off C18 on; do
+        for edition in A B C D B D A C C A D B D C B A A C B D D B C A; do
             trial=$((trial+1))
-            if [[ "$edition" == C18 ]]; then cd "$control"; else cd "$root"; fi
-            assemble_lab
+            select_mode "$edition"
             run_lab "open/$trial-$edition" "$package.C18Openings"
             test "$(grep -c 'C18Lab.*condition=' "$results/open/$trial-$edition/observations.txt")" -eq 24
         done
@@ -78,14 +88,15 @@ case "$C17_LAB" in
         exit 0 ;;
     hour-*|stress-*)
         edition=${C17_LAB#*-}
-        if [[ "$edition" == C18 ]]; then control_tree; cd "$control"; fi
+        if [[ "$edition" == A || "$edition" == B ]]; then control_tree; cd "$control"; fi
         assemble_lab
         if [[ "$C17_LAB" == hour-* ]]; then
             run_lab "$C17_LAB" "$package.C17HourTest"
-            grep -Eq 'end elapsed=36[0-9]+ hits=0 interruptedMs=0' "$results/$C17_LAB/observations.txt"
+            duration=$(sed -n 's/.*end elapsed=\([0-9]*\) hits=0 interruptedMs=0.*/\1/p' "$results/$C17_LAB/observations.txt")
+            test "$duration" -ge 3660000
         else
             run_lab "$C17_LAB" "$package.C17StressTest"
-            test "$(grep -c 'end elapsed=' "$results/$C17_LAB/observations.txt")" -eq 11
+            test "$(grep -c 'end elapsed=' "$results/$C17_LAB/observations.txt")" -eq 12
         fi
         report "$C17_LAB passed on API 36."
         exit 0 ;;
@@ -94,6 +105,9 @@ case "$C17_LAB" in
 esac
 
 tests=(
+    com.nuvio.tv.ui.screens.player.C20PlaybackUsageAndroidTest
+    com.nuvio.tv.ui.screens.player.C20SecureMediaTest
+    com.nuvio.tv.ui.screens.settings.C20UsagePanelTest
     com.nuvio.tv.ui.screens.player.C19PlaybackUsageAndroidTest
     com.nuvio.tv.ui.screens.settings.C19UsagePanelTest
     com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest
@@ -157,9 +171,16 @@ for size in 1080 720; do
         run_lab panel720 "com.nuvio.tv.ui.screens.settings.C19UsagePanelTest" || test_status=1
     fi
     for screen in summary history detail months; do
-        "${adb[@]}" pull "/data/local/tmp/c19-$screen.png" "$results/c19-$size-$screen.png" || capture_status=1
+        "${adb[@]}" pull "/data/local/tmp/c19-$screen.png" "$results/c20-$size-$screen.png" || capture_status=1
+    done
+    run_lab "panel-large-$size" "com.nuvio.tv.ui.screens.settings.C19UsagePanelTest" || test_status=1
+    for screen in summary history detail months; do
+        "${adb[@]}" pull "/data/local/tmp/c19-$screen.png" "$results/c20-$size-large-$screen.png" || capture_status=1
     done
 done
+"${adb[@]}" shell wm size reset
+"${adb[@]}" shell wm density reset
+run_lab toggle-C "$package.C20PairedTest#toggleWhilePlaying" || test_status=1
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi
-report 'Android TV fixtures passed on API 36. See the test XML and the eleven screen captures.'
+report 'Android TV fixtures passed on API 36. See the test XML and screen captures.'
