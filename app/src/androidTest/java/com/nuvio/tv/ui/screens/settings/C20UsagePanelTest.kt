@@ -8,6 +8,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.data.local.*
+import com.nuvio.tv.ui.screens.player.AttemptDns
+import com.nuvio.tv.ui.screens.player.AttemptEngine
+import com.nuvio.tv.ui.screens.player.recentPlaybackAttempts
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.*
@@ -64,6 +67,26 @@ class C20UsagePanelTest {
         assertEquals(3,actions.size)
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
         compose.onAllNodesWithText("Aplicativo nesta TV",substring=true).assertCountEquals(0)
+    }
+
+    @Test fun c21LocalCorrelationAndMissingTitle() {
+        val since = System.currentTimeMillis()
+        val record = recentPlaybackAttempts.open(8033,AttemptEngine.MEDIA3,AttemptDns.SYSTEM,"a21bcdefg")
+        record.bindVisit("synthetic")
+        record.close()
+        val item = UsageItem("synthetic",since,"—","Origem",true,879728297L,2369000L,2,false,true,2373368L)
+        compose.setContent {
+            PortugueseFixture {
+                UsageContent(UsageReport(since,emptyList(),listOf(item),false),true,false,{}, {}, {},profile=8033)
+            }
+        }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.onNodeWithText("Título indisponível").assertIsDisplayed()
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.onNodeWithText("Sessão a21bcdef",substring=true).assertExists()
+        compose.onNodeWithText("2,97 Mbps",substring=true).assertExists()
+        compose.onAllNodesWithText("Medido · Medido",substring=true).assertCountEquals(0)
+        key(KeyEvent.KEYCODE_BACK)
     }
 
     @Test fun emptyAndOneAndTenDetails() {

@@ -83,21 +83,24 @@ class PlaybackSettingsOrganizationTest {
                 }
                 throw AssertionError("Missing page $marker")
             }
-            for (size in listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)) {
-                select(R.string.trace_text)
-                select(size)
+            for (mono in listOf(false,true)) {
+                if (prefs.getBoolean("mono",false) != mono) {
+                    select(R.string.trace_text)
+                    select(if (mono) R.string.trace_technical else R.string.trace_reading)
+                }
+                assertEquals(mono,prefs.getBoolean("mono",false))
+                val sizes = listOf(R.string.trace_compact, R.string.trace_normal, R.string.trace_large)
+                for ((index,size) in sizes.withIndex()) {
+                    select(R.string.trace_text)
+                    select(size)
+                    assertEquals(index,prefs.getInt("size",-1))
+                    until("LAST17", R.string.trace_next)
+                    select(R.string.trace_help)
+                    composeRule.onNodeWithText("HELP17").assertExists()
+                    select(R.string.trace_back)
+                    until("FIRST17", R.string.trace_previous)
+                }
             }
-            if (!oldMono) {
-                select(R.string.trace_text)
-                select(R.string.trace_technical)
-            }
-            assertTrue(prefs.getBoolean("mono", false))
-            assertEquals(2,prefs.getInt("size",0))
-            until("LAST17", R.string.trace_next)
-            select(R.string.trace_help)
-            composeRule.onNodeWithText("HELP17").assertExists()
-            select(R.string.trace_back)
-            until("FIRST17", R.string.trace_previous)
         } finally {
             prefs.edit().putBoolean("mono",oldMono).putInt("size",oldSize).apply()
         }

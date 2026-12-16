@@ -169,7 +169,7 @@ jobs:
           retention-days: 7
 
   timeline:
-    if: github.event_name == 'workflow_dispatch' && inputs.tcl_android_fixtures_only && !inputs.tcl_unsigned_release && github.ref == 'refs/heads/nuviotv-tv-p755' && (inputs.tcl_lab_stage == 'integrated' || inputs.tcl_lab_stage == 'smoke')
+    if: github.event_name == 'workflow_dispatch' && inputs.tcl_android_fixtures_only && !inputs.tcl_unsigned_release && github.ref == 'refs/heads/nuviotv-tv-p755' && (inputs.tcl_lab_stage == 'integrated' || inputs.tcl_lab_stage == 'diagnostics' || inputs.tcl_lab_stage == 'smoke')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -180,7 +180,7 @@ jobs:
             sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
           fi
           seconds=9900
-          if [[ "${{ inputs.tcl_lab_stage }}" == smoke ]]; then seconds=360; fi
+          if [[ "${{ inputs.tcl_lab_stage }}" != integrated ]]; then seconds=360; fi
           bash scripts/c17/timeline.sh "$RUNNER_TEMP/timeline" "$seconds"
       - uses: actions/upload-artifact@v7
         with:
@@ -229,7 +229,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && (inputs.tcl_lab_stage == 'baseline' && '["main"]' || inputs.tcl_lab_stage == 'selector' && '["main","upgrade","vod","selector","navigation","historical"]' || inputs.tcl_lab_stage == 'transport' && '["range","openings"]' || inputs.tcl_lab_stage == 'diagnostics' && '["main","pairs"]' || inputs.tcl_lab_stage == 'smoke' && '["film-C","live-C","stuck-A","stuck-C"]' || '["range","film-A","film-C","live-A","live-C","stuck-A","stuck-C","historical","selector","navigation","hour-A","hour-B","hour-C","hour-D","main","pairs","vod","vod2","vod3","upgrade","openings","block-ABCD","block-BDAC","block-CADB","block-DCBA","stress-A","stress-B","stress-C","stress-D"]') || '["main"]') }}
+        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && (inputs.tcl_lab_stage == 'baseline' && '["main"]' || inputs.tcl_lab_stage == 'selector' && '["main","upgrade","vod","selector","navigation","historical"]' || inputs.tcl_lab_stage == 'transport' && '["range","openings"]' || inputs.tcl_lab_stage == 'diagnostics' && '["main","pairs","stuck-C","selector","vod"]' || inputs.tcl_lab_stage == 'smoke' && '["film-C","live-C","stuck-A","stuck-C"]' || '["range","film-A","film-C","live-A","live-C","stuck-A","stuck-C","historical","selector","navigation","hour-A","hour-B","hour-C","hour-D","main","pairs","vod","vod2","vod3","upgrade","openings","block-ABCD","block-BDAC","block-CADB","block-DCBA","stress-A","stress-B","stress-C","stress-D"]') || '["main"]') }}
     env:
       TCL_LAB_STAGE: ${{ inputs.tcl_lab_stage }}
       C17_LAB: ${{ matrix.lab }}
@@ -377,9 +377,13 @@ jobs:
               if not any("C19PlaybackUsageTest" in s.get("name","") for s in suites):
                   raise SystemExit(f"Missing C19 usage cases in {task}")
               import re
-              for name in ("C19PlaybackUsageTest", "C20PlaybackUsageTest"):
+              names = ["C19PlaybackUsageTest", "C20PlaybackUsageTest", "CurrentStreamIndexTest",
+                       "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
+                       "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest"]
+              for name in names:
                   source, = Path("app/src/test").rglob(name + ".kt")
-                  expected = set(re.findall(r"@Test\s+fun (\w+)\(",source.read_text()))
+                  expected = {method.strip(chr(96)) for method in
+                              re.findall(r"@Test\s+fun ([^\n(]+)\(",source.read_text())}
                   passed = {t.get("name") for s in suites if s.get("name","").endswith("."+name)
                             for t in s.findall("testcase") if not len(t)}
                   if not expected or expected != passed:
