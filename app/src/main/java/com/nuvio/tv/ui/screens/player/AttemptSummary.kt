@@ -1,0 +1,87 @@
+package com.nuvio.tv.ui.screens.player
+
+/** Mutated only under PlaybackAttemptRecord's monitor. Transfer events do not imply a stall. */
+internal enum class AttemptPhase { PREPARING, PLAYING, PAUSED, SEEKING, WAITING, TRANSITION, UNKNOWN }
+internal data class SeekSummary(
+    val ordinal: Int, val origin: SeekOrigin, val at: Long, val from: Long, val to: Long,
+    val outcome: SeekOutcome? = null, val position: Long? = null
+)
+internal data class AttemptSummary(
+    val emitted: Int, val omitted: Int, val counts: Map<AttemptEvent,Int>,
+    val clocks: Map<AttemptPhase,Long>, val firstFailure: AttemptTimelineEvent?,
+    val lastFailure: AttemptTimelineEvent?, val seeks: List<SeekSummary>,
+    val firstResponse: Long?, val finalHeaders: Long?, val firstByte: Long?,
+    val preparation: Int
+)
+
+internal class AttemptAccumulator {
+    private val counts = IntArray(AttemptEvent.entries.size)
+    private var emitted = 0
+    private val totals = LongArray(AttemptPhase.entries.size)
+    private var phase = AttemptPhase.PREPARING
+    private var last = 0L
+    private var hasPlayed = false
+    private var firstFault: AttemptTimelineEvent? = null
+    private var lastFault: AttemptTimelineEvent? = null
+    private val seeks = ArrayDeque<SeekSummary>()
+    private var first: Long? = null
+    private var final: Long? = null
+    private var byte: Long? = null
+
+    fun seek(value: SeekSummary) {
+        if (seeks.size == 4) seeks.removeFirst()
+        seeks.addLast(value)
+    }
+
+    fun result(at: Long, outcome: SeekOutcome, position: Long) {
+        val seek = seeks.removeLastOrNull() ?: return
+        seeks.addLast(seek.copy(outcome=outcome, position=position))
+        if (phase == AttemptPhase.SEEKING) change(at,when (outcome) {
+            SeekOutcome.PAUSED_READY -> AttemptPhase.PAUSED
+            SeekOutcome.ADVANCED -> AttemptPhase.PLAYING
+            else -> AttemptPhase.UNKNOWN
+        })
+    }
+
+    fun headers(at: Long, code: Int) {
+        if (first == null) first = at
+        if (final == null && code >= 200 && code !in 300..399) final = at
+    }
+
+    fun body(at: Long) { if (byte == null && final != null && at>=checkNotNull(final)) byte = at }
+
+    private fun change(at: Long, next: AttemptPhase) {
+        if (at < last) return
+        totals[phase.ordinal] += at-last
+        phase = next
+        last = at
+    }
+
+    fun add(e: AttemptTimelineEvent) {
+        counts[e.kind.ordinal]++
+        emitted++
+        if (e.kind == AttemptEvent.PLAYER_ERROR || e.kind == AttemptEvent.LOAD_ERROR) {
+            if (firstFault == null) firstFault = e
+            lastFault = e
+        }
+        when (e.kind) {
+            AttemptEvent.PLAYING -> { hasPlayed = true; change(e.atMs,AttemptPhase.PLAYING) }
+            AttemptEvent.PAUSE -> change(e.atMs,AttemptPhase.PAUSED)
+            AttemptEvent.SEEK -> if (e.metrics == null || e.metrics.endsWith("pending")) change(e.atMs,AttemptPhase.SEEKING)
+            AttemptEvent.BUFFERING -> if (hasPlayed && phase != AttemptPhase.PAUSED && phase != AttemptPhase.SEEKING)
+                change(e.atMs,AttemptPhase.WAITING)
+            AttemptEvent.CONFIRM_SOURCE, AttemptEvent.REOPEN, AttemptEvent.RECOVERY ->
+                change(e.atMs,AttemptPhase.TRANSITION)
+            AttemptEvent.PLAYER_ERROR, AttemptEvent.MPV_END, AttemptEvent.END_OF_MEDIA, AttemptEvent.TERMINAL,
+            AttemptEvent.SESSION_EXIT, AttemptEvent.CLOSED -> change(e.atMs,AttemptPhase.UNKNOWN)
+            else -> Unit
+        }
+    }
+
+    fun snapshot(elapsed: Long, kept: Int, ordinal: Int): AttemptSummary = AttemptSummary(
+        emitted, emitted-kept,
+        AttemptEvent.entries.filter { counts[it.ordinal] != 0 }.associateWith { counts[it.ordinal] },
+        AttemptPhase.entries.associateWith { totals[it.ordinal] + if (phase==it) (elapsed-last).coerceAtLeast(0) else 0L },
+        firstFault,lastFault,seeks.toList(),first,final,byte,ordinal
+    )
+}

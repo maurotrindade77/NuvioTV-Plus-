@@ -137,6 +137,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
             ?: (_uiState.value.pendingSeekPosition?.coerceAtLeast(0L) ?: 0L)
         playbackAnalyticsDiagnostics.setStartupStartPosition(initialResumePosition)
         view.applyClearKeys(currentClearKeys)
+        prepareUsageVisit()
         attemptDiagnostics.open(playbackHttpConsent.generation, AttemptEngine.MPV, AttemptDns.UNOBSERVED)
         usageAttempt(url, media3 = false)
         view.setMedia(url, headers, initialResumePosition)

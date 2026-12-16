@@ -294,6 +294,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
             if (httpAttempt != playbackHttpConsent.generation) return@launch
             val mediaHttp = if (effectiveInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) {
+                prepareUsageVisit()
                 attemptDiagnostics.open(httpAttempt, AttemptEngine.MEDIA3, mediaAttemptDns(url))
                 playbackHttpConsent.openAttempt(httpAttempt, deviceLocalPlayerPreferences.playbackHttpMode,
                     connectionTrace = { attemptDiagnostics.current(httpAttempt) }) {

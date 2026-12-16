@@ -1,0 +1,16 @@
+<resources>
+    <string name="c21_no_title">Title unavailable</string>
+    <string name="c21_visit">Preparation %1$d of %2$d · %3$d retained · %4$d reopen signals</string>
+    <string name="c21_kept">Events %1$d · Shown %2$d · Discarded %3$d</string>
+    <string name="c21_incomplete">Incomplete history. Totals include events outside this list.</string>
+    <string name="c21_http">HTTP first response %1$s · Final headers %2$s · Body started %3$s</string>
+    <string name="c21_preparing">Preparing</string>
+    <string name="c21_playing">Playing</string>
+    <string name="c21_paused">Paused</string>
+    <string name="c21_seeking">Seeking</string>
+    <string name="c21_waiting">Buffering</string>
+    <string name="c21_transition">Transition</string>
+    <string name="c21_unknown">Unclassified</string>
+    <string name="c21_first_error">First failure</string>
+    <string name="c21_last_error">Last failure</string>
+</resources>

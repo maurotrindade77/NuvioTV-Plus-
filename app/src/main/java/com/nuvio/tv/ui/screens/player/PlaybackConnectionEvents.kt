@@ -144,6 +144,12 @@ internal class PlaybackConnectionEventListener(
         }
     }
 
+    override fun responseBodyStart(call: Call) {
+        if (code in 200..299 && call.request().method != "HEAD") {
+            (trace as? PlaybackAttemptRecord)?.firstBodyByte()
+        }
+    }
+
     override fun callEnd(call: Call) {
         httpPermit?.finish(call)
         emit("ok")

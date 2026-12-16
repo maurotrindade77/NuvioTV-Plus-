@@ -184,6 +184,7 @@ class PlayerRuntimeController(
 
     internal val usageOutput = UsageOutput()
     internal val usageMeter = playerSettingsDataStore.usageMeter
+    internal val safeChannelTitle get() = liveVisit?.safeTitle
     internal val usageScope = playerSettingsDataStore.captureLiveScope(profileId)
     internal var usageVisit: com.nuvio.tv.data.local.UsageVisit? = null
     internal var usageVideo: Triple<String?, Int?, Int?>? = null

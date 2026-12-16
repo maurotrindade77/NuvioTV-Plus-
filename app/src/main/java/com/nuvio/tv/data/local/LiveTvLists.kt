@@ -68,6 +68,7 @@ internal data class LiveTvLists(
 
 /** One entry per explicit opening and confirmed origin, even across automatic prepares. */
 internal class LiveVisit(private val channel: LiveChannel) {
+    val safeTitle get() = channel.title.takeIf { channel.safeToSave() }
     private val confirmed = mutableSetOf<String>()
 
     fun confirm(origin: String?, addon: String?, active: Boolean, live: Boolean, now: Long): LiveChannel? {

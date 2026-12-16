@@ -40,6 +40,7 @@ internal data class AttemptTimeline(
     val startedAtElapsedMs: Long,
     val lastAppliedPlaylist: TraceHlsPlaylist?,
     val dnsSummary: PlaybackDnsSummary? = null,
+    val summary: AttemptSummary? = null,
 )
 
 /** Process-local. Inputs contain only typed events, monotonic time and numeric codes/positions. */
@@ -48,12 +49,12 @@ internal class PlaybackAttemptHistory(private val clock: () -> Long) {
     private var nextId = 0L
 
     @Synchronized
-    fun open(profileId: Int, engine: AttemptEngine, dns: AttemptDns, sessionId: String? = null): PlaybackAttemptRecord {
+    fun open(profileId: Int, engine: AttemptEngine, dns: AttemptDns, sessionId: String? = null, preparation: Int = 1): PlaybackAttemptRecord {
         val now = clock()
         evictExpired(now)
         val recent = profiles.getOrPut(profileId) { ArrayDeque() }
         if (recent.size == MAX_ATTEMPTS) recent.removeFirst().close()
-        return PlaybackAttemptRecord(++nextId, engine, dns, now, clock, sessionId).also(recent::addLast)
+        return PlaybackAttemptRecord(++nextId, engine, dns, now, clock, sessionId, preparation).also(recent::addLast)
     }
 
     @Synchronized
@@ -61,6 +62,16 @@ internal class PlaybackAttemptHistory(private val clock: () -> Long) {
         val now = clock()
         evictExpired(now)
         return profiles[profileId]?.asReversed()?.map { it.snapshot(now) }.orEmpty()
+    }
+
+    /** Only the transient attempt index knows which local row belongs to a session. */
+    @Synchronized
+    fun correlation(profileId: Int, item: String): Pair<String,Long?>? {
+        val now = clock()
+        evictExpired(now)
+        val record = profiles[profileId]?.lastOrNull { it.belongsTo(item) } ?: return null
+        val timeline = record.snapshot(now)
+        return timeline.sessionId?.take(8)?.let { it to timeline.expiresAtMs }
     }
 
     private fun evictExpired(now: Long) {
@@ -84,7 +95,15 @@ internal class PlaybackAttemptRecord(
     private val start: Long,
     private val clock: () -> Long,
     private val sessionId: String?,
+    private val preparation: Int = 1,
 ) : MediaConnectionTrace {
+    private val aggregate = AttemptAccumulator().apply { add(AttemptTimelineEvent(0, AttemptEvent.OPEN)) }
+    private var usageRow: String? = null
+
+    @Synchronized fun bindVisit(item: String) { if (closedAt == null) usageRow = item }
+    @Synchronized fun belongsTo(item: String) = item == usageRow
+    @Synchronized fun firstBodyByte() { if (closedAt == null) aggregate.body(clock()-start) }
+
     private val events = mutableListOf(AttemptTimelineEvent(0, AttemptEvent.OPEN))
     val dnsEvidence = PlaybackDnsEvidence(start, dns)
     private val seen = mutableSetOf<AttemptEvent>()
@@ -107,12 +126,14 @@ internal class PlaybackAttemptRecord(
         if (closedAt != null) return
         firstRange = true
         command++
+        aggregate.seek(SeekSummary(command,origin,clock()-start,from,target))
         append(AttemptTimelineEvent(clock()-start, AttemptEvent.SEEK, target,
             metrics = "cmd=$command $origin fromMs=$from $sync paused=$paused pending"))
     }
 
     @Synchronized
     fun seekResult(position: Long, outcome: SeekOutcome) {
+        if (closedAt == null && command > 0) aggregate.result(clock()-start,outcome,position)
         if (closedAt == null && command > 0) append(AttemptTimelineEvent(clock()-start, AttemptEvent.SEEK,
             position, metrics = "cmd=$command $outcome"))
     }
@@ -202,6 +223,7 @@ internal class PlaybackAttemptRecord(
             MediaConnectionPhase.TLS_END -> AttemptEvent.TLS_END
             MediaConnectionPhase.HEADERS -> {
                 if (status == null || status !in 100..599 || closedAt != null) return
+                aggregate.headers(clock()-start,status)
                 if (seen.add(AttemptEvent.FIRST_RESPONSE)) AttemptEvent.FIRST_RESPONSE
                 else {
                     // Keep redirects and changes of response status without drowning out player events.
@@ -235,9 +257,11 @@ internal class PlaybackAttemptRecord(
         id, engine, dns, (closedAt ?: now) - start, closedAt?.plus(PlaybackAttemptHistory.TTL_MS),
         events.sortedBy(AttemptTimelineEvent::atMs),
         sessionId, start, playlist, dnsEvidence.snapshot(),
+        aggregate.snapshot((closedAt ?: now)-start, events.size, preparation),
     )
 
     private fun append(event: AttemptTimelineEvent) {
+        aggregate.add(event)
         if (events.size == PlaybackAttemptHistory.MAX_EVENTS) {
             events.removeAt(events.indexOfFirst { !it.kind.keep && it !== firstFailure })
         }
@@ -256,7 +280,13 @@ internal class PlaybackAttemptRecord(
 
 /** The transport can survive a prepare() on the same player. Each Call captures one record. */
 internal class PlaybackAttemptDiagnostics(private val profileId: Int) {
-    val sessionId: String by lazy { UUID.randomUUID().toString() }
+    private var session: String? = null
+    val sessionId: String get() = session ?: UUID.randomUUID().toString().also { session = it }
+    private var preparation = 0
+    fun nextVisit() {
+        session = null
+        preparation = 0
+    }
     private data class Active(val generation: Long, val record: PlaybackAttemptRecord)
     @Volatile private var active: Active? = null
 
@@ -266,7 +296,7 @@ internal class PlaybackAttemptDiagnostics(private val profileId: Int) {
 
     fun open(generation: Long, engine: AttemptEngine, dns: AttemptDns) {
         close()
-        active = Active(generation, recentPlaybackAttempts.open(profileId, engine, dns, sessionId).also { it.generation(generation) })
+        active = Active(generation, recentPlaybackAttempts.open(profileId, engine, dns, sessionId, ++preparation).also { it.generation(generation) })
     }
 
     fun close(terminal: Boolean = false, code: Int? = null) {
@@ -287,6 +317,7 @@ internal fun PlayerRuntimeController.openExoRecoveryAttempt() {
     markPlaybackAttempt(AttemptEvent.REOPEN)
     val generation = playbackHttpConsent.generation
     attemptDiagnostics.open(generation, AttemptEngine.MEDIA3, mediaAttemptDns(currentStreamUrl))
+    usageVisit?.let { attemptDiagnostics.current(generation)?.bindVisit(it.id) }
     livePlaybackTrace.endAttempt(SystemClock.elapsedRealtime())
     _exoPlayer?.let { observeLiveAttempt(it, generation) }
 }

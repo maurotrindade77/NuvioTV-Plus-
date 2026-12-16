@@ -1,0 +1,16 @@
+<resources>
+    <string name="c21_no_title">Título indisponível</string>
+    <string name="c21_visit">Preparação %1$d de %2$d · %3$d retidas · %4$d sinais de reabertura</string>
+    <string name="c21_kept">Eventos %1$d · Exibidos %2$d · Descartados %3$d</string>
+    <string name="c21_incomplete">Histórico incompleto. Os totais incluem eventos fora desta lista.</string>
+    <string name="c21_http">HTTP primeira resposta %1$s · Cabeçalhos finais %2$s · Início do corpo %3$s</string>
+    <string name="c21_preparing">Preparação</string>
+    <string name="c21_playing">Reprodução</string>
+    <string name="c21_paused">Pausa</string>
+    <string name="c21_seeking">Busca</string>
+    <string name="c21_waiting">Espera</string>
+    <string name="c21_transition">Transição</string>
+    <string name="c21_unknown">Sem classificação</string>
+    <string name="c21_first_error">Primeira falha</string>
+    <string name="c21_last_error">Última falha</string>
+</resources>

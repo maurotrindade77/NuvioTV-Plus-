@@ -68,14 +68,25 @@ internal class PlaybackUsageListener(
     }
 }
 
-internal fun PlayerRuntimeController.usageAttempt(url: String, media3: Boolean): TransferListener? {
+internal fun PlayerRuntimeController.prepareUsageVisit() {
     val key = Triple(currentVideoId, currentSeason, currentEpisode)
-    if (key != usageVideo) endUsage()
+    if (key == usageVideo) return
+    if (usageVideo != null) {
+        endUsage()
+        attemptDiagnostics.nextVisit()
+    }
     usageVideo = key
+}
+
+internal fun PlayerRuntimeController.usageAttempt(url: String, media3: Boolean): TransferListener? {
+    prepareUsageVisit()
     val owner = playerSettingsDataStore.captureLiveScope(profileId)
     if (owner != usageScope) return null
     val name = buildString {
-        append(contentName?.takeIf { it.isNotBlank() } ?: title)
+        val safeName = listOf(safeChannelTitle,contentName,title)
+            .map { com.nuvio.tv.data.local.usageLabel(it) }
+            .firstOrNull { it.isNotBlank() && it != "—" && it != "-" }
+        append(safeName.orEmpty())
         currentSeason?.let { append(" · S$it") }
         currentEpisode?.let { append(" E$it") }
         currentEpisodeTitle?.let { append(" · $it") }
@@ -85,6 +96,7 @@ internal fun PlayerRuntimeController.usageAttempt(url: String, media3: Boolean):
     val visit = usageVisit ?: usageMeter.begin(owner.usageKey(), name, currentEpisode != null) {
         store.currentUsageOwner(owner)
     }?.also { usageVisit = it } ?: return null
+    attemptDiagnostics.current(playbackHttpConsent.generation)?.bindVisit(visit.id)
     val route = if (com.nuvio.tv.BuildConfig.DEBUG) usageMeter.fixtureHost ?: ::remoteMedia else ::remoteMedia
     val eligible = media3 && url.toHttpUrlOrNull()?.host?.let(route) == true
     visit.attempt(currentAddonName, eligible, if (media3) UsageReason.LOCAL else UsageReason.ENGINE)

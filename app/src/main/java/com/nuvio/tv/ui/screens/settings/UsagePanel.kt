@@ -91,7 +91,7 @@ internal fun UsagePanel(model: PlaybackSettingsViewModel, close: () -> Unit) {
             }
         } else UsageContent(content, enabled, error,
             { meter.setEnabled(it,current) }, { meter.clear(owner.usageKey(),it,current) }, close,
-            visibleInterval(owner,interval), { meter.clearInterval(current) })
+            visibleInterval(owner,interval), { meter.clearInterval(current) }, owner.profile)
     }
 }
 
@@ -103,6 +103,7 @@ internal fun UsageContent(
     report: UsageReport, enabled: Boolean, error: Boolean, toggle: (Boolean) -> Unit,
     clear: (Boolean) -> Unit, close: () -> Unit,
     interval: PlaybackUsageMeter.AppInterval? = null, clearInterval: () -> Unit = {},
+    profile: Int? = null,
 ) {
     val today = LocalDate.now()
     val month = today.withDayOfMonth(1)
@@ -121,6 +122,7 @@ internal fun UsageContent(
     val max = months.maxOf { it.bytes }.coerceAtLeast(1)
     var history by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var row by remember { mutableStateOf<String?>(null) }
     var confirmation by remember { mutableStateOf<Int?>(null) }
     val focus = remember { FocusRequester() }
     val partial = stringResource(R.string.usage_partial)
@@ -206,7 +208,7 @@ internal fun UsageContent(
                 }
                 items(report.items, key = { it.id }) { item ->
                     val amount = if (item.measured) usageVolume(item.bytes) else stringResource(R.string.usage_unknown)
-                    val name = item.title.ifEmpty { "—" }
+                    val name = item.title.takeUnless { it.isBlank() || it=="—" || it=="-" } ?: stringResource(R.string.c21_no_title)
                     val source = item.source.ifEmpty { stringResource(R.string.usage_source) }
                     val date = stamp(item.started)
                     val duration = android.text.format.DateUtils.formatElapsedTime(item.played / 1000)
@@ -220,20 +222,33 @@ internal fun UsageContent(
                     val observed = item.observedMs?.let { "$it ms" } ?: stringResource(R.string.usage_unknown_time)
                     val average = item.mbps?.let(::rateText) ?: stringResource(R.string.usage_unavailable)
                     val exact = if (item.measured) stringResource(R.string.usage_exact,item.bytes) else unknown
-                    val lines = listOf(exact, "$status · $reason", stringResource(R.string.usage_average) + " · " + average,
+                    val lines = listOf(exact, listOf(status,reason).distinct().joinToString(" · "), stringResource(R.string.usage_average) + " · " + average,
                         stringResource(R.string.usage_observed) + " · " + observed, info, stringResource(R.string.usage_session))
                         .joinToString("\n")
                     val kind = stringResource(if (item.live) R.string.usage_live else if (item.episode) R.string.usage_episode else R.string.usage_film) + " · "
                     SettingsActionRow(name, "$kind$date · $duration · $source · $status", value = amount,
                         modifier = if (item == report.items.first()) Modifier.focusRequester(first) else Modifier,
-                        onClick = { detail = amount to "$name\n$kind$date\n$lines" })
+                        onClick = { row = item.id; detail = amount to "$name\n$kind$date\n$lines" })
                 }
             }
             LaunchedEffect(Unit) { first.requestFocusAfterFrames() }
         }
     }
     detail?.let { (title, body) ->
-        TraceReader(title, body, "", body.lines(), stringResource(R.string.usage_help), null, {}, { detail = null })
+        val link by produceState<String?>(null,row,profile) {
+            val id = row ?: return@produceState
+            val ownerId = profile ?: return@produceState
+            while (true) {
+                val evidence = com.nuvio.tv.ui.screens.player.recentPlaybackAttempts.correlation(ownerId,id)
+                value = evidence?.first
+                if (evidence == null) break
+                val remaining = evidence.second?.minus(android.os.SystemClock.elapsedRealtime()) ?: 5000L
+                kotlinx.coroutines.delay(remaining.coerceIn(1L,5000L))
+            }
+        }
+        val correlation = link?.let { stringResource(R.string.live_trace_correlation,it) }
+        TraceReader(title, body, "", listOfNotNull(correlation)+body.lines(), stringResource(R.string.usage_help), null, {},
+            { detail = null; row = null })
     }
     confirmation?.let { action ->
         val cancel = remember { FocusRequester() }

@@ -23,8 +23,10 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
     val selected = attempts.getOrNull(index.coerceAtMost(attempts.lastIndex))
     LaunchedEffect(profile) {
         while (true) {
-            val expiry = attempts.mapNotNull { it.expiresAtMs }.minOrNull() ?: break
-            delay((expiry - SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+            if (attempts.isEmpty()) break
+            val now = SystemClock.elapsedRealtime()
+            val expiry = attempts.minOf { it.expiresAtMs ?: (now + 5000L) }
+            delay((expiry - now).coerceAtLeast(1L))
             attempts = recentPlaybackAttempts.read(profile)
             index = index.coerceAtMost(attempts.lastIndex.coerceAtLeast(0))
         }
@@ -40,6 +42,30 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
             AttemptDns.UNOBSERVED -> stringResource(R.string.attempt_trace_unobserved)
         }
         val summary = stringResource(R.string.attempt_trace_header, index + 1, attempts.size, engine, dns, selected.elapsedMs)
+        selected.summary?.let { d ->
+            val linked = attempts.filter { it.id == selected.id || selected.sessionId != null && it.sessionId == selected.sessionId }
+            val preparations = linked.maxOf { it.summary?.preparation ?: 1 }
+            val reopens = linked.sumOf { it.summary?.counts?.get(AttemptEvent.REOPEN) ?: 0 }
+            lines += stringResource(R.string.c21_visit,d.preparation,preparations,linked.size,reopens)
+            lines += stringResource(R.string.c21_kept,d.emitted,selected.events.size,d.omitted)
+            if (d.omitted > 0 || preparations > linked.size) lines += stringResource(R.string.c21_incomplete)
+            @Composable fun time(at: Long?) = at?.let { "$it ms" } ?: stringResource(R.string.attempt_trace_unobserved)
+            lines += stringResource(R.string.c21_http,time(d.firstResponse),time(d.finalHeaders),time(d.firstByte))
+            val phases = listOf(R.string.c21_preparing,R.string.c21_playing,R.string.c21_paused,
+                R.string.c21_seeking,R.string.c21_waiting,R.string.c21_transition,R.string.c21_unknown)
+            lines += d.clocks.map { (phase,duration) -> stringResource(phases[phase.ordinal])+" · $duration ms" }
+                .joinToString("  |  ")
+            lines += d.counts.map { (kind,n) -> stringResource(kind.label())+" × $n" }.joinToString("  |  ")
+            listOf(d.firstFailure,d.lastFailure).forEachIndexed { i,event ->
+                if (event != null) lines += stringResource(if (i == 0) R.string.c21_first_error else R.string.c21_last_error) +
+                    " · "+time(event.atMs)+" · "+(event.failure?.describe() ?: stringResource(event.kind.label()))
+            }
+            for (seek in d.seeks) {
+                val result = seek.outcome?.name ?: stringResource(R.string.attempt_trace_unobserved)
+                lines += "#${seek.ordinal} · ${seek.origin} · ${seek.at} ms · ${seek.from} → ${seek.to} ms · $result"+
+                    (seek.position?.let { " · $it ms" } ?: "")
+            }
+        }
         selected.dnsSummary?.let { lines += playbackDnsText(it) }
         selected.lastAppliedPlaylist?.let { lines += stringResource(R.string.live_trace_applied, it.describe()) }
         for (milestones in listOf(NETWORK_MILESTONES, MEDIA_MILESTONES)) {
