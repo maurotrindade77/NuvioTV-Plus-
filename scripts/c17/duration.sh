@@ -52,7 +52,7 @@ for trial in check full; do
     kill "$logger" 2>/dev/null || true
     wait "$logger" || true
     grep -F 'OK (1 test)' "$out/$trial/instrument.txt"
-    grep -F "trial=$C17_LAB-$trial sha256=$digest testSha=$testsha " "$obs" | grep -F "code=$code " > "$out/$trial/installation.txt"
+    grep -F "trial=$C17_LAB-$trial sha256=$digest code=$code testSha=$testsha " "$obs" > "$out/$trial/installation.txt"
     grep -F "trial=$C17_LAB-$trial enabled=true persisted=true at=" "$obs" >> "$out/$trial/installation.txt"
     grep -F "passed=$C17_LAB-$trial " "$obs"
 done

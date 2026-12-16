@@ -113,8 +113,8 @@ class C21DurationTest {
         val clock = TestTimeline(name)
         host.durationProbe(clock) { c, main ->
             val start = now()
-            val minutes = if (clock.live) 61 else 161
-            val duration = if (clock.short) 38_000L else minutes*60_000L
+            val minutes = if (clock.live) 62 else 162
+            val duration = if (clock.short) 58_000L else minutes*60_000L
             val player = checkNotNull(c._exoPlayer)
             val generation = c.playbackHttpConsent.generation
             val visit = c.usageVisit
