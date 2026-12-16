@@ -46,8 +46,8 @@ control_tree() {
 assemble_lab() {
     local output="$RUNNER_TEMP/tcl-assemble.log"
     if ! "${gradle[@]}" :app:assembleFullDebugAndroidTest 2>&1 | tee "$output"; then
-        grep -Eq 'repo.maven.apache.org.*status code 429' "$output" || return 1
-        # Use Google's Maven Central mirror only on a rate-limited runner, including the control.
+        grep -Eq 'repo.maven.apache.org.*status code 429|Could not find com.google.code.gson:gson:2\.10\.1' "$output" || return 1
+        # Use Google's Maven Central mirror on a rate-limited runner or a missing Gson POM, including the control.
         local mirror="$RUNNER_TEMP/tcl-mirror.gradle"
         cat > "$mirror" <<'GROOVY'
 beforeSettings { settings ->

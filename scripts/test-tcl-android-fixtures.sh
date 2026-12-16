@@ -107,9 +107,7 @@ esac
 tests=(
     com.nuvio.tv.ui.screens.player.C20PlaybackUsageAndroidTest
     com.nuvio.tv.ui.screens.player.C20SecureMediaTest
-    com.nuvio.tv.ui.screens.settings.C20UsagePanelTest
     com.nuvio.tv.ui.screens.player.C19PlaybackUsageAndroidTest
-    com.nuvio.tv.ui.screens.settings.C19UsagePanelTest
     com.nuvio.tv.ui.screens.player.PlaybackSourceTimelineIntegrationTest
     com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest
     com.nuvio.tv.ui.screens.player.DashPreambleIntegrationTest
@@ -165,19 +163,24 @@ for path in sorted(Path(argv[1]).glob("*.png")):
     assert len(zlib.decompress(pixels)) == height * (width * channels + 1), "Invalid PNG image data"
 PY
 for size in 1080 720; do
+    "${adb[@]}" shell settings put system font_scale 1.0
     if [[ "$size" == 720 ]]; then
         "${adb[@]}" shell wm size 1280x720
         "${adb[@]}" shell wm density 213
         run_lab panel720 "com.nuvio.tv.ui.screens.settings.C19UsagePanelTest" || test_status=1
+    else
+        run_lab panel1080 "com.nuvio.tv.ui.screens.settings.C19UsagePanelTest,com.nuvio.tv.ui.screens.settings.C20UsagePanelTest" || test_status=1
     fi
     for screen in summary history detail months; do
         "${adb[@]}" pull "/data/local/tmp/c19-$screen.png" "$results/c20-$size-$screen.png" || capture_status=1
     done
+    "${adb[@]}" shell settings put system font_scale 1.25
     run_lab "panel-large-$size" "com.nuvio.tv.ui.screens.settings.C19UsagePanelTest" || test_status=1
     for screen in summary history detail months; do
         "${adb[@]}" pull "/data/local/tmp/c19-$screen.png" "$results/c20-$size-large-$screen.png" || capture_status=1
     done
 done
+"${adb[@]}" shell settings put system font_scale 1.0
 "${adb[@]}" shell wm size reset
 "${adb[@]}" shell wm density reset
 run_lab toggle-C "$package.C20PairedTest#toggleWhilePlaying" || test_status=1

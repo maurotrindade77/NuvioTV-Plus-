@@ -29,7 +29,9 @@ internal fun PortugueseFixture(content: @Composable () -> Unit) {
         fontScale = if (large) 1.25f else 1f
     }
     val context = LocalContext.current.createConfigurationContext(config)
-    CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides config,
+    check(context.getString(com.nuvio.tv.R.string.usage_recent) == "Últimos 10 assistidos")
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalResources provides context.resources,
+        LocalContext provides context, LocalConfiguration provides config,
         LocalDensity provides Density(LocalDensity.current.density,config.fontScale)) {
         NuvioTheme { content() }
     }

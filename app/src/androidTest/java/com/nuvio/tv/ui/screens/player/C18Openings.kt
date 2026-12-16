@@ -42,6 +42,14 @@ class C18Installed : RunListener() {
     override fun testRunStarted(description: Description) {
         val c = InstrumentationRegistry.getInstrumentation().targetContext
         val trial = InstrumentationRegistry.getArguments().getString("trial")
+        if (trial?.startsWith("panel") == true && android.os.Build.VERSION.SDK_INT >= 33) {
+            // Compose dialogs have their own Android view and can recreate resource locals.
+            c.getSystemService(android.app.LocaleManager::class.java).applicationLocales =
+                android.os.LocaleList.forLanguageTags("pt-BR")
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            Log.i("C18Lab","locale=" + c.resources.configuration.locales.toLanguageTags() +
+                " fontScale=" + c.resources.configuration.fontScale)
+        }
         val meter = (c.applicationContext as NuvioApplication).profileStores.get().usageMeter
         val args = InstrumentationRegistry.getArguments()
         val enabled = requireNotNull(args.getString("meterState")).toBooleanStrict()
