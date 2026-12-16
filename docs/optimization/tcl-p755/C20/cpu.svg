@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 466" width="1040" height="466">
+<rect width="100%" height="100%" rx="14" fill="#f7f9fc"/>
+<text x="32" y="43" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="26" font-weight="700" fill="#17314c">CPU por bloco pareado</text>
+<text x="32" y="73" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#17314c">Diferença de tempo de CPU em ms/s. À direita do zero, a C20 usou mais CPU.</text>
+<circle cx="42" cy="109" r="6" fill="#1464b3"/>
+<text x="59" y="115" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#17314c">Coleta ligada   C − A</text>
+<circle cx="327" cy="109" r="6" fill="#ac5316"/>
+<text x="344" y="115" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#17314c">Coleta pausada   D − B</text>
+<text x="36" y="160" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#17314c">Bloco</text>
+<text x="137" y="160" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#17314c">Ordem</text>
+<path d="M260 173L260 442" stroke="#dae4ef" stroke-width="1" stroke-linecap="round"/>
+<text x="260" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">-20</text>
+<path d="M330 173L330 442" stroke="#dae4ef" stroke-width="1" stroke-linecap="round"/>
+<text x="330" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">-15</text>
+<path d="M400 173L400 442" stroke="#dae4ef" stroke-width="1" stroke-linecap="round"/>
+<text x="400" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">-10</text>
+<path d="M470 173L470 442" stroke="#dae4ef" stroke-width="1" stroke-linecap="round"/>
+<text x="470" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">-5</text>
+<path d="M540 173L540 442" stroke="#73859b" stroke-width="2" stroke-linecap="round"/>
+<text x="540" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">0</text>
+<path d="M610 173L610 442" stroke="#dae4ef" stroke-width="1" stroke-linecap="round"/>
+<text x="610" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">5</text>
+<path d="M680 173L680 442" stroke="#dae4ef" stroke-width="1" stroke-linecap="round"/>
+<text x="680" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">10</text>
+<path d="M750 173L750 442" stroke="#dae4ef" stroke-width="1" stroke-linecap="round"/>
+<text x="750" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">15</text>
+<path d="M820 173L820 442" stroke="#dae4ef" stroke-width="1" stroke-linecap="round"/>
+<text x="820" y="160" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="400" fill="#17314c">20</text>
+<text x="902" y="160" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#17314c">C − A</text>
+<text x="993" y="160" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#17314c">D − B</text>
+<text x="36" y="194" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="600" fill="#17314c">ABCD</text>
+<text x="137" y="194" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="400" fill="#17314c">ABCD</text>
+<path d="M540 184L306.83 184" stroke="#1464b3" stroke-width="3" stroke-linecap="round"/>
+<circle cx="306.83" cy="184" r="4" fill="#1464b3"/>
+<text x="902" y="194" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#1464b3">−16,66</text>
+<path d="M540 194L586.018 194" stroke="#ac5316" stroke-width="3" stroke-linecap="round"/>
+<circle cx="586.018" cy="194" r="4" fill="#ac5316"/>
+<text x="993" y="194" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#ac5316">+3,29</text>
+<text x="36" y="227" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="600" fill="#17314c">ABCD</text>
+<text x="137" y="227" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="400" fill="#17314c">DCBA</text>
+<path d="M33 238L1004 238" stroke="#d8e1eb" stroke-width="1" stroke-linecap="round"/>
+<path d="M540 217L628.312 217" stroke="#1464b3" stroke-width="3" stroke-linecap="round"/>
+<circle cx="628.312" cy="217" r="4" fill="#1464b3"/>
+<text x="902" y="227" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#1464b3">+6,31</text>
+<path d="M540 227L657.152 227" stroke="#ac5316" stroke-width="3" stroke-linecap="round"/>
+<circle cx="657.152" cy="227" r="4" fill="#ac5316"/>
+<text x="993" y="227" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#ac5316">+8,37</text>
+<text x="36" y="260" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="600" fill="#17314c">BDAC</text>
+<text x="137" y="260" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="400" fill="#17314c">BDAC</text>
+<path d="M540 250L530.004 250" stroke="#1464b3" stroke-width="3" stroke-linecap="round"/>
+<circle cx="530.004" cy="250" r="4" fill="#1464b3"/>
+<text x="902" y="260" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#1464b3">−0,71</text>
+<path d="M540 260L506.26 260" stroke="#ac5316" stroke-width="3" stroke-linecap="round"/>
+<circle cx="506.26" cy="260" r="4" fill="#ac5316"/>
+<text x="993" y="260" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#ac5316">−2,41</text>
+<text x="36" y="293" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="600" fill="#17314c">BDAC</text>
+<text x="137" y="293" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="400" fill="#17314c">CADB</text>
+<path d="M33 304L1004 304" stroke="#d8e1eb" stroke-width="1" stroke-linecap="round"/>
+<path d="M540 283L547.588 283" stroke="#1464b3" stroke-width="3" stroke-linecap="round"/>
+<circle cx="547.588" cy="283" r="4" fill="#1464b3"/>
+<text x="902" y="293" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#1464b3">+0,54</text>
+<path d="M540 293L531.922 293" stroke="#ac5316" stroke-width="3" stroke-linecap="round"/>
+<circle cx="531.922" cy="293" r="4" fill="#ac5316"/>
+<text x="993" y="293" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#ac5316">−0,58</text>
+<text x="36" y="326" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="600" fill="#17314c">CADB</text>
+<text x="137" y="326" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="400" fill="#17314c">CADB</text>
+<path d="M540 316L420.594 316" stroke="#1464b3" stroke-width="3" stroke-linecap="round"/>
+<circle cx="420.594" cy="316" r="4" fill="#1464b3"/>
+<text x="902" y="326" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#1464b3">−8,53</text>
+<path d="M540 326L833.846 326" stroke="#ac5316" stroke-width="3" stroke-linecap="round"/>
+<circle cx="833.846" cy="326" r="4" fill="#ac5316"/>
+<text x="993" y="326" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#ac5316">+20,99</text>
+<text x="36" y="359" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="600" fill="#17314c">CADB</text>
+<text x="137" y="359" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="400" fill="#17314c">BDAC</text>
+<path d="M33 370L1004 370" stroke="#d8e1eb" stroke-width="1" stroke-linecap="round"/>
+<path d="M540 349L608.684 349" stroke="#1464b3" stroke-width="3" stroke-linecap="round"/>
+<circle cx="608.684" cy="349" r="4" fill="#1464b3"/>
+<text x="902" y="359" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#1464b3">+4,91</text>
+<path d="M540 359L577.716 359" stroke="#ac5316" stroke-width="3" stroke-linecap="round"/>
+<circle cx="577.716" cy="359" r="4" fill="#ac5316"/>
+<text x="993" y="359" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#ac5316">+2,69</text>
+<text x="36" y="392" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="600" fill="#17314c">DCBA</text>
+<text x="137" y="392" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="400" fill="#17314c">DCBA</text>
+<path d="M540 382L506.148 382" stroke="#1464b3" stroke-width="3" stroke-linecap="round"/>
+<circle cx="506.148" cy="382" r="4" fill="#1464b3"/>
+<text x="902" y="392" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#1464b3">−2,42</text>
+<path d="M540 392L537.326 392" stroke="#ac5316" stroke-width="3" stroke-linecap="round"/>
+<circle cx="537.326" cy="392" r="4" fill="#ac5316"/>
+<text x="993" y="392" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#ac5316">−0,19</text>
+<text x="36" y="425" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="600" fill="#17314c">DCBA</text>
+<text x="137" y="425" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="400" fill="#17314c">ABCD</text>
+<path d="M33 436L1004 436" stroke="#d8e1eb" stroke-width="1" stroke-linecap="round"/>
+<path d="M540 415L568.364 415" stroke="#1464b3" stroke-width="3" stroke-linecap="round"/>
+<circle cx="568.364" cy="415" r="4" fill="#1464b3"/>
+<text x="902" y="425" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#1464b3">+2,03</text>
+<path d="M540 425L549.94 425" stroke="#ac5316" stroke-width="3" stroke-linecap="round"/>
+<circle cx="549.94" cy="425" r="4" fill="#ac5316"/>
+<text x="993" y="425" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#ac5316">+0,71</text>
+</svg>

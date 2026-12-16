@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite trial="open/1-A" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.888" />
+  </testsuite>
+  <testsuite trial="open/10-A" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.449" />
+  </testsuite>
+  <testsuite trial="open/11-D" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.639" />
+  </testsuite>
+  <testsuite trial="open/12-B" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.557" />
+  </testsuite>
+  <testsuite trial="open/13-D" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.361" />
+  </testsuite>
+  <testsuite trial="open/14-C" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.321" />
+  </testsuite>
+  <testsuite trial="open/15-B" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.043" />
+  </testsuite>
+  <testsuite trial="open/16-A" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.649" />
+  </testsuite>
+  <testsuite trial="open/17-A" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.442" />
+  </testsuite>
+  <testsuite trial="open/18-C" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.878" />
+  </testsuite>
+  <testsuite trial="open/19-B" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.676" />
+  </testsuite>
+  <testsuite trial="open/2-B" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.317" />
+  </testsuite>
+  <testsuite trial="open/20-D" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.295" />
+  </testsuite>
+  <testsuite trial="open/21-D" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.864" />
+  </testsuite>
+  <testsuite trial="open/22-B" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.891" />
+  </testsuite>
+  <testsuite trial="open/23-C" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.19" />
+  </testsuite>
+  <testsuite trial="open/24-A" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.898" />
+  </testsuite>
+  <testsuite trial="open/3-C" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.347" />
+  </testsuite>
+  <testsuite trial="open/4-D" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="32.799" />
+  </testsuite>
+  <testsuite trial="open/5-B" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.905" />
+  </testsuite>
+  <testsuite trial="open/6-D" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.681" />
+  </testsuite>
+  <testsuite trial="open/7-A" revision="0f57e118f6e3a5b9816285456e9ddbc0df67a770">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.556" />
+  </testsuite>
+  <testsuite trial="open/8-C" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.97" />
+  </testsuite>
+  <testsuite trial="open/9-C" revision="602b5535c86d349650cb0c1c6253e39ff72ccf0b">
+    <testcase name="pairedColdWarmAndGrid" classname="com.nuvio.tv.ui.screens.player.C18Openings" time="31.74" />
+  </testsuite>
+</testsuites>

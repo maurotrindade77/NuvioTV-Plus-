@@ -1,0 +1,125 @@
+{
+  "repository": "maurotrindade77/NuvioTV-Plus-",
+  "branch": "nuviotv-tv-p755",
+  "manifest": {
+    "tag": "tcl-p755-candidato-20",
+    "build_sha": "602b5535c86d349650cb0c1c6253e39ff72ccf0b",
+    "release_id": 485063195,
+    "signing_run": 49838709246,
+    "asset": "NuvioTV-Plus-TCL-P755-Candidato-20.apk",
+    "sha256": "ee9ac187f6b7c4065b006d0ea76b85e85f3ae580c335699d233ca58341b4f7a2",
+    "size": 72471025
+  },
+  "manifest_blob": "878d64dc1804610f3991f65caae3d217dcf2611b",
+  "unsigned": {
+    "sha256": "a6ae1f914bd46accb5106b1c3ab25931506467fa44a9506acd4aa2189ee0e719",
+    "size": 72375566,
+    "build_sha": "602b5535c86d349650cb0c1c6253e39ff72ccf0b",
+    "asset": "tcl-full-release-unsigned.apk",
+    "run": "49792492617",
+    "artifact": 17000181930,
+    "expires_at": "2026-12-23T12:50:23Z"
+  },
+  "signed": {
+    "sha256": "ee9ac187f6b7c4065b006d0ea76b85e85f3ae580c335699d233ca58341b4f7a2",
+    "size": 72471025,
+    "build_sha": "602b5535c86d349650cb0c1c6253e39ff72ccf0b",
+    "asset": "NuvioTV-Plus-TCL-P755-Candidato-20.apk",
+    "cert_sha256": "d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d",
+    "run": "49838709246",
+    "artifact": 17019051991,
+    "expires_at": "2026-12-23T15:54:16Z"
+  },
+  "downloads": {
+    "id": 891218264,
+    "name": "NuvioTV-Plus-TCL-P755-Candidato-20.apk",
+    "size": 72471025,
+    "digest": "sha256:ee9ac187f6b7c4065b006d0ea76b85e85f3ae580c335699d233ca58341b4f7a2",
+    "state": "uploaded",
+    "browser_download_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-20/NuvioTV-Plus-TCL-P755-Candidato-20.apk"
+  },
+  "release": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/tag/tcl-p755-candidato-20",
+  "published_at": "2026-12-16T15:55:21Z",
+  "runs": [
+    {
+      "id": 49783131627,
+      "head_branch": "nuviotv-tv-p755",
+      "head_sha": "602b5535c86d349650cb0c1c6253e39ff72ccf0b",
+      "event": "workflow_dispatch",
+      "path": ".github/workflows/pr-full-debug-build.yml",
+      "run_attempt": 2,
+      "conclusion": "success",
+      "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/49783131627",
+      "created_at": "2026-12-16T11:12:21Z",
+      "updated_at": "2026-12-16T15:52:59Z",
+      "actor": "maurotrindade77",
+      "triggering_actor": "maurotrindade77"
+    },
+    {
+      "id": 49792492617,
+      "head_branch": "nuviotv-tv-p755",
+      "head_sha": "602b5535c86d349650cb0c1c6253e39ff72ccf0b",
+      "event": "workflow_dispatch",
+      "path": ".github/workflows/pr-full-debug-build.yml",
+      "run_attempt": 1,
+      "conclusion": "success",
+      "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/49792492617",
+      "created_at": "2026-12-16T12:05:39Z",
+      "updated_at": "2026-12-16T12:50:33Z",
+      "actor": "maurotrindade77",
+      "triggering_actor": "maurotrindade77"
+    },
+    {
+      "id": 49838709246,
+      "head_branch": "tcl-signing-v3",
+      "head_sha": "f743d3c7edfecdf53a0faee33d4232cdd5189532",
+      "event": "workflow_dispatch",
+      "path": ".github/workflows/pr-full-debug-build.yml",
+      "run_attempt": 1,
+      "conclusion": "success",
+      "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/49838709246",
+      "created_at": "2026-12-16T15:53:51Z",
+      "updated_at": "2026-12-16T15:54:21Z",
+      "actor": "maurotrindade77",
+      "triggering_actor": "maurotrindade77"
+    },
+    {
+      "id": 49838929763,
+      "head_branch": "nuviotv-tv-p755",
+      "head_sha": "602b5535c86d349650cb0c1c6253e39ff72ccf0b",
+      "event": "workflow_dispatch",
+      "path": ".github/workflows/pr-full-debug-build.yml",
+      "run_attempt": 1,
+      "conclusion": "success",
+      "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/49838929763",
+      "created_at": "2026-12-16T15:54:52Z",
+      "updated_at": "2026-12-16T15:55:11Z",
+      "actor": "maurotrindade77",
+      "triggering_actor": "maurotrindade77"
+    }
+  ],
+  "checks": {
+    "package": "com.nuvioplus.tv.tclp755",
+    "versionName": "1.2.0-beta.4-tcl-c20",
+    "versionCode": 1105,
+    "abi": [
+      "armeabi-v7a"
+    ],
+    "elf32_arm": 28,
+    "apksigner": [
+      "v2",
+      "v3"
+    ],
+    "signers": 1,
+    "zipalign_16k": true,
+    "debuggable": false,
+    "request_install_packages": false,
+    "tmdb_minified_verified": true,
+    "public_identical": true,
+    "checked_at": "2026-12-16T15:55:50.528841+00:00"
+  },
+  "opening_artifacts": [
+    16996188168,
+    17018394814
+  ]
+}

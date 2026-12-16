@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 432" width="1040" height="432">
+<rect width="100%" height="100%" rx="14" fill="#f7f9fc"/>
+<text x="32" y="43" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" fill="#17314c">Aberturas em duas execuções independentes</text>
+<text x="32" y="72" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#17314c">Cada modo teve 144 aberturas por execução. O primeiro quadro é a mediana das 60 frias.</text>
+<circle cx="42" cy="109" r="6" fill="#125b99"/>
+<text x="58" y="115" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#17314c">Execução original</text>
+<circle cx="312" cy="109" r="6" fill="#9c4820"/>
+<text x="328" y="115" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#17314c">Repetição</text>
+<text x="200" y="154" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" fill="#17314c">Primeiro quadro em ms</text>
+<text x="660" y="154" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" fill="#17314c">Quadros descartados no total</text>
+<text x="32" y="197" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#17314c">A   C19 ligada</text>
+<path d="M32 221L1002 221" stroke="#d8e1eb" stroke-width="1" stroke-linecap="round"/>
+<path d="M202 181L472.05 181" stroke="#125b99" stroke-width="10" stroke-linecap="round"/>
+<text x="485.05" y="186" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#125b99">245,5</text>
+<path d="M663 181L759.7272727272727 181" stroke="#125b99" stroke-width="10" stroke-linecap="round"/>
+<text x="772.7272727272727" y="186" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#125b99">8</text>
+<path d="M202 201L403.3 201" stroke="#9c4820" stroke-width="10" stroke-linecap="round"/>
+<text x="416.3" y="206" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#9c4820">183</text>
+<path d="M663 201L687.1818181818181 201" stroke="#9c4820" stroke-width="10" stroke-linecap="round"/>
+<text x="700.1818181818181" y="206" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#9c4820">2</text>
+<text x="32" y="259" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#17314c">B   C19 pausada</text>
+<path d="M32 283L1002 283" stroke="#d8e1eb" stroke-width="1" stroke-linecap="round"/>
+<path d="M202 243L477.0 243" stroke="#125b99" stroke-width="10" stroke-linecap="round"/>
+<text x="490.0" y="248" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#125b99">250</text>
+<path d="M663 243L844.3636363636364 243" stroke="#125b99" stroke-width="10" stroke-linecap="round"/>
+<text x="857.3636363636364" y="248" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#125b99">15</text>
+<path d="M202 263L406.6 263" stroke="#9c4820" stroke-width="10" stroke-linecap="round"/>
+<text x="419.6" y="268" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#9c4820">186</text>
+<path d="M663 263L687.1818181818181 263" stroke="#9c4820" stroke-width="10" stroke-linecap="round"/>
+<text x="700.1818181818181" y="268" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#9c4820">2</text>
+<text x="32" y="321" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#17314c">C   C20 ligada</text>
+<path d="M32 345L1002 345" stroke="#d8e1eb" stroke-width="1" stroke-linecap="round"/>
+<path d="M202 305L459.40000000000003 305" stroke="#125b99" stroke-width="10" stroke-linecap="round"/>
+<text x="472.40000000000003" y="310" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#125b99">234</text>
+<path d="M663 305L929.0 305" stroke="#125b99" stroke-width="10" stroke-linecap="round"/>
+<text x="942.0" y="310" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#125b99">22</text>
+<path d="M202 325L403.3 325" stroke="#9c4820" stroke-width="10" stroke-linecap="round"/>
+<text x="416.3" y="330" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#9c4820">183</text>
+<path d="M663 325L663.0 325" stroke="#9c4820" stroke-width="10" stroke-linecap="round"/>
+<text x="676.0" y="330" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#9c4820">0</text>
+<text x="32" y="383" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#17314c">D   C20 pausada</text>
+<path d="M32 407L1002 407" stroke="#d8e1eb" stroke-width="1" stroke-linecap="round"/>
+<path d="M202 367L466.55 367" stroke="#125b99" stroke-width="10" stroke-linecap="round"/>
+<text x="479.55" y="372" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#125b99">240,5</text>
+<path d="M663 367L892.7272727272727 367" stroke="#125b99" stroke-width="10" stroke-linecap="round"/>
+<text x="905.7272727272727" y="372" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#125b99">19</text>
+<path d="M202 387L404.4 387" stroke="#9c4820" stroke-width="10" stroke-linecap="round"/>
+<text x="417.4" y="392" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#9c4820">184</text>
+<path d="M663 387L663.0 387" stroke="#9c4820" stroke-width="10" stroke-linecap="round"/>
+<text x="676.0" y="392" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="600" fill="#9c4820">0</text>
+</svg>
