@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.screens.stream.exerciseC21
+import com.nuvio.tv.ui.screens.stream.SourceSurface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +32,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class EpisodeSourcesRemoteTest {
+    @Test fun c21Remote() = compose.exerciseC21(SourceSurface.EPISODE)
     @get:Rule val compose = createComposeRule()
 
     @Test fun projectsProgressiveEpisodeSourcesAndKeepsFiltersLocal() {

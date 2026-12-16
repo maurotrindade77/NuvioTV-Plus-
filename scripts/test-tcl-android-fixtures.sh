@@ -74,6 +74,48 @@ if [[ "$C17_LAB" == historical ]]; then
 fi
 source scripts/c17/lab.sh
 case "$C17_LAB" in
+    selector)
+        assemble_lab
+        selection="$package.StreamSourcesPanelRemoteTest#c21Remote,$package.EpisodeSourcesRemoteTest#c21Remote,com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest#c21Remote"
+        failed=0
+        for size in 1080 720; do
+            if [[ "$size" == 720 ]]; then
+                "${adb[@]}" shell wm size 1280x720
+                "${adb[@]}" shell wm density 213
+            fi
+            for layout in standard large; do
+                scale=1.0
+                if [[ "$layout" == large ]]; then scale=1.25; fi
+                "${adb[@]}" shell settings put system font_scale "$scale"
+                trial="panel-selector-$size-$layout"
+                "${adb[@]}" shell rm -f '/data/local/tmp/c21-*.png'
+                run_lab "$trial" "$selection" || failed=1
+                for panel in INITIAL CURRENT EPISODE; do
+                    for state in top menu filtered zero expanded; do
+                        file="c21-$panel-$state.png"
+                        "${adb[@]}" pull "/data/local/tmp/$file" "$results/$trial/$file" || failed=1
+                    done
+                done
+                python3 - "$results/$trial" "$size" <<'PYCAP' || failed=1
+import struct, sys, pathlib
+images = list(pathlib.Path(sys.argv[1]).glob('c21-*.png'))
+assert len(images) == 15
+for image in images:
+    raw = image.read_bytes()
+    assert len(raw)>2000 and raw[:8]==b'\x89PNG\r\n\x1a\n'
+    assert struct.unpack_from('>II',raw,16)==(int(sys.argv[2])*16//9,int(sys.argv[2]))
+PYCAP
+            done
+        done
+        exit "$failed" ;;
+    navigation)
+        assemble_both
+        failed=0
+        for edition in A C D B; do
+            select_mode "$edition"
+            run_lab "navigation-$edition" "$package.ProductionPlaybackRecoveryTest#c21NavigateWhilePlaying,$package.ProductionPlaybackRecoveryTest#episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation" || failed=1
+        done
+        exit "$failed" ;;
     pairs|vod) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
     upgrade) source scripts/c17/upgrade.sh; exit 0 ;;
     block-*)

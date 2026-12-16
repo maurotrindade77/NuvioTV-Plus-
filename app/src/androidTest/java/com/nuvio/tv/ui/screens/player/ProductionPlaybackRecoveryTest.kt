@@ -21,6 +21,7 @@ import com.nuvio.tv.ui.screens.livetv.TvGuide
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -747,10 +748,20 @@ class ProductionPlaybackRecoveryTest {
         }
         fun count(label: String, count: Int) = context.getString(R.string.stream_filter_option_count, label, count)
         val dubbed = context.getString(R.string.stream_filter_dubbed)
-        choose(count(dubbed, 2))
-        choose(count("1080p", 1))
-        compose.onNodeWithText("Episode dub 720p").assertDoesNotExist()
-        choose(context.getString(R.string.stream_filter_clear))
+        if (context.packageManager.getPackageInfo(context.packageName,0).longVersionCode == 1105L) {
+            choose(count(dubbed, 2))
+            choose(count("1080p", 1))
+            compose.onNodeWithText("Episode dub 720p").assertDoesNotExist()
+            choose(context.getString(R.string.stream_filter_clear))
+        } else {
+            manual("more")
+            manual("option-1") // type
+            manual("option-1") // dubbed
+            manual("QUALITY")
+            manual("option-1") // 1080p
+            compose.onNodeWithText("Episode dub 720p").assertDoesNotExist()
+            manual("clear")
+        }
         compose.onNodeWithText("Episode dub 720p").assertExists()
         scenario.onActivity {
             assertTrue(initialPlayer === controller._exoPlayer)
@@ -1178,6 +1189,81 @@ class ProductionPlaybackRecoveryTest {
         }
     }
 
+    private fun manual(tag: String, key: Key = Key.DirectionCenter) {
+        val target = compose.onNodeWithTag("manual-$tag")
+        target.performSemanticsAction(SemanticsActions.RequestFocus)
+        target.performKeyInput { pressKey(key) }
+        compose.waitForIdle()
+    }
+
+    @Test(timeout = 90_000)
+    fun c21NavigateWhilePlaying() = channelPlayer("series") { scenario,c,fixture ->
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val baseline = context.packageManager.getPackageInfo(context.packageName,0).longVersionCode == 1105L
+        val meter = (context.applicationContext as com.nuvio.tv.NuvioApplication).profileStores.get().usageMeter
+        val enabled = meter.enabled.value
+        val episode = Video("a11-episode-2", "Second episode", null, null, season=1, episode=2, overview=null)
+        scenario.onActivity { c.onEvent(PlayerEvent.OnShowSourcesPanel) }
+        scenario.awaitPlayback(c,"current series panel") { uiState.value.sourceAllStreams.size == 4 }
+        val player = checkNotNull(c._exoPlayer)
+        val visit = c.usageVisit
+        val gen = c.playbackHttpConsent.generation
+        val attempts = visit?.snapshot(SystemClock.elapsedRealtime())?.item?.attempts
+        var position = -1L
+        var frames = 0
+        var sound = 0
+        scenario.onActivity {
+            position = player.currentPosition
+            frames = player.videoDecoderCounters?.renderedOutputBufferCount ?: 0
+            sound = player.audioDecoderCounters?.renderedOutputBufferCount ?: 0
+        }
+        val opened = fixture.lookups.get()
+        val probes = fixture.probes.get()
+        if (!baseline) {
+            manual("QUALITY")
+            manual("option-2")
+            compose.onNodeWithTag("manual-card-0").assertDoesNotExist()
+            manual("ORDER")
+            manual("option-1")
+            manual("card-1",Key.DirectionLeft)
+        }
+        scenario.onActivity {
+            c.onEvent(PlayerEvent.OnDismissSourcesPanel)
+            c._uiState.update { it.copy(episodesAll=listOf(episode),episodesSelectedSeason=1) }
+            c.onEvent(PlayerEvent.OnShowEpisodesPanel)
+            c.onEvent(PlayerEvent.OnEpisodeSelected(episode,manualSelection=true))
+        }
+        scenario.awaitPlayback(c,"second series panel") { uiState.value.episodeAllStreams.size == 4 }
+        assertEquals(opened+1,fixture.lookups.get())
+        if (!baseline) {
+            manual("ORDER")
+            manual("option-2")
+            manual("card-0",Key.DirectionDown)
+        }
+        scenario.onActivity {
+            c.onEvent(PlayerEvent.OnBackFromEpisodeStreams)
+            c.onEvent(PlayerEvent.OnDismissEpisodesPanel)
+            c.onEvent(PlayerEvent.OnShowSourcesPanel)
+        }
+        scenario.awaitPlayback(c,"same playback and clocks") {
+            uiState.value.showSourcesPanel && player.isPlaying && player.currentPosition > position+500 &&
+                (player.videoDecoderCounters?.renderedOutputBufferCount ?: 0)>frames &&
+                (!player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO) ||
+                    (player.audioDecoderCounters?.renderedOutputBufferCount ?: 0)>sound)
+        }
+        scenario.onActivity {
+            assertTrue(player === c._exoPlayer)
+            assertTrue(visit === c.usageVisit)
+            assertEquals(attempts,c.usageVisit?.snapshot(SystemClock.elapsedRealtime())?.item?.attempts)
+            assertEquals(gen,c.playbackHttpConsent.generation)
+            assertEquals(enabled,meter.enabled.value)
+            assertEquals(fixture.vod,c.currentStreamUrl)
+            android.util.Log.i("C18Lab","navigation baseline=$baseline meter=$enabled positionDelta=${player.currentPosition-position} frames=${(player.videoDecoderCounters?.renderedOutputBufferCount ?: 0)-frames} audio=${(player.audioDecoderCounters?.renderedOutputBufferCount ?: 0)-sound} extraLookups=0 extraProbes=0 newVisits=0 swaps=0")
+        }
+        assertEquals(opened+1,fixture.lookups.get())
+        assertEquals(probes,fixture.probes.get())
+    }
+
     private fun exerciseFiltersWhilePlaying(
         scenario: ActivityScenario<TclPlaybackFixtureActivity>,
         controller: PlayerRuntimeController,
@@ -1401,7 +1487,7 @@ class ProductionPlaybackRecoveryTest {
                         path.startsWith("/addon/stream/series/") -> {
                             lookups.incrementAndGet()
                             json("""{"streams":[
-                                {"name":"Episode dub 1080p","description":"Dublado","url":"$episode"},
+                                {"name":"Episode dub 1080p","description":"Dublado","url":"${if (path.contains("a11-episode-2")) episode else vod}"},
                                 {"name":"Episode dub 720p","description":"Dublado","url":"$episode?720"},
                                 {"name":"Episode original 1080p","description":"Audio: English","url":"$episode?original"},
                                 {"name":"Episode unknown","url":"$episode?unknown"}

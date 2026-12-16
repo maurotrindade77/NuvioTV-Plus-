@@ -32,6 +32,7 @@ class C20UpgradeFixture {
             waitFor { m.enabled.value }
             val hidden = checkNotNull(m.begin("hidden","Hidden"))
             hidden.receive(600,System.currentTimeMillis())
+            hidden.playing(true,false,SystemClock.elapsedRealtime())
             m.checkpoint(hidden,true)
             waitFor { runBlocking { m.read("hidden") }?.items?.size==1 }
             m.clear("hidden",true)

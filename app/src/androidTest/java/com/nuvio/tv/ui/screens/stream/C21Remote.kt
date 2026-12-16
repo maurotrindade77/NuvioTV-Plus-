@@ -1,0 +1,155 @@
+package com.nuvio.tv.ui.screens.stream
+
+import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.util.Log
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nuvio.tv.R
+import com.nuvio.tv.core.streams.StreamBadgePlacement
+import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.ui.screens.player.*
+import com.nuvio.tv.ui.theme.NuvioTheme
+import org.junit.Assert.*
+
+internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
+    val inst = InstrumentationRegistry.getInstrumentation()
+    val trial = InstrumentationRegistry.getArguments().getString("trial").orEmpty()
+    val rtl = "large" in trial
+    val profile = 9100+surface.ordinal
+    ManualOrderSession.forProfile(profile).value = SourceOrder.BRAZIL
+    fun source(name: String, detail: String, key: String) = Stream(name,null,detail,
+        "https://example.invalid/$key",null,null,null,null,null,"Fixture with an exceptionally long name",null,
+        addonSourceKey=key.take(1))
+    val a = source("Alpha 1080p","Áudio PT-BR / JPN · Subs PT-BR · Dual · WEB DL","A")
+    val b = source("Beta 4K","Audio original JPN · Legenda PT-BR","B")
+    var batch by mutableStateOf(listOf(b,a))
+    var episode by mutableStateOf("ep2")
+    var selected = 0
+    var reloads = 0
+    var commits = 0
+    val addon = mutableStateOf<String?>(null)
+    val choose: (Stream) -> Unit = { selected++ }
+    val change: (String?) -> Unit = { addon.value = it }
+    val reload: () -> Unit = { reloads++ }
+    setContent {
+        NuvioTheme {
+            CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                val state = PlayerUiState(contentType="series",selectorProfile=profile,
+                    sourceAllStreams=batch, sourceSelectedAddonFilter=addon.value,
+                    currentStreamName=a.name,currentStreamAddonName=a.addonName,currentStreamUrl=a.url,
+                    playingOrigin=a.addonSourceKey,episodeAllStreams=batch,episodeStreamsForVideoId=episode,
+                    episodeSelectedAddonFilter=addon.value,showEpisodeStreams=true,currentVideoId="ep1")
+                SideEffect { commits++ }
+                val streamFocus = remember { FocusRequester() }
+                when (surface) {
+                    SourceSurface.CURRENT -> StreamSourcesSidePanel(state,null,streamFocus,{},reload,change,{},
+                        { change(null) },choose,modifier=Modifier.fillMaxHeight())
+                    SourceSurface.EPISODE -> EpisodesSidePanel(state,remember { FocusRequester() },streamFocus,
+                        {},{},reload,{},change,{},{},choose)
+                    SourceSurface.INITIAL -> RightStreamSection(false,null,null,batch,emptyList(),emptyList(),addon.value,
+                        ManualStreamSelection(),emptyList(),emptyList(),batch.size,{},{},{ change(null) },false,false,
+                        StreamBadgePlacement.entries.first(),false,change,reload,null,null,{}, { stream,_ -> choose(stream) },
+                        0,null,false,{},{},hazeState=null,modifier=Modifier.fillMaxSize(),
+                        browser=StreamScreenUiState(allStreams=batch,selectorProfile=profile,contentType="series",videoId="ep1"))
+                }
+            }
+        }
+    }
+    fun node(tag: String) = onNodeWithTag("manual-$tag")
+    fun focus(tag: String) {
+        node(tag).performSemanticsAction(SemanticsActions.RequestFocus)
+        node(tag).assertIsFocused()
+    }
+    fun press(tag: String, key: Key = Key.DirectionCenter) {
+        focus(tag)
+        node(tag).performKeyInput { pressKey(key) }
+        waitForIdle()
+    }
+    fun capture(suffix: String) {
+        if (!trial.startsWith("panel-selector")) return
+        waitForIdle()
+        SystemClock.sleep(180)
+        val automation = inst.uiAutomation
+        val image = checkNotNull(automation.takeScreenshot())
+        val (out,input) = automation.executeShellCommandRw("dd of=/data/local/tmp/c21-${surface.name}-$suffix.png bs=65536")
+        ParcelFileDescriptor.AutoCloseInputStream(out).use { result ->
+            ParcelFileDescriptor.AutoCloseOutputStream(input).use {
+                assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it))
+            }
+            result.readBytes()
+        }
+        image.recycle()
+    }
+    waitForIdle()
+    node("card-1").assertIsFocused()
+    val bounds = node("card-1").fetchSemanticsNode().boundsInRoot
+    capture("top")
+    val start = SystemClock.elapsedRealtime()
+    press("card-1",Key.DirectionDown)
+    node("card-0").assertIsFocused()
+    val duration = SystemClock.elapsedRealtime()-start
+    assertEquals(bounds,node("card-1").fetchSemanticsNode().boundsInRoot)
+    press("ORDER")
+    node("option-0").assertIsFocused()
+    node("option-0").performKeyInput { pressKey(Key.DirectionDown) }
+    node("option-1").assertIsFocused()
+    capture("menu")
+    inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+    waitForIdle()
+    node("ORDER").assertIsFocused()
+    assertEquals(SourceOrder.BRAZIL,ManualOrderSession.forProfile(profile).value)
+    press("QUALITY")
+    press("option-2") // 2160p
+    node("card-1").assertDoesNotExist()
+    node("card-0").assertExists()
+    capture("filtered")
+    press("AUDIO")
+    press("option-2") // pt-BR, with a zero count
+    onNodeWithText(inst.targetContext.getString(R.string.stream_filter_empty)).assertExists()
+    capture("zero")
+    press("clear")
+    node("card-1").assertExists()
+    press("more")
+    press("option-0")
+    press("option-1")
+    node("more").assertIsSelected()
+    press("clear")
+    // Keep a focused 1080p row while a much larger batch of higher-ranked releases arrives.
+    press("card-1",Key.DirectionUp)
+    focus("card-1")
+    runOnIdle { batch = listOf(a) }
+    node("card-0").assertIsFocused()
+    val more = List(136) { source("4K number $it","Audio POB","C$it") }
+    runOnIdle { batch = more + a }
+    node("card-136").assertIsFocused()
+    press("reorder")
+    node("card-136").assertIsFocused()
+    capture("expanded")
+    if (surface == SourceSurface.EPISODE) {
+        press("ORIGIN")
+        press("option-1")
+        press("QUALITY")
+        press("option-2")
+        press("clear")
+        node("ORIGIN").assertIsSelected()
+        runOnIdle { episode = "ep3"; batch = listOf(b); addon.value = null }
+        node("card-0").assertIsFocused()
+    }
+    assertEquals(0,reloads)
+    assertEquals(0,selected)
+    val target = if (surface == SourceSurface.EPISODE) "card-0" else "card-136"
+    node(target).performKeyInput { pressKey(Key.DirectionCenter); pressKey(Key.DirectionCenter) }
+    runOnIdle { assertEquals(1,selected) }
+    Log.i("C18Lab","selector=$surface rtl=$rtl keyToIdleMs=$duration commits=$commits pssKiB=${android.os.Debug.getPss()}")
+}
