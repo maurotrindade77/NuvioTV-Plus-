@@ -1597,6 +1597,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     override fun onRenderedFirstFrame() {
                         if (windowRecovery.failed || _exoPlayer !== this@apply ||
                             !playbackHttpConsent.isCurrent(exoAttempt)) return
+                        usageOutput.frame = true
                         val isFirstFrame = !hasRenderedFirstFrame  // capture BEFORE flipping
                         hasRenderedFirstFrame = true
                         usagePlaying(isPlaying, isCurrentMediaItemLive)
@@ -2123,6 +2124,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                         eventTime: AnalyticsListener.EventTime,
                         playoutStartSystemTimeMs: Long
                     ) {
+                        if (_exoPlayer === this@apply && playbackHttpConsent.isCurrent(exoAttempt)) {
+                            usageOutput.audio = true
+                            usagePlaying(isPlaying, isCurrentMediaItemLive)
+                        }
                         liveTrace()?.audioClockAdvanced(SystemClock.elapsedRealtime())
                         event(AttemptEvent.AUDIO_CLOCK, eventTime)
                     }

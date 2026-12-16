@@ -29,4 +29,27 @@
     <string name="usage_app">Aplicativo nesta TV · Último intervalo observado</string>
     <string name="usage_app_info">Recebidos %1$s · Enviados %2$s. Inclui todas as tarefas e perfis do app durante a reprodução, inclusive tráfego local. A mídia pode estar incluída.</string>
     <string name="usage_reset_interval">Limpar intervalo observado do app</string>
+    <string name="usage_loading">Carregando consumo…</string>
+    <string name="usage_average">Média de mídia recebida</string>
+    <string name="usage_unavailable">Média indisponível</string>
+    <string name="usage_observed">Tempo observado</string>
+    <string name="usage_legacy">Cobertura anterior incerta</string>
+    <string name="usage_old">Registro anterior sem tempo observado</string>
+    <string name="usage_gap">Coleta pausada no período</string>
+    <string name="usage_interruption">Registro interrompido</string>
+    <string name="usage_clock">Mudança de relógio ou fuso</string>
+    <string name="usage_local">Rota local, proxy ou origem sem identificação</string>
+    <string name="usage_engine">Motor sem medição de rede por título</string>
+    <string name="usage_missing">Sem leitura confiável</string>
+    <string name="usage_startup">Coleta em inicialização</string>
+    <string name="usage_subtitle">Legenda incompleta</string>
+    <string name="usage_before">Período iniciado antes da coleta</string>
+    <string name="usage_pending">Abertura em andamento</string>
+    <string name="usage_abandoned">Abertura interrompida sem confirmação</string>
+    <string name="usage_film">Filme</string>
+    <string name="usage_episode">Episódio</string>
+    <string name="usage_session">Média da sessão, incluindo preparação e pausas do vídeo. Não indica a velocidade da conexão.</string>
+    <string name="usage_lifetime">Último intervalo contínuo deste processo. A base reinicia ao fechar o app ou trocar de conta.</string>
+    <string name="usage_retry">Tentar novamente</string>
+    <string name="usage_unknown_time">Indisponível</string>
 </resources>

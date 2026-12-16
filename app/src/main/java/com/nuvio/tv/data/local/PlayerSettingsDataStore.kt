@@ -2154,8 +2154,12 @@ class PlayerSettingsDataStore @Inject constructor(
 
     internal val usageMeter = factory.usageMeter
     internal val usageOwner = kotlinx.coroutines.flow.combine(profileManager.activeProfileId, factory.liveSessions.state) { profile, session ->
-        session.scope(profile).usageKey()
+        session.scope(profile)
     }
+
+    internal fun currentUsageOwner(scope: LiveScope) =
+        profileManager.activeProfileId.value == scope.profile && factory.liveSessions.state.value.scope(scope.profile) == scope &&
+            !factory.isProfileDeleted(scope.profile)
 
     internal fun captureLiveScope(profileId: Int) = factory.liveSessions.state.value.scope(profileId)
 

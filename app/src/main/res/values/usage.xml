@@ -29,4 +29,27 @@
     <string name="usage_app">App on this TV · Latest observed interval</string>
     <string name="usage_app_info">Received %1$s · Sent %2$s. Includes all app tasks and profiles during playback, including local traffic. Media may already be included.</string>
     <string name="usage_reset_interval">Clear observed app interval</string>
+    <string name="usage_loading">Loading data usage…</string>
+    <string name="usage_average">Average media received</string>
+    <string name="usage_unavailable">Average unavailable</string>
+    <string name="usage_observed">Observation time</string>
+    <string name="usage_legacy">Earlier coverage uncertain</string>
+    <string name="usage_old">Earlier record without observation time</string>
+    <string name="usage_gap">Collection paused during period</string>
+    <string name="usage_interruption">Interrupted record</string>
+    <string name="usage_clock">Time or zone change</string>
+    <string name="usage_local">Local route, proxy or unverified origin</string>
+    <string name="usage_engine">Engine without per-title network measurement</string>
+    <string name="usage_missing">No reliable reading</string>
+    <string name="usage_startup">Collection starting</string>
+    <string name="usage_subtitle">Incomplete subtitle</string>
+    <string name="usage_before">Period starts before collection</string>
+    <string name="usage_pending">Opening in progress</string>
+    <string name="usage_abandoned">Interrupted, unconfirmed opening</string>
+    <string name="usage_film">Movie</string>
+    <string name="usage_episode">Episode</string>
+    <string name="usage_session">Session average including preparation and video pauses. This does not measure connection speed.</string>
+    <string name="usage_lifetime">Last continuous interval in this process. Closing the app or switching accounts resets the baseline.</string>
+    <string name="usage_retry">Retry</string>
+    <string name="usage_unknown_time">Unavailable</string>
 </resources>

@@ -60,7 +60,7 @@ class ProfileDataStoreFactory @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     internal val liveSessions = LiveSessions()
-    internal val usageMeter by lazy { PlaybackUsageMeter(context) }
+    internal val usageMeter by lazy { PlaybackUsageMeter(context,liveSessions) }
     private val liveWrites = kotlinx.coroutines.sync.Mutex()
 
     internal suspend fun editLive(scope: LiveScope, claim: Boolean = false, change: (LiveTvLists) -> LiveTvLists): Boolean =

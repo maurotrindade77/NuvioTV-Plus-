@@ -57,6 +57,7 @@ class PlaybackSettingsViewModel @Inject constructor(
     profileManager: com.nuvio.tv.core.profile.ProfileManager,
 ) : ViewModel() {
 
+    internal fun currentUsageOwner(scope: com.nuvio.tv.data.local.LiveScope) = playerSettingsDataStore.currentUsageOwner(scope)
     internal val usageMeter = playerSettingsDataStore.usageMeter
     internal val usageOwner = playerSettingsDataStore.usageOwner
     val playerSettings: Flow<PlayerSettings> = playerSettingsDataStore.playerSettings

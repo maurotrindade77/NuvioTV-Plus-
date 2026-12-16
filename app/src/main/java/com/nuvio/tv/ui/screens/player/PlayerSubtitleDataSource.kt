@@ -63,17 +63,31 @@ internal class SubtitleRoutingDataSourceFactory(
     private val usage: PlaybackUsageListener? = null,
 ) : DataSource.Factory {
     override fun createDataSource(): DataSource = SubtitleRoutingDataSource(media, routes) { route, dataSpec ->
-        executeSubtitleRequest(subtitleRouteRequest(route, streamUrl, streamHeaders)).use { response ->
-            if (!response.isSuccessful) {
-                throw HttpDataSource.InvalidResponseCodeException(
-                    response.code, response.message, null, response.headers.toMultimap(), dataSpec, ByteArray(0)
-                )
+        try {
+            executeSubtitleRequest(subtitleRouteRequest(route, streamUrl, streamHeaders)).use { response ->
+                if (!response.isSuccessful) {
+                    throw HttpDataSource.InvalidResponseCodeException(
+                        response.code, response.message, null, response.headers.toMultimap(), dataSpec, ByteArray(0)
+                    )
+                }
+                readSubtitleBody(response, usage)
             }
-            response.body?.bytes()?.also {
-                usage?.subtitle(response.request.url.host, it.size)
-            }?.takeIf { it.isNotEmpty() }
-                ?: throw IOException("Subtitle download returned no body")
+        } catch (e: Exception) {
+            usage?.incompleteSubtitle()
+            throw e
         }
+    }
+}
+
+internal fun readSubtitleBody(response: okhttp3.Response, usage: PlaybackUsageListener?): ByteArray {
+    try {
+        val data = response.body.bytes()
+        if (data.isEmpty()) throw IOException("Subtitle download returned no body")
+        usage?.subtitle(response.request.url.host, data.size)
+        return data
+    } catch (e: IOException) {
+        usage?.incompleteSubtitle()
+        throw e
     }
 }
 

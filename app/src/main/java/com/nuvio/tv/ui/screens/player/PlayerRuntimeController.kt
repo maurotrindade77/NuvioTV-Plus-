@@ -182,6 +182,7 @@ class PlayerRuntimeController(
         com.nuvio.tv.data.local.LiveVisit(kotlinx.serialization.json.Json.decodeFromString(it))
     }
 
+    internal val usageOutput = UsageOutput()
     internal val usageMeter = playerSettingsDataStore.usageMeter
     internal val usageScope = playerSettingsDataStore.captureLiveScope(profileId)
     internal var usageVisit: com.nuvio.tv.data.local.UsageVisit? = null

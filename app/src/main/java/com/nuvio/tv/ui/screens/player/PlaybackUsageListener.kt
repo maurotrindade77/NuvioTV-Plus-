@@ -5,6 +5,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import com.nuvio.tv.data.local.UsageVisit
+import com.nuvio.tv.data.local.UsageReason
 import com.nuvio.tv.data.local.usageKey
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.IdentityHashMap
@@ -28,8 +29,11 @@ internal class PlaybackUsageListener(
 ) : TransferListener {
     private val transfers = IdentityHashMap<DataSource, Boolean>()
 
+    fun incompleteSubtitle() = visit.gap(UsageReason.SUBTITLE)
+
     fun subtitle(host: String, bytes: Int) {
         try {
+            if (!visit.collecting) return
             if (eligible(host)) visit.receive(bytes, System.currentTimeMillis()) else visit.gap()
         } catch (_: Exception) {
             visit.gap()
@@ -45,11 +49,15 @@ internal class PlaybackUsageListener(
             val uri = source.uri ?: dataSpec.uri
             uri.scheme in setOf("http", "https") && eligible(uri.host.orEmpty())
         }.getOrDefault(false)
-        if (transfers[source] != true) visit.gap()
+        if (transfers[source] != true) visit.gap(UsageReason.LOCAL)
+        else if (runCatching { source.responseHeaders.entries.any {
+            it.key.equals("Content-Length", true) && it.value.singleOrNull() == "0"
+        } }.getOrDefault(false)) visit.observedEmpty()
     }
 
-    @Synchronized override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
-        if (transfers[source] == true) {
+    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+        if (!visit.collecting) return
+        if (synchronized(this) { transfers[source] == true }) {
             try { visit.receive(bytesTransferred, System.currentTimeMillis()) }
             catch (_: Exception) { visit.gap() }
         }
@@ -72,18 +80,31 @@ internal fun PlayerRuntimeController.usageAttempt(url: String, media3: Boolean):
         currentEpisode?.let { append(" E$it") }
         currentEpisodeTitle?.let { append(" · $it") }
     }
-    val visit = usageVisit ?: usageMeter.begin(owner.usageKey(), name)?.also { usageVisit = it } ?: return null
+    usageOutput.reset()
+    val store = playerSettingsDataStore
+    val visit = usageVisit ?: usageMeter.begin(owner.usageKey(), name, currentEpisode != null) {
+        store.currentUsageOwner(owner)
+    }?.also { usageVisit = it } ?: return null
     val route = if (com.nuvio.tv.BuildConfig.DEBUG) usageMeter.fixtureHost ?: ::remoteMedia else ::remoteMedia
     val eligible = media3 && url.toHttpUrlOrNull()?.host?.let(route) == true
-    visit.attempt(currentAddonName, eligible)
+    visit.attempt(currentAddonName, eligible, if (media3) UsageReason.LOCAL else UsageReason.ENGINE)
     return if (media3) PlaybackUsageListener(visit, route) else null
+}
+
+// READY can be synthesized for tunneled playback. Only real output callbacks count.
+internal class UsageOutput {
+    var frame = false
+    var audio = false
+    fun reset() { frame = false; audio = false }
+    fun advancing(playing: Boolean, audioOnly: Boolean, tunnel: Boolean) =
+        playing && (frame || (audio && (audioOnly || tunnel)))
 }
 
 internal fun PlayerRuntimeController.usagePlaying(playing: Boolean, live: Boolean) {
     val visit = usageVisit ?: return
-    // A READY transition may precede video output. For audio-only media, require actual progress.
-    val advancing = playing && (hasRenderedFirstFrame ||
-        _exoPlayer?.let { it.videoFormat == null && it.audioFormat != null && it.currentPosition > 0 } == true)
+    val exo = _exoPlayer
+    val advancing = if (exo == null) playing && hasRenderedFirstFrame
+        else usageOutput.advancing(playing, exo.videoFormat == null, tunneledFirstFrameAssumed)
     if (visit.playing(advancing, live, SystemClock.elapsedRealtime())) usageMeter.checkpoint(visit)
 }
 

@@ -31,6 +31,24 @@ internal fun usageVolume(bytes: Long): String {
     }
 }
 
+internal fun rateText(mbps: Double): String = if (mbps > 0 && mbps < 0.01) "< 0,01 Mbps"
+    else "%.2f Mbps".format(Locale.forLanguageTag("pt-BR"), mbps)
+
+@Composable
+private fun reasonText(reason: UsageReason): String = stringResource(when (reason) {
+    UsageReason.NONE -> R.string.usage_complete
+    UsageReason.LEGACY -> R.string.usage_legacy
+    UsageReason.PAUSED -> R.string.usage_gap
+    UsageReason.INTERRUPTED -> R.string.usage_interruption
+    UsageReason.CLOCK -> R.string.usage_clock
+    UsageReason.LOCAL -> R.string.usage_local
+    UsageReason.ENGINE -> R.string.usage_engine
+    UsageReason.MISSING -> R.string.usage_missing
+    UsageReason.STARTUP -> R.string.usage_startup
+    UsageReason.SUBTITLE -> R.string.usage_subtitle
+    UsageReason.BEFORE -> R.string.usage_before
+})
+
 private fun stamp(time: Long) = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
     .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
 
@@ -44,17 +62,41 @@ internal fun UsagePanel(model: PlaybackSettingsViewModel, close: () -> Unit) {
     val scope by model.usageOwner.collectAsState(initial = null)
     val meter = model.usageMeter
     val owner = scope ?: return
+    val current = { model.currentUsageOwner(owner) }
     key(owner) {
         val version by meter.version.collectAsState()
+        val ready by meter.ready.collectAsState()
         val enabled by meter.enabled.collectAsState()
         val error by meter.unavailable.collectAsState()
         val interval by meter.appInterval.collectAsState()
-        val report by produceState<UsageReport?>(null, owner, version) { value = meter.read(owner) }
-        UsageContent(report ?: UsageReport(null, emptyList(), emptyList(), false), enabled, error,
-            meter::setEnabled, { meter.clear(owner, it) }, close,
-            interval?.takeIf { owner.startsWith("1:") }, meter::clearInterval)
+        var retry by remember { mutableIntStateOf(0) }
+        var failed by remember { mutableStateOf(false) }
+        val report by produceState<UsageReport?>(null, version, ready, retry) {
+            if (ready && current()) {
+                val data = meter.read(owner.usageKey())
+                if (current()) {
+                    value = data
+                    failed = data == null
+                }
+            }
+        }
+        val content = report
+        if (content == null || !current()) {
+            val request = remember { FocusRequester() }
+            NuvioDialog(onDismiss = close, title = stringResource(R.string.usage_title)) {
+                SettingsActionRow(stringResource(if (failed || error) R.string.usage_retry else R.string.usage_back),
+                    stringResource(if (failed || error) R.string.usage_error else R.string.usage_loading),
+                    onClick = { if (failed || error) retry++ else close() }, modifier = Modifier.focusRequester(request))
+                LaunchedEffect(Unit) { request.requestFocusAfterFrames() }
+            }
+        } else UsageContent(content, enabled, error,
+            { meter.setEnabled(it,current) }, { meter.clear(owner.usageKey(),it,current) }, close,
+            visibleInterval(owner,interval), { meter.clearInterval(current) })
     }
 }
+
+internal fun visibleInterval(owner: LiveScope, interval: PlaybackUsageMeter.AppInterval?) =
+    interval?.takeIf { owner.profile == 1 && owner.account == it.account }
 
 @Composable
 internal fun UsageContent(
@@ -84,11 +126,25 @@ internal fun UsageContent(
     val partial = stringResource(R.string.usage_partial)
     val empty = stringResource(R.string.usage_none)
     val since = report.since
-    fun volume(day: UsageDay, end: LocalDate): String = when {
-        since == null || since >= end.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() -> empty
-        day.partial && day.bytes == 0L -> partial
-        day.partial -> usageVolume(day.bytes) + " · " + partial
-        else -> usageVolume(day.bytes)
+    val unknown = stringResource(R.string.usage_unknown)
+    val complete = stringResource(R.string.usage_complete)
+    val startText = since?.let { stringResource(R.string.usage_since, stamp(it)) }
+    fun volume(day: UsageDay): String = when (day.state) {
+        UsageState.EMPTY -> empty
+        UsageState.UNKNOWN -> unknown
+        UsageState.PARTIAL -> usageVolume(day.bytes) + " · " + partial
+        UsageState.MEASURED -> usageVolume(day.bytes) + " · " + complete
+    }
+    @Composable fun periodInfo(day: UsageDay): String {
+        if (day.state == UsageState.EMPTY) return empty
+        val exact = if (day.state == UsageState.UNKNOWN) unknown else stringResource(R.string.usage_exact,day.bytes)
+        val reason = reasonText(day.reason)
+        val failed = stringResource(R.string.usage_failed,usageVolume(day.failed))
+        val pending = stringResource(R.string.usage_pending)
+        val abandoned = stringResource(R.string.usage_abandoned)
+        return listOfNotNull(exact,reason,startText,failed,
+            ("$pending · " + usageVolume(day.pending)).takeIf { day.pending > 0 },
+            ("$abandoned · " + usageVolume(day.abandoned)).takeIf { day.abandoned > 0 }).joinToString("\n")
     }
     NuvioDialog(onDismiss = close, title = stringResource(R.string.usage_title),
         subtitle = when {
@@ -104,21 +160,18 @@ internal fun UsageContent(
             }
             items(periods) { (label, start) ->
                 val day = report.period(start, today.plusDays(1))
-                val title = stringResource(label) + " · " + volume(day, today.plusDays(1))
-                val extra = stringResource(R.string.usage_failed, usageVolume(day.failed))
-                val exact = stringResource(R.string.usage_exact, day.bytes)
+                val title = stringResource(label) + " · " + volume(day)
+                val info = periodInfo(day)
                 SettingsActionRow(title, start.format(dates) + " – " + today.format(dates),
-                    onClick = { detail = title to "$exact\n$extra" })
+                    onClick = { detail = title to info })
             }
             item { Text(stringResource(R.string.usage_months), color = Color.White) }
             items(months) { day ->
-                val end = day.date.plusMonths(1)
-                val title = day.date.format(DateTimeFormatter.ofPattern("MM/yyyy")) + " · " + volume(day, end)
-                val exact = stringResource(R.string.usage_exact, day.bytes)
-                val extra = stringResource(R.string.usage_failed, usageVolume(day.failed))
+                val title = day.date.format(DateTimeFormatter.ofPattern("MM/yyyy")) + " · " + volume(day)
+                val info = periodInfo(day)
                 Column {
                     SettingsActionRow(title, if (day.date == month) stringResource(R.string.usage_month) else null,
-                        onClick = { detail = title to "$exact\n$extra" })
+                        onClick = { detail = title to info })
                     if (day.bytes > 0) Box(Modifier.height(5.dp).fillMaxWidth(day.bytes.toFloat() / max)
                         .background(if (day.date == month) Color.Cyan else Color.LightGray))
                 }
@@ -130,7 +183,7 @@ internal fun UsageContent(
             if (interval != null) item {
                 val caption = stringResource(R.string.usage_app)
                 val intervalText = stamp(interval.start) + " – " + stamp(interval.end)
-                val info = stringResource(R.string.usage_app_info, usageVolume(interval.rx), usageVolume(interval.tx))
+                val info = stringResource(R.string.usage_app_info, usageVolume(interval.rx), usageVolume(interval.tx)) + "\n" + stringResource(R.string.usage_lifetime)
                 SettingsActionRow(caption, intervalText, value = usageVolume(interval.rx + interval.tx),
                     onClick = { detail = caption to "$intervalText\n$info" })
             }
@@ -158,11 +211,22 @@ internal fun UsageContent(
                     val date = stamp(item.started)
                     val duration = android.text.format.DateUtils.formatElapsedTime(item.played / 1000)
                     val info = stringResource(R.string.usage_detail, duration, item.attempts, source)
-                    val status = if (item.partial) partial else stringResource(R.string.usage_complete)
-                    val kind = if (item.live) stringResource(R.string.usage_live) + " · " else ""
+                    val status = if (!item.measured) unknown else if (item.partial) partial else complete
+                    val reason = when {
+                        item.observedMs == null -> stringResource(R.string.usage_old)
+                        !item.measured && item.reason == UsageReason.NONE -> reasonText(UsageReason.MISSING)
+                        else -> reasonText(item.reason)
+                    }
+                    val observed = item.observedMs?.let { "$it ms" } ?: stringResource(R.string.usage_unknown_time)
+                    val average = item.mbps?.let(::rateText) ?: stringResource(R.string.usage_unavailable)
+                    val exact = if (item.measured) stringResource(R.string.usage_exact,item.bytes) else unknown
+                    val lines = listOf(exact, "$status · $reason", stringResource(R.string.usage_average) + " · " + average,
+                        stringResource(R.string.usage_observed) + " · " + observed, info, stringResource(R.string.usage_session))
+                        .joinToString("\n")
+                    val kind = stringResource(if (item.live) R.string.usage_live else if (item.episode) R.string.usage_episode else R.string.usage_film) + " · "
                     SettingsActionRow(name, "$kind$date · $duration · $source · $status", value = amount,
                         modifier = if (item == report.items.first()) Modifier.focusRequester(first) else Modifier,
-                        onClick = { detail = amount to "$name\n$kind$date\n$info\n$status" })
+                        onClick = { detail = amount to "$name\n$kind$date\n$lines" })
                 }
             }
             LaunchedEffect(Unit) { first.requestFocusAfterFrames() }
