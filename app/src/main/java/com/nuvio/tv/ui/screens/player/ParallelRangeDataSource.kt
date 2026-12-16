@@ -899,6 +899,9 @@ internal class ParallelRangeDataSource(
 
                 val blockT0 = SystemClock.elapsedRealtime()
                 val preDone = future.isDone
+                if (!preDone) readWhileWaiting(activeSession,chunkIndex,future,toRead) { slice, count ->
+                    slice.get(buffer,offset,count)
+                }?.let { return it }
                 currentChunk = future.get(60, TimeUnit.SECONDS)
                 Log.i(
                     TAG,
@@ -1046,6 +1049,54 @@ internal class ParallelRangeDataSource(
                 Log.w(TAG, "RS_ESCALATE failed chunk=$chunkIndex: chunk buffer OOM (contained)")
             }
         }
+    }
+
+    /**
+     * A seek can land far ahead of the download watermark. After the short
+     * in-flight check expires, bytes reaching the cursor are still usable.
+     * Keep the existing whole-chunk deadline. Never restart the transfer here.
+     */
+    private inline fun readWhileWaiting(
+        owner: ChunkSession, index: Long, future: CompletableFuture<DownloadedChunk>,
+        limit: Int, copy: (ByteBuffer, Int) -> Unit
+    ): Int? {
+        if (com.nuvio.tv.BuildConfig.FLAVOR != "full" || (originalDataSpec?.position ?: 0L) <= 0L || limit <= 0) return null
+        val deadline = SystemClock.elapsedRealtime() + 60_000L
+        val cursor = (position % chunkSize).toInt()
+        while (!future.isDone) {
+            if (closed.get() || owner.abandoned.get() || session !== owner) return C.RESULT_END_OF_INPUT
+            if (owner.futures[index] !== future) throw IOException("Superseded media chunk")
+            val incoming = owner.inFlight[index]
+            if (incoming != null) {
+                val available = minOf(incoming.watermark - cursor, limit)
+                if (available > 0) {
+                    val copied = incoming.buffer?.leased { bytes ->
+                        if (owner.inFlight[index] !== incoming || owner.abandoned.get() || closed.get()) false
+                        else {
+                            val slice = bytes.duplicate()
+                            slice.limit(cursor + available)
+                            slice.position(cursor)
+                            copy(slice, available)
+                            true
+                        }
+                    }
+                    if (copied == true) {
+                        position += available
+                        bytesRemaining -= available
+                        bytesServedThisOpen += available
+                        return available
+                    }
+                }
+            }
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (remaining <= 0) throw java.util.concurrent.TimeoutException()
+            try {
+                future.get(minOf(remaining,100L),TimeUnit.MILLISECONDS)
+            } catch (_: java.util.concurrent.TimeoutException) {
+                // A progressing worker may have passed the cursor since the last wait.
+            }
+        }
+        return null
     }
 
     private fun awaitServeFromInFlight(
@@ -1668,6 +1719,9 @@ internal class ParallelRangeDataSource(
 
                 val blockT0 = SystemClock.elapsedRealtime()
                 val preDone = future.isDone
+                if (!preDone) readWhileWaiting(activeSession,chunkIndex,future,minOf(toRead,buffer.remaining())) { slice, _ ->
+                    buffer.put(slice)
+                }?.let { return it }
                 currentChunk = future.get(60, TimeUnit.SECONDS)
                 Log.i(
                     TAG,
