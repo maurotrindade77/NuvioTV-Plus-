@@ -60,6 +60,18 @@ done
 "${adb[@]}" shell wm dismiss-keyguard
 "${adb[@]}" shell getprop ro.product.cpu.abilist > "$results/abis.txt"
 
+if [[ "$C17_LAB" == historical ]]; then
+    reference=602b5535c86d349650cb0c1c6253e39ff72ccf0b
+    git fetch --no-tags --depth=1 origin "$reference"
+    git worktree add --detach "$RUNNER_TEMP/historical" "$reference"
+    cp local.dev.properties "$RUNNER_TEMP/historical/"
+    cd "$RUNNER_TEMP/historical"
+    python3 native/usenet/scripts/fetch_prebuilts.py
+    git diff --exit-code -- app/src/main app/build.gradle.kts gradle
+    source scripts/c17/lab.sh
+    source scripts/c17/upgrade.sh
+    exit 0
+fi
 source scripts/c17/lab.sh
 case "$C17_LAB" in
     pairs|vod) source scripts/test-tcl-window-pairs.sh; exit 0 ;;

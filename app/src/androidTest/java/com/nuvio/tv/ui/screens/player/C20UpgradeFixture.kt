@@ -7,7 +7,7 @@ import com.nuvio.tv.NuvioApplication
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
-/** Common v1 and v2 instrumentation. No RunListener writes a preference on this path. */
+/** Schema 2 to schema 2 instrumentation. No RunListener writes a preference on this path. */
 class C20UpgradeFixture {
     @Test fun preserveInstallation() {
         val inst = InstrumentationRegistry.getInstrumentation()
@@ -28,12 +28,19 @@ class C20UpgradeFixture {
         }
         fun report() = checkNotNull(runBlocking { m.read(owner) })
         if (phase == "seed") {
-            check(code==1104L && !preferences.contains("enabled"))
+            check(code==1105L && !preferences.contains("enabled"))
             waitFor { m.enabled.value }
+            val hidden = checkNotNull(m.begin("hidden","Hidden"))
+            hidden.receive(600,System.currentTimeMillis())
+            m.checkpoint(hidden,true)
+            waitFor { runBlocking { m.read("hidden") }?.items?.size==1 }
+            m.clear("hidden",true)
+            waitFor { runBlocking { m.read("hidden") }?.items?.isEmpty()==true }
             repeat(11) { i ->
                 val visit = checkNotNull(m.begin(owner,"Title $i"))
                 visit.receive(1000,System.currentTimeMillis())
                 visit.playing(true,false,SystemClock.elapsedRealtime())
+                Thread.sleep(20)
                 m.checkpoint(visit,true)
             }
             waitFor { report().days.sumOf { it.bytes }==11000L && report().items.size==10 }
@@ -43,7 +50,7 @@ class C20UpgradeFixture {
                 preferences.getBoolean("enabled",!enabled)==enabled && m.enabled.value==enabled }
             check(context.getSharedPreferences("upgrade_fixture",0).edit().putBoolean("seed",true).commit())
         } else {
-            check(code==1105L)
+            check(code==1106L)
             check(context.getSharedPreferences("upgrade_fixture",0).getBoolean("seed",false))
             check(preferences.getBoolean("enabled",!enabled)==enabled)
             // Wait for the actual cold-start decision without writing any setting.
@@ -67,9 +74,15 @@ class C20UpgradeFixture {
                 check(inactive.snapshot(SystemClock.elapsedRealtime()).item.bytes==0L)
             }
         }
+        val hiddenReport = checkNotNull(runBlocking { m.read("hidden") })
+        check(hiddenReport.items.isEmpty() && hiddenReport.days.sumOf { it.bytes } == 600L)
+        val observed = report().items.map { checkNotNull(it.observedMs) }.sorted().joinToString(",")
+        val store = context.getSharedPreferences("upgrade_fixture",0)
+        if (phase=="seed") check(store.edit().putString("observed",observed).commit())
+        check(observed == store.getString("observed",null))
         val file = java.io.File(context.noBackupFilesDir,"playback_usage.db")
         val schema = android.database.sqlite.SQLiteDatabase.openDatabase(file.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { it.version }
-        check(schema == if (phase=="seed") 1 else 2)
+        check(schema == 2)
         Log.i("C18Lab","upgrade=$phase schema=$schema code=$code persisted=$enabled actual=${m.enabled.value} count=${report().items.size} bytes=${report().days.sumOf { it.bytes }}")
     }
 }

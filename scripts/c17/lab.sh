@@ -3,8 +3,14 @@
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$GITHUB_REF" == refs/heads/nuviotv-tv-p755 ]]
 root=$PWD
-base=0f57e118f6e3a5b9816285456e9ddbc0df67a770
-control="$RUNNER_TEMP/c19-control"
+base=602b5535c86d349650cb0c1c6253e39ff72ccf0b
+candidate_code=1106
+if [[ "$TCL_LAB_STAGE" == baseline ]]; then
+    git fetch --no-tags --depth=1 origin "$base"
+    git diff --exit-code "$base" -- app/src/main app/build.gradle.kts gradle
+    candidate_code=1105
+fi
+control="$RUNNER_TEMP/c20-control"
 fixture=app/src/androidTest/java/com/nuvio/tv/ui/screens/player/ProductionPlaybackRecoveryTest.kt
 assets=app/src/androidTest/assets
 package=com.nuvio.tv.ui.screens.player
@@ -34,7 +40,9 @@ control_tree() {
     cp local.dev.properties "$control/"
     local sources="${fixture%/*}"
     cp "$sources"/{C17Live,C18Openings,ProductionPlaybackRecoveryTest,C20UpgradeFixture}.kt "$control/$sources/"
-    sed -i '/C20-only metrics/d; /log("transactions=/d' "$control/$sources/C17Live.kt"
+    for name in C17Live C18Openings ProductionPlaybackRecoveryTest C20UpgradeFixture; do
+        cmp "$sources/$name.kt" "$control/$sources/$name.kt"
+    done
     (
         cd "$control"
         python3 native/usenet/scripts/fetch_prebuilts.py
@@ -72,18 +80,21 @@ GROOVY
 run_lab() {
     local out="$results/$1" selected="$2" rc=0 logger
     mkdir -p "$out"
-    local expected="$GITHUB_SHA" mode=true code=1105
+    local expected="$GITHUB_SHA" mode=true code=$candidate_code
     case "$1" in
         *-A|*-B) [[ "$PWD" == "$control" ]] || return 1 ;;
         *) [[ "$PWD" == "$root" ]] || return 1 ;;
     esac
-    if [[ "$PWD" == "$control" ]]; then expected=$base; code=1104; fi
+    if [[ "$PWD" == "$control" ]]; then expected=$base; code=1105; fi
     if [[ "$1" == *-B || "$1" == *-D ]]; then mode=false; fi
     git rev-parse HEAD > "$out/revision.txt"
     test "$(cat "$out/revision.txt")" = "$expected" || return 1
     sha256sum --check "$results/media.sha256" > "$out/media-check.txt" || return 1
     "${adb[@]}" logcat -b main -v brief -T 1 -s C18Lab:I C16Window:I C17Vod:I C17Live:I C15Fixture:I C14Fixture:I A11Fixture:I C12Fixture:I > "$out/observations.txt" &
     logger=$!
+    if [[ -d app/build/outputs/androidTest-results ]]; then
+        find app/build/outputs/androidTest-results -name 'TEST-*.xml' -delete
+    fi
     "${gradle[@]}" "-Pandroid.testInstrumentationRunnerArguments.class=$selected" \
         "-Pandroid.testInstrumentationRunnerArguments.meterState=$mode" \
         "-Pandroid.testInstrumentationRunnerArguments.listener=$package.C18Installed" \

@@ -23,6 +23,8 @@ for enabled in true false; do
         mkdir -p "$out"
         if [[ "$phase" == seed ]]; then cd "$control"; else cd "$root"; fi
         git rev-parse HEAD > "$out/revision.txt"
+        if [[ "$phase" == seed ]]; then expected=$base; code=1105; else expected=$GITHUB_SHA; code=1106; fi
+        test "$(cat "$out/revision.txt")" = "$expected"
         app=$(find app/build/outputs/apk/full/debug -name '*x86_64*.apk' -print -quit)
         test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)
         test_id=$("$aapt" dump badging "$test_apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
@@ -44,7 +46,7 @@ for enabled in true false; do
             | tee "$out/instrument.txt"
         "${adb[@]}" logcat -d -v brief -s C18Lab:I > "$out/observations.txt"
         grep -F 'OK (1 test)' "$out/instrument.txt"
-        grep -F "persisted=$enabled actual=$enabled count=10 bytes=11000" "$out/observations.txt"
+        grep -F "upgrade=$phase schema=2 code=$code persisted=$enabled actual=$enabled count=10 bytes=11000" "$out/observations.txt"
     done
 done
 report 'Both installations preserved schema, settings and usage on upgrade and reopen.'
