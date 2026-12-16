@@ -78,7 +78,6 @@ case "$C17_LAB" in
     range)
         assemble_both
         prefix=range
-        if [[ "$TCL_LAB_STAGE" == transport ]]; then prefix=range-study; fi
         round=0
         for edition in A C C A A C; do
             select_mode "$edition"

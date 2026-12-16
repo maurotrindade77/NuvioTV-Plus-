@@ -119,7 +119,8 @@ internal object PlayerPlaybackNetworking {
         val proxyHeaders = defaultHeaders.filterKeys { key ->
             !key.equals("Range", ignoreCase = true)
         }
-        builder.bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders, httpAccess = httpAccess)
+        builder.checkProgressiveMedia(sourceUrl)
+            .bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders, httpAccess = httpAccess)
             .followPlaybackRedirects(httpAccess)
         if (httpAccess.transportOwner != null) builder.eventListenerFactory(PlaybackConnectionEvents.scopedTo(httpAccess, resolverMode(baseClient.dns)))
         val http1Client = builder

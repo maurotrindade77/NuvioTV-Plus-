@@ -56,7 +56,7 @@ class C21RangeTest {
                 val correct = result?.contentEquals(sample.copyOfRange(8000,8400)) == true
                 Log.i("C18Lab","rangeCase=$case refused=${result==null} correct=$correct requests=${server.requestCount}")
                 if (case in listOf("redirect","entire","valid")) check(correct)
-                else if (case in listOf("denied","outside") || !trial.startsWith("range-study") && trial.endsWith("-C"))
+                else if (case in listOf("denied","outside") || trial.endsWith("-C"))
                     check(result == null)
             }
         }
