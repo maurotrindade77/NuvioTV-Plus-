@@ -74,6 +74,7 @@ if [[ "$C17_LAB" == historical ]]; then
 fi
 source scripts/c17/lab.sh
 case "$C17_LAB" in
+    film-*|live-*|stuck-*) source scripts/c17/duration.sh; exit 0 ;;
     selector)
         assemble_lab
         selection="$package.StreamSourcesPanelRemoteTest#c21Remote,$package.EpisodeSourcesRemoteTest#c21Remote,com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest#c21Remote"

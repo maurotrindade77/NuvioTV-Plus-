@@ -1096,10 +1096,16 @@ class ProductionPlaybackRecoveryTest {
         }
     }
 
+    internal fun durationProbe(timeline: TestTimeline, run: (PlayerRuntimeController,(() -> Unit) -> Unit) -> Unit) =
+        channelPlayer(timeline.route, timeline=timeline) { scenario,c,_ ->
+            run(c) { action -> scenario.onActivity { action() } }
+        }
+
     private fun channelPlayer(
         contentType: String = "channel",
         startSequence: Int = 0,
         lab: C17Live? = null,
+        timeline: TestTimeline? = null,
         exercise: (ActivityScenario<TclPlaybackFixtureActivity>, PlayerRuntimeController, PlaybackFixture) -> Unit,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -1112,8 +1118,8 @@ class ProductionPlaybackRecoveryTest {
         }
         MockWebServer().use { http ->
             http.start(address, 0)
-            val fixture = PlaybackFixture(http, segments, startSequence, lab, checkNotNull(address.hostAddress))
-            val live = contentType == "channel"
+            val fixture = PlaybackFixture(http, segments, startSequence, lab, checkNotNull(address.hostAddress),timeline)
+            val live = timeline?.live ?: (contentType == "channel")
             val initialUrl = if (live) fixture.sourceA else fixture.vod
             // This server binds to the emulator NIC (not necessarily loopback).
             val meter = (context.applicationContext as com.nuvio.tv.NuvioApplication).profileStores.get().usageMeter
@@ -1126,8 +1132,8 @@ class ProductionPlaybackRecoveryTest {
                 putExtra("streamUrl", initialUrl)
                 if (lab?.declared == true) putExtra("streamType", "hls")
                 putExtra("title", "A11 fixture")
-                putExtra("contentType", contentType)
-                if (!live) {
+                if (contentType.isNotEmpty()) putExtra("contentType", contentType)
+                if (!live && timeline?.route != "movie") {
                     putExtra("season", "1")
                     putExtra("episode", "1")
                 }
@@ -1136,7 +1142,7 @@ class ProductionPlaybackRecoveryTest {
                 putExtra("startFromBeginning", "true")
                 putExtra("addonName", PlaybackFixture.ADDON)
                 putExtra("addonSourceKey", addonKey)
-                if (live) putExtra("liveChannel", kotlinx.serialization.json.Json.encodeToString(
+                if (live && timeline?.linked != false) putExtra("liveChannel", kotlinx.serialization.json.Json.encodeToString(
                     LiveChannel(addonKey, "tv", "a11-fixture", "Synthetic channel", PlaybackFixture.ADDON)
                 ))
                 putExtra("streamName", PlaybackFixture.STREAM)
@@ -1157,7 +1163,7 @@ class ProductionPlaybackRecoveryTest {
                     scenario.showPlayer(model)
                     scenario.awaitPlayback(controller, "initial fixture playback") {
                         currentStreamUrl == initialUrl && _exoPlayer?.isPlaying == true &&
-                            (!live || playbackRecoverySession.continuity.continuousLive) && fixture.media.get() > 0
+                            (timeline != null || !live || playbackRecoverySession.continuity.continuousLive) && fixture.media.get() > 0
                     }
                     exercise(scenario, controller, fixture)
                 } finally {
@@ -1394,6 +1400,7 @@ class ProductionPlaybackRecoveryTest {
 
     private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int = 0, private val lab: C17Live? = null,
         host: String = http.url("/").host,
+        private val timeline: TestTimeline? = null,
     ) {
         // Explicit numeric address keeps the no-DNS window scenario independent of emulator reverse DNS.
         private val base = http.url("/").newBuilder().host(host).build()
@@ -1438,6 +1445,7 @@ class ProductionPlaybackRecoveryTest {
             http.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     val path = request.requestUrl?.encodedPath.orEmpty()
+                    timeline?.respond(path, request)?.let { media.incrementAndGet(); return it }
                     lab?.respond(path, request)?.let { media.incrementAndGet(); return it }
                     return when {
                         path == "/addon/manifest.json" -> json("""{

@@ -168,6 +168,28 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  timeline:
+    if: github.event_name == 'workflow_dispatch' && inputs.tcl_android_fixtures_only && !inputs.tcl_unsigned_release && github.ref == 'refs/heads/nuviotv-tv-p755' && (inputs.tcl_lab_stage == 'integrated' || inputs.tcl_lab_stage == 'smoke')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Encode a numbered continuous HD timeline
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! test -f /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          fi
+          seconds=9900
+          if [[ "${{ inputs.tcl_lab_stage }}" == smoke ]]; then seconds=360; fi
+          bash scripts/c17/timeline.sh "$RUNNER_TEMP/timeline" "$seconds"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timeline
+          path: ${{ runner.temp }}/timeline
+          compression-level: 1
+          retention-days: 3
+          if-no-files-found: error
+
   tcl-lab-media:
     if: github.event_name == 'workflow_dispatch' && inputs.tcl_android_fixtures_only && !inputs.tcl_unsigned_release && github.ref == 'refs/heads/nuviotv-tv-p755'
     runs-on: ubuntu-latest
@@ -197,8 +219,8 @@ jobs:
           retention-days: 7
 
   full-debug-build:
-    needs: tcl-lab-media
-    timeout-minutes: 180
+    needs: [tcl-lab-media, timeline]
+    timeout-minutes: ${{ startsWith(matrix.lab,'film-') && 310 || 180 }}
     name: ${{ matrix.lab != 'main' && format('TCL lab {0}', matrix.lab) || inputs.tcl_android_fixtures_only && 'Verify TCL on Android TV' || inputs.tcl_unsigned_release && 'Build and test unsigned TCL FullRelease' || 'Build and test FullDebug APK' }}
     if: >-
       !cancelled() && (!inputs.tcl_android_fixtures_only || needs.tcl-lab-media.result == 'success') &&
@@ -207,7 +229,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && (inputs.tcl_lab_stage == 'baseline' && '["main"]' || inputs.tcl_lab_stage == 'selector' && '["main","upgrade","vod","selector","navigation","historical"]' || inputs.tcl_lab_stage == 'diagnostics' && '["main","pairs"]' || inputs.tcl_lab_stage == 'smoke' && '["main"]' || '["historical","selector","navigation","hour-A","hour-B","hour-C","hour-D","main","pairs","vod","upgrade","openings","block-ABCD","block-BDAC","block-CADB","block-DCBA","stress-A","stress-B","stress-C","stress-D"]') || '["main"]') }}
+        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && (inputs.tcl_lab_stage == 'baseline' && '["main"]' || inputs.tcl_lab_stage == 'selector' && '["main","upgrade","vod","selector","navigation","historical"]' || inputs.tcl_lab_stage == 'diagnostics' && '["main","pairs"]' || inputs.tcl_lab_stage == 'smoke' && '["film-C","live-C","stuck-A","stuck-C"]' || '["film-A","film-C","live-A","live-C","stuck-A","stuck-C","historical","selector","navigation","hour-A","hour-B","hour-C","hour-D","main","pairs","vod","upgrade","openings","block-ABCD","block-BDAC","block-CADB","block-DCBA","stress-A","stress-B","stress-C","stress-D"]') || '["main"]') }}
     env:
       TCL_LAB_STAGE: ${{ inputs.tcl_lab_stage }}
       C17_LAB: ${{ matrix.lab }}
@@ -431,6 +453,13 @@ jobs:
         with:
           name: synthetic-media
           path: ${{ runner.temp }}/synthetic-media
+
+      - name: Use the continuous timeline in the real-time controls
+        if: startsWith(matrix.lab,'film-') || startsWith(matrix.lab,'live-') || startsWith(matrix.lab,'stuck-')
+        uses: actions/download-artifact@v5
+        with:
+          name: timeline
+          path: ${{ runner.temp }}/timeline
 
       - name: Run the TCL Android TV fixtures
         if: env.TCL_ANDROID_FIXTURES_ONLY == 'true'

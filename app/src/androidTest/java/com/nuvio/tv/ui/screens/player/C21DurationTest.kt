@@ -1,0 +1,250 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.os.SystemClock
+import android.util.Log
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
+import androidx.test.platform.app.InstrumentationRegistry
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+
+@UnstableApi
+class C21DurationTest {
+    private val host = ProductionPlaybackRecoveryTest()
+    @get:Rule val compose = host.compose
+    private val trial get() = checkNotNull(InstrumentationRegistry.getArguments().getString("trial"))
+
+    @Test(timeout = 9_900_000L)
+    fun stagnation() {
+        val name = trial
+        var samples = 0
+        val quick = name.endsWith("-check")
+        val routes = listOf("channel","tv","").flatMap { route -> listOf(true,false).map { route to it } }
+        for (pass in 0 until if (quick) 1 else 3) {
+            val variants = routes.map { (route,linked) ->
+                TestTimeline(name,route,linked,"origin",listOf(1,3,5)[pass])
+            } + listOf("proxy","stale","late","segment","permanent","discontinuity").map { cause ->
+                TestTimeline(name,"channel",true,cause, listOf(1,3,5)[pass])
+            } + listOf("tv","movie","event").map { TestTimeline(name,it,false,"finite") }
+            for (clock in if (quick) variants.take(1) else variants) {
+                host.durationProbe(clock) { c, main ->
+                    var lastTimer: Any? = null
+                    var lastGen = -1L
+                    var previous = -1L
+                    var lastFrames = 0
+                    var lastAudio = 0
+                    var crossing = -1L
+                    var advanced = 0L
+                    var prior = -1L
+                    var changes = 0
+                    var rendered = false
+                    val duration = when {
+                        quick -> 46000
+                        !clock.live -> 20000
+                        clock.fault == "permanent" -> 57000
+                        else -> 123000
+                    }
+                    log("case=$samples pass=$pass route=${clock.route.ifEmpty { "absent" }} linked=${clock.linked} fault=${clock.fault} step=${clock.advance}")
+                    var tick = 0
+                    while (now()-clock.start < duration) {
+                        val posted = now()
+                        main {
+                            val p = c._exoPlayer
+                            val gen = c.playbackHttpConsent.generation
+                            val time = now()-clock.start
+                            val timer = c.stableProgressResetJob
+                            if (timer != null && timer !== lastTimer) {
+                                lastTimer = timer
+                                log("timer=$time generation=$gen continuous=${c.playbackRecoverySession.continuity.continuousLive} live=${p?.isCurrentMediaItemLive} dynamic=${p?.isCurrentMediaItemDynamic}")
+                            }
+                            val manifest = p?.currentManifest as? androidx.media3.exoplayer.hls.HlsManifest
+                            val applied = manifest?.mediaPlaylist?.mediaSequence ?: -1
+                            val pos = p?.currentPosition ?: -1
+                            val point = if (applied>=0 && pos>=0) applied*3003L+pos else -1L
+                            val frames = p?.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
+                            val audio = p?.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
+                            if (gen != lastGen) {
+                                if (lastGen >= 0) changes++
+                                prior = previous
+                                advanced = 0L
+                                crossing = -1L
+                                lastGen = gen
+                                log("generation=$gen t=$time previous=$previous")
+                            }
+                            if (point>=0 && frames>lastFrames && audio>lastAudio && p?.isPlaying == true) {
+                                rendered = true
+                                if (prior>=0 && point>prior) {
+                                    if (crossing<0) {
+                                        crossing = time
+                                        log("beyondMs=$time point=$point prior=$prior jump=${point-prior}")
+                                    } else advanced += (point-previous).coerceIn(0L,450L)
+                                }
+                                previous = point
+                            }
+                            lastFrames = frames
+                            lastAudio = audio
+                            if (tick++%4==0) log("t=$time main=${now()-posted} gen=$gen applied=$applied position=$pos point=$point frames=$frames audio=$audio buffer=${p?.totalBufferedDuration} playing=${p?.isPlaying} state=${p?.playbackState} dropped=${p?.videoDecoderCounters?.droppedBufferCount}")
+                        }
+                        Thread.sleep(220L)
+                    }
+                    main {
+                        val trace = c.livePlaybackTrace.snapshot(now()).orEmpty()
+                        log("result=$samples generations=$changes beyond=$crossing advanced=$advanced rendered=$rendered stuck=${trace.contains("playlist_stuck")} served=${clock.served.get()} ended=${c._exoPlayer?.playbackState==Player.STATE_ENDED}")
+                        c.stopAndRelease()
+                    }
+                    check(rendered && clock.served.get()>0)
+                }
+                samples++
+            }
+        }
+        log("passed=$name samples=$samples")
+    }
+
+    @Test(timeout = 10_600_000L)
+    fun continuous() {
+        val name = trial
+        val clock = TestTimeline(name)
+        host.durationProbe(clock) { c, main ->
+            val start = now()
+            val minutes = if (clock.live) 61 else 161
+            val duration = if (clock.short) 38_000L else minutes*60_000L
+            val player = checkNotNull(c._exoPlayer)
+            val generation = c.playbackHttpConsent.generation
+            val visit = c.usageVisit
+            var frames = 0
+            var audio = 0
+            var lastFrames = 0
+            var lastAudio = 0
+            var stall = 0L
+            var playing = 0L
+            var playedAdvance = 0L
+            var lastPosition = -1L
+            var last = start
+            var commands = 0
+            val commandTimes = listOf(3000L,duration/2,duration-9000L)
+            var tick = 0
+            while (true) {
+                val elapsed = now()-start
+                val command = commandTimes.getOrNull(commands)?.let { elapsed >= it } == true
+                val before = now()
+                main {
+                    check(player === c._exoPlayer && generation == c.playbackHttpConsent.generation && visit === c.usageVisit)
+                    check(player.playbackParameters.speed == 1f && player.playerError == null)
+                    val format = checkNotNull(player.videoFormat)
+                    check(format.width==1920 && format.height==1080)
+                    check(player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO))
+                    frames = player.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
+                    audio = player.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
+                    val delta = now()-last
+                    last = now()
+                    val position = player.currentPosition
+                    if (lastPosition >= 0) playedAdvance += (position-lastPosition).coerceIn(0,delta+100)
+                    lastPosition = position
+                    if (player.isPlaying) playing += delta
+                    if (frames == lastFrames || audio == lastAudio) stall += delta else stall = 0L
+                    check(stall < 15000)
+                    lastFrames = frames
+                    lastAudio = audio
+                    if (tick++%12==0 || command || elapsed>=duration) {
+                        val event = visit?.snapshot(now())?.item
+                        log("t=$elapsed mainMs=${now()-before} position=$position video=${format.width}x${format.height} frames=$frames audio=$audio dropped=${player.videoDecoderCounters?.droppedBufferCount} liveOffset=${player.currentLiveOffset} buffer=${player.totalBufferedDuration} playing=${player.isPlaying} bytes=${event?.bytes} attempts=${event?.attempts} cpu=${android.os.Process.getElapsedCpuTime()} pssKiB=${android.os.Debug.getPss()}")
+                    }
+                    if (command) c.onEvent(PlayerEvent.OnPlayPause)
+                }
+                if (command) {
+                    Thread.sleep(550)
+                    main {
+                        check(!player.playWhenReady)
+                        if (!clock.live) c.onEvent(PlayerEvent.OnSeekTo((player.currentPosition-1600).coerceAtLeast(0)))
+                        c.onEvent(PlayerEvent.OnPlayPause)
+                    }
+                    Thread.sleep(2400)
+                    main {
+                        check(player.playWhenReady)
+                        log("command=${++commands} resumed=${player.isPlaying} position=${player.currentPosition}")
+                    }
+                }
+                if (elapsed>=duration) break
+                Thread.sleep(1500)
+            }
+            check(commands == 3 && frames>0 && audio>0)
+            val required = if (clock.short) 30000L else if (clock.live) 3600000L else 9600000L
+            check(playing >= required)
+            main {
+                check(player.isPlaying)
+                if (!clock.live) check(player.currentPosition >= required)
+                check(player.isCurrentMediaItemLive == clock.live)
+                log("passed=$name elapsed=${now()-start} playing=$playing advance=$playedAdvance frames=$frames audio=$audio position=${player.currentPosition} served=${clock.served.get()} commands=$commands")
+                c.stopAndRelease()
+            }
+        }
+    }
+}
+
+private fun now() = SystemClock.elapsedRealtime()
+private fun log(text: String) = Log.i("C21Clock",text)
+
+internal class TestTimeline(
+    val trial: String, val route: String = if (trial.startsWith("film")) "movie" else "channel",
+    val linked: Boolean = true, val fault: String = "", val advance: Int = 1
+) {
+    val live = !trial.startsWith("film") && fault != "finite"
+    val short = trial.endsWith("-check")
+    private val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"timeline")
+    private val playlist = File(dir,"timeline.m3u8").readText()
+    val served = AtomicInteger()
+    val fired = AtomicInteger()
+    val start by lazy { now() }
+
+    fun respond(path: String, request: RecordedRequest): MockResponse? {
+        if (path == "/a.m3u8" || path == "/vod.m3u8") {
+            val elapsed = now()-start
+            val published = (elapsed / 3003L).toInt()
+            val offset = if (elapsed < 59000 || fault=="permanent") 12000L else 59000L
+            val phase = elapsed-offset
+            val held = (offset/3003L).toInt()
+            val first = when {
+                phase < 0 -> published
+                fault == "permanent" -> held
+                fault == "stale" && phase in 14000..20000 -> (published-9).coerceAtLeast(0)
+                fault == "late" && phase < 15000 -> published
+                fault !in setOf("origin","proxy","stale","restamped","discontinuity") -> published
+                phase < 15800 -> held
+                phase < 18803 -> held+advance
+                else -> published
+            }
+            if (fault.isNotEmpty()) log("requested=$elapsed published=${if (fault=="origin") first else published} sent=$first fault=$fault")
+            val delay = fault=="late" && phase in 0..3000
+            if (delay) Thread.sleep(13000)
+            val body = if (fault=="finite") {
+                playlist.substringBefore("00006.ts").substringBeforeLast("#EXTINF")+"#EXT-X-ENDLIST\n"
+            } else if (!live) playlist else buildString {
+                append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:3\n")
+                append("#EXT-X-MEDIA-SEQUENCE:$first\n")
+                for (n in first until first+20) {
+                    if (fault=="discontinuity" && n==held+20) append("#EXT-X-DISCONTINUITY\n")
+                    append("#EXTINF:3.003,\n${n.toString().padStart(5,'0')}.ts\n")
+                }
+            }
+            return MockResponse().setHeader("Content-Type","application/vnd.apple.mpegurl").setBody(body)
+        }
+        if (!path.matches(Regex("/[0-9]{5}\\.ts"))) return null
+        val file = File(dir,path.drop(1))
+        if (!file.isFile) return MockResponse().setResponseCode(404)
+        if (fault=="segment" && now()-start>12000 && fired.getAndIncrement()==0) Thread.sleep(12500)
+        val bytes = file.readBytes()
+        val offset = request.getHeader("Range")?.substringAfter("bytes=")?.substringBefore('-')?.toIntOrNull() ?: 0
+        if (offset !in bytes.indices) return MockResponse().setResponseCode(416)
+        served.incrementAndGet()
+        val result = MockResponse().setHeader("Content-Type","video/mp2t")
+        if (offset>0) result.setResponseCode(206).setHeader("Content-Range","bytes $offset-${bytes.lastIndex}/${bytes.size}")
+        return result.setBody(Buffer().write(bytes,offset,bytes.size-offset))
+    }
+}

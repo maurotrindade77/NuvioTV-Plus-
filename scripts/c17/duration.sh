@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Run one installation per runner. Gradle UTP has a shorter timeout than the feature film.
+set -euo pipefail
+edition=${C17_LAB#*-}
+if [[ "$edition" == A ]]; then
+    control_tree
+    cd "$control"
+    expected=$base
+    code=1105
+else
+    expected=$GITHUB_SHA
+    code=1106
+fi
+assemble_lab
+"${gradle[@]}" :app:assembleFullDebug :app:assembleFullDebugAndroidTest
+out="$results/$C17_LAB"
+mkdir -p "$out"
+git rev-parse HEAD > "$out/revision.txt"
+test "$(cat "$out/revision.txt")" = "$expected"
+aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+app=$(find app/build/outputs/apk/full/debug -name '*x86_64*.apk' -print -quit)
+tests=$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)
+test_id=$("$aapt" dump badging "$tests" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+test -n "$test_id"
+"${adb[@]}" install -t -r "$app"
+"${adb[@]}" install -t -r "$tests"
+cd "$RUNNER_TEMP/timeline"
+sha256sum --quiet -c timeline.sha256
+cp timeline.sha256 probe.json "$out/"
+"${adb[@]}" shell df -h /data
+"${adb[@]}" shell run-as com.nuviodebug.com mkdir -p files/timeline
+tar cf - *.ts timeline.m3u8 timeline.sha256 | "${adb[@]}" shell -T run-as com.nuviodebug.com tar xf - -C files/timeline
+"${adb[@]}" shell 'run-as com.nuviodebug.com sh -c "cd files/timeline && sha256sum -c timeline.sha256"' > "$out/media-check.txt"
+test "$(grep -c ': OK' "$out/media-check.txt")" = "$(wc -l < timeline.sha256)"
+select_mode "$edition"
+digest=$(sha256sum "$app" | cut -d' ' -f1)
+testsha=$(sha256sum "$tests" | cut -d' ' -f1)
+for trial in check full; do
+    [[ "$trial" != full || "$TCL_LAB_STAGE" != smoke ]] || break
+    mkdir -p "$out/$trial"
+    obs="$out/$trial/observations.txt"
+    "${adb[@]}" shell am force-stop com.nuviodebug.com
+    "${adb[@]}" logcat -c
+    "${adb[@]}" logcat -b main -v brief -s C18Lab:I C21Clock:I > "$obs" &
+    logger=$!
+    method=continuous
+    if [[ "$C17_LAB" == stuck-* ]]; then method=stagnation; fi
+    timeout 11000 "${adb[@]}" shell am instrument -w -r -e class "$package.C21DurationTest#$method" \
+      -e meterState true -e listener "$package.C18Installed" -e trial "$C17_LAB-$trial" \
+      "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/$trial/instrument.txt"
+    sleep 1
+    kill "$logger" 2>/dev/null || true
+    wait "$logger" || true
+    grep -F 'OK (1 test)' "$out/$trial/instrument.txt"
+    grep -F "trial=$C17_LAB-$trial sha256=$digest testSha=$testsha " "$obs" | grep -F "code=$code " > "$out/$trial/installation.txt"
+    grep -F "trial=$C17_LAB-$trial enabled=true persisted=true at=" "$obs" >> "$out/$trial/installation.txt"
+    grep -F "passed=$C17_LAB-$trial " "$obs"
+done
+report "$C17_LAB verified at code $code."

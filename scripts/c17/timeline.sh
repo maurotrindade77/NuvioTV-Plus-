@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# A single continuous clock, with a frame counter burned into every picture.
+set -euo pipefail
+mkdir -p "$1"
+cd "$1"
+seconds=${2:-9900}
+ffmpeg -nostdin -v error -y -f lavfi -i "color=color=0x142331:s=1920x1080:r=24000/1001:d=$seconds" \
+  -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=$seconds" \
+  -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf:fontsize=58:fontcolor=white:x=300:y=430:text='TCL   %{pts\\:hms}   #%{n}',drawbox=x=300:y=540:w=1320:h=6:color=0x94edcf:t=fill" \
+  -c:v libx264 -profile:v baseline -preset ultrafast -threads 3 -crf 24 -g 72 -keyint_min 72 -sc_threshold 0 \
+  -af "volume=0.16" -c:a aac -b:a 48k -f hls -hls_time 3.003 -hls_list_size 0 -hls_playlist_type vod \
+  -hls_segment_filename '%05d.ts' timeline.m3u8
+ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of json timeline.m3u8 > probe.json
+python3 - "$seconds" <<'PY'
+import json,sys,pathlib
+d=json.load(open('probe.json'))
+assert float(d['format']['duration']) >= int(sys.argv[1])-0.1
+assert {s['codec_name'] for s in d['streams']} == {'h264','aac'}
+assert any(s.get('width')==1920 and s.get('height')==1080 for s in d['streams'])
+clips=list(pathlib.Path('.').glob('*.ts'))
+assert len(clips) >= int(int(sys.argv[1])/3.003)
+print(len(clips),sum(f.stat().st_size for f in clips),d)
+PY
+sha256sum *.ts timeline.m3u8 > timeline.sha256

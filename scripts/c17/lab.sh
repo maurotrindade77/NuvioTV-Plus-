@@ -39,8 +39,8 @@ control_tree() {
     cp -r "$assets/c20" "$control/$assets/"
     cp local.dev.properties "$control/"
     local sources="${fixture%/*}"
-    cp "$sources"/{C17Live,C18Openings,ProductionPlaybackRecoveryTest,C20UpgradeFixture}.kt "$control/$sources/"
-    for name in C17Live C18Openings ProductionPlaybackRecoveryTest C20UpgradeFixture; do
+    cp "$sources"/{C21DurationTest,C17Live,C18Openings,ProductionPlaybackRecoveryTest,C20UpgradeFixture}.kt "$control/$sources/"
+    for name in C21DurationTest C17Live C18Openings ProductionPlaybackRecoveryTest C20UpgradeFixture; do
         cmp "$sources/$name.kt" "$control/$sources/$name.kt"
     done
     (
