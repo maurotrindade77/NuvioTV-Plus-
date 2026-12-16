@@ -30,7 +30,7 @@ class C21DurationTest {
         for (pass in 0 until if (quick) 1 else 3) {
             val variants = routes.map { (route,linked) ->
                 TestTimeline(name,route,linked,"origin",listOf(1,3,5)[pass])
-            } + listOf("proxy","stale","late","segment","permanent","discontinuity").map { cause ->
+            } + listOf("proxy","stale","late","segment","permanent","discontinuity","restamped").map { cause ->
                 TestTimeline(name,"channel",true,cause, listOf(1,3,5)[pass])
             } + listOf("tv","movie","event").map { TestTimeline(name,it,false,"finite") }
             for (clock in if (quick) variants.take(1) else variants) {
@@ -241,7 +241,9 @@ internal class TestTimeline(
             return MockResponse().setHeader("Content-Type","application/vnd.apple.mpegurl").setBody(body)
         }
         if (!path.matches(Regex("/[0-9]{5}\\.ts"))) return null
-        val file = File(dir,path.drop(1))
+        val clip = path.drop(1)
+        val oldImage = fault=="restamped" && (clip=="00023.ts" || clip=="00039.ts")
+        val file = File(dir,if (oldImage) "old-$clip" else clip)
         if (!file.isFile) return MockResponse().setResponseCode(404)
         if (fault=="segment" && now()-start>12000 && fired.getAndIncrement()==0) Thread.sleep(12500)
         val bytes = file.readBytes()

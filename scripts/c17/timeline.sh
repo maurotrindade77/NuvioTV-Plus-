@@ -27,4 +27,20 @@ clips=list(pathlib.Path('.').glob('*.ts'))
 assert len(clips) >= int(int(sys.argv[1])/3.003)
 print(len(clips),sum(f.stat().st_size for f in clips),d)
 PY
+# One old picture sequence with new, valid timestamps at each incident.
+# Keep the normal VOD and the continuously advancing channel intact.
+if ((seconds >= 130)); then
+    for n in 23 39; do
+        previous=$(printf '%05d.ts' "$((n-1))")
+        next=$(printf '%05d.ts' "$n")
+        ffmpeg -nostdin -v error -y -copyts -i "$previous" -c copy -output_ts_offset 3.003 \
+          -mpegts_copyts 1 "old-$next"
+        for clip in "$next" "old-$next"; do
+            ffprobe -loglevel error -select_streams v:0 -show_entries stream=start_pts \
+              -of csv=p=0 "$clip" > "$clip.pts"
+        done
+        test -s "$next.pts"
+        cmp "$next.pts" "old-$next.pts"
+    done
+fi
 sha256sum *.ts timeline.m3u8 > timeline.sha256
