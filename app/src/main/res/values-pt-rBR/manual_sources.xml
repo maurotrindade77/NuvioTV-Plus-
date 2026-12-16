@@ -1,0 +1,31 @@
+<resources>
+    <string name="manual_origin">Fonte</string>
+    <string name="manual_audio">Áudio</string>
+    <string name="manual_order">Ordem</string>
+    <string name="manual_subtitle">Legenda</string>
+    <string name="manual_type">Tipo</string>
+    <string name="manual_image">Imagem</string>
+    <string name="manual_codec">Codec</string>
+    <string name="manual_format">Formato</string>
+    <string name="manual_more">Mais filtros</string>
+    <string name="manual_brazil">PT-BR primeiro</string>
+    <string name="manual_resolution">Maior resolução</string>
+    <string name="manual_original">Ordem original</string>
+    <string name="manual_uncertain">Incerta</string>
+    <string name="manual_other">Outras</string>
+    <string name="manual_reorder">Reordenar</string>
+    <string name="manual_search">Buscando</string>
+    <string name="manual_empty">Sem fontes</string>
+    <string name="manual_filtered">0 com filtros</string>
+    <string name="manual_time">Tempo esgotado</string>
+    <string name="manual_failed">Falhou</string>
+    <string name="manual_unknown">Indeterminado</string>
+    <string name="manual_gone">Fonte removida · Todas as origens</string>
+    <string name="manual_returned">Retornada</string>
+    <string name="manual_declared">Declarada</string>
+    <string name="manual_active">Áudio ativo</string>
+    <string name="manual_checking">Verificando</string>
+    <string name="manual_unavailable">Indisponível</string>
+    <string name="manual_all">Todos</string>
+    <string name="manual_all_f">Todas</string>
+</resources>

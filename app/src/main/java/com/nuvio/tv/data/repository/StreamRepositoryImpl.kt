@@ -1,5 +1,9 @@
 package com.nuvio.tv.data.repository
 
+import com.nuvio.tv.core.network.OriginProgress
+import com.nuvio.tv.core.network.OriginStatus
+import kotlinx.coroutines.flow.update
+
 import android.content.Context
 import android.util.Log
 import com.nuvio.tv.R
@@ -281,6 +285,14 @@ class StreamRepositoryImpl @Inject constructor(
                 mutableListOf<StreamAttemptFailure>()
             )
 
+            val progress = kotlinx.coroutines.flow.MutableStateFlow(
+                streamAddons.map { OriginProgress(it.baseUrl.sha256(), it.displayName, OriginStatus.SEARCHING) } +
+                    serverSources.map { OriginProgress(it.origin, it.name, OriginStatus.SEARCHING) }
+            )
+            fun complete(key: String, status: OriginStatus) {
+                progress.update { rows -> rows.map { if (it.key == key) it.copy(status = status) else it } }
+            }
+
             // Accumulate results as they arrive
             val accumulatedResults = mutableListOf<AddonStreams>()
 
@@ -325,8 +337,9 @@ class StreamRepositoryImpl @Inject constructor(
                             when (streamsResult) {
                                 is NetworkResult.Success -> {
                                     if (streamsResult.data.isNotEmpty()) {
+                                        complete(addonKey, OriginStatus.READY)
                                         val namedStreams = streamsResult.data.map {
-                                            it.copy(addonName = addon.displayName, addonLogo = addon.logo)
+                                            it.copy(addonName = addon.displayName, addonLogo = addon.logo, addonSourceKey = addonKey)
                                         }
                                         resultChannel.send(
                                             AddonStreams(
@@ -342,25 +355,31 @@ class StreamRepositoryImpl @Inject constructor(
                                             addon, type, videoId
                                         )
                                         if (inlineStreams.isNotEmpty()) {
+                                            complete(addonKey, OriginStatus.READY)
                                             resultChannel.send(
                                                 AddonStreams(
                                                     addonName = addon.displayName,
                                                     addonLogo = addon.logo,
-                                                    streams = inlineStreams
+                                                    streams = inlineStreams.map { it.copy(addonSourceKey = addonKey) }
                                                 )
                                             )
                                         } else {
+                                            complete(addonKey, OriginStatus.EMPTY)
                                             attemptedFailures += buildMissingStreamFailure(addon)
                                         }
                                     }
                                 }
                                 is NetworkResult.Error -> {
+                                    complete(addonKey, if (streamsResult.code in listOf(408,504) ||
+                                        streamsResult.message.contains("timeout",true) || streamsResult.message.contains("tempo esgotado",true))
+                                        OriginStatus.TIMEOUT else OriginStatus.FAILED)
                                     attemptedFailures += buildAddonFailure(addon, streamsResult)
                                 }
                                 NetworkResult.Loading -> Unit
                             }
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
+                            complete(addonKey, if (e is java.net.SocketTimeoutException) OriginStatus.TIMEOUT else OriginStatus.FAILED)
                             Log.e(TAG, "Addon ${addon.name} failed: ${e.message}")
                             attemptedFailures += StreamAttemptFailure(
                                 addonName = addon.displayName,
@@ -380,6 +399,7 @@ class StreamRepositoryImpl @Inject constructor(
                     launch {
                         try {
                             val streams = source.load()
+                            complete(source.origin, if (streams.isEmpty()) OriginStatus.EMPTY else OriginStatus.READY)
                             if (streams.isNotEmpty()) {
                                 resultChannel.send(AddonStreams(addonName = source.name, addonLogo = null, streams = streams))
                             } else {
@@ -391,6 +411,7 @@ class StreamRepositoryImpl @Inject constructor(
                             }
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
+                            complete(source.origin, if (e is java.net.SocketTimeoutException) OriginStatus.TIMEOUT else OriginStatus.FAILED)
                             attemptedFailures += StreamAttemptFailure(
                                 addonName = source.name,
                                 kind = StreamFailureKind.REQUEST_FAILED,
@@ -458,7 +479,7 @@ class StreamRepositoryImpl @Inject constructor(
                     val checkingResult = localDebridAvailabilityService.markChecking(listOf(result)).firstOrNull() ?: result
                     val checkedResult = localDebridAvailabilityService.annotateCachedAvailability(listOf(checkingResult)).firstOrNull() ?: checkingResult
                     mergePresentedResult(accumulatedResults, checkedResult, debridSettings)
-                    emit(NetworkResult.Success(accumulatedResults.toList()))
+                    emit(NetworkResult.Success(accumulatedResults.toList()).also { it.searchProgress = progress })
                     Log.d(TAG, "Emitted ${accumulatedResults.size} addon(s), latest: ${checkedResult.addonName} with ${checkedResult.streams.size} streams")
                 }
             }
@@ -472,9 +493,9 @@ class StreamRepositoryImpl @Inject constructor(
                     failures = attemptedFailures.toList()
                 )
                 if (errorMessage != null) {
-                    emit(NetworkResult.Error(errorMessage))
+                    emit(NetworkResult.Error(errorMessage).also { it.searchProgress = progress })
                 } else {
-                    emit(NetworkResult.Success(emptyList()))
+                    emit(NetworkResult.Success(emptyList<AddonStreams>()).also { it.searchProgress = progress })
                 }
             }
         } catch (e: Exception) {
@@ -689,6 +710,8 @@ class StreamRepositoryImpl @Inject constructor(
             url = url,
             addonName = addonName,
             pluginSourceName = scraper.name,
+            addonSourceKey = "plugin:" + ("${scraper.repositoryId}:" +
+                (if (addonName == scraper.name) scraper.id else addonName)).sha256(),
             addonLogo = null,
             description = buildDescription(this),
             behaviorHints = StreamBehaviorHints(
@@ -723,7 +746,7 @@ class StreamRepositoryImpl @Inject constructor(
             val discriminator = name?.takeIf { it.isNotBlank() }
             if (discriminator != null) "|$discriminator" else ""
         } else ""
-        return "$base$nameSuffix"
+        return "$addonSourceKey|$pluginSourceName|$base$nameSuffix"
     }
 
     /**

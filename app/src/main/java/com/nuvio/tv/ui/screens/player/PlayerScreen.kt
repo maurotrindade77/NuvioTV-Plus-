@@ -1960,7 +1960,13 @@ fun PlayerScreen(
                     onEpisodeManualPlay = {
                         viewModel.onEvent(PlayerEvent.OnEpisodeSelected(it, manualSelection = true))
                     },
-                    onStreamSelected = { viewModel.onEvent(PlayerEvent.OnEpisodeStreamSelected(it)) },
+                    onStreamSelected = { stream ->
+                        val now = viewModel.uiState.value
+                        if (now.episodeGeneration == uiState.episodeGeneration &&
+                            now.episodeAllStreams.any { it === stream }) {
+                            viewModel.onEvent(PlayerEvent.OnEpisodeStreamSelected(stream))
+                        }
+                    },
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
             }
@@ -2008,7 +2014,13 @@ fun PlayerScreen(
                     onAddonFilterSelected = { viewModel.onEvent(PlayerEvent.OnSourceAddonFilterSelected(it)) },
                     onManualFilterSelected = { viewModel.onEvent(PlayerEvent.OnSourceManualFilterSelected(it)) },
                     onClearFilters = { viewModel.onEvent(PlayerEvent.OnClearSourceFilters) },
-                    onStreamSelected = { viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(it)) },
+                    onStreamSelected = { stream ->
+                        val now = viewModel.uiState.value
+                        if (now.sourceGeneration == uiState.sourceGeneration &&
+                            now.sourceAllStreams.any { it === stream }) {
+                            viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(stream))
+                        }
+                    },
                     onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )

@@ -142,4 +142,15 @@ class CurrentStreamIndexTest {
 
         assertEquals(0, find(streams, addonName = "Comet", name = "Comet"))
     }
+    @Test fun c21SharedAddressAndRenewalStayWithInstallation() {
+        val one = stream().copy(addonSourceKey="one")
+        val two = one.copy(addonSourceKey="two")
+        fun match(origin: String?, input: List<Stream>) = findCurrentStreamIndex(
+            input,null,null,one.addonName,one.url,one.name,one.description,null,origin)
+        assertEquals(-1,match(null,listOf(one,two)))
+        assertEquals(-1,match("one",listOf(two)))
+        assertEquals(1,match("one",listOf(two,one.copy(url="https://new.invalid/renewed"))))
+        assertEquals(-1,match("one",listOf(two,one,one)))
+    }
+
 }

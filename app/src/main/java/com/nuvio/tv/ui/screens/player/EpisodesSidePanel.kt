@@ -192,6 +192,16 @@ private fun EpisodeStreamsView(
     onAddonFilterSelected: (String?) -> Unit,
     onStreamSelected: (Stream) -> Unit
 ) {
+    if (com.nuvio.tv.ui.screens.stream.isManualVod(uiState.contentType,true,uiState.channelRoute || uiState.isLive)) {
+        androidx.compose.runtime.key(uiState.selectorProfile,uiState.episodeStreamsForVideoId) {
+            com.nuvio.tv.ui.screens.stream.ManualSourceBrowser(
+                com.nuvio.tv.ui.screens.stream.SourceSurface.EPISODE,uiState.selectorProfile,uiState.episodeAllStreams,
+                uiState.episodeGeneration,uiState.episodeSourceChips,uiState.episodeProgress,uiState.isLoadingEpisodeStreams,
+                uiState.episodeStreamsError,uiState.episodeSelectedAddonFilter,onAddonFilterSelected,{},onReload,
+                { stream,_ -> onStreamSelected(stream) },onBack=onBackToEpisodes,summary=uiState.playingLabel())
+        }
+        return
+    }
     val isRtl = isRtlLayout()
     val streamListState = rememberLazyListState()
     var userMovedFromFirstResult by remember { mutableStateOf(false) }

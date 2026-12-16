@@ -6,6 +6,10 @@ import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
 
 data class StreamScreenUiState(
+    val selectorProfile: Int = 0,
+    val channelRoute: Boolean = false,
+    val sourceProgress: com.nuvio.tv.core.network.SearchProgress? = null,
+    val sourceGeneration: Long = 0,
     val isLoading: Boolean = true,
     val isDirectAutoPlayFlow: Boolean = false,
     val showDirectAutoPlayOverlay: Boolean = false,

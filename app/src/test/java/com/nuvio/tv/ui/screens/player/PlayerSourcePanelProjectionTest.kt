@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.screens.stream.*
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.core.player.StreamFallbackSession
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilters
@@ -74,4 +75,54 @@ class PlayerSourcePanelProjectionTest {
         name, null, description, "https://fixture.invalid/${name.replace(' ', '-')}", null,
         null, null, null, null, addon, null,
     )
+    @Test fun c21BatchFocusMatrix() {
+        val first = (1..11).map { source("Item $it 720p","Audio eng","A") }
+        val late = (12..16).map { source("Item $it 4K","Audio pt-BR","B") }
+        var cases = 0
+        for (screen in SourceSurface.entries) for (order in SourceOrder.entries)
+            for (columns in listOf(2,4)) for (index in 0..15) {
+                assertEquals(if (columns==2) 2 else 1,SourceField.entries.take(4).chunked(columns).size)
+                val catalog = ManualCatalog()
+                val base = catalog.project(first,emptyMap(),order)
+                val prior = base.cards.getOrNull(index)?.id
+                catalog.anchor()
+                val batch = late + first
+                val pinned = catalog.project(batch,emptyMap(),order)
+                if (prior != null) assertEquals(prior,pinned.cards[index].id)
+                val focus = pinned.cards[index]
+                assertEquals(true,pinned.pending)
+                assertEquals(true,pinned === catalog.project(batch,emptyMap(),order))
+                catalog.reorder()
+                val sorted = catalog.project(batch,emptyMap(),order)
+                val restored = sorted.nearest(focus.id)
+                assertEquals(focus.id,restored?.id)
+                assertEquals(focus.stream,sorted.page(screen,100,focus.id).single { it.id == focus.id }.stream)
+                assertEquals(16,catalog.classified)
+                cases++
+            }
+        assertEquals(288,cases)
+    }
+
+    @Test fun c21EligibilityProfileAndRenewedMetadata() {
+        val first = source("a","Audio pt","A").copy(addonSourceKey="1")
+        val second = first.copy(addonSourceKey="2")
+        val checking = first.copy(url=null,infoHash="fixture",debridCacheStatus=
+            com.nuvio.tv.domain.model.StreamDebridCacheStatus("test","test",com.nuvio.tv.domain.model.StreamDebridCacheState.CHECKING))
+        val catalog = ManualCatalog()
+        val original = catalog.project(listOf(first,second,checking),emptyMap(),SourceOrder.BRAZIL)
+        assertEquals(false,original.cards.last().eligible)
+        val refreshed = first.copy(url=first.url+"?renewed",description="Audio pt-BR")
+        val next = catalog.project(listOf(second,refreshed),emptyMap(),SourceOrder.BRAZIL)
+        assertEquals(original.cards.first().id,next.cards.first().id)
+        assertEquals(1,next.counts.getValue(SourceField.AUDIO)["pt-BR"])
+        assertEquals(2,manualOrigins(emptyList(),next.cards,emptyList()).size)
+        val order = ManualOrderSession.forProfile(991)
+        order.value = SourceOrder.RESOLUTION
+        assertEquals(SourceOrder.BRAZIL,ManualOrderSession.forProfile(992).value)
+        assertEquals(SourceOrder.RESOLUTION,ManualOrderSession.forProfile(991).value)
+        assertEquals(false,isManualVod("tv",false,false))
+        assertEquals(false,isManualVod("series",true,true))
+        assertEquals(true,isManualVod("tv",true,false))
+    }
+
 }

@@ -84,6 +84,28 @@ internal fun StreamSourcesSidePanel(
     onExpandStreams: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    if (com.nuvio.tv.ui.screens.stream.isManualVod(uiState.contentType,uiState.currentEpisode != null,
+            uiState.channelRoute || uiState.isLive)) {
+        androidx.compose.runtime.key(uiState.selectorProfile,uiState.currentVideoId,uiState.currentSeason,uiState.currentEpisode) {
+            Column(modifier.fillMaxHeight().width(520.dp).background(NuvioTheme.colors.BackgroundElevated).padding(16.dp)) {
+                Text(stringResource(R.string.sources_title)+" · "+uiState.title,
+                    color=NuvioTheme.colors.TextPrimary,maxLines=1,overflow=TextOverflow.Ellipsis)
+                val active = remember(uiState.sourceAllStreams,uiState.currentStreamInfoHash,uiState.currentStreamFileIdx,
+                    uiState.currentStreamAddonName,uiState.playingOrigin,uiState.currentStreamUrl,
+                    uiState.currentStreamName,uiState.currentStreamDescription,currentFilename) {
+                    findCurrentStreamIndex(uiState.sourceAllStreams,uiState.currentStreamInfoHash,uiState.currentStreamFileIdx,
+                        uiState.currentStreamAddonName,uiState.currentStreamUrl,uiState.currentStreamName,
+                        uiState.currentStreamDescription,currentFilename,uiState.playingOrigin)
+                }
+                com.nuvio.tv.ui.screens.stream.ManualSourceBrowser(
+                    com.nuvio.tv.ui.screens.stream.SourceSurface.CURRENT,uiState.selectorProfile,uiState.sourceAllStreams,
+                    uiState.sourceGeneration,uiState.sourceChips,uiState.sourceProgress,uiState.isLoadingSourceStreams,
+                    uiState.sourceStreamsError,uiState.sourceSelectedAddonFilter,onAddonFilterSelected,onClearFilters,onReload,
+                    { stream,_ -> onStreamSelected(stream) },onExpandStreams,onClose,active,uiState.playingLabel())
+            }
+        }
+        return
+    }
     val isRtl = isRtlLayout()
     val streamListState = rememberLazyListState()
     var userMovedFromFirstResult by remember { mutableStateOf(false) }
@@ -617,43 +639,33 @@ internal fun findCurrentStreamIndex(
     currentStreamUrl: String?,
     currentStreamName: String?,
     currentStreamDescription: String?,
-    currentFilename: String?
+    currentFilename: String?,
+    currentOrigin: String? = null
 ): Int {
-    if (streams.isEmpty()) return -1
-
-    // Strategy 1: match by infoHash + fileIdx + addonName (most precise for debrid streams)
+    val candidates = streams.indices.filter { index ->
+        val stream = streams[index]
+        (currentOrigin == null || stream.addonSourceKey == currentOrigin) &&
+            (currentStreamAddonName == null || stream.addonName == currentStreamAddonName)
+    }
+    if (candidates.isEmpty()) return -1
+    if (currentOrigin == null && candidates.map { streams[it].addonSourceKey }.distinct().size > 1) return -1
     if (!currentStreamInfoHash.isNullOrBlank()) {
-        val hashMatch = streams.indexOfFirst { stream ->
-            val streamInfoHash = stream.infoHash ?: stream.clientResolve?.infoHash
-            val streamFileIdx = stream.fileIdx ?: stream.clientResolve?.fileIdx
-            streamInfoHash.equals(currentStreamInfoHash, ignoreCase = true) &&
-                (currentStreamFileIdx == null || streamFileIdx == currentStreamFileIdx) &&
-                (currentStreamAddonName == null || stream.addonName == currentStreamAddonName)
+        val matching = candidates.filter { index ->
+            val stream = streams[index]
+            stream.getEffectiveInfoHash().equals(currentStreamInfoHash, ignoreCase = true) &&
+                (currentStreamFileIdx == null || stream.getEffectiveFileIdx() == currentStreamFileIdx)
         }
-        if (hashMatch >= 0) return hashMatch
+        if (matching.isNotEmpty()) return matching.singleOrNull() ?: -1
+        if (candidates.any { streams[it].getEffectiveInfoHash() != null }) return -1
     }
-
-    // Strategy 2: match by addon + URL (works for non-debrid HTTP streams)
-    if (!currentStreamUrl.isNullOrBlank() && !currentStreamAddonName.isNullOrBlank()) {
-        val urlMatch = streams.indexOfFirst { stream ->
-            stream.addonName == currentStreamAddonName &&
-                stream.getStreamUrl() == currentStreamUrl
-        }
-        if (urlMatch >= 0) return urlMatch
-    }
-
-    // Fallback: match by URL only (without addon filter)
     if (!currentStreamUrl.isNullOrBlank()) {
-        val urlMatch = streams.indexOfFirst { stream ->
-            stream.getStreamUrl() == currentStreamUrl
-        }
-        if (urlMatch >= 0) return urlMatch
+        candidates.filter { streams[it].getStreamUrl() == currentStreamUrl }.singleOrNull()?.let { return it }
     }
 
     // Addons may issue a new URL per request, so match what identifies the release instead.
     // Filenames and templates can repeat across streams, so only trust a single result.
     if (!currentFilename.isNullOrBlank()) {
-        val filenameMatches = streams.indices.filter { index ->
+        val filenameMatches = candidates.filter { index ->
             val stream = streams[index]
             (stream.behaviorHints?.filename ?: stream.clientResolve?.filename) == currentFilename &&
                 (currentStreamAddonName == null || stream.addonName == currentStreamAddonName)
@@ -662,7 +674,7 @@ internal fun findCurrentStreamIndex(
     }
 
     if (!currentStreamName.isNullOrBlank()) {
-        val nameMatches = streams.indices.filter { index ->
+        val nameMatches = candidates.filter { index ->
             val stream = streams[index]
             (stream.name ?: stream.addonName) == currentStreamName &&
                 (currentStreamAddonName == null || stream.addonName == currentStreamAddonName) &&
@@ -672,4 +684,11 @@ internal fun findCurrentStreamIndex(
     }
 
     return -1
+}
+
+@Composable
+internal fun PlayerUiState.playingLabel(): String? {
+    val track = audioTracks.firstOrNull { it.isSelected || it.index == selectedAudioTrackIndex }
+    val observed = track?.language?.let { stringResource(R.string.manual_active)+" "+it.uppercase() }
+    return listOfNotNull(currentStreamAddonName,currentStreamName,observed).joinToString(" · ").ifBlank { null }
 }

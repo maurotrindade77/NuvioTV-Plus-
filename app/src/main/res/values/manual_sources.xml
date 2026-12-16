@@ -1,0 +1,31 @@
+<resources>
+    <string name="manual_origin">Source</string>
+    <string name="manual_audio">Audio</string>
+    <string name="manual_order">Order</string>
+    <string name="manual_subtitle">Subtitles</string>
+    <string name="manual_type">Type</string>
+    <string name="manual_image">Picture</string>
+    <string name="manual_codec">Codec</string>
+    <string name="manual_format">Format</string>
+    <string name="manual_more">More filters</string>
+    <string name="manual_brazil">PT-BR first</string>
+    <string name="manual_resolution">Highest resolution</string>
+    <string name="manual_original">Original order</string>
+    <string name="manual_uncertain">Conflicting</string>
+    <string name="manual_other">Other</string>
+    <string name="manual_reorder">Reorder</string>
+    <string name="manual_search">Searching</string>
+    <string name="manual_empty">No sources</string>
+    <string name="manual_filtered">0 after filters</string>
+    <string name="manual_time">Timed out</string>
+    <string name="manual_failed">Failed</string>
+    <string name="manual_unknown">Undetermined</string>
+    <string name="manual_gone">Source removed · Showing all providers</string>
+    <string name="manual_returned">Returned</string>
+    <string name="manual_declared">Declared</string>
+    <string name="manual_active">Active audio</string>
+    <string name="manual_checking">Checking</string>
+    <string name="manual_unavailable">Unavailable</string>
+    <string name="manual_all">All</string>
+    <string name="manual_all_f">All</string>
+</resources>

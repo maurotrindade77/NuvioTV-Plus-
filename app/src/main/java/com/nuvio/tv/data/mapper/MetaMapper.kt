@@ -10,7 +10,10 @@ import com.nuvio.tv.domain.model.MetaLink
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.Video
 
-fun MetaDto.toDomain(episodeLabel: String = "Episode"): Meta {
+fun MetaDto.toDomain(episodeLabel: String = "Episode", origin: String? = null): Meta {
+    val key = origin?.takeIf { videos?.any { !it.streams.isNullOrEmpty() } == true }?.let { url ->
+        java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
     val directorMembers = mapPeople(appExtras?.directors, roleFallback = "Director", forceRole = true)
     val writerMembers = mapPeople(appExtras?.writers, roleFallback = "Writer", forceRole = true)
     val castMembers = mapPeople(appExtras?.cast)
@@ -19,7 +22,11 @@ fun MetaDto.toDomain(episodeLabel: String = "Episode"): Meta {
         .ifEmpty { writerMembers.map { it.name } }
     val castList = coerceStringList(cast).ifEmpty { castMembers.map { it.name } }
     val trailersList = mapTrailers(trailers, trailerStreams)
-    val videoList = videos?.map { it.toDomain(episodeLabel) } ?: emptyList()
+    val videoList = videos?.map { dto ->
+        val video = dto.toDomain(episodeLabel)
+        if (key == null || video.streams.isEmpty()) video
+        else video.copy(streams = video.streams.map { it.copy(addonSourceKey = key) })
+    } ?: emptyList()
 
     return Meta(
         id = id,

@@ -74,6 +74,13 @@ data class PlayerUiState(
     val contentName: String? = null, // Series/show name (for series content)
     val releaseYear: String? = null, // Release year for movies
     val contentType: String? = null,
+    val selectorProfile: Int = 0,
+    val channelRoute: Boolean = false,
+    val playingOrigin: String? = null,
+    val sourceProgress: com.nuvio.tv.core.network.SearchProgress? = null,
+    val episodeProgress: com.nuvio.tv.core.network.SearchProgress? = null,
+    val sourceGeneration: Long = 0,
+    val episodeGeneration: Long = 0,
     val currentStreamName: String? = null, // Name of the current stream source
     val currentStreamUrl: String? = null,
     val currentStreamInfoHash: String? = null, // InfoHash of the currently playing stream (for debrid matching)

@@ -361,7 +361,7 @@ internal class StreamSearchSessionCache(
                 groups += replacement.copy(streams = replacement.streams.filterNot { it.httpUrl() in renewal.rejectedUrls })
             }
         }
-        return NetworkResult.Success(groups.filter { it.streams.isNotEmpty() })
+        return NetworkResult.Success(groups.filter { it.streams.isNotEmpty() }).also { it.searchProgress = result.searchProgress }
     }
 
     private suspend fun completeSession(key: StreamSearchRequestKey, session: Session) {

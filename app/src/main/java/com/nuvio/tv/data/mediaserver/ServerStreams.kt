@@ -8,6 +8,7 @@ import javax.inject.Singleton
 class ServerStreamSource(
     val name: String,
     val preferred: Boolean,
+    val origin: String = "group:$name",
     private val loader: suspend () -> List<Stream>
 ) {
     suspend fun load(): List<Stream> = loader()
@@ -61,7 +62,7 @@ class ServerStreams @Inject constructor(
         connection: ServerConnection,
         preferred: Boolean,
         loader: suspend () -> List<Stream>
-    ): ServerStreamSource = ServerStreamSource(repository.sourceLabel(connection), preferred, loader)
+    ): ServerStreamSource = ServerStreamSource(repository.sourceLabel(connection), preferred, "server:${connection.id}", loader)
 
     suspend fun candidates(ref: ServerItemRef): List<Stream> {
         val connection = repository.connection(ref.connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
@@ -87,6 +88,7 @@ class ServerStreams @Inject constructor(
                     ),
                     addonName = label,
                     addonLogo = null,
+                    addonSourceKey = "server:${ref.connectionId}",
                     serverTarget = candidate.target
                 )
             }

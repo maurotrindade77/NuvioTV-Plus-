@@ -93,4 +93,106 @@ class ManualStreamFiltersTest {
         name = name, title = null, description = description, url = "https://example.test/unused", ytId = null,
         infoHash = null, fileIdx = null, externalUrl = null, behaviorHints = null, addonName = addon, addonLogo = null,
     )
+
+    @Test fun c21EvidenceDistinguishesListsAndNegations() {
+        fun read(description: String) = SourceClassifier.read(stream("Release",description))
+        for (alias in listOf("pt-BR","pt_BR","pt.BR","PTBR","POB")) {
+            assertEquals(setOf("pt-BR","ja"), read("Áudio: $alias / JPN · Subs PT-PT").audio)
+        }
+        for (invalid in listOf("JPN · Legenda PT-BR","Subs PT-BR","Não dublado em PT-BR",
+            "Sem áudio PTBR","Dublado","Multi","Dual","BR","🇧🇷","Filme.PT-BR.mkv","https://example.invalid/pt-BR")) {
+            assertEquals(invalid,false,"pt-BR" in read(invalid).audio)
+        }
+        assertEquals(setOf("pt-BR"),read("JPN · Legenda PT-BR").declaredSubs)
+        assertEquals(setOf("ja"),read("JPN · Legenda PT-BR").audio)
+        assertEquals(setOf("pt","pt-AO","pt-PT","pt-BR") - "pt",
+            read("Áudio: pt / pt-AO,pt-PT + POB").audio)
+        assertEquals(setOf("pt"),read("Audio por").audio)
+        assertEquals(setOf("dual"),read("Dual áudio").types)
+        assertEquals(setOf("multi"),read("Multi audio").types)
+        assertEquals(false,"pt-BR" in SourceClassifier.read(stream("PT-BR","",addon="PT-BR").copy(title="PT-BR")).audio)
+        val parsed = mockk<StreamClientResolveParsed>(relaxed=true) {
+            every { languages } returns listOf("pt-PT")
+        }
+        val raw = mockk<StreamClientResolveRaw> { every { this@mockk.parsed } returns parsed }
+        val resolve = mockk<StreamClientResolve> { every { this@mockk.stream } returns StreamClientResolveStream(raw) }
+        val fixture = stream("1080p","Áudio PT-BR").copy(clientResolve=resolve)
+        assertEquals(true,SourceClassifier.read(fixture).conflict)
+        assertEquals(false,"pt-BR" in SourceClassifier.read(fixture).audio)
+        every { parsed.languages } returns listOf("por","eng")
+        assertEquals(setOf("en","pt-BR"),SourceClassifier.read(fixture).audio)
+    }
+
+    @Test fun c21QualityKeepsDimensionsAndScanSeparate() {
+        fun read(name: String) = SourceClassifier.read(stream(name,""))
+        for ((name,height) in mapOf("4K" to "2160p","QHD" to "1440p","1440p60" to "1440p",
+            "1920 X 1080i50" to "1080i","1920 × 1080p59.94" to "1080p","Full HD" to "1080p",
+            "FHD" to "1080p","720p" to "720p","1920 x 800" to "other","3840×1600" to "other",
+            "1080p 4K" to "uncertain","1080i 1080p" to "uncertain","480p" to "480p")) {
+            assertEquals(name,height,read(name).quality)
+        }
+        for (name in listOf("HD","UHD","SD","2K","DTS-HD MA","4Kbps","10800 kbps","Sem 4K","720pX")) {
+            assertEquals(name,"unknown",read(name).quality)
+        }
+        val fixture = read("1080p WEB DL H.265 Dolby Vision HDR10+ 10bit")
+        assertEquals(setOf("WEB-DL"),fixture.formats)
+        assertEquals(setOf("H.265"),fixture.codecs)
+        assertEquals(setOf("Dolby Vision","HDR10+"),fixture.image)
+        assertEquals(setOf("10 bit"),fixture.depth)
+        assertEquals(setOf("H.264","AV1"),read("AVC x264 H.264 AV1").codecs)
+        assertEquals(emptySet<String>(),read("file.ts").formats)
+        assertEquals(emptySet<String>(),read("file.ts").image)
+    }
+
+    @Test fun c21SameOrderAndDisjunctiveCountsAcrossScreens() {
+        val a = stream("A 1080p","Áudio PT-BR e JPN · Legenda PT-BR","Zulu")
+        val b = stream("B 4K","Áudio original JPN · Legenda PT-BR","Alpha")
+        for (surface in SourceSurface.entries) {
+            val catalog = ManualCatalog()
+            val batch = listOf(b,a)
+            fun project(vararg filters: Pair<SourceField,String>, order: SourceOrder = SourceOrder.BRAZIL) =
+                catalog.project(batch,mapOf(*filters),order)
+            fun show(view: SourceView) = view.page(surface,100,null).map { it.stream }
+            assertEquals(listOf(a,b),show(project()))
+            assertEquals(batch,show(project(order=SourceOrder.RESOLUTION)))
+            assertEquals(batch,show(project(order=SourceOrder.ORIGINAL)))
+            val br = SourceField.AUDIO to "pt-BR"
+            val uhd = SourceField.QUALITY to "2160p"
+            assertEquals(listOf(a),show(project(br)))
+            assertEquals(listOf(b),show(project(SourceField.AUDIO to "ja",uhd,SourceField.SUBTITLE to "pt-BR")))
+            val empty = project(br,uhd)
+            assertEquals(emptyList<Stream>(),show(empty))
+            assertEquals(1,empty.counts.getValue(SourceField.QUALITY)["1080p"])
+            assertEquals(0,empty.counts.getValue(SourceField.AUDIO)["pt-BR"])
+            assertEquals(1,empty.counts.getValue(SourceField.AUDIO)["ja"])
+            assertEquals(2,project().counts.getValue(SourceField.AUDIO)[null])
+            assertEquals(2,catalog.classified)
+        }
+    }
+
+    @Test fun c21PageAndFocusAcrossAllBatches() {
+        val all = (1..201).map { stream("#$it 1080p",if (it == 137) "Audio POB" else "Audio eng")
+            .copy(url="https://fixture.invalid/$it") }
+        for (surface in SourceSurface.entries) {
+            val c = ManualCatalog()
+            for (count in listOf(0,1,100,101,137,201)) {
+                val view = c.project(all.take(count),emptyMap(),SourceOrder.ORIGINAL)
+                assertEquals(if (surface.paged) minOf(count,100) else count,view.page(surface,100,null).size)
+                for (index in listOf(98,99,100,136,200).filter { it<count }) {
+                    val id = view.cards[index].id
+                    assertEquals(id,view.page(surface,100,id)[index].id)
+                }
+            }
+            val input = all.take(137)
+            val last = c.project(input,emptyMap(),SourceOrder.ORIGINAL).cards.last().id
+            assertEquals(last,c.project(input,emptyMap(),SourceOrder.BRAZIL).cards.first().id)
+            assertEquals(last,c.project(input,emptyMap(),SourceOrder.ORIGINAL).page(surface,100,last)[136].id)
+            val batch = all.take(105)+all.takeLast(3).map { it.copy(description="Audio POB") }
+            val filtered = c.project(batch,mapOf(SourceField.AUDIO to "en"),SourceOrder.BRAZIL)
+            assertEquals(105,filtered.cards.size)
+            assertEquals(if (surface.paged) 100 else 105,filtered.page(surface,100,null).size)
+            assertEquals(105,filtered.page(surface,200,null).size)
+        }
+    }
+
 }

@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.screens.stream.withPresentedBadges
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilters
 import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
 
@@ -66,7 +67,7 @@ internal fun PlayerRuntimeController.scheduleSourceBadgeApplication() {
             val badgedByKey = badgedChunk.associateBy { it.sourceBadgeMergeKey() }
             _uiState.update { current ->
                 val updatedAll = current.sourceAllStreams.map { s ->
-                    badgedByKey[s.sourceBadgeMergeKey()] ?: s
+                    badgedByKey[s.sourceBadgeMergeKey()]?.let(s::withPresentedBadges) ?: s
                 }
                 sourceManualFilters.projectPlayerSources(current.copy(sourceAllStreams = updatedAll))
             }
@@ -91,6 +92,7 @@ internal fun PlayerRuntimeController.scheduleEpisodeBadgeApplication() {
         val badgedStreams = badged.flatMap { it.streams }
         if (badgedStreams == streams) return@launch
         _uiState.update { current ->
+            if (episodeStreamsScope !== owner || current.episodeAllStreams !== streams) return@update current
             val selectedAddon = current.episodeSelectedAddonFilter
             current.copy(
                 episodeAllStreams = badgedStreams,
@@ -101,12 +103,12 @@ internal fun PlayerRuntimeController.scheduleEpisodeBadgeApplication() {
 }
 
 private fun Stream.sourceBadgeMergeKey(): String {
-    infoHash?.lowercase()?.let { return "$addonName|$it:${fileIdx ?: ""}" }
+    infoHash?.lowercase()?.let { return "$addonSourceKey|$addonName|$it:${fileIdx ?: ""}" }
     val playableUrl = url ?: clientResolve?.let { resolve ->
         resolve.stream?.raw?.filename ?: resolve.infoHash
     }
-    if (playableUrl != null) return "$addonName|$playableUrl"
-    return "$addonName|${name}:${title}:${description?.hashCode() ?: 0}"
+    if (playableUrl != null) return "$addonSourceKey|$addonName|$playableUrl"
+    return "$addonSourceKey|$addonName|${name}:${title}:${description?.hashCode() ?: 0}"
 }
 
 internal fun PlayerRuntimeController.showEpisodesPanel() {
@@ -208,6 +210,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
     sourceStreamsJob = null
     val newScope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob(scope.coroutineContext[Job]))
     sourceStreamsScope = newScope
+    _uiState.update { it.copy(sourceGeneration = it.sourceGeneration+1, sourceProgress = null) }
     sourceChipErrorDismissJob?.cancel()
     sourceStreamsJob = newScope.launch {
         sourceStreamsCacheRequestKey = requestKey
@@ -249,6 +252,9 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
             priorityBingeGroup = currentStreamBingeGroup,
             contentId = contentId
         ).collect { result ->
+            ensureActive()
+            if (sourceStreamsScope !== newScope) return@collect
+            result.searchProgress?.let { progress -> _uiState.update { it.copy(sourceProgress = progress) } }
             when (result) {
                 is NetworkResult.Success -> {
                     val addonStreams = StreamAutoPlaySelector.orderAddonStreams(result.data, sourceOrder, preferredServerNames)
@@ -313,6 +319,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
                 }
             }
         }
+        if (sourceStreamsScope !== newScope) return@launch
         sourceStreamsFetchCompleted = true
         _uiState.update { it.copy(isLoadingSourceStreams = false) }
         markRemainingSourceChipsAsError()
@@ -331,8 +338,8 @@ private fun mergeSourceStreams(cached: List<Stream>, fresh: List<Stream>): List<
 }
 
 private fun Stream.mergeKey(): String =
-    infoHash?.lowercase()?.let { hash -> "$addonName|$hash:${fileIdx ?: ""}" }
-        ?: "$addonName|${getStreamUrl() ?: externalUrl ?: ytId ?: "${name}:${title}"}"
+    infoHash?.lowercase()?.let { hash -> "$addonSourceKey|$addonName|$hash:${fileIdx ?: ""}" }
+        ?: "$addonSourceKey|$addonName|${getStreamUrl() ?: externalUrl ?: ytId ?: "${name}:${title}"}"
 
 private fun PlayerRuntimeController.launchSourceDebridPreparationIfNeeded(
     launched: Boolean,
@@ -537,7 +544,9 @@ private fun PlayerRuntimeController.markRemainingSourceChipsAsError() {
 
     sourceChipErrorDismissJob?.cancel()
     sourceChipErrorDismissJob = scope.launch {
+        val owner = sourceStreamsScope
         delay(1600L)
+        if (owner !== sourceStreamsScope) return@launch
         _uiState.update { state ->
             state.copy(
                 sourceChips = state.sourceChips.filterNot { it.status == SourceChipStatus.ERROR }
@@ -613,7 +622,9 @@ private fun PlayerRuntimeController.markRemainingEpisodeSourceChipsAsError() {
     if (!markedAnyError) return
 
     scope.launch {
+        val owner = episodeStreamsScope
         delay(1600L)
+        if (owner !== episodeStreamsScope) return@launch
         _uiState.update { state ->
             state.copy(
                 episodeSourceChips = state.episodeSourceChips.filterNot { it.status == SourceChipStatus.ERROR }
@@ -761,6 +772,7 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
         _uiState.update {
             it.copy(
                 currentStreamName = target.name ?: target.addonName,
+                playingOrigin = target.addonSourceKey,
                 currentStreamAddonName = target.addonName,
                 currentStreamDescription = target.description
             )
@@ -1051,6 +1063,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
             currentStreamUrl = playbackUrl,
             currentStreamInfoHash = stream.infoHash ?: stream.clientResolve?.infoHash,
             currentStreamFileIdx = stream.clientResolve?.fileIdx,
+            playingOrigin = stream.addonSourceKey,
             currentStreamAddonName = stream.addonName,
             currentStreamDescription = stream.description,
             audioTracks = emptyList(),
@@ -1160,6 +1173,7 @@ private fun PlayerRuntimeController.switchToTorrentSourceStream(
             currentStreamUrl = "",
             currentStreamInfoHash = stream.infoHash ?: stream.clientResolve?.infoHash,
             currentStreamFileIdx = stream.clientResolve?.fileIdx,
+            playingOrigin = stream.addonSourceKey,
             currentStreamAddonName = stream.addonName,
             currentStreamDescription = stream.description,
             audioTracks = emptyList(),
@@ -1310,6 +1324,7 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
     _uiState.update { it.finishEpisodeAutoPlaySearch() }
     val newScope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob(scope.coroutineContext[Job]))
     episodeStreamsScope = newScope
+    _uiState.update { it.copy(episodeGeneration = it.episodeGeneration+1, episodeProgress = null) }
     episodeStreamsJob = newScope.launch {
         val playerSettings = when {
             manualSelection -> null
@@ -1395,6 +1410,9 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
             priorityBingeGroup = currentStreamBingeGroup,
             contentId = contentId
         ).collect { result ->
+            ensureActive()
+            if (episodeStreamsScope !== newScope) return@collect
+            result.searchProgress?.let { progress -> _uiState.update { it.copy(episodeProgress = progress) } }
             when (result) {
                 is NetworkResult.Success -> {
                     val addonStreams = StreamAutoPlaySelector.orderAddonStreams(result.data, sourceOrder, preferredServerNames)
@@ -1443,6 +1461,7 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
                 }
             }
         }
+        if (episodeStreamsScope !== newScope) return@launch
         markRemainingEpisodeSourceChipsAsError()
         if (autoPlaySettings != null) {
             val selectedStream = selectEpisodeAutoPlayStream(
@@ -1778,6 +1797,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
             currentStreamUrl = playbackUrl,
             currentStreamInfoHash = stream.infoHash ?: stream.clientResolve?.infoHash,
             currentStreamFileIdx = stream.clientResolve?.fileIdx,
+            playingOrigin = stream.addonSourceKey,
             currentStreamAddonName = stream.addonName,
             currentStreamDescription = stream.description,
             audioTracks = emptyList(),
@@ -1901,6 +1921,7 @@ private fun PlayerRuntimeController.switchToEpisodeStreamCommon(
             currentStreamUrl = "",
             currentStreamInfoHash = stream.infoHash ?: stream.clientResolve?.infoHash,
             currentStreamFileIdx = stream.clientResolve?.fileIdx,
+            playingOrigin = stream.addonSourceKey,
             currentStreamAddonName = stream.addonName,
             currentStreamDescription = stream.description,
             audioTracks = emptyList(),

@@ -499,6 +499,11 @@ fun StreamScreen(
                     isLoading = uiState.isLoading,
                     resumeText = resumeText,
                     error = uiState.error,
+                    browser = uiState.takeIf { isManualVod(it.contentType,it.isEpisode,it.channelRoute) },
+                    valid = { generation, stream ->
+                        val now = viewModel.uiState.value
+                        now.sourceGeneration == generation && now.allStreams.any { it === stream }
+                    },
                     streams = uiState.filteredStreams,
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
@@ -536,7 +541,7 @@ fun StreamScreen(
                         if (currentIndex >= 0) {
                             focusedStreamIndex = currentIndex
                             val baseKey = stream.stableKey(0)
-                            val occurrence = uiState.filteredStreams.take(currentIndex).count { it.stableKey(0) == baseKey }
+                            val occurrence = (if (isManualVod(uiState.contentType,uiState.isEpisode,uiState.channelRoute)) uiState.allStreams else uiState.filteredStreams).take(currentIndex).count { it.stableKey(0) == baseKey }
                             savedStreamKey = stream.stableKey(occurrence)
                         }
                         scope.coroutineLaunch {
@@ -841,8 +846,37 @@ internal fun RightStreamSection(
     onRetry: () -> Unit,
     onExpandStreams: () -> Unit = {},
     hazeState: HazeState?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    browser: StreamScreenUiState? = null,
+    valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
+    if (browser != null) {
+        androidx.compose.runtime.key(browser.selectorProfile,browser.contentType,browser.videoId) {
+            Column(modifier.background(NuvioTheme.colors.BackgroundCard.copy(alpha=0.94f),RoundedCornerShape(8.dp)).padding(14.dp)) {
+                resumeText?.let { Text(it,color=NuvioTheme.colors.TextPrimary,modifier=Modifier.padding(bottom=6.dp)) }
+                sharedStream?.let { shared ->
+                    SharedChoice(shared.hostName) { onSharedStreamSelected(shared.stream) }
+                }
+                val all = browser.allStreams
+                val restore = remember(shouldRestoreFocusedStream,all,savedStreamKey) {
+                    if (!shouldRestoreFocusedStream) null else {
+                        val seen = mutableMapOf<String,Int>()
+                        all.indexOfFirst {
+                            val k = it.stableKey()
+                            val occurrence = seen.getOrDefault(k,0)
+                            seen[k] = occurrence+1
+                            it.stableKey(occurrence) == savedStreamKey
+                        }.takeIf { it >= 0 } ?: focusedStreamIndex
+                    }
+                }
+                ManualSourceBrowser(SourceSurface.INITIAL,browser.selectorProfile,all,browser.sourceGeneration,
+                    sourceChips,browser.sourceProgress,isLoading,error,selectedAddonFilter,onAddonFilterSelected,
+                    onClearFilters,if (error != null) onRetry else onRefresh,onStreamSelected,onExpandStreams,
+                    restore=restore,restored=onRestoreFocusedStreamHandled,party={ partySource?.matches(it) == true },valid=valid)
+            }
+        }
+        return
+    }
     val isRtl = isRtlLayout()
     var enter by remember { mutableStateOf(false) }
     var listHasFocus by remember { mutableStateOf(false) }

@@ -1,6 +1,15 @@
 package com.nuvio.tv.core.network
 
+enum class OriginStatus { SEARCHING, EMPTY, READY, FAILED, TIMEOUT, UNKNOWN }
+data class OriginProgress(val key: String, val name: String, val status: OriginStatus)
+typealias SearchProgress = kotlinx.coroutines.flow.StateFlow<List<OriginProgress>>
+
 sealed class NetworkResult<out T> {
+    // Optional side channel. Never attached to the shared Loading singleton. Updating it
+    // does not emit another playable batch to autoplay, fallback or prefetch consumers.
+    var searchProgress: SearchProgress? = null
+        internal set
+
     data class Success<T>(val data: T) : NetworkResult<T>()
     data class Error(val message: String, val code: Int? = null) : NetworkResult<Nothing>()
     data object Loading : NetworkResult<Nothing>()

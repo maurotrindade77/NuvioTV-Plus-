@@ -108,7 +108,7 @@ class StreamScreenViewModel @Inject constructor(
     private val serverStreams: ServerStreams,
     private val serverPlayback: ServerPlayback,
     party: com.nuvio.tv.core.party.PartyRepository,
-    profileManager: com.nuvio.tv.core.profile.ProfileManager,
+    private val profileManager: com.nuvio.tv.core.profile.ProfileManager,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private var autoPlayHandledForSession = false
@@ -190,6 +190,7 @@ class StreamScreenViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(
         StreamScreenUiState(
+            selectorProfile = playbackProfileId, channelRoute = liveOrigin != null,
             videoId = videoId,
             contentType = contentType,
             title = title,
@@ -440,6 +441,7 @@ class StreamScreenViewModel @Inject constructor(
         sourceChipErrorDismissJob?.cancel()
         val newScope = kotlinx.coroutines.CoroutineScope(viewModelScope.coroutineContext + kotlinx.coroutines.SupervisorJob())
         streamLoadScope = newScope
+        _uiState.update { it.copy(sourceGeneration = it.sourceGeneration+1, sourceProgress = null) }
         streamLoadJob = newScope.launch {
             streamLoadCompleted = false
             val playerSettings = playerSettingsDataStore.playerSettings.first()
@@ -850,6 +852,8 @@ class StreamScreenViewModel @Inject constructor(
                     priorityBingeGroup = persistedBingeGroup,
                     contentId = contentId
                 ).collect { result ->
+                    if (streamLoadScope !== newScope || !isActive || playbackProfileId != profileManager.activeProfileId.value) return@collect
+                    result.searchProgress?.let { progress -> _uiState.update { it.copy(sourceProgress = progress) } }
                     when (result) {
                         is NetworkResult.Success -> {
                             lastSuccessData = result.data
@@ -948,6 +952,7 @@ class StreamScreenViewModel @Inject constructor(
                         }
                     }
                 }
+                if (streamLoadScope !== newScope || !isActive) return@launch
                 // All addons finished — run auto-select if not yet triggered
                 if (!autoSelectTriggered) {
                     autoSelectTriggered = true
@@ -956,7 +961,8 @@ class StreamScreenViewModel @Inject constructor(
                 markRemainingSourceChipsAsError()
                 if (directAutoPlayFlowEnabledForSession && !resolvedAutoPlayTarget) {
                     directAutoPlayFlowEnabledForSession = false
-                    // All addons finished with no instant stream to auto-play: drop the loader and
+                    if (streamLoadScope !== newScope || !isActive) return@launch
+                // All addons finished with no instant stream to auto-play: drop the loader and
                     // reveal the manual picker now instead of holding until the hard timeout. Clear
                     // isLoading too, so an empty result set doesn't leave the screen stuck loading.
                     updateUiStateIfChanged {
@@ -1213,8 +1219,10 @@ class StreamScreenViewModel @Inject constructor(
 
     private fun scheduleErrorChipRemoval() {
         sourceChipErrorDismissJob?.cancel()
+        val owner = streamLoadScope
         sourceChipErrorDismissJob = viewModelScope.launch {
             delay(1600L)
+            if (owner !== streamLoadScope) return@launch
             updateUiStateIfChanged { state ->
                 val remaining = state.sourceChips.filterNot { it.status == SourceChipStatus.ERROR }
                 if (remaining.size == state.sourceChips.size) state else state.copy(sourceChips = remaining)
@@ -2461,7 +2469,7 @@ class StreamScreenViewModel @Inject constructor(
 }
 
 private fun Stream.badgeMergeKey(): String {
-    infoHash?.lowercase()?.let { hash -> return "$addonName|$hash:${fileIdx ?: ""}" }
+    infoHash?.lowercase()?.let { hash -> return "$addonSourceKey|$addonName|$hash:${fileIdx ?: ""}" }
     // Use the playable URL as primary key - but for streams without a playable URL
     // (e.g. statistic/informational entries that only have externalUrl), fall back
     // to name+title+description to avoid all such streams collapsing to one key.
@@ -2470,9 +2478,9 @@ private fun Stream.badgeMergeKey(): String {
     }
     if (playableUrl != null) {
         val nameSuffix = name?.takeIf { it.isNotBlank() }?.let { "|$it" } ?: ""
-        return "$addonName|$playableUrl$nameSuffix"
+        return "$addonSourceKey|$addonName|$playableUrl$nameSuffix"
     }
-    return "$addonName|${name}:${title}:${description?.hashCode() ?: 0}"
+    return "$addonSourceKey|$addonName|${name}:${title}:${description?.hashCode() ?: 0}"
 }
 
 data class StreamPlaybackInfo(
