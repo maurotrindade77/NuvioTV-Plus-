@@ -45,7 +45,7 @@ class C20PlaybackUsageTest {
         assertEquals(UsageState.MEASURED,week(pause(-300000,0),pause(1,1)).status(0))
         assertEquals(UsageState.EMPTY,week(since=start).status(-1))
         assertEquals(UsageState.MEASURED,week(pause(-300000,0),since=start).status(0))
-        assertEquals(UsageState.UNKNOWN,week(pause(-300000,Long.MAX_VALUE)).status(0))
+        assertEquals(UsageState.UNKNOWN,week(UsageGap(start-300000,Long.MAX_VALUE,UsageReason.PAUSED)).status(0))
         assertEquals(UsageState.PARTIAL,week(pause(2,5),pause(7,10)).status(0))
     }
 
