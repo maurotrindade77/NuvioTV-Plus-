@@ -1,0 +1,38 @@
+{
+  "unsigned": {
+    "sha256": "0e18bfe3d17d653a5d66c2e5b9d2ffdb98b0dacdd133d94999af2fa5c6a5023c",
+    "size": 72357214,
+    "build_sha": "0f57e118f6e3a5b9816285456e9ddbc0df67a770",
+    "asset": "tcl-full-release-unsigned.apk",
+    "run": "49664002047",
+    "artifact": 16940385483,
+    "expires_at": "2026-12-22T22:50:45Z"
+  },
+  "signed": {
+    "sha256": "f0bc037275f43a9a3eeb7a2bb43b2c099fe53057c65a87e57db6825ba7e5dc48",
+    "size": 72454641,
+    "build_sha": "0f57e118f6e3a5b9816285456e9ddbc0df67a770",
+    "asset": "NuvioTV-Plus-TCL-P755-Candidato-19.apk",
+    "cert_sha256": "d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d",
+    "run": "49691730929",
+    "artifact": 16950983780,
+    "expires_at": "2026-12-23T01:20:07Z"
+  },
+  "manifest": {
+    "tag": "tcl-p755-candidato-19",
+    "build_sha": "0f57e118f6e3a5b9816285456e9ddbc0df67a770",
+    "release_id": 484120356,
+    "signing_run": 49691730929,
+    "asset": "NuvioTV-Plus-TCL-P755-Candidato-19.apk",
+    "sha256": "f0bc037275f43a9a3eeb7a2bb43b2c099fe53057c65a87e57db6825ba7e5dc48",
+    "size": 72454641
+  },
+  "tag": "tcl-p755-candidato-19",
+  "manifest_blob": "fe962a81e78eefebb5c698e5528e543ccb094495",
+  "android": 49663996566,
+  "android_attempt": 3,
+  "upload": 49691859058,
+  "asset_id": 888035240,
+  "url": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-19/NuvioTV-Plus-TCL-P755-Candidato-19.apk",
+  "http_status": 200
+}

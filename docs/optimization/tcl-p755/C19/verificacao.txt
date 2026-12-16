@@ -1,0 +1,13 @@
+TCL armeabi-v7a verified (28 ELF32 ARM binaries).
+package: name='com.nuvioplus.tv.tclp755' versionCode='1104' versionName='1.2.0-beta.4-tcl-c19' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+targetSdkVersion:'36'
+native-code: 'armeabi-v7a'
+zipalign -c -P 16 4 OK
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Number of signers: 1
+Signer #1 certificate SHA-256 digest: d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d
+META-INF/version-control-info.textproto 0f57e118f6e3a5b9816285456e9ddbc0df67a770
