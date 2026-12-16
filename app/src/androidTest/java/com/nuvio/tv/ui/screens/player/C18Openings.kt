@@ -190,7 +190,10 @@ class C18Openings {
                 val base=AppDns.configure(PlayerPlaybackNetworking.playbackHttpClient.newBuilder())
                     .connectionPool(pool).build()
                 if (preconnect) {
-                    base.newCall(Request.Builder().url(url("video.example","/prime")).build()).execute().use {
+                    // The player installs its own shared connection pool after it clones base.
+                    val warm = PlayerPlaybackNetworking.createHttpClient(sourceUrl=entry, baseClient=base,
+                        httpAccess=MediaHttpAccess(MediaHttpPermit()))
+                    warm.newCall(Request.Builder().url(url("video.example","/prime")).build()).execute().use {
                         check(it.body.string()=="prime")
                     }
                     check(a.getAndSet(0)==1 && aaaa.getAndSet(0)==1)
@@ -269,7 +272,9 @@ class C18Openings {
                 val times=jobs.map { it.get(10,TimeUnit.SECONDS) }
                 val snap=record.snapshot(now())
                 fun at(kind:AttemptEvent)=snap.events.first { it.kind==kind }.atMs
-                check(firstSequence.get()>=0 && (firstSequence.get()>0)==preconnect)
+                check(firstSequence.get()>=0 && (firstSequence.get()>0)==preconnect) {
+                    "Media connection mismatch for $condition first=$firstSequence"
+                }
                 check((redirects.get()>0)==redirect)
                 val duration=if (preconnect) -1L else at(AttemptEvent.DNS_END)-at(AttemptEvent.DNS_START)
                 var typed = -1L

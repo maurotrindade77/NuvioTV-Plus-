@@ -4,9 +4,15 @@ set -euo pipefail
 mkdir -p "$1"
 cd "$1"
 seconds=${2:-9900}
+# A white synchronisation mark followed by the 18 low bits of the frame
+# number. Instrumentation samples the synthetic video surface in memory.
+markers="drawbox=x=240:y=740:w=64:h=96:c=white:t=fill"
+for ((bit=0;bit<18;bit++)); do
+    markers+=",drawbox=x=$((320+80*bit)):y=740:w=64:h=96:c=white:t=fill:enable='mod(trunc(n/$((1<<bit))),2)'"
+done
 ffmpeg -nostdin -v error -y -f lavfi -i "color=color=0x142331:s=1920x1080:r=24000/1001:d=$seconds" \
   -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=$seconds" \
-  -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf:fontsize=58:fontcolor=white:x=300:y=430:text='TCL   %{pts\\:hms}   #%{n}',drawbox=x=300:y=540:w=1320:h=6:color=0x94edcf:t=fill" \
+  -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf:fontsize=58:fontcolor=white:x=300:y=430:text='TCL   %{pts\\:hms}   #%{n}',drawbox=x=300:y=540:w=1320:h=6:color=0x94edcf:t=fill,$markers" \
   -c:v libx264 -profile:v baseline -preset ultrafast -threads 3 -crf 24 -g 72 -keyint_min 72 -sc_threshold 0 \
   -af "volume=0.16" -c:a aac -b:a 48k -f hls -hls_time 3.003 -hls_list_size 0 -hls_playlist_type vod \
   -hls_segment_filename '%05d.ts' timeline.m3u8
