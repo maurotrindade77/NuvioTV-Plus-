@@ -128,7 +128,7 @@ PYCAP
             run_lab "navigation-$edition" "$package.ProductionPlaybackRecoveryTest#c21NavigateWhilePlaying,$package.ProductionPlaybackRecoveryTest#episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation" || failed=1
         done
         exit "$failed" ;;
-    pairs|vod) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
+    pairs|vod|vod2|vod3) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
     upgrade) source scripts/c17/upgrade.sh; exit 0 ;;
     block-*)
         assemble_both

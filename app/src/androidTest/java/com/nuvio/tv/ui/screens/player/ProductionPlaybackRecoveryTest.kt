@@ -94,6 +94,9 @@ class ProductionPlaybackRecoveryTest {
     fun c17MovieDirect206() = c17Probe("movie", "direct")
 
     @Test(timeout = 120_000)
+    fun c17MovieInterruptAtEighty() = c17Probe("movie","eighty")
+
+    @Test(timeout = 120_000)
     fun c17SeriesRefusalExitAndResume() = c17Probe("series", "exit")
 
     @Test(timeout = 120_000)
@@ -119,6 +122,7 @@ class ProductionPlaybackRecoveryTest {
         val context = inst.targetContext
         val bytes = inst.context.assets.open("c17-vod.mp4").use { it.readBytes() }
         val id = "c17-$kind-$mode-${SystemClock.elapsedRealtime()}"
+        val eighty = mode == "eighty"
         val interrupted = mode in setOf("ordered", "exit")
         val late = mode == "late" || mode == "reverse"
         val persistent = mode == "persistent" || interrupted || late
@@ -197,6 +201,12 @@ class ProductionPlaybackRecoveryTest {
                     if (range != null) response.setResponseCode(206)
                         .setHeader("Content-Range", "bytes $from-$end/${bytes.size}")
                     if (head) return response.setHeader("Content-Length", count)
+                    if (eighty && armed.get() && from>bytes.size*0.7 && count>16384 && denied.compareAndSet(0,1)) {
+                        note("interruptedAt80 offset=$from")
+                        return response.setBody(Buffer().write(bytes, from.toInt(),8192))
+                            .setHeader("Content-Length",count)
+                            .setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_END)
+                    }
                     return response.setBody(Buffer().write(bytes, from.toInt(), count))
                         .throttleBody(64 * 1024L, 200, TimeUnit.MILLISECONDS)
                 }
@@ -261,9 +271,9 @@ class ProductionPlaybackRecoveryTest {
                             it.duration >= 899_000 && it.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO) &&
                             it.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && it.currentPosition > 300 } == true
                     }
-                    scenario.onActivity { c.onEvent(PlayerEvent.OnSeekTo(690_000L), false) }
+                    scenario.onActivity { c.onEvent(PlayerEvent.OnSeekTo(if (eighty) 310_000L else 690_000L), false) }
                     scenario.awaitPlayback(c, "C17 stable initial position") {
-                        _exoPlayer?.let { it.isPlaying && it.currentPosition in 691_000L..710_000L } == true
+                        _exoPlayer?.let { it.isPlaying && it.currentPosition in (if (eighty) 311_000L..330_000L else 691_000L..710_000L) } == true
                     }
                     var before = 0L
                     scenario.onActivity {
@@ -318,7 +328,7 @@ class ProductionPlaybackRecoveryTest {
                     observe("before")
                     armed.set(true)
                     val t0 = SystemClock.elapsedRealtime()
-                    val points = listOf(593958L,583531L,575189L,462259L)
+                    val points = if (eighty) listOf(720000L) else listOf(593958L,583531L,575189L,462259L)
                     val offsets = listOf(0L,156L,352L,1109L)
                     for ((index, target) in points.withIndex()) {
                         if (index == 3 && interrupted) {
@@ -381,7 +391,7 @@ class ProductionPlaybackRecoveryTest {
                         scenario.awaitPlayback(c,"C17 final seek") {
                             _exoPlayer?.let {
                                 it.isPlaying && (if (isRemote) it.currentPosition in (before-55_000L)..(before-24_000L)
-                                    else it.currentPosition in 459_000L..474_000L)
+                                    else if (eighty) it.currentPosition in 717000L..732000L else it.currentPosition in 459_000L..474_000L)
                             } == true
                         }
                         if (mode == "transient") scenario.onActivity {
@@ -400,12 +410,26 @@ class ProductionPlaybackRecoveryTest {
                         pos = p.currentPosition
                         frames = checkNotNull(p.videoDecoderCounters).apply { ensureUpdated() }.renderedOutputBufferCount
                     }
-                    Thread.sleep(5200)
+                    // Failures need a real half minute of progress. Preserve the historical
+                    // short healthy/resume control and its original saved position assertion.
+                    val sustained = persistent || eighty || mode=="transient"
+                    var initialAudio = 0
+                    scenario.onActivity { initialAudio = c._exoPlayer?.audioDecoderCounters?.renderedOutputBufferCount ?: 0 }
+                    if (sustained) {
+                        scenario.awaitPlayback(c,"30 s audiovisual progress",45000L) {
+                            _exoPlayer?.let { p ->
+                                p.isPlaying && p.currentPosition-pos>=30000L &&
+                                    (p.audioDecoderCounters?.renderedOutputBufferCount ?: 0)>initialAudio &&
+                                    (p.videoDecoderCounters?.renderedOutputBufferCount ?: 0)>frames
+                            } == true
+                        }
+                    } else Thread.sleep(5200)
+                    if (eighty) assertEquals(1,denied.get())
                     observe("stable")
                     scenario.onActivity {
                         val p = checkNotNull(c._exoPlayer)
                         val delta = checkNotNull(p.videoDecoderCounters).apply { ensureUpdated() }.renderedOutputBufferCount - frames
-                        note("deltaFrames=$delta advance=${p.currentPosition-pos} oldCalls=${oldCalls.get()} " +
+                        note("deltaFrames=$delta audioDelta=${(p.audioDecoderCounters?.renderedOutputBufferCount ?: 0)-initialAudio} advance=${p.currentPosition-pos} oldCalls=${oldCalls.get()} " +
                             "bRanges=${bRanges.get()} seeks=${observedSeeks.size}")
                         assertTrue(active === p && p.isPlaying && p.currentPosition-pos >= 3000L && delta > 0)
                         assertTrue(p.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO))
