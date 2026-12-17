@@ -113,7 +113,7 @@ run_lab() {
             testsha=$(sha256sum "$apk" | cut -d ' ' -f1)
             grep -Fq "testSha=$testsha " "$out/installation.txt" || return 1
             grep -F "trial=$1 enabled=$mode persisted=$mode at=" "$out/observations.txt" >> "$out/installation.txt" || return 1
-            if [[ "$C17_LAB" == block-* || "$C17_LAB" == openings ]]; then
+            if [[ "$C17_LAB" == block-* || "$C17_LAB" == openings-* ]]; then
                 local hashfile="$results/$code.sha"
                 if [[ ! -e "$hashfile" ]]; then echo "$digest $testsha" > "$hashfile"; fi
                 test "$(cat "$hashfile")" = "$digest $testsha" || return 1

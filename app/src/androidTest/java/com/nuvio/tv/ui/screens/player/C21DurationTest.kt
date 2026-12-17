@@ -120,6 +120,7 @@ class C21DurationTest {
             val start = now()
             val minutes = if (clock.live) 62 else 162
             val duration = if (clock.short) 58_000L else minutes*60_000L
+            val required = if (clock.short) 30000L else if (clock.live) 3600000L else 9600000L
             val player = checkNotNull(c._exoPlayer)
             val generation = c.playbackHttpConsent.generation
             val visit = c.usageVisit
@@ -176,11 +177,15 @@ class C21DurationTest {
                         log("command=${++commands} resumed=${player.isPlaying} position=${player.currentPosition}")
                     }
                 }
-                if (elapsed>=duration) break
+                // At 1x, an emulator's audio clock can lag elapsedRealtime. Keep the
+                // same session running until both the clock and the movie qualify.
+                if (elapsed >= duration) {
+                    if (clock.short || clock.live || lastPosition >= required) break
+                    check(elapsed < 10_400_000L) { "Movie below $required ms at $elapsed ms" }
+                }
                 Thread.sleep(1500)
             }
             check(commands == 3 && frames>0 && audio>0)
-            val required = if (clock.short) 30000L else if (clock.live) 3600000L else 9600000L
             check(playing >= required)
             main {
                 check(player.isPlaying)

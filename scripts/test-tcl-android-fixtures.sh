@@ -146,10 +146,16 @@ PYCAP
         done
         report "$C17_LAB passed on API 36."
         exit 0 ;;
-    openings)
+    openings-[1-6])
+        # Keep all 24 trials in their original counterbalanced blocks. Each runner
+        # compares both versions and both meter states on the same emulator.
+        orders=(ABCD BDAC CADB DCBA ACBD DBCA)
+        index=$(( ${C17_LAB#openings-} - 1 ))
+        order=${orders[index]}
+        trial=$((index*4))
         assemble_both
-        trial=0
-        for edition in A B C D B D A C C A D B D C B A A C B D D B C A; do
+        for ((i=0; i<4; i++)); do
+            edition=${order:i:1}
             trial=$((trial+1))
             select_mode "$edition"
             run_lab "open/$trial-$edition" "$package.C18Openings"
