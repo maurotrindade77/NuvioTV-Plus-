@@ -1,0 +1,650 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" tests="7" skipped="0" failures="0" errors="0" time="1.455" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="androidDefaultModeDoesNotStartDohUntilAnExplicitDiagnostic" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.053" />
+    <testcase name="queuedAndSharedLookupsMoveToTheNewGenerationAndIgnoreLateAnswers" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.032" />
+    <testcase name="staleLossAndLinkCallbacksCannotInvalidateTheNewDefaultNetwork" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.03" />
+    <testcase name="queueAndReplacementWaitAndRetryShareTheOriginalBudget" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.896" />
+    <testcase name="aSecondChangeDuringRetryDoesNotCreateAThirdGeneration" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.029" />
+    <testcase name="sameGenerationFailuresAndValidNxdomainDoNotTriggerRecovery" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.032" />
+    <testcase name="lostNetworkWithoutReplacementDoesNotStartANewResolver" classname="com.nuvio.tv.core.network.CloudflareDnsNetworkTest" time="0.383" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" tests="14" skipped="0" failures="0" errors="0" time="0.008" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="uses the pack chosen for the player" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.003" />
+    <testcase name="skips badges the playback does not have" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="DTS-HD MA not triggered by German label" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.003" />
+    <testcase name="reads atmos from mpv audio profile" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="refine does not add Atmos without matching base codec" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="group exclusion skips filename language when decoder matches" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="DTS-HD Master Audio label produces MA profile" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="matches what is playing" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.001" />
+    <testcase name="DTS-HD MA and DTS-X both appear" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="shows nothing before playback info loads" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="refine adds DTS-X from filename when decoder has DTS-HD" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="order restored to pack filter order with shared imageURL" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="pcm_s24le maps to PCM via mpv" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.0" />
+    <testcase name="refine adds Atmos from filename when decoder has EAC3" classname="com.nuvio.tv.ui.screens.player.PlaybackMatchTextTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" tests="14" skipped="0" failures="0" errors="0" time="0.003" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="on hold series discards playback using provider identity" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.001" />
+    <testcase name="snapshot without a conflict is returned unchanged" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="newer watched movie discards stale playback" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="different dropped series does not discard playback" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="mapped anime coordinates reconcile the same episode" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.001" />
+    <testcase name="watched episode does not discard another episode" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="dropped series discards playback using provider identity" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="newer movie playback remains as a rewatch" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="newer episode playback remains after completed series summary" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="provider identity reconciles different canonical ids" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="newer watched episode discards stale playback" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="equal watched timestamp discards playback" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="newer completed series summary discards stale episode playback" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+    <testcase name="newer playback remains as a rewatch" classname="com.nuvio.tv.data.simkl.SimklPlaybackReconciliationTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.MpvPlaybackFailureTest" tests="2" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="explicit stream failure exposes the engine error" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackFailureTest" time="0.0" />
+    <testcase name="normal completion stop and redirects never trigger another stream" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackFailureTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.settings.MemoryBudgetTierTest" tests="6" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="unknown physical RAM keeps the heap" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTierTest" time="0.001" />
+    <testcase name="1 GB TV with a 512 MB largeHeap budgets from half the heap" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTierTest" time="0.0" />
+    <testcase name="platform low RAM stays conservative regardless of heap or known physical memory" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTierTest" time="0.0" />
+    <testcase name="physical RAM and small heaps still constrain unclassified devices" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTierTest" time="0.0" />
+    <testcase name="1 GB device with a standard 256 MB largeHeap is unchanged" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTierTest" time="0.0" />
+    <testcase name="512 MB heap on a device with more RAM is unchanged" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTierTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.ParallelRangeByteBufferReadTest" tests="2" skipped="0" failures="0" errors="0" time="0.285" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="single connection fallback reads back byte for byte into direct buffers" classname="com.nuvio.tv.ui.screens.player.ParallelRangeByteBufferReadTest" time="0.131" />
+    <testcase name="ranged file reads back byte for byte into direct buffers" classname="com.nuvio.tv.ui.screens.player.ParallelRangeByteBufferReadTest" time="0.154" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" tests="6" skipped="0" failures="0" errors="0" time="4.429" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="composedRejectionClosesTheLastBodyAndReturnsTheOriginal403" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.003" />
+    <testcase name="productionPlaybackClientsKeepFallbackCancellationEvents" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.0" />
+    <testcase name="cancellationAfterHeadersInterruptsTheDeliveredFallbackBody" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.103" />
+    <testcase name="cancelingHttp1ReachesHttp2AndItsActiveTlsBodyWithTheSameDeadline" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.103" />
+    <testcase name="cancelOrDeadlineStopsBlockedChildTransport" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="4.217" />
+    <testcase name="retryKeepsOriginalErrorOrLearnsSuccessfulHost" classname="com.nuvio.tv.ui.screens.player.PlaybackFallbackCallsTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.MpvPlaybackPositionTest" tests="6" skipped="0" failures="0" errors="0" time="0.0" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="zero video timestamp while audio plays uses the audio clock" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackPositionTest" time="0.0" />
+    <testcase name="video ahead of audio is never replaced" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackPositionTest" time="0.0" />
+    <testcase name="normal playback keeps the video position" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackPositionTest" time="0.0" />
+    <testcase name="seek target is trusted while seeking" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackPositionTest" time="0.0" />
+    <testcase name="audio delay widens the tolerance" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackPositionTest" time="0.0" />
+    <testcase name="missing audio clock keeps the video position" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackPositionTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.repository.TrackingPlaybackScenariosTest" tests="5" skipped="0" failures="0" errors="0" time="0.656" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="scenario 5 - large library with thousands of entries scrobbles without frame drops or re-allocation" classname="com.nuvio.tv.data.repository.TrackingPlaybackScenariosTest" time="0.045" />
+    <testcase name="scenario 2 - movie left at 40 percent appears in continue watching and completes when finished" classname="com.nuvio.tv.data.repository.TrackingPlaybackScenariosTest" time="0.002" />
+    <testcase name="scenario 3 - switching profiles isolates progress for the same content without cross-profile leakage" classname="com.nuvio.tv.data.repository.TrackingPlaybackScenariosTest" time="0.597" />
+    <testcase name="scenario 4 - series with dropped season correctly excludes dropped season from next up candidates" classname="com.nuvio.tv.data.repository.TrackingPlaybackScenariosTest" time="0.007" />
+    <testcase name="scenario 1 - frequent pause and resume in long series updates episode progress without re-indexing library" classname="com.nuvio.tv.data.repository.TrackingPlaybackScenariosTest" time="0.005" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" tests="11" skipped="0" failures="0" errors="0" time="3.561" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="aFastFamilyReturnsAfterTheGracePeriodAndCancelsOnlyTheSlowFamily" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.64" />
+    <testcase name="expiredQueueEntriesAreTransientAndConsumeTheCallersOwnDeadline" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.927" />
+    <testcase name="executorRejectionReleasesAdmissionAndLeavesNoCachedFailure" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.036" />
+    <testcase name="anEmptyFamilyDoesNotStartTheEarlyReturnWindow" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.445" />
+    <testcase name="repeatedGenerationChangesReuseTheBoundedFamilyWorkers" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.062" />
+    <testcase name="aFastFamilyCanReturnWhenTheRemainingBudgetIsShorterThanTheGrace" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.272" />
+    <testcase name="bothSlowFamiliesAreCancelledAtTheLogicalDeadline" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.53" />
+    <testcase name="diagnosticUsesParallelWallTimeAndWaitsPastTheLookupGraceWindow" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.535" />
+    <testcase name="burstUsesFourActiveNamesAndTwentyFourQueuedAndSharesQueuedNames" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.046" />
+    <testcase name="closingDuringSubmissionCancelsTheFlightAndClearsAdmission" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.033" />
+    <testcase name="interruptionPreservesTheFlagWithoutEndingTheSharedLookup" classname="com.nuvio.tv.core.network.CloudflareDnsConcurrencyTest" time="0.033" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.local.LivePlaybackSessionsTest" tests="1" skipped="0" failures="0" errors="0" time="0.162" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="only three closed sessions survive a store restart and remain isolated by profile" classname="com.nuvio.tv.data.local.LivePlaybackSessionsTest" time="0.162" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsC18Test" tests="12" skipped="0" failures="0" errors="0" time="11.692" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="deductAgeOnce" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.258" />
+    <testcase name="independentFamiliesAndAliases" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.131" />
+    <testcase name="soaUsesMinimumBeforeDeduction" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.225" />
+    <testcase name="zeroDoesNotCache" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.216" />
+    <testcase name="eligibleAtFifteenSeconds" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.037" />
+    <testcase name="failedSendsAreNotSyntheticEvenForMalformedReplies" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.036" />
+    <testcase name="ageFieldSyntax" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.372" />
+    <testcase name="healthyAndSlowFamiliesAreParallelAndAnEmptyAnswerDoesNotStartGrace" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="1.237" />
+    <testcase name="probeIsIndependentAndEligibleBurstSharesOneFlight" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.044" />
+    <testcase name="capAfterAge" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.072" />
+    <testcase name="defaultQueueAndTotalDeadlines" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="8.032" />
+    <testcase name="staggeredCooldownAndSingleFamilyKeepPartialAndActualFailuresBounded" classname="com.nuvio.tv.core.network.CloudflareDnsC18Test" time="0.03" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" tests="6" skipped="0" failures="0" errors="0" time="0.109" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="a stuck prepare times out once while stale timers leave replacement untouched" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.092" />
+    <testcase name="recreating the player cannot refund fast reopens after READY alone" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.002" />
+    <testcase name="delayed reopens stay bounded and a fresh incident may seek and prepare again" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.002" />
+    <testcase name="a paused live player seeks and prepares in place and READY cancels the deadline" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.008" />
+    <testcase name="only a typed reset on confirmed live media can start the live recovery" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.003" />
+    <testcase name="repeat failures exhaust the budget and late READY cannot restart the stopped player" classname="com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.local.C20PlaybackUsageTest" tests="9" skipped="0" failures="0" errors="0" time="0.044" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="civilDatesAndClockChange" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.002" />
+    <testcase name="safeNames" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.0" />
+    <testcase name="partialTenSeconds" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.0" />
+    <testcase name="urlAloneIsNotEvidence" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.0" />
+    <testcase name="ratesWithoutOverflow" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.001" />
+    <testcase name="outputRequiresRealEvidence" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.0" />
+    <testcase name="halfOpenIntervals" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.039" />
+    <testcase name="sundayPauseAndMondayBoundary" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.001" />
+    <testcase name="uidBoundaries" classname="com.nuvio.tv.data.local.C20PlaybackUsageTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" tests="5" skipped="0" failures="0" errors="0" time="0.007" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="segmentAndActiveWorkBelongToOneAttemptOnly" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.002" />
+    <testcase name="briefRebufferRemainsAssociatedWithItsAttemptAfterSourceSwitchAndExit" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.001" />
+    <testcase name="reportedPlaybackWithNoOutputSignalsStaysUnknown" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.002" />
+    <testcase name="audioClockEventAgeAndSourceActionsStayDistinct" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.0" />
+    <testcase name="periodicSamplesAreBoundedAndDoNotEvictAnIncident" classname="com.nuvio.tv.ui.screens.player.LivePlaybackTraceTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserRequestTest" tests="1" skipped="0" failures="0" errors="0" time="0.014" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="embyPreparesAndReportsPlaybackThroughApiRoot" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserRequestTest" time="0.014" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" tests="9" skipped="0" failures="0" errors="0" time="0.016" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="embyResolvesRelativeTranscodeUrlsOnce" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.008" />
+    <testcase name="listsBurnInSubtitlesAndTranscodeReasons" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.003" />
+    <testcase name="listsSourceAudioAndMarksTheOneInTheStream" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.001" />
+    <testcase name="fallsBackToServerTranscodeWithoutDuplicatingKey" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.0" />
+    <testcase name="reportsPermissionAndCompatibilityFailures" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.001" />
+    <testcase name="leavesEmbeddedSubtitlesToThePlayer" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.002" />
+    <testcase name="marksRemuxAsDirectStream" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.0" />
+    <testcase name="embyStreamsThroughApiRoot" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.001" />
+    <testcase name="directPlayUsesStaticStreamOnOwningServer" classname="com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserPlaybackTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlayerMediaSourceFactoryTest" tests="4" skipped="0" failures="0" errors="0" time="0.002" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="normalizePlaybackRequest converts URL userinfo to authorization header" classname="com.nuvio.tv.ui.screens.player.PlayerMediaSourceFactoryTest" time="0.002" />
+    <testcase name="normalizePlaybackRequest strips userinfo containing a literal at sign" classname="com.nuvio.tv.ui.screens.player.PlayerMediaSourceFactoryTest" time="0.0" />
+    <testcase name="normalizePlaybackRequest strips URL userinfo without replacing explicit authorization" classname="com.nuvio.tv.ui.screens.player.PlayerMediaSourceFactoryTest" time="0.0" />
+    <testcase name="normalizePlaybackRequest preserves encoded path query and fragment when stripping userinfo" classname="com.nuvio.tv.ui.screens.player.PlayerMediaSourceFactoryTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C21WindowStudyTest" tests="3" skipped="0" failures="0" errors="0" time="0.005" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="c21IndependentCounterexamplesAndBoundedWait" classname="com.nuvio.tv.ui.screens.player.C21WindowStudyTest" time="0.004" />
+    <testcase name="c21SlidingClockAndVoluntaryPauseAreNotFaults" classname="com.nuvio.tv.ui.screens.player.C21WindowStudyTest" time="0.001" />
+    <testcase name="c21ReopeningOldPicturesCannotRearmIncidentForever" classname="com.nuvio.tv.ui.screens.player.C21WindowStudyTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" tests="8" skipped="0" failures="0" errors="0" time="2.632" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="release requested during a read waits for the reader" classname="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" time="0.129" />
+    <testcase name="reader does not read a chunk freed by a session teardown on another thread" classname="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" time="0.202" />
+    <testcase name="releasing a buffer nobody reads frees it once and refuses later leases" classname="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" time="0.134" />
+    <testcase name="chunk evicted by a second reader is not reused under the first reader" classname="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" time="0.268" />
+    <testcase name="concurrent readers and one release free the memory exactly once and never under a reader" classname="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" time="1.111" />
+    <testcase name="pooled memory is not reachable through the chunk that gave it back" classname="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" time="0.15" />
+    <testcase name="byte buffer reader does not read a chunk freed by a session teardown on another thread" classname="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" time="0.247" />
+    <testcase name="paced reader stays correct while sessions are torn down repeatedly" classname="com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest" time="0.388" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" tests="10" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="vod hls is not live without player flag or channel type" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="player live window flag marks live hls regardless of movie type" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="watch clock accumulates only while playing live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="watch clock resets when leaving live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.001" />
+    <testcase name="a new media key starts over" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="live latch sticks after the player reported live once" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="fixed vod duration does not count as growing" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="channel catalog type is live even before player reports" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="readings before the requested media are skipped" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+    <testcase name="growing mpv duration marks live" classname="com.nuvio.tv.ui.screens.player.LivePlaybackUiPolicyTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C21ProgressiveRangeTest" tests="2" skipped="0" failures="0" errors="0" time="0.002" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="unknownSizesAndWeakValidatorsDoNotInventObjectChanges" classname="com.nuvio.tv.ui.screens.player.C21ProgressiveRangeTest" time="0.001" />
+    <testcase name="intervalsDoNotSilentlyRestartOrChangeRepresentation" classname="com.nuvio.tv.ui.screens.player.C21ProgressiveRangeTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.settings.MemoryBudgetTest" tests="5" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="testGetUsageStatusNativeAutoMode" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTest" time="0.001" />
+    <testcase name="testMemoryBudgetEnforce" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTest" time="0.0" />
+    <testcase name="testGetUsageStatusManualMode" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTest" time="0.0" />
+    <testcase name="testTotalUsageMb" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTest" time="0.0" />
+    <testcase name="testParallelOverheadMb" classname="com.nuvio.tv.ui.screens.settings.MemoryBudgetTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" tests="8" skipped="0" failures="0" errors="0" time="0.106" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="corruptedFutureAndPrivateDocumentsCannotReplaceTheOriginal" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.013" />
+    <testcase name="restoredBackupRequiresLegacyConfirmationAndKeepsAccountIsolation" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.002" />
+    <testcase name="confirmationMergesLocalEditsExactlyOnceAndKeepsOriginal" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.003" />
+    <testcase name="twoIndependentStoresReplayLostConfirmationAndKeepTombstones" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.017" />
+    <testcase name="automaticReturnDoesNotPromoteAndFutureClockCannotWin" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.001" />
+    <testcase name="sameIndexRecreatedAndOldSessionCannotReadOrReplaceData" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.002" />
+    <testcase name="logoutDrainsBackupsAndRejectsLatePlayerEdits" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.067" />
+    <testcase name="concurrentRemovalWinsRegardlessOfDeliveryOrderAndOtherOriginsSurvive" classname="com.nuvio.tv.ui.screens.player.LiveListsPlaybackTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" tests="6" skipped="0" failures="0" errors="0" time="0.187" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="three per profile expire from close and actions do not start media" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.0" />
+    <testcase name="correlates only the same load exception and never stores private text" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.002" />
+    <testcase name="the scoped media client records redirects and binds each call to its original attempt" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.048" />
+    <testcase name="a cached response does not invent network milestones" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.006" />
+    <testcase name="retains frame and terminal error after a burst and ignores late events" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.0" />
+    <testcase name="HTTP2 fallback reports the real second response under the parent attempt" classname="com.nuvio.tv.ui.screens.player.PlaybackAttemptHistoryTest" time="0.131" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.local.PlaybackHttpModePreferenceTest" tests="3" skipped="0" failures="0" errors="0" time="0.016" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="read failures permit only ASK and a later successful read restores the saved mode" classname="com.nuvio.tv.data.local.PlaybackHttpModePreferenceTest" time="0.004" />
+    <testcase name="an absent or invalid key opens in ASK without deleting other player settings" classname="com.nuvio.tv.data.local.PlaybackHttpModePreferenceTest" time="0.01" />
+    <testcase name="failed saves preserve the active policy and another tap cannot overtake a pending write" classname="com.nuvio.tv.data.local.PlaybackHttpModePreferenceTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" tests="11" skipped="0" failures="0" errors="0" time="0.698" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="global off and movies retain normal playback" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.621" />
+    <testcase name="namespaced content ids are passed intact to progress sources" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.014" />
+    <testcase name="missing launch season uses the current video to prevent replaying itself" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.011" />
+    <testcase name="remote watched results are included for the captured profile" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.006" />
+    <testcase name="all mode can revisit completed episodes" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.006" />
+    <testcase name="native next target survives external player handoff" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.007" />
+    <testcase name="disabled shuffle restores the sequential successor" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.006" />
+    <testcase name="another active profiles remote cache cannot filter this playback" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.006" />
+    <testcase name="completed target is replaced when returning from external playback" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.007" />
+    <testcase name="persisted external target is restored after service recreation" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.006" />
+    <testcase name="unwatched exhaustion produces an authoritative empty snapshot" classname="com.nuvio.tv.core.player.EpisodeShufflePlaybackTest" time="0.005" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.streams.PlaybackAvailabilityTest" tests="7" skipped="0" failures="0" errors="0" time="0.222" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="no sources or metadata-only addons cannot play" classname="com.nuvio.tv.core.streams.PlaybackAvailabilityTest" time="0.002" />
+    <testcase name="plugins honor enabled state and existing type aliases for both runtimes" classname="com.nuvio.tv.core.streams.PlaybackAvailabilityTest" time="0.001" />
+    <testcase name="resource prefixes override addon prefixes and missing prefixes fall back" classname="com.nuvio.tv.core.streams.PlaybackAvailabilityTest" time="0.0" />
+    <testcase name="addon must be enabled and match the type and video prefix" classname="com.nuvio.tv.core.streams.PlaybackAvailabilityTest" time="0.0" />
+    <testcase name="continue watching can use embedded streams from cached parent metadata" classname="com.nuvio.tv.core.streams.PlaybackAvailabilityTest" time="0.219" />
+    <testcase name="embedded streams allow only the matching video without installed sources" classname="com.nuvio.tv.core.streams.PlaybackAvailabilityTest" time="0.0" />
+    <testcase name="unrestricted stream resources support custom content types" classname="com.nuvio.tv.core.streams.PlaybackAvailabilityTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.components.PlaybackAvailabilityViewModelTest" tests="2" skipped="0" failures="0" errors="0" time="0.116" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="ready usenet sources make movies playable and a failed read does not" classname="com.nuvio.tv.ui.components.PlaybackAvailabilityViewModelTest" time="0.106" />
+    <testcase name="source changes update availability without fetching metadata or executing sources" classname="com.nuvio.tv.ui.components.PlaybackAvailabilityViewModelTest" time="0.01" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlayerPlaybackCommandTest" tests="1" skipped="0" failures="0" errors="0" time="0.459" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="bufferingTogglePausesAndExplicitCommandsAreIdempotent" classname="com.nuvio.tv.ui.screens.player.PlayerPlaybackCommandTest" time="0.459" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" tests="12" skipped="0" failures="0" errors="0" time="0.121" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="autoplayCanChooseServerCandidates" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.088" />
+    <testcase name="directPlayFailureFallsBackOnlyOnce" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.007" />
+    <testcase name="switchesTranscodeAudioByRestartingTheSession" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.007" />
+    <testcase name="catalogMetadataListsServerFilesFirst" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.005" />
+    <testcase name="firstRequestAllowsDirectPlay" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.001" />
+    <testcase name="preparingAnotherSourceDropsUnstartedSessions" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.002" />
+    <testcase name="serverItemsAndMatchableCatalogTitlesArePlayable" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.001" />
+    <testcase name="directPlayLeavesTracksToThePlayer" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.001" />
+    <testcase name="reportsLifecycleInOrderAndStopsOnce" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.001" />
+    <testcase name="readsTheServerResumePointForThePlayingItem" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.003" />
+    <testcase name="nativeRequestsProduceOneAttributedSource" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.002" />
+    <testcase name="burnsInSubtitlesByRestartingTheTranscode" classname="com.nuvio.tv.data.mediaserver.ServerPlaybackTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" tests="8" skipped="0" failures="0" errors="0" time="0.622" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="fallbackAndConcurrentCloseKeepOriginalBinding" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.074" />
+    <testcase name="scopedClientUsesRealListenerOnRedirectAndReusedSocket" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.116" />
+    <testcase name="firstCompletionDespiteCallbackReorderingAndTies" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.062" />
+    <testcase name="lateLiveDetectionSameGenerationAndSaturatedHistory" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.075" />
+    <testcase name="orphanInvertedOverlapMismatchAndRedirect" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.066" />
+    <testcase name="manualProbeDoesNotMeasurePlaybackAndClosedEvidenceIsImmutable" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.072" />
+    <testcase name="firstFailureCanPrecedeOrFollowTheFirstSuccess" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.074" />
+    <testcase name="zeroIsMeasuredOnlyWhenPaired" classname="com.nuvio.tv.ui.screens.player.C18PlaybackDnsTest" time="0.082" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.ParallelRangeDataSourceTest" tests="4" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="parseRetryAfterHeaderMs returns null for missing or garbage" classname="com.nuvio.tv.ui.screens.player.ParallelRangeDataSourceTest" time="0.0" />
+    <testcase name="parseRetryAfterHeaderMs reads RFC1123 HTTP-date" classname="com.nuvio.tv.ui.screens.player.ParallelRangeDataSourceTest" time="0.001" />
+    <testcase name="parseRetryAfterHeaderMs clamps past HTTP-date to zero" classname="com.nuvio.tv.ui.screens.player.ParallelRangeDataSourceTest" time="0.0" />
+    <testcase name="parseRetryAfterHeaderMs reads delta-seconds" classname="com.nuvio.tv.ui.screens.player.ParallelRangeDataSourceTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.NaturalPlaybackCompletionRulesTest" tests="7" skipped="0" failures="0" errors="0" time="0.005" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="short debrid placeholder is not natural completion" classname="com.nuvio.tv.ui.screens.player.NaturalPlaybackCompletionRulesTest" time="0.005" />
+    <testcase name="no first frame is not natural completion" classname="com.nuvio.tv.ui.screens.player.NaturalPlaybackCompletionRulesTest" time="0.0" />
+    <testcase name="just over placeholder threshold is natural completion" classname="com.nuvio.tv.ui.screens.player.NaturalPlaybackCompletionRulesTest" time="0.0" />
+    <testcase name="zero or unknown duration is still allowed when first frame rendered" classname="com.nuvio.tv.ui.screens.player.NaturalPlaybackCompletionRulesTest" time="0.0" />
+    <testcase name="real episode end is treated as natural completion" classname="com.nuvio.tv.ui.screens.player.NaturalPlaybackCompletionRulesTest" time="0.0" />
+    <testcase name="isShortPlaceholderDuration covers error and cache-sync clips" classname="com.nuvio.tv.ui.screens.player.NaturalPlaybackCompletionRulesTest" time="0.0" />
+    <testcase name="fatal error is not natural completion" classname="com.nuvio.tv.ui.screens.player.NaturalPlaybackCompletionRulesTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackSourceStableProgressTest" tests="1" skipped="0" failures="0" errors="0" time="0.242" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="advancingHlsWindowConfirmsRecoveryEvenAtAFixedPositionInsideTheWindow" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceStableProgressTest" time="0.242" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsTest" tests="14" skipped="0" failures="0" errors="0" time="0.563" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="repeatedDiagnosticIgnoresTheNameCache" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.031" />
+    <testcase name="literalsAndLoopbackSkipDnsQueries" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.026" />
+    <testcase name="routesAreTriedInOrderPerFamilyAndReportTheRespondingIp" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.034" />
+    <testcase name="positiveAndNegativeTtlRespectMaximums" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.029" />
+    <testcase name="emptyAnswersAreValidAndDoNotRetryAlternateRoutes" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.031" />
+    <testcase name="wireValidationRejectsWrongIdAndServfailAndTriesTheNextRoute" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.027" />
+    <testcase name="emptyWithTimeoutOrTransportErrorDiffersFromAConfirmedNegative" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.031" />
+    <testcase name="aPositiveFamilyWinsOverContradictoryNxdomainRegardlessOfFamily" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.039" />
+    <testcase name="transportFailuresAndCooldownDoNotSuppressTheOtherFamily" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.042" />
+    <testcase name="cacheEvictsTheLeastRecentlyUsedNameAbove256Entries" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.13" />
+    <testcase name="neitherFamilyRespondingCannotFallbackToSystemDns" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.035" />
+    <testcase name="cnameTtlBoundsTheResultLifetime" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.033" />
+    <testcase name="primaryProvidesBothFamiliesWithIpv4FirstAndCacheExpires" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.033" />
+    <testcase name="elapsedRealtimeExpiresCachedFamiliesAndCooldownAcrossSuspend" classname="com.nuvio.tv.core.network.CloudflareDnsTest" time="0.04" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.remote.api.PlaybackAddonCancellationTest" tests="1" skipped="0" failures="0" errors="0" time="0.162" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="cancellingProductionLookupWhileConvertingBodyClosesTheHttpCall" classname="com.nuvio.tv.data.remote.api.PlaybackAddonCancellationTest" time="0.162" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.repository.EpisodeRatingsRepositoryTest" tests="2" skipped="0" failures="0" errors="0" time="0.365" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="transientProviderFailureIsRetriedAndValidPrimaryDoesNotQueryFallback" classname="com.nuvio.tv.data.repository.EpisodeRatingsRepositoryTest" time="0.057" />
+    <testcase name="configuredFallbackIsAlignedCoalescedAndCachedWhileMissingConfigurationMakesNoCalls" classname="com.nuvio.tv.data.repository.EpisodeRatingsRepositoryTest" time="0.308" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.audiosync.SpotSamplingTest" tests="1" skipped="0" failures="0" errors="0" time="0.138" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="shortPlaybackBuffersBuildEvidenceWhenCaptureHasNone" classname="com.nuvio.tv.ui.screens.player.audiosync.SpotSamplingTest" time="0.138" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" tests="9" skipped="0" failures="0" errors="0" time="5.365" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="silent buffering waits through intentional inactivity and cancels when media advances" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="1.839" />
+    <testcase name="429 and 503 keep Retry After while validated Wi-Fi returns and retry is pressed" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="0.558" />
+    <testcase name="unexpected channel ends reuse one directed lookup budget across incidents" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="0.576" />
+    <testcase name="VOD warning end renews at the most recent legitimate position and suppresses completion" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="0.358" />
+    <testcase name="three HTTP segment failures reopen media after confirmed progress without source lookups" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="0.555" />
+    <testcase name="segment rejection first retries the media item without a lookup after user pauses" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="0.382" />
+    <testcase name="manifest renewal keeps the selected episode and position after the reconnect delay" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="0.423" />
+    <testcase name="a signed segment can renew after the same media item fails again" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="0.339" />
+    <testcase name="duplicate errors and retries share one lookup and cancellation closes it" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest" time="0.333" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.repository.TrackingProgressOverheadTest" tests="2" skipped="0" failures="0" errors="0" time="0.003" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="verify - simkl withUpdatedPlayback reuses projection collections and entryIndex when entries are unchanged" classname="com.nuvio.tv.data.repository.TrackingProgressOverheadTest" time="0.001" />
+    <testcase name="verify - mdblist withUpdatedPlayback reuses watched collections and showIdSiblings without copying" classname="com.nuvio.tv.data.repository.TrackingProgressOverheadTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackNetworkingSslVerificationTest" tests="2" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="verifyPrimaryClientUsesSystemSslAndPreservesSni()" classname="com.nuvio.tv.ui.screens.player.PlaybackNetworkingSslVerificationTest" time="0.0" />
+    <testcase name="verifyPrimaryClientSupportsTls13Protocols()" classname="com.nuvio.tv.ui.screens.player.PlaybackNetworkingSslVerificationTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.player.StreamFallbackSessionTest" tests="27" skipped="0" failures="0" errors="0" time="0.058" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="cancellation stops immediately without trying another stream" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.01" />
+    <testcase name="fallback skips releases that already failed for good" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.002" />
+    <testcase name="the next attempt says why the last source failed" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.007" />
+    <testcase name="duplicates across addons do not consume attempts" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.0" />
+    <testcase name="selecting a duplicate in a later addon does not go backwards" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.0" />
+    <testcase name="five automatic attempts is the default even with hundreds of results" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.001" />
+    <testcase name="fallback is disabled by default" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.001" />
+    <testcase name="provider failures skip the same account but allow a different provider" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.002" />
+    <testcase name="attempt limits above fifty are capped" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.0" />
+    <testcase name="preparation has one cumulative budget across initial and fallback attempts" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.004" />
+    <testcase name="Usenet fallback skips torrents and HTTP sources in mixed results" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.0" />
+    <testcase name="external youtube and unusable entries are skipped" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.0" />
+    <testcase name="resolved URL aliases cannot be retried as another addon result" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.002" />
+    <testcase name="configured limit allows fifty fallback resolutions and stops at the limit" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.014" />
+    <testcase name="an exhausted preparation chain stays exhausted" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.002" />
+    <testcase name="cached selection missing from results starts at first candidate" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.0" />
+    <testcase name="playback fallback requires the resolved Usenet URL and live toggle" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.002" />
+    <testcase name="a resolver returning after cancellation cannot start playback" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.002" />
+    <testcase name="watching time does not consume preparation budget" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.002" />
+    <testcase name="failed preparations advance until a working candidate is found" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.001" />
+    <testcase name="engine failure stops futile fallback and preserves the explanation" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.002" />
+    <testcase name="attempt budget survives successful preparation and later playback failure" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.001" />
+    <testcase name="disabling fallback during resolution prevents replacement playback" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.001" />
+    <testcase name="torrent and HTTP selections cannot fall back even when enabled" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.001" />
+    <testcase name="usenet identity includes file selection and survives local URL resolution" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.0" />
+    <testcase name="starts after selected stream and never wraps" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.0" />
+    <testcase name="handoff keeps attempt history and is scoped to profile content and URL" classname="com.nuvio.tv.core.player.StreamFallbackSessionTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlayerStartupPlaybackPolicyTest" tests="7" skipped="0" failures="0" errors="0" time="0.133" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="secondReadyAfterFirstFrameCallsPlayOnly" classname="com.nuvio.tv.ui.screens.player.PlayerStartupPlaybackPolicyTest" time="0.0" />
+    <testcase name="userPausedAfterFirstReadyGateDoesNothing" classname="com.nuvio.tv.ui.screens.player.PlayerStartupPlaybackPolicyTest" time="0.0" />
+    <testcase name="firstReadyTunneledStartsPlaybackImmediately" classname="com.nuvio.tv.ui.screens.player.PlayerStartupPlaybackPolicyTest" time="0.001" />
+    <testcase name="firstReadyStartPausedDoesNothing" classname="com.nuvio.tv.ui.screens.player.PlayerStartupPlaybackPolicyTest" time="0.0" />
+    <testcase name="tunneledReadyAndRenderedFrameUseTheSameRecoveryConfirmation" classname="com.nuvio.tv.ui.screens.player.PlayerStartupPlaybackPolicyTest" time="0.131" />
+    <testcase name="secondReadyBeforeFirstFrameResumesPlayback" classname="com.nuvio.tv.ui.screens.player.PlayerStartupPlaybackPolicyTest" time="0.001" />
+    <testcase name="firstReadyColdStartPrimesDecoderWithoutPlay" classname="com.nuvio.tv.ui.screens.player.PlayerStartupPlaybackPolicyTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackHttpConsentTest" tests="3" skipped="0" failures="0" errors="0" time="0.009" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="ASK preserves a confirmed grant on rebuild and revokes it on every source boundary" classname="com.nuvio.tv.ui.screens.player.PlaybackHttpConsentTest" time="0.003" />
+    <testcase name="mode changes invalidate pending clicks even when the same attempt returns to ASK" classname="com.nuvio.tv.ui.screens.player.PlaybackHttpConsentTest" time="0.004" />
+    <testcase name="changing source while waiting for storage rejects the older initialization" classname="com.nuvio.tv.ui.screens.player.PlaybackHttpConsentTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.stream.UsenetFallbackPageTest" tests="2" skipped="0" failures="0" errors="0" time="0.002" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="visual projection does not change the historical grouping or outcomes ordering" classname="com.nuvio.tv.ui.screens.stream.UsenetFallbackPageTest" time="0.001" />
+    <testcase name="C07 restricts fallback to the selected addon page until expansion" classname="com.nuvio.tv.ui.screens.stream.UsenetFallbackPageTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" tests="29" skipped="0" failures="0" errors="0" time="10.513" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="every playback mode retires late media bodies while the next source can load" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="1.272" />
+    <testcase name="a remembered link never gives its entry credentials to a redirected origin" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.081" />
+    <testcase name="consent does not authorize userinfo non HTTP locations or a cross origin POST" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.229" />
+    <testcase name="missing invalid and cyclic redirects stop without a load retry" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.09" />
+    <testcase name="production data source reads byte range after a 307 upgrade" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.189" />
+    <testcase name="cancelling recovery cancels the HTTP call while its prefix is still being read" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.193" />
+    <testcase name="opaque recovery trusts MP4 HEAD while a bounded prefix separates HLS DASH and IPTV" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.252" />
+    <testcase name="addonLookupUsesOnlyPersistentConsentAcrossUpgradeAndDowngrade" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.372" />
+    <testcase name="one permit follows GET and HEAD while keeping private headers at the TLS origin" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.285" />
+    <testcase name="an opaque signed HLS redirect is probed and then parsed using the final manifest base" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.279" />
+    <testcase name="a rejected source or episode selection leaves the current live transport authorized" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.895" />
+    <testcase name="c17RefusedRangeAndTimeoutDoNotPoisonNextOpen" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.988" />
+    <testcase name="redirected bad certificate and bad hostname are both refused" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.202" />
+    <testcase name="opaque binary and plain IPTV M3U do not get classified as HLS" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.177" />
+    <testcase name="lost context diagnostics identify the factory and grant one recovery on the current source" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.244" />
+    <testcase name="live HLS playlist uses its redirected URI and its segment follows HTTPS 308" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.276" />
+    <testcase name="DASH manifest and ranged resource use the same per playback grant" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.231" />
+    <testcase name="saved ALLOW covers live HLS refreshes with late moves between three origins" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="1.219" />
+    <testcase name="redirect limit is independent of the server choosing a new URL at each step" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.106" />
+    <testcase name="a saved revocation stops a pending load and old factories stay revoked on subsequent saves" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.33" />
+    <testcase name="format recovery recognizes a fragmented UTF-8 HLS playlist served as text" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.473" />
+    <testcase name="HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.421" />
+    <testcase name="cancel interrupts a request waiting at the redirected destination" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.249" />
+    <testcase name="format recovery rejects non manifests and preserves DASH inference" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.301" />
+    <testcase name="upgrade then TLS hop never sends a final downgrade request" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.181" />
+    <testcase name="308 retains method and private headers at the same TLS origin" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.179" />
+    <testcase name="revoking a playback permit interrupts a stalled load and blocks reuse by the old factory" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.289" />
+    <testcase name="persisted modes govern the first production data source and direct cleartext resources" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.415" />
+    <testcase name="transient network errors are still retryable" classname="com.nuvio.tv.ui.screens.player.PlaybackRedirectTest" time="0.091" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackSourceContinuityTest" tests="3" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="stableRecoveryDoesNotResetSessionLookupsOrRejectedLinks" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceContinuityTest" time="0.0" />
+    <testcase name="vodReplacementRequiresInconsistencyAndKeepsTheMostRecentSeek" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceContinuityTest" time="0.001" />
+    <testcase name="onlyAnEstablishedChannelRenewsAStaticSubstitute" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceContinuityTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.streams.PlaybackAvailabilityUsenetTest" tests="1" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="ready built-in usenet sources let movies and episodes play without any addon" classname="com.nuvio.tv.core.streams.PlaybackAvailabilityUsenetTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlayerPlaybackAnalyticsDiagnosticsTest" tests="5" skipped="0" failures="0" errors="0" time="0.006" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="synthetic ready leaves real first frame and count unobserved" classname="com.nuvio.tv.ui.screens.player.PlayerPlaybackAnalyticsDiagnosticsTest" time="0.006" />
+    <testcase name="fully buffered or empty duration reports 100" classname="com.nuvio.tv.ui.screens.player.PlayerPlaybackAnalyticsDiagnosticsTest" time="0.0" />
+    <testcase name="live iptv timestamps that overflow Media3 percentInt clamp to 100" classname="com.nuvio.tv.ui.screens.player.PlayerPlaybackAnalyticsDiagnosticsTest" time="0.0" />
+    <testcase name="unset or negative times are omitted" classname="com.nuvio.tv.ui.screens.player.PlayerPlaybackAnalyticsDiagnosticsTest" time="0.0" />
+    <testcase name="vod buffer below duration reports integer percent" classname="com.nuvio.tv.ui.screens.player.PlayerPlaybackAnalyticsDiagnosticsTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.local.C19PlaybackUsageTest" tests="7" skipped="0" failures="0" errors="0" time="0.013" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="cases21to24CounterContinuity" classname="com.nuvio.tv.data.local.C19PlaybackUsageTest" time="0.0" />
+    <testcase name="cases17to19Calendar" classname="com.nuvio.tv.data.local.C19PlaybackUsageTest" time="0.001" />
+    <testcase name="collectionPauseAloneDoesNotPauseVideo" classname="com.nuvio.tv.data.local.C19PlaybackUsageTest" time="0.003" />
+    <testcase name="privacyAndFormatting" classname="com.nuvio.tv.data.local.C19PlaybackUsageTest" time="0.005" />
+    <testcase name="case12RetriesAndPause" classname="com.nuvio.tv.data.local.C19PlaybackUsageTest" time="0.001" />
+    <testcase name="concurrentSnapshotsAndMidnight" classname="com.nuvio.tv.data.local.C19PlaybackUsageTest" time="0.003" />
+    <testcase name="pauseResumeAndHide" classname="com.nuvio.tv.data.local.C19PlaybackUsageTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.usenet.PendingUsenetPlaybackTest" tests="5" skipped="0" failures="0" errors="0" time="0.001" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="an external player keeps its session while the screen stops and releases it on return" classname="com.nuvio.tv.core.usenet.PendingUsenetPlaybackTest" time="0.0" />
+    <testcase name="successful player launch transfers ownership before screen cleanup" classname="com.nuvio.tv.core.usenet.PendingUsenetPlaybackTest" time="0.0" />
+    <testcase name="replacement releases old selection and stale handoff cannot adopt the new one" classname="com.nuvio.tv.core.usenet.PendingUsenetPlaybackTest" time="0.0" />
+    <testcase name="a stale external handoff adopts nothing" classname="com.nuvio.tv.core.usenet.PendingUsenetPlaybackTest" time="0.0" />
+    <testcase name="dismissal and background cleanup release an unlaunched selection only once" classname="com.nuvio.tv.core.usenet.PendingUsenetPlaybackTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.audiosync.AudioSyncLockReliabilityTest" tests="1" skipped="0" failures="0" errors="0" time="0.575" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="lockFromFarSpotsIsReplacedWhenPlaybackHearsAnotherOffset" classname="com.nuvio.tv.ui.screens.player.audiosync.AudioSyncLockReliabilityTest" time="0.575" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" tests="26" skipped="0" failures="0" errors="0" time="0.011" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="directError_putsFormatExplanationAboveCodecDetail" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.003" />
+    <testcase name="parseEndFile_ignoresEofAndStop" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.001" />
+    <testcase name="directError_putsOpenExplanationAboveLoadingFailed" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="watchdog_idleAfterLoadFailsFast" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.001" />
+    <testcase name="cacheGrowth_ignoresNoiseBelowAQuarterSecond" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="directError_keepsPlaybackFileErrorsUnderTheExistingExplanation" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="permanentHttpStatus_skipsRetryOnlyForDeterministicClientErrors" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="nonHttpKind_separatesFormatInvalidContentAndOpenFailure" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="warnLine_keepsCodecReasonAndDropsUnrelatedNoise" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.001" />
+    <testcase name="parseEndFile_integerReasonIsNotAFailure" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="directError_appendsTheSameHttpExplanationAsExo" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="watchdog_pauseClearsAccumulatedTicks" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="watchdog_usenetTransportStreamsGetTimeToProbe" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.001" />
+    <testcase name="watchdog_noCacheGrowthFailsAtStallTimeout" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="directError_keepsDecoderDetailWithFileError" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="rememberLog_keepsOpenFailureAheadOfYtdlNoise" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.002" />
+    <testcase name="directError_showsOpenAndFormatCausesUnderTheFileError" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="parseEndFile_readsStringReasonAndFileError" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="watchdog_surfaceWaitDoesNotCountAsIdle" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="watchdog_idleBlipsDoNotResetTheAbsoluteClock" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="directError_showsHttpCauseWithoutUrl" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="fileErrorStrings_mapToReportCodes" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="watchdog_cacheGrowthExtendsWaitUntilAbsoluteTimeout" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="staleEndFile_requiresBothIdsAndAMismatch" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="directError_usesFileErrorWhenMpvLoggedNothing" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.0" />
+    <testcase name="rememberLog_keepsTheCauseWhenLaterLinesFillTheBuffer" classname="com.nuvio.tv.ui.screens.player.MpvPlaybackErrorPolicyTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.trailer.TrailerServiceUseTrailersGateTest" tests="1" skipped="0" failures="0" errors="0" time="0.364" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="getTrailerPlaybackSource returns null and does not call TMDB when useTrailers is false" classname="com.nuvio.tv.data.trailer.TrailerServiceUseTrailersGateTest" time="0.364" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" tests="6" skipped="0" failures="0" errors="0" time="0.188" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="switchingCatalogCancelsTheOldPageAndPreservesTheSelectedProfile" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.18" />
+    <testcase name="staticWarningAndBufferingAreIgnoredAndTunneledPlaybackCanConfirmWithoutFrame" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.001" />
+    <testcase name="tenPerOriginAndTenCombinedSurviveRevisitsAndLateWrites" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.001" />
+    <testcase name="sameTitleAtDifferentOriginsPersistsWithoutTheProviderAddress" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.002" />
+    <testcase name="denseTracePreservesEveryCharacterAcrossPageAndEventBoundaries" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.003" />
+    <testcase name="catalogUsesExactGenreAndKeepsTheOriginalKind" classname="com.nuvio.tv.ui.screens.player.LiveTvPlaybackTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" tests="13" skipped="0" failures="0" errors="0" time="0.004" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="identical streams mark nothing" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.003" />
+    <testcase name="unnamed stream is matched by addon name" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="filename wins over a different template and description" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="filename from another addon does not match" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="description separates streams sharing a template name" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="duplicate filename falls through to name and description" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="old cache entry without addon and description matches a unique name" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="url match wins over name match" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="falls back to name when addon issued a new url" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="c21SharedAddressAndRenewalStayWithInstallation" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.001" />
+    <testcase name="same name from another addon does not match" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="filename separates streams with identical name and description" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+    <testcase name="ambiguous name without description marks nothing" classname="com.nuvio.tv.ui.screens.player.CurrentStreamIndexTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsTlsTest" tests="1" skipped="0" failures="0" errors="0" time="0.924" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="pinnedIpStillRequiresAValidChainAndTheCloudflareHostname" classname="com.nuvio.tv.core.network.CloudflareDnsTlsTest" time="0.924" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackUrlCredentialsTest" tests="2" skipped="0" failures="0" errors="0" time="0.002" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="ignoresStableFormatHints" classname="com.nuvio.tv.ui.screens.player.PlaybackUrlCredentialsTest" time="0.002" />
+    <testcase name="detectsCommonExpiringCredentialParameters" classname="com.nuvio.tv.ui.screens.player.PlaybackUrlCredentialsTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" tests="9" skipped="0" failures="0" errors="0" time="0.289" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="structured language and resolution take precedence over conflicting release text" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.22" />
+    <testcase name="subtitle language and negated labels do not claim an audio language or dubbing" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.0" />
+    <testcase name="common addon text distinguishes explicit audio labels from languages and resolutions" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.0" />
+    <testcase name="c21PageAndFocusAcrossAllBatches" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.056" />
+    <testcase name="counts use the other selection and matching occurs before view pagination" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.002" />
+    <testcase name="c21QualityKeepsDimensionsAndScanSeparate" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.002" />
+    <testcase name="late badge results keep new source metadata and the selected projection" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.0" />
+    <testcase name="c21EvidenceDistinguishesListsAndNegations" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.007" />
+    <testcase name="c21SameOrderAndDisjunctiveCountsAcrossScreens" classname="com.nuvio.tv.ui.screens.stream.ManualStreamFiltersTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C21AttemptSummaryTest" tests="5" skipped="0" failures="0" errors="0" time="0.016" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="boundedDetailsAndExactEmissionCounts" classname="com.nuvio.tv.ui.screens.player.C21AttemptSummaryTest" time="0.007" />
+    <testcase name="espnAndObservedRateAreIndependentOfWatchedClock" classname="com.nuvio.tv.ui.screens.player.C21AttemptSummaryTest" time="0.002" />
+    <testcase name="failuresAndFourSeeksSurviveEviction" classname="com.nuvio.tv.ui.screens.player.C21AttemptSummaryTest" time="0.005" />
+    <testcase name="boundedVisitLinksExpireAndDoNotCrossProfiles" classname="com.nuvio.tv.ui.screens.player.C21AttemptSummaryTest" time="0.001" />
+    <testcase name="replacedPreparationIsDistinctFromALiveReopen" classname="com.nuvio.tv.ui.screens.player.C21AttemptSummaryTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.Vc1VideoFormatHeuristicsTest" tests="4" skipped="0" failures="0" errors="0" time="0.002" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="isVc1PlaybackFailure_whenStreamNameHasVc1AndDecoderInitFails_returnsTrue" classname="com.nuvio.tv.ui.screens.player.Vc1VideoFormatHeuristicsTest" time="0.001" />
+    <testcase name="isVc1PlaybackFailure_whenRendererFormatIsVc1_returnsTrue" classname="com.nuvio.tv.ui.screens.player.Vc1VideoFormatHeuristicsTest" time="0.001" />
+    <testcase name="isVc1PlaybackFailure_whenStrictlyAudioRendererFails_returnsFalse" classname="com.nuvio.tv.ui.screens.player.Vc1VideoFormatHeuristicsTest" time="0.0" />
+    <testcase name="isVc1PlaybackFailure_whenTrackIsVc1AndDecoderInitFails_returnsTrue" classname="com.nuvio.tv.ui.screens.player.Vc1VideoFormatHeuristicsTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalTest" tests="5" skipped="0" failures="0" errors="0" time="0.009" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="absent ambiguous and unchanged URLs never produce a replacement" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalTest" time="0.007" />
+    <testcase name="numeric and dated Retry-After values are interpreted without premature retries" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalTest" time="0.0" />
+    <testcase name="a new URL or a seek does not refill the budget and Retry-After gates manual requests" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalTest" time="0.0" />
+    <testcase name="a rejected initialization load is distinct from a segment or playlist" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalTest" time="0.001" />
+    <testcase name="incident cadence remains bounded after repeated failures and rejects URL cycles" classname="com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsDiagnosticTest" tests="3" skipped="0" failures="0" errors="0" time="0.006" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="repeatedTestsClearThePreviousResultAndAdvanceTheAttempt" classname="com.nuvio.tv.core.network.CloudflareDnsDiagnosticTest" time="0.005" />
+    <testcase name="summaryCoversAllSixteenOrderedCombinations" classname="com.nuvio.tv.core.network.CloudflareDnsDiagnosticTest" time="0.001" />
+    <testcase name="invalidationDropsQueuedAndLateDiagnosticResults" classname="com.nuvio.tv.core.network.CloudflareDnsDiagnosticTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.ManifestPrefixDashTest" tests="2" skipped="0" failures="0" errors="0" time="0.141" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="the packaged DASH parser accepts a fragmented detector fixture with XML instructions" classname="com.nuvio.tv.ui.screens.player.ManifestPrefixDashTest" time="0.14" />
+    <testcase name="a long incomplete XML preamble consumes only the probe budget" classname="com.nuvio.tv.ui.screens.player.ManifestPrefixDashTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.player.UsenetPlaybackFailureTest" tests="3" skipped="0" failures="0" errors="0" time="0.006" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="streams without an engine verdict keep the HTTP status hint" classname="com.nuvio.tv.core.player.UsenetPlaybackFailureTest" time="0.001" />
+    <testcase name="failure kind is read from the engine header whatever its case" classname="com.nuvio.tv.core.player.UsenetPlaybackFailureTest" time="0.0" />
+    <testcase name="each engine failure kind names its reason instead of an expired link" classname="com.nuvio.tv.core.player.UsenetPlaybackFailureTest" time="0.005" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" tests="9" skipped="0" failures="0" errors="0" time="0.003" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="equal totals follow the airing order" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.001" />
+    <testcase name="different totals without air dates keep their numbers" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.001" />
+    <testcase name="single cour entry is matched by air date instead of position" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.0" />
+    <testcase name="episodes sharing an air date are paired in order" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.0" />
+    <testcase name="unaired episodes are left out when comparing totals" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.001" />
+    <testcase name="same seasons keep their numbers" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.0" />
+    <testcase name="missing videos keep external numbering" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.0" />
+    <testcase name="different totals are matched by air date" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.0" />
+    <testcase name="specials keep their numbers when regular seasons are remapped" classname="com.nuvio.tv.data.repository.EpisodeRatingsAlignmentTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" tests="20" skipped="0" failures="0" errors="0" time="2.539" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="failing built in search does not cancel addon results" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.995" />
+    <testcase name="ungrouped plugins retain their existing group names" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.058" />
+    <testcase name="repository grouping preserves each plugin provider name" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.031" />
+    <testcase name="streams carry the installed addon name and logo" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.022" />
+    <testcase name="switching profiles closes an old episode lookup before accepting the new profile results" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.174" />
+    <testcase name="a live playlist 404 renews only its add-on and reopening uses the refreshed link" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.351" />
+    <testcase name="addon results arrive while plugin TMDB lookup is pending" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.026" />
+    <testcase name="TMDB lookup is skipped when no compatible plugin is enabled" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.029" />
+    <testcase name="changing policy cancels the forced transport and rate limiting sends no hidden retry" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.133" />
+    <testcase name="built in and server sources complete without addons and replace sorted incremental results" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.05" />
+    <testcase name="forced source search revalidates a fresh HTTP cache entry" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.091" />
+    <testcase name="stream lookup issues no manifest request" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.02" />
+    <testcase name="saving ALLOW invalidates partial search results before their TTL" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.164" />
+    <testcase name="a full search does not reuse a plugin continuation" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.031" />
+    <testcase name="an in-flight ALLOW search cannot publish after BLOCK then a new ALLOW" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.03" />
+    <testcase name="a targeted renewal cancels the old addon body and keeps the shared search current" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.125" />
+    <testcase name="plugin continuation does not query addons" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.022" />
+    <testcase name="leaving the last search consumer cancels its in progress response body" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.121" />
+    <testcase name="changing native ranking preserves addon NZB and media server stream order" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.047" />
+    <testcase name="a binge group priority alone reuses the finished search" classname="com.nuvio.tv.data.repository.StreamRepositoryPluginIsolationTest" time="0.017" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.simkl.SimklPlaybackMergeTest" tests="6" skipped="0" failures="0" errors="0" time="0.003" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="rows of different episodes are not mixed up" classname="com.nuvio.tv.data.simkl.SimklPlaybackMergeTest" time="0.002" />
+    <testcase name="an account row that is newer than ours wins" classname="com.nuvio.tv.data.simkl.SimklPlaybackMergeTest" time="0.0" />
+    <testcase name="an empty fetched list leaves nothing behind" classname="com.nuvio.tv.data.simkl.SimklPlaybackMergeTest" time="0.0" />
+    <testcase name="our newer pause survives a fetch that still shows the older one" classname="com.nuvio.tv.data.simkl.SimklPlaybackMergeTest" time="0.001" />
+    <testcase name="a playback the account dropped stays dropped" classname="com.nuvio.tv.data.simkl.SimklPlaybackMergeTest" time="0.0" />
+    <testcase name="a fetched row we never held is kept untouched" classname="com.nuvio.tv.data.simkl.SimklPlaybackMergeTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C17PlaybackSeekTest" tests="2" skipped="0" failures="0" errors="0" time="0.0" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="rapidRejectedTargetsRetainOnlyLastReadyPosition" classname="com.nuvio.tv.ui.screens.player.C17PlaybackSeekTest" time="0.0" />
+    <testcase name="pausedSeekCanCommitAndOldPlayerCannotConfirmAnotherEpisode" classname="com.nuvio.tv.ui.screens.player.C17PlaybackSeekTest" time="0.0" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.repository.StreamSearchSessionCacheTest" tests="7" skipped="0" failures="0" errors="0" time="0.24" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="renewal preserves other results without extending their original lifetime" classname="com.nuvio.tv.data.repository.StreamSearchSessionCacheTest" time="0.003" />
+    <testcase name="peek finds a plugin continuation stored under another search mode" classname="com.nuvio.tv.data.repository.StreamSearchSessionCacheTest" time="0.002" />
+    <testcase name="a forced refresh takes over a pending search and both consumers get the new result" classname="com.nuvio.tv.data.repository.StreamSearchSessionCacheTest" time="0.004" />
+    <testcase name="a second subscriber keeps the producer alive until it also leaves" classname="com.nuvio.tv.data.repository.StreamSearchSessionCacheTest" time="0.005" />
+    <testcase name="peek keeps the requested plugin when another priority is cached" classname="com.nuvio.tv.data.repository.StreamSearchSessionCacheTest" time="0.015" />
+    <testcase name="full search leaves an in-flight plugin continuation running" classname="com.nuvio.tv.data.repository.StreamSearchSessionCacheTest" time="0.208" />
+    <testcase name="a different plugin priority starts its own search" classname="com.nuvio.tv.data.repository.StreamSearchSessionCacheTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackProfileRouteTest" tests="4" skipped="0" failures="0" errors="0" time="0.015" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="stream route carries playback profile without changing existing flags" classname="com.nuvio.tv.ui.screens.player.PlaybackProfileRouteTest" time="0.004" />
+    <testcase name="player navigation args parse explicit profile" classname="com.nuvio.tv.ui.screens.player.PlaybackProfileRouteTest" time="0.004" />
+    <testcase name="player route carries playback profile without changing launch timing" classname="com.nuvio.tv.ui.screens.player.PlaybackProfileRouteTest" time="0.006" />
+    <testcase name="legacy player route leaves profile unresolved for active-profile fallback" classname="com.nuvio.tv.ui.screens.player.PlaybackProfileRouteTest" time="0.001" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlayerSourcePanelProjectionTest" tests="5" skipped="0" failures="0" errors="0" time="0.4" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="clearAndFilteredPaginationKeepTheExplicitAddonAndLegacyPageForTheNextFallback" classname="com.nuvio.tv.ui.screens.player.PlayerSourcePanelProjectionTest" time="0.076" />
+    <testcase name="c21EligibilityProfileAndRenewedMetadata" classname="com.nuvio.tv.ui.screens.player.PlayerSourcePanelProjectionTest" time="0.016" />
+    <testcase name="c21BatchFocusMatrix" classname="com.nuvio.tv.ui.screens.player.PlayerSourcePanelProjectionTest" time="0.299" />
+    <testcase name="c21ExplicitHomonymCannotExpandTheOtherInstallationsQueue" classname="com.nuvio.tv.ui.screens.player.PlayerSourcePanelProjectionTest" time="0.0" />
+    <testcase name="filtersBeforePaginationAndLeavesAutomaticCandidatesAlone" classname="com.nuvio.tv.ui.screens.player.PlayerSourcePanelProjectionTest" time="0.008" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.C17PlaybackEvidenceTest" tests="2" skipped="0" failures="0" errors="0" time="0.023" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="boundedNumericTransportAndFirstFailureSurviveLongSession" classname="com.nuvio.tv.ui.screens.player.C17PlaybackEvidenceTest" time="0.018" />
+    <testcase name="liveBoundariesTrackRealLoadObservationsAndIncompleteExit" classname="com.nuvio.tv.ui.screens.player.C17PlaybackEvidenceTest" time="0.005" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.PlaybackRetryAfterTest" tests="1" skipped="0" failures="0" errors="0" time="0.021" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="waitsForTheActualRedirectOriginAcrossClientsAndLeavesOtherOriginsAvailable" classname="com.nuvio.tv.core.network.PlaybackRetryAfterTest" time="0.021" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" tests="6" skipped="0" failures="0" errors="0" time="0.321" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="singleFrameThenFailureDoesNotRefundOrLaunchAnExtraPrepare" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.003" />
+    <testcase name="historyConvergesInAll120ArrivalOrdersAcrossIndependentOrigins" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.174" />
+    <testcase name="oldProfileSettingsWriteCannotReplaceLocalLists" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.021" />
+    <testcase name="earlyExitAfterAFrameCancelsWatchdogAndLateReady" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.004" />
+    <testcase name="lateConfirmationsCannotUndoANewerLocalEditIn720Orders" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.088" />
+    <testcase name="corruptPrimaryRestoresLegacyBackupAndLogoutRemovesEveryCopy" classname="com.nuvio.tv.ui.screens.player.LocalLiveInteropPlaybackTest" time="0.03" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.ui.screens.player.PlaybackNetworkRecoveryTest" tests="2" skipped="0" failures="0" errors="0" time="0.159" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="unvalidatedWifiGetsABoundedOpportunityAndCancellationUnregisters" classname="com.nuvio.tv.ui.screens.player.PlaybackNetworkRecoveryTest" time="0.155" />
+    <testcase name="reconnectWaitsForValidationAndIgnoresCallbacksForThePreviousNetwork" classname="com.nuvio.tv.ui.screens.player.PlaybackNetworkRecoveryTest" time="0.004" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.mediaserver.silo.SiloProviderTest" tests="1" skipped="0" failures="0" errors="0" time="0.04" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="startsPlaybackFromSilosPlan" classname="com.nuvio.tv.data.mediaserver.silo.SiloProviderTest" time="0.04" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.core.network.CloudflareDnsHttpTest" tests="2" skipped="0" failures="0" errors="0" time="1.286" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="invalidationAndTheGlobalDeadlineBothAbortTheActualHttpCalls" classname="com.nuvio.tv.core.network.CloudflareDnsHttpTest" time="0.844" />
+    <testcase name="partialReturnCancelsTheActualOkhttpCallWithoutAffectingOtherNamesOrRouteHealth" classname="com.nuvio.tv.core.network.CloudflareDnsHttpTest" time="0.442" />
+  </testsuite>
+  <testsuite name="com.nuvio.tv.data.simkl.SimklSyncRepositoryStorageTest" tests="1" skipped="0" failures="0" errors="0" time="0.225" revision="b45d8c4d21190266155b19e99940cd7caaaf7704">
+    <testcase name="removePlaybackSessions updates only playback storage without touching base snapshot" classname="com.nuvio.tv.data.simkl.SimklSyncRepositoryStorageTest" time="0.225" />
+  </testsuite>
+</testsuites>
