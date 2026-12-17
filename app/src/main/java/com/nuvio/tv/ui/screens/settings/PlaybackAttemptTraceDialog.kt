@@ -42,6 +42,7 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
             AttemptDns.UNOBSERVED -> stringResource(R.string.attempt_trace_unobserved)
         }
         val summary = stringResource(R.string.attempt_trace_header, index + 1, attempts.size, engine, dns, selected.elapsedMs)
+        selected.dnsSummary?.let { lines += playbackDnsText(it) }
         selected.summary?.let { d ->
             val linked = attempts.filter { it.id == selected.id || selected.sessionId != null && it.sessionId == selected.sessionId }
             val preparations = linked.maxOf { it.summary?.preparation ?: 1 }
@@ -66,7 +67,6 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
                     (seek.position?.let { " · $it ms" } ?: "")
             }
         }
-        selected.dnsSummary?.let { lines += playbackDnsText(it) }
         selected.lastAppliedPlaylist?.let { lines += stringResource(R.string.live_trace_applied, it.describe()) }
         for (milestones in listOf(NETWORK_MILESTONES, MEDIA_MILESTONES)) {
             val summaries = milestones.map { kind ->

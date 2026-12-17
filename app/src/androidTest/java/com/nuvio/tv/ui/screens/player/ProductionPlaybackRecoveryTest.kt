@@ -880,24 +880,48 @@ class ProductionPlaybackRecoveryTest {
         }
     }
 
-    @Test(timeout = 60_000)
+    @Test(timeout = 100_000)
     fun playlistSequenceResetIsDistinctAndTheSameSourceCanRecoverOnce() =
         channelPlayer(startSequence = 100) { scenario, controller, fixture ->
-            fixture.sequenceOverride.set(0)
+            // Inject a single reset at the origin. Polling Compose must not extend the
+            // fault to the replacement attempt and cause a second, different incident.
+            fixture.resetNext.set(true)
             scenario.awaitPlayback(controller, "Media3 detected a playlist reset") {
                 livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())
                     ?.contains("cause=playlist_reset resource=manifest") == true
             }
-            fixture.sequenceOverride.set(-1)
+            assertFalse(fixture.resetNext.get())
             scenario.awaitPlayback(controller, "first frame after reset") {
                 _exoPlayer?.isPlaying == true && livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())
                     ?.contains("#2 video-first-frame") == true
+            }
+            var video = 0
+            var audio = 0
+            scenario.onActivity {
+                val p = checkNotNull(controller._exoPlayer)
+                video = checkNotNull(p.videoDecoderCounters).apply { ensureUpdated() }.renderedOutputBufferCount
+                audio = checkNotNull(p.audioDecoderCounters).apply { ensureUpdated() }.renderedOutputBufferCount
+            }
+            var advancing = 0
+            var samples = 0
+            while (advancing < 30 && samples < 40) {
+                Thread.sleep(1000)
+                samples++
+                scenario.onActivity {
+                    val p = checkNotNull(controller._exoPlayer)
+                    val v = checkNotNull(p.videoDecoderCounters).apply { ensureUpdated() }.renderedOutputBufferCount
+                    val a = checkNotNull(p.audioDecoderCounters).apply { ensureUpdated() }.renderedOutputBufferCount
+                    if (p.isPlaying && v>video && a>audio) advancing++
+                    video = v
+                    audio = a
+                }
             }
             scenario.onActivity {
                 val trace = checkNotNull(controller.livePlaybackTrace.snapshot(SystemClock.elapsedRealtime()))
                 assertEquals(1, trace.lineSequence().count { " recovery=window_fast" in it })
                 assertEquals(0, fixture.lookups.get())
-                android.util.Log.i("C14Fixture", "playlist_reset firstFrame=true fastReopens=1 addonLookups=0")
+                android.util.Log.i("C14Fixture", "playlist_reset firstFrame=true fastReopens=1 addonLookups=0 samples=$samples advancing=$advancing")
+                assertEquals(30,advancing)
             }
         }
 
@@ -1458,6 +1482,7 @@ class ProductionPlaybackRecoveryTest {
         val firstAtRelease = AtomicInteger(-1)
         val releasedAt = java.util.concurrent.atomic.AtomicLong()
         val failNextMediaSegment = AtomicBoolean()
+        val resetNext = AtomicBoolean()
         val sequenceOverride = AtomicInteger(-1)
         val lastSequence = AtomicInteger(startSequence)
         val media = AtomicInteger()
@@ -1510,11 +1535,11 @@ class ProductionPlaybackRecoveryTest {
                             } else response.setBody(playlist(false))
                         }
                         path == "/a.m3u8" || path == "/b.m3u8" -> {
-                            if (request.method == "HEAD" || request.getHeader("Range") == "bytes=0-2048") probes.incrementAndGet()
-                            else media.incrementAndGet()
+                            val probe = request.method == "HEAD" || request.getHeader("Range") == "bytes=0-2048"
+                            if (probe) probes.incrementAndGet() else media.incrementAndGet()
                             val url = if (path == "/a.m3u8") sourceA else sourceB
                             MockResponse().setHeader("Content-Type", "application/vnd.apple.mpegurl")
-                                .setBody(playlist(warningUrl.get() == url))
+                                .setBody(playlist(warningUrl.get() == url, reset = !probe && resetNext.getAndSet(false)))
                         }
                         path.startsWith("/addon/stream/series/") -> {
                             lookups.incrementAndGet()
@@ -1560,8 +1585,8 @@ class ProductionPlaybackRecoveryTest {
             }
         }
 
-        private fun playlist(finite: Boolean, count: Int = segments.size): String = buildString {
-            val first = if (finite) 0 else sequenceOverride.get().takeIf { it >= 0 }
+        private fun playlist(finite: Boolean, count: Int = segments.size, reset: Boolean = false): String = buildString {
+            val first = if (finite || reset) 0 else sequenceOverride.get().takeIf { it >= 0 }
                 ?: when {
                     releasedAt.get() > 0 -> firstAtRelease.get() + ((SystemClock.elapsedRealtime() - releasedAt.get()) / 2000).toInt()
                     held.get() >= 0 -> minOf(lastSequence.get() + 2, held.get() + (if (includeNext.get()) 1 else 2))
