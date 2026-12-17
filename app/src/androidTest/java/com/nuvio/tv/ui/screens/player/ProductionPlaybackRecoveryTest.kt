@@ -883,14 +883,26 @@ class ProductionPlaybackRecoveryTest {
     @Test(timeout = 100_000)
     fun playlistSequenceResetIsDistinctAndTheSameSourceCanRecoverOnce() =
         channelPlayer(startSequence = 100) { scenario, controller, fixture ->
-            // Inject a single reset at the origin. Polling Compose must not extend the
-            // fault to the replacement attempt and cause a second, different incident.
-            fixture.resetNext.set(true)
+            // A stale response may be superseded before the renderer drains.
+            // End the incident at the player's fault callback, before another
+            // prepare can fetch the stale list. Do not depend on Compose polling.
+            val signaled = AtomicInteger()
+            scenario.onActivity {
+                checkNotNull(controller._exoPlayer).addListener(object : Player.Listener {
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        if (fixture.sequenceOverride.compareAndSet(0,-1)) {
+                            signaled.incrementAndGet()
+                            android.util.Log.i("C14Fixture","resetReleased code=${error.errorCode}")
+                        }
+                    }
+                })
+                fixture.sequenceOverride.set(0)
+            }
             scenario.awaitPlayback(controller, "Media3 detected a playlist reset") {
                 livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())
                     ?.contains("cause=playlist_reset resource=manifest") == true
             }
-            assertFalse(fixture.resetNext.get())
+            assertEquals(1,signaled.get())
             scenario.awaitPlayback(controller, "first frame after reset") {
                 _exoPlayer?.isPlaying == true && livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())
                     ?.contains("#2 video-first-frame") == true
@@ -1482,7 +1494,6 @@ class ProductionPlaybackRecoveryTest {
         val firstAtRelease = AtomicInteger(-1)
         val releasedAt = java.util.concurrent.atomic.AtomicLong()
         val failNextMediaSegment = AtomicBoolean()
-        val resetNext = AtomicBoolean()
         val sequenceOverride = AtomicInteger(-1)
         val lastSequence = AtomicInteger(startSequence)
         val media = AtomicInteger()
@@ -1535,11 +1546,11 @@ class ProductionPlaybackRecoveryTest {
                             } else response.setBody(playlist(false))
                         }
                         path == "/a.m3u8" || path == "/b.m3u8" -> {
-                            val probe = request.method == "HEAD" || request.getHeader("Range") == "bytes=0-2048"
-                            if (probe) probes.incrementAndGet() else media.incrementAndGet()
+                            if (request.method == "HEAD" || request.getHeader("Range") == "bytes=0-2048") probes.incrementAndGet()
+                            else media.incrementAndGet()
                             val url = if (path == "/a.m3u8") sourceA else sourceB
                             MockResponse().setHeader("Content-Type", "application/vnd.apple.mpegurl")
-                                .setBody(playlist(warningUrl.get() == url, reset = !probe && resetNext.getAndSet(false)))
+                                .setBody(playlist(warningUrl.get() == url))
                         }
                         path.startsWith("/addon/stream/series/") -> {
                             lookups.incrementAndGet()
@@ -1585,8 +1596,8 @@ class ProductionPlaybackRecoveryTest {
             }
         }
 
-        private fun playlist(finite: Boolean, count: Int = segments.size, reset: Boolean = false): String = buildString {
-            val first = if (finite || reset) 0 else sequenceOverride.get().takeIf { it >= 0 }
+        private fun playlist(finite: Boolean, count: Int = segments.size): String = buildString {
+            val first = if (finite) 0 else sequenceOverride.get().takeIf { it >= 0 }
                 ?: when {
                     releasedAt.get() > 0 -> firstAtRelease.get() + ((SystemClock.elapsedRealtime() - releasedAt.get()) / 2000).toInt()
                     held.get() >= 0 -> minOf(lastSequence.get() + 2, held.get() + (if (includeNext.get()) 1 else 2))
