@@ -14,11 +14,17 @@ if [[ ! -e /dev/kvm ]]; then
     exit 1
 fi
 sudo chmod a+rw /dev/kvm
-if ! "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'emulator' 'system-images;android-36;android-tv;x86_64' \
-    > "$results/sdk.log" 2>&1; then
-    report 'Android TV fixtures unavailable: sdkmanager could not install the Android TV image. See sdk.log.'
-    exit 1
-fi
+# Preserve SDK download failures separately. Only retry installation on a fresh runner.
+for attempt in 1 2 3; do
+    if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'emulator' 'system-images;android-36;android-tv;x86_64' \
+        > "$results/sdk.log" 2>&1; then break; fi
+    cp "$results/sdk.log" "$results/sdk-attempt-$attempt.log"
+    if [[ "$attempt" == 3 ]]; then
+        report 'Android TV fixtures unavailable: sdkmanager could not install the Android TV image. See sdk.log.'
+        exit 1
+    fi
+    sleep "$((attempt*10))"
+done
 if ! "$ANDROID_HOME/emulator/emulator" -accel-check > "$results/acceleration.log" 2>&1; then
     report 'Android TV fixtures unavailable: emulator -accel-check failed. See acceleration.log.'
     exit 1

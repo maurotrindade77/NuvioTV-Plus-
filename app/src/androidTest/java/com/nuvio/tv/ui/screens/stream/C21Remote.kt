@@ -158,6 +158,22 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     focus("card-1")
     runOnIdle { batch = listOf(a) }
     node("card-0").assertIsFocused()
+    val initial = listOf(a) + List(10) { source("Original $it 720p","Audio ENG","F$it") }
+    val later = List(5) { source("Later $it 4K","Audio PT-BR","L$it") }
+    runOnIdle { batch = initial }
+    node("card-0").assertIsFocused()
+    runOnIdle { batch = later + initial }
+    // Tags refer to input positions. Alpha stays first until reorder, then becomes sixth.
+    node("card-5").assertIsFocused()
+    press("reorder")
+    node("card-5").assertIsFocused()
+    press("card-5",Key.DirectionUp)
+    node("card-4").assertIsFocused()
+    press("card-4",Key.DirectionDown)
+    node("card-5").assertIsFocused()
+    runOnIdle { batch = listOf(a) }
+    node("card-0").assertIsFocused()
+    Log.i("C18Lab","batch=11+5 surface=$surface rtl=$rtl focusBefore=0 focusAfter=5 fifthNew=4")
     val more = List(136) { source("4K number $it","Audio POB","C$it") }
     runOnIdle { batch = more + a }
     node("card-136").assertIsFocused()

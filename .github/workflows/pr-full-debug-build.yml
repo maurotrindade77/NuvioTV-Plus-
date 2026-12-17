@@ -23,7 +23,7 @@ on:
       tcl_lab_stage:
         description: Android laboratory only
         type: choice
-        options: [integrated, baseline, selector, transport, diagnostics, parallel, smoke]
+        options: [integrated, baseline, selector, focus, transport, diagnostics, parallel, smoke]
         default: integrated
       tcl_candidate_manifest:
         description: Git blob SHA of a signed TCL candidate to attach to its draft release
@@ -229,7 +229,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && (inputs.tcl_lab_stage == 'baseline' && '["main"]' || inputs.tcl_lab_stage == 'selector' && '["main","upgrade","vod","selector","navigation","historical"]' || inputs.tcl_lab_stage == 'transport' && '["range","openings"]' || inputs.tcl_lab_stage == 'parallel' && '["range","vod2"]' || inputs.tcl_lab_stage == 'diagnostics' && '["main","pairs","stuck-C","selector","vod"]' || inputs.tcl_lab_stage == 'smoke' && '["film-C","live-C","stuck-A","stuck-C"]' || '["range","film-A","film-C","live-A","live-C","stuck-A","stuck-C","historical","selector","navigation","hour-A","hour-B","hour-C","hour-D","main","pairs","vod","vod2","vod3","upgrade","openings","block-ABCD","block-BDAC","block-CADB","block-DCBA","stress-A","stress-B","stress-C","stress-D"]') || '["main"]') }}
+        lab: ${{ fromJSON(inputs.tcl_android_fixtures_only && (inputs.tcl_lab_stage == 'baseline' && '["main"]' || inputs.tcl_lab_stage == 'focus' && '["selector"]' || inputs.tcl_lab_stage == 'selector' && '["main","upgrade","vod","selector","navigation","historical"]' || inputs.tcl_lab_stage == 'transport' && '["range","openings"]' || inputs.tcl_lab_stage == 'parallel' && '["range","vod2"]' || inputs.tcl_lab_stage == 'diagnostics' && '["main","pairs","stuck-C","selector","vod"]' || inputs.tcl_lab_stage == 'smoke' && '["film-C","live-C","stuck-A","stuck-C"]' || '["range","film-A","film-C","live-A","live-C","stuck-A","stuck-C","historical","selector","navigation","hour-A","hour-B","hour-C","hour-D","main","pairs","vod","vod2","vod3","upgrade","openings","block-ABCD","block-BDAC","block-CADB","block-DCBA","stress-A","stress-B","stress-C","stress-D"]') || '["main"]') }}
     env:
       TCL_LAB_STAGE: ${{ inputs.tcl_lab_stage }}
       C17_LAB: ${{ matrix.lab }}
