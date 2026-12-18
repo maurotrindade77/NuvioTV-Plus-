@@ -29,4 +29,6 @@
     <string name="plus_active">Ativo</string>
     <string name="plus_off">Desativado</string>
     <string name="plus_save_error">Não foi possível salvar</string>
+    <string name="plus_search">Pesquisar ajustes</string>
+    <string name="plus_no_results">Nenhum resultado</string>
 </resources>

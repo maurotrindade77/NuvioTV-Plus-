@@ -107,6 +107,7 @@ fun PlaybackSettingsContent(
             subtitle = stringResource(R.string.playback_subtitle)
         )
 
+        SettingsSearchEntry(playerSettings)
         SettingsGroupCard(
             modifier = Modifier
                 .fillMaxWidth()

@@ -25,6 +25,7 @@ internal fun PlaybackAudioSection(
     SettingsNote(text = stringResource(R.string.audio_passthrough_info))
 
     SettingsActionRow(
+        modifier = searchFocus(SearchSetting.AUDIO),
         title = stringResource(R.string.audio_preferred_lang),
         subtitle = null,
         value = audioLanguageLabel(settings.preferredAudioLanguage),

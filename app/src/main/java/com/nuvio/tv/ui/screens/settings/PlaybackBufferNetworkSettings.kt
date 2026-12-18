@@ -71,6 +71,7 @@ internal fun PlaybackBufferNetworkSection(
     }
 
     SettingsToggleRow(
+        modifier = searchFocus(SearchSetting.BUFFER),
         title = stringResource(R.string.playback_buffer_custom),
         subtitle = stringResource(R.string.playback_buffer_custom_sub),
         checked = settings.bufferEngineEnabled,

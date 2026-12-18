@@ -47,6 +47,7 @@ internal fun PlaybackSubtitlesSection(
 
     SettingsSectionLabel(text = stringResource(R.string.sub_languages_label))
     SettingsActionRow(
+        modifier = searchFocus(SearchSetting.SUBTITLES),
         title = stringResource(R.string.sub_preferred_lang),
         subtitle = null,
         value = subtitleLanguageLabel(style),

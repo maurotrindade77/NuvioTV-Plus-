@@ -420,6 +420,28 @@ fun SettingsScreen(
         pendingContentFocusCategory = null
     }
 
+    val search = remember(visibleCategories,isEssentialMode,isPrimaryProfileActive) {
+        if (isEssentialMode || BuildConfig.FLAVOR != "full") null
+        else LocalSettingsQuery(visibleCategories.toSet()) { category ->
+            allowDetailAutofocus = true
+            selectedCategory = category
+            if (category == SettingsCategory.NETWORK) {
+                pendingContentFocusCategory = category
+                pendingContentFocusRequestId += 1L
+            }
+        }
+    }
+    BackHandler(enabled=search?.target != null && selectedCategory == search.target?.category) {
+        search?.apply {
+            target = null
+            navigate(SettingsCategory.PLAYBACK)
+            opened = true
+        }
+    }
+    LaunchedEffect(selectedCategory) {
+        if (search?.target?.category != selectedCategory) search?.target = null
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsQueryState provides search) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -843,6 +865,7 @@ fun SettingsScreen(
             }
             }
         }
+    }
     }
 }
 

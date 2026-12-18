@@ -29,4 +29,6 @@
     <string name="plus_active">On</string>
     <string name="plus_off">Off</string>
     <string name="plus_save_error">Could not save</string>
+    <string name="plus_search">Search settings</string>
+    <string name="plus_no_results">No results</string>
 </resources>

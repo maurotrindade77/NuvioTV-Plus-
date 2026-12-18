@@ -46,6 +46,27 @@ internal fun PlaybackSettingsSections(
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val listState = rememberLazyListState()
 
+    val search = LocalSettingsQueryState.current
+    val target = search?.target
+    androidx.compose.runtime.LaunchedEffect(target,sections) {
+        if (target == null || target.category != SettingsCategory.PLAYBACK) return@LaunchedEffect
+        if (!target.available(playerSettings,search.categories)) {
+            search.target = null
+            search.opened = true
+            return@LaunchedEffect
+        }
+        val section = target.section
+        val index = if (section != null) {
+            expandedSections = listOf(section.name)
+            sections.indexOf(section)
+        } else sections.size + when (target) {
+            SearchSetting.TOOLS -> 1
+            SearchSetting.LIVE -> 2
+            else -> 3
+        }
+        if (index >= 0) listState.scrollToItem(index)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -90,7 +111,7 @@ internal fun PlaybackSettingsSections(
             if (onOpenTools != null && com.nuvio.tv.BuildConfig.FLAVOR == "full") {
                 item(key = "plus-tools") {
                     SettingsActionRow(stringResource(com.nuvio.tv.R.string.plus_tools),
-                        stringResource(com.nuvio.tv.R.string.plus_tools_summary),onClick=onOpenTools)
+                        stringResource(com.nuvio.tv.R.string.plus_tools_summary),onClick=onOpenTools,modifier=searchFocus(SearchSetting.TOOLS))
                 }
             }
             if (onOpenLiveTrace != null) {
@@ -98,6 +119,7 @@ internal fun PlaybackSettingsSections(
                     SettingsActionRow(
                         title = stringResource(com.nuvio.tv.R.string.live_trace_title),
                         subtitle = stringResource(com.nuvio.tv.R.string.live_trace_summary),
+                        modifier = searchFocus(SearchSetting.LIVE),
                         onClick = onOpenLiveTrace
                     )
                 }
@@ -107,6 +129,7 @@ internal fun PlaybackSettingsSections(
                     SettingsActionRow(
                         title = stringResource(com.nuvio.tv.R.string.attempt_trace_title),
                         subtitle = stringResource(com.nuvio.tv.R.string.attempt_trace_summary),
+                        modifier = searchFocus(SearchSetting.ATTEMPTS),
                         onClick = onOpenAttemptTrace,
                     )
                 }
