@@ -383,7 +383,7 @@ jobs:
               import re
               names = ["C19PlaybackUsageTest", "C20PlaybackUsageTest", "CurrentStreamIndexTest",
                        "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
-                       "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest"]
+                       "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest", "C22PassiveTest"]
               for name in names:
                   source, = Path("app/src/test").rglob(name + ".kt")
                   expected = {method.strip(chr(96)) for method in

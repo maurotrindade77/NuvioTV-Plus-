@@ -8,11 +8,15 @@ import java.net.SocketTimeoutException
 
 /** Classify the transport response before mapping, deduplication or filtering. */
 internal suspend fun <T: Any> observeResponse(
-    finish: ((ToolOutcome) -> Unit)?,
+    begin: () -> ((ToolOutcome) -> Unit)?,
     empty: (T) -> Boolean,
     request: suspend () -> Response<T>
 ): Response<T> {
-    if (finish == null) return request()
+    // An unavailable journal must never be translated to a catalog/network failure.
+    val observer = try { begin() } catch (_: Exception) { null } ?: return request()
+    fun finish(outcome: ToolOutcome) {
+        try { observer(outcome) } catch (_: Exception) { /* independent of request */ }
+    }
     val result = try {
         request()
     } catch (error: Exception) {

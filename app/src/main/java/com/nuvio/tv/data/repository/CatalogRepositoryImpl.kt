@@ -69,7 +69,7 @@ class CatalogRepositoryImpl @Inject constructor(
         )
 
         when (val result = safeApiCall(context) {
-            observeResponse(layoutPreferenceDataStore.catalogObservation(addonBaseUrl), { it.metas.isEmpty() }) {
+            observeResponse({ layoutPreferenceDataStore.catalogObservation(addonBaseUrl) }, { it.metas.isEmpty() }) {
                 api.getCatalog(url)
             }
         }) {
