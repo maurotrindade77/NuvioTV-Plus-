@@ -15,7 +15,7 @@ import java.io.IOException
 /** Two reads through the installed media factory. Never send a rejected chunk to the extractor. */
 class C21RangeTest {
     @Test fun seekAtEightyPercent() {
-        val trial = checkNotNull(InstrumentationRegistry.getArguments().getString("trial"))
+        checkNotNull(InstrumentationRegistry.getArguments().getString("trial"))
         val sample = ByteArray(10000) { (it%251).toByte() }
         for (case in listOf("redirect","wrong","entire","denied","outside","replacement","valid")) {
             MockWebServer().use { server ->
@@ -56,7 +56,7 @@ class C21RangeTest {
                 val correct = result?.contentEquals(sample.copyOfRange(8000,8400)) == true
                 Log.i("C18Lab","rangeCase=$case refused=${result==null} correct=$correct requests=${server.requestCount}")
                 if (case in listOf("redirect","entire","valid")) check(correct)
-                else if (case in listOf("denied","outside") || trial.endsWith("-C"))
+                else
                     check(result == null)
             }
         }

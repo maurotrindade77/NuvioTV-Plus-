@@ -76,8 +76,12 @@ class C18Installed : RunListener() {
         }
         val sha = digest(c.applicationInfo.sourceDir)
         val testSha = digest(InstrumentationRegistry.getInstrumentation().context.applicationInfo.sourceDir)
-        val code = c.packageManager.getPackageInfo(c.packageName,0).longVersionCode
-        Log.i("C18Lab","trial=$trial sha256=$sha code=$code testSha=$testSha package="+c.packageName)
+        val info = c.packageManager.getPackageInfo(c.packageName,0)
+        val code = info.longVersionCode
+        val abi = android.os.Build.SUPPORTED_ABIS.first()
+        check(c.packageName=="com.nuviodebug.com" && abi=="x86_64" && android.os.Build.VERSION.SDK_INT==36)
+        check(code in 1106L..1107L)
+        Log.i("C18Lab","trial=$trial sha256=$sha code=$code testSha=$testSha package=${c.packageName} name=${info.versionName} abi=$abi sdk=${android.os.Build.VERSION.SDK_INT}")
     }
 }
 

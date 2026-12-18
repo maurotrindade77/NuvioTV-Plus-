@@ -3,14 +3,16 @@
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$GITHUB_REF" == refs/heads/nuviotv-tv-p755 ]]
 root=$PWD
-base=602b5535c86d349650cb0c1c6253e39ff72ccf0b
-candidate_code=1106
+git rev-parse 'HEAD^{tree}' > "$results/tree.txt"
+"${adb[@]}" shell getprop ro.build.version.sdk > "$results/android-sdk.txt"
+base=b45d8c4d21190266155b19e99940cd7caaaf7704
+candidate_code=1107
 if [[ "$TCL_LAB_STAGE" == baseline ]]; then
     git fetch --no-tags --depth=1 origin "$base"
     git diff --exit-code "$base" -- app/src/main app/build.gradle.kts gradle
-    candidate_code=1105
+    candidate_code=1106
 fi
-control="$RUNNER_TEMP/c20-control"
+control="$RUNNER_TEMP/c21-control"
 fixture=app/src/androidTest/java/com/nuvio/tv/ui/screens/player/ProductionPlaybackRecoveryTest.kt
 assets=app/src/androidTest/assets
 package=com.nuvio.tv.ui.screens.player
@@ -35,6 +37,7 @@ control_tree() {
     git fetch --no-tags --depth=1 origin "$base"
     git worktree add --detach "$control" "$base"
     test "$(git -C "$control" rev-parse HEAD)" = "$base"
+    git -C "$control" rev-parse 'HEAD^{tree}' > "$results/control-tree.txt"
     cp "$assets"/c17-* "$control/$assets/"
     cp -r "$assets/c20" "$control/$assets/"
     cp local.dev.properties "$control/"
@@ -85,7 +88,7 @@ run_lab() {
         *-A|*-B) [[ "$PWD" == "$control" ]] || return 1 ;;
         *) [[ "$PWD" == "$root" ]] || return 1 ;;
     esac
-    if [[ "$PWD" == "$control" ]]; then expected=$base; code=1105; fi
+    if [[ "$PWD" == "$control" ]]; then expected=$base; code=1106; fi
     if [[ "$1" == *-B || "$1" == *-D ]]; then mode=false; fi
     git rev-parse HEAD > "$out/revision.txt"
     test "$(cat "$out/revision.txt")" = "$expected" || return 1

@@ -60,14 +60,20 @@ if [[ "$booted" != true ]]; then
 fi
 
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
-    "${adb[@]}" shell settings put global "$setting" 0
+    # sys.boot_completed may precede the settings service on an otherwise healthy AVD.
+    for attempt in {1..6}; do
+        if "${adb[@]}" shell settings put global "$setting" 0; then break; fi
+        [[ $attempt -lt 6 ]] || exit 1
+        sleep 2
+    done
 done
 "${adb[@]}" shell input keyevent KEYCODE_WAKEUP
 "${adb[@]}" shell wm dismiss-keyguard
 "${adb[@]}" shell getprop ro.product.cpu.abilist > "$results/abis.txt"
 
-if [[ "$C17_LAB" == historical ]]; then
+if [[ "$C17_LAB" == historical || "$C17_LAB" == historical21 ]]; then
     reference=602b5535c86d349650cb0c1c6253e39ff72ccf0b
+    if [[ "$C17_LAB" == historical21 ]]; then reference=b45d8c4d21190266155b19e99940cd7caaaf7704; fi
     git fetch --no-tags --depth=1 origin "$reference"
     git worktree add --detach "$RUNNER_TEMP/historical" "$reference"
     cp local.dev.properties "$RUNNER_TEMP/historical/"

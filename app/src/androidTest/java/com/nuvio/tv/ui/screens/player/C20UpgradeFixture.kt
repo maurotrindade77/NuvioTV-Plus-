@@ -28,7 +28,7 @@ class C20UpgradeFixture {
         }
         fun report() = checkNotNull(runBlocking { m.read(owner) })
         if (phase == "seed") {
-            check(code==1105L && !preferences.contains("enabled"))
+            check(code==1106L && !preferences.contains("enabled"))
             waitFor { m.enabled.value }
             val hidden = checkNotNull(m.begin("hidden","Hidden"))
             hidden.receive(600,System.currentTimeMillis())
@@ -51,7 +51,7 @@ class C20UpgradeFixture {
                 preferences.getBoolean("enabled",!enabled)==enabled && m.enabled.value==enabled }
             check(context.getSharedPreferences("upgrade_fixture",0).edit().putBoolean("seed",true).commit())
         } else {
-            check(code==1106L)
+            check(code==1107L)
             check(context.getSharedPreferences("upgrade_fixture",0).getBoolean("seed",false))
             check(preferences.getBoolean("enabled",!enabled)==enabled)
             // Wait for the actual cold-start decision without writing any setting.

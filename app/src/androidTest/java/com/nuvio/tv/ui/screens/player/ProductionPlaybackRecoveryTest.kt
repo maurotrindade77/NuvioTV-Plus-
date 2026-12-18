@@ -1265,7 +1265,9 @@ class ProductionPlaybackRecoveryTest {
     @Test(timeout = 90_000)
     fun c21NavigateWhilePlaying() = channelPlayer("series") { scenario,c,fixture ->
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val baseline = context.packageManager.getPackageInfo(context.packageName,0).longVersionCode == 1105L
+        val version = context.packageManager.getPackageInfo(context.packageName,0).longVersionCode
+        check(version in 1106L..1107L)
+        val baseline = version == 1106L
         val meter = (context.applicationContext as com.nuvio.tv.NuvioApplication).profileStores.get().usageMeter
         val enabled = meter.enabled.value
         val episode = Video("a11-episode-2", "Second episode", null, null, season=1, episode=2, overview=null)
@@ -1285,7 +1287,7 @@ class ProductionPlaybackRecoveryTest {
         }
         val opened = fixture.lookups.get()
         val probes = fixture.probes.get()
-        if (!baseline) {
+        run {
             manual("QUALITY")
             manual("option-2")
             compose.onNodeWithTag("manual-card-0").assertDoesNotExist()
@@ -1301,7 +1303,7 @@ class ProductionPlaybackRecoveryTest {
         }
         scenario.awaitPlayback(c,"second series panel") { uiState.value.episodeAllStreams.size == 4 }
         assertEquals(opened+1,fixture.lookups.get())
-        if (!baseline) {
+        run {
             manual("ORDER")
             manual("option-2")
             manual("card-0",Key.DirectionDown)
