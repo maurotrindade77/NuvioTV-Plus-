@@ -1292,8 +1292,31 @@ class ProductionPlaybackRecoveryTest {
             manual("option-2")
             compose.onNodeWithTag("manual-card-0").assertDoesNotExist()
             manual("ORDER")
-            manual("option-1")
-            manual("card-1",Key.DirectionLeft)
+            manual(if (baseline) "option-1" else "option-3")
+            if (baseline) {
+                manual("ORIGIN")
+                manual("option-1")
+            } else {
+                manual("card-1",Key.DirectionRight)
+            }
+            val origin = c.uiState.value.sourceSelectedAddonFilter
+            check(!origin.isNullOrEmpty())
+            assertEquals(origin,c.uiState.value.sourceFallbackAddonFilter)
+            if (baseline) {
+                manual("ORIGIN")
+                manual("option-0")
+            } else {
+                manual("strip",Key.DirectionLeft)
+                manual("strip",Key.DirectionRight)
+                manual("clear")
+                assertEquals(origin,c.uiState.value.sourceFallbackAddonFilter)
+                manual("strip")
+                manual("strip")
+            }
+            assertEquals(null,c.uiState.value.sourceSelectedAddonFilter)
+            assertEquals(null,c.uiState.value.sourceFallbackAddonFilter)
+            assertEquals(opened,fixture.lookups.get())
+            assertEquals(probes,fixture.probes.get())
         }
         scenario.onActivity {
             c.onEvent(PlayerEvent.OnDismissSourcesPanel)

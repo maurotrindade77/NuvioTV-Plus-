@@ -12,6 +12,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ManualStreamFiltersTest {
+    @Test fun c22IndividualSizesAreStableAndOnlyBreakResolutionTies() {
+        fun item(name: String, size: Long?=null) = stream(name,"Pack 110 GB").copy(
+            behaviorHints=com.nuvio.tv.domain.model.StreamBehaviorHints(null,null,null,null,videoSize=size))
+        val a=item("A 1080p",300L)
+        val b=item("B 1080p",300L)
+        val c=item("C 1080p",400L)
+        val d=item("D 4K")
+        val e=item("E 1080p")
+        val f=item("F 1080p",-2L)
+        val g=item("G 720p",800L)
+        val h=item("H 4K",9999L).copy(url=null)
+        assertEquals(listOf(d,c,a,b,e,f,g,h),ManualCatalog().project(
+            listOf(h,e,g,a,b,f,c,d),emptyMap(),SourceOrder.RESOLUTION_SIZE).cards.map { it.stream })
+    }
+
     @Test fun c22CountsAndStepsBeforePaging() {
         val sizes = listOf(10,2,2,30,5,18,15,12)
         val partial = listOf(3,1,0,10,2,6,5,4)

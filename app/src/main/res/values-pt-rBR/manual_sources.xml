@@ -29,4 +29,6 @@
     <string name="manual_all">Todos</string>
     <string name="manual_all_f">Todas</string>
     <string name="manual_position">%1$d de %2$d</string>
+    <string name="manual_resolution_size">Resolução e tamanho</string>
+    <string name="manual_resolution_size_short">Res. e tamanho</string>
 </resources>

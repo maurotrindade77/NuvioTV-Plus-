@@ -4,7 +4,7 @@ import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamDebridCacheState
 import kotlinx.coroutines.flow.MutableStateFlow
 
-internal enum class SourceOrder { BRAZIL, RESOLUTION, ORIGINAL }
+internal enum class SourceOrder { BRAZIL, RESOLUTION, ORIGINAL, RESOLUTION_SIZE }
 internal enum class SourceSurface(val paged: Boolean) { INITIAL(true), CURRENT(true), EPISODE(false) }
 internal enum class SourceField { ORIGIN, AUDIO, QUALITY, ORDER, SUBTITLE, TYPE, IMAGE, CODEC, FORMAT }
 internal val primaryFields = listOf(SourceField.AUDIO, SourceField.QUALITY, SourceField.ORDER)
@@ -154,6 +154,9 @@ internal class ManualCatalog {
         }
         val ordered = when (order) {
             SourceOrder.ORIGINAL -> matches
+            SourceOrder.RESOLUTION_SIZE -> matches.sortedWith(compareBy<SourceCard> { it.access }
+                .thenByDescending { it.tags.pixels }
+                .thenByDescending { it.stream.behaviorHints?.videoSize?.takeIf { size -> size > 0L } })
             SourceOrder.BRAZIL -> matches.sortedWith(compareBy<SourceCard> { it.access }.thenBy { it.tags.priority }
                 .thenByDescending { it.tags.pixels })
             SourceOrder.RESOLUTION -> matches.sortedWith(compareBy<SourceCard> { it.access }.thenByDescending { it.tags.pixels }

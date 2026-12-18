@@ -85,7 +85,7 @@ class PlayerSourcePanelProjectionTest {
                 assertEquals(SourceField.entries.toSet(),(primaryFields+extraFields+SourceField.ORIGIN).toSet())
                 assertEquals(5,extraFields.size)
                 assertEquals(if (wide) 1.15f else 1.35f,fieldWeight(SourceField.ORDER,wide))
-                assertEquals(listOf(SourceOrder.BRAZIL,SourceOrder.RESOLUTION,SourceOrder.ORIGINAL),SourceOrder.entries.toList())
+                assertEquals(listOf(SourceOrder.BRAZIL,SourceOrder.RESOLUTION,SourceOrder.ORIGINAL,SourceOrder.RESOLUTION_SIZE),SourceOrder.entries.toList())
                 val catalog = ManualCatalog()
                 val base = catalog.project(first,emptyMap(),order)
                 val prior = base.cards.getOrNull(index)?.id
@@ -104,7 +104,7 @@ class PlayerSourcePanelProjectionTest {
                 assertEquals(16,catalog.classified)
                 cases++
             }
-        assertEquals(288,cases)
+        assertEquals(384,cases)
     }
 
     @Test fun c21EligibilityProfileAndRenewedMetadata() {

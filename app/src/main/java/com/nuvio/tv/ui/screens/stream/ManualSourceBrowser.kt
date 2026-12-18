@@ -42,7 +42,8 @@ private val labels = mapOf(
     SourceField.FORMAT to R.string.manual_format
 )
 private val orders = mapOf(SourceOrder.BRAZIL to R.string.manual_brazil,
-    SourceOrder.RESOLUTION to R.string.manual_resolution, SourceOrder.ORIGINAL to R.string.manual_original)
+    SourceOrder.RESOLUTION to R.string.manual_resolution, SourceOrder.ORIGINAL to R.string.manual_original,
+    SourceOrder.RESOLUTION_SIZE to R.string.manual_resolution_size)
 
 @Composable
 private fun label(field: SourceField, value: String?, names: Map<String,String>): String {
@@ -390,7 +391,11 @@ internal fun ManualSourceBrowser(
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             for (item in primaryFields) {
                 val value = if (item == SourceField.ORDER) order.name else criteria[item]
-                Control(item.name,label(item,value,names),Modifier.weight(fieldWeight(item,wide))
+                val full = label(item,value,names)
+                val short = !wide && item == SourceField.ORDER && order == SourceOrder.RESOLUTION_SIZE
+                val shown = if (short) stringResource(R.string.manual_resolution_size_short) else full
+                Control(item.name,shown,Modifier.weight(fieldWeight(item,wide))
+                    .semantics { if (short) contentDescription = full }
                     .focusProperties { up = strip; down = more }
                     .onFocusChanged { if (it.isFocused) leaveCards() },
                     stringResource(labels.getValue(item)),criteria.containsKey(item),controls.getValue(item)) { open(item) }
