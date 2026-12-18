@@ -361,7 +361,15 @@ internal fun ManualSourceBrowser(
             requested != null -> view.nearest(requested,previous)
             !moved -> view.nearest(activeId)
             inCards -> view.nearest(focus,previous)
-            else -> return@LaunchedEffect
+            else -> {
+                // A new batch may share no identities with the prior scrolled page.
+                // Keep focus in the toolbar, but don't show an unrelated tail of results.
+                if (cards.isNotEmpty() && view.cards.none { it.id == focus && it.eligible }) {
+                    previous = 0
+                    list.scrollToItem(0)
+                }
+                return@LaunchedEffect
+            }
         }
         if (target == null) {
             lateral = null

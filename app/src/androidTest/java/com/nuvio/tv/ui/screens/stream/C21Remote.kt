@@ -215,6 +215,8 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
         runOnIdle { batch = matrix }
         waitForIdle()
         node("origin-0").assertIsSelected()
+        node("card-0").assertIsDisplayed()
+        node("strip").assertIsFocused()
         capture("all")
         for (strip in listOf(true,false)) {
             if (!strip) {
