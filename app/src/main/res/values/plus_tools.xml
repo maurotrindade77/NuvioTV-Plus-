@@ -1,0 +1,32 @@
+<resources>
+    <string name="plus_mark">Mark issue</string>
+    <string name="plus_stats">Statistics</string>
+    <string name="plus_marked">Issue marked for this profile</string>
+    <string name="plus_paused">Recording paused or unavailable</string>
+    <string name="plus_stats_labels">Engine and estimated protocol|Current format|Codec and transfer|Declared bitrate|Completed loads in window|Buffer and drops|Interruptions|Audio|Subtitles and delay|Frames and last action</string>
+    <string name="plus_tools">Shortcuts and local diagnostics</string>
+    <string name="plus_tools_summary">Buttons, issues, add-on history and watched posters</string>
+    <string name="plus_incidents">Issues</string>
+    <string name="plus_keep">Up to 3 per profile for 24 h</string>
+    <string name="plus_addons">Add-on history</string>
+    <string name="plus_period">Up to 160 outcomes over 7 days per profile</string>
+    <string name="plus_record">Record issues and responses</string>
+    <string name="plus_control">Also requires active usage measurement</string>
+    <string name="plus_outputs">Output counters cannot verify audible sound or continuity. Times in ms relative to mark or failure.</string>
+    <string name="plus_outcomes">Total · OK / empty / failure / timeout / canceled · stage mean in ms. Source association does not identify cause.</string>
+    <string name="plus_stages">Catalog,Sources,Link renewal,Media</string>
+    <string name="plus_erase">Clear</string>
+    <string name="plus_press">Press</string>
+    <string name="plus_hold">Hold</string>
+    <string name="plus_keys">Unassigned,Red,Green,Yellow,Blue,F1,F2</string>
+    <string name="plus_conflict">Shortcut already assigned. Choose another.</string>
+    <string name="plus_default">Reset shortcuts and buttons</string>
+    <string name="plus_up">Move up</string>
+    <string name="plus_watched">Watched on Home</string>
+    <string name="plus_show">Show</string>
+    <string name="plus_dim">Dim</string>
+    <string name="plus_hide">Hide</string>
+    <string name="plus_active">On</string>
+    <string name="plus_off">Off</string>
+    <string name="plus_save_error">Could not save</string>
+</resources>

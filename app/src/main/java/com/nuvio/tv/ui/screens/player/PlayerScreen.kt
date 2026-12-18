@@ -22,6 +22,13 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Flag
+import com.nuvio.tv.data.local.PlayerTool
+import com.nuvio.tv.data.local.PlayerToolsOptions
+import com.nuvio.tv.data.local.ToolButtons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -251,6 +258,23 @@ fun PlayerScreen(
     val postPlayRecommendationPlayerWindowFocusRequester = remember { FocusRequester() }
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
+    val controller = viewModel.controller
+    var showStats by remember(controller) { mutableStateOf(false) }
+    val tools = controller.playerSettingsDataStore.tvTools
+    val toolOptions by remember(controller) { tools.options(controller.usageScope) }
+        .collectAsState(initial=PlayerToolsOptions())
+    val shortcuts = remember(controller,toolOptions) { ToolButtons() }
+    fun activateTool(tool: PlayerTool) {
+        when (tool) {
+            PlayerTool.MARK -> {
+                val marked = controller.incidents.signal("USER MARK",true)
+                android.widget.Toast.makeText(context,if (marked) R.string.plus_marked else R.string.plus_paused,
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+            PlayerTool.STATS -> showStats = !showStats
+            else -> Unit
+        }
+    }
     var focusPlayAfterMoreBack by remember { mutableStateOf(false) }
     var hideControlsAfterStreamInfo by remember { mutableStateOf(false) }
     val nextEpisodeFocusRequester = remember { FocusRequester() }
@@ -428,7 +452,9 @@ fun PlayerScreen(
     }
 
     BackHandler {
-        handleBackPress()
+        if (showStats && !uiState.showSourcesPanel && !uiState.showEpisodesPanel &&
+            !uiState.showAudioOverlay && !uiState.showSubtitleOverlay) showStats = false
+        else handleBackPress()
     }
 
     LaunchedEffect(
@@ -687,6 +713,11 @@ fun PlayerScreen(
             }
             .focusable(enabled = uiState.error == null)
             .onPreviewKeyEvent { keyEvent ->
+                if (com.nuvio.tv.BuildConfig.FLAVOR == "full" &&
+                    shortcuts.handle(toolOptions,keyEvent.nativeKeyEvent,
+                        panelOrDialogOpen || uiState.showStreamInfoOverlay || uiState.showPauseOverlay ||
+                            uiState.showControls || uiState.isRenewingPlaybackSource,::activateTool)
+                ) return@onPreviewKeyEvent true
                 // Consume the confirm KEY_UP that opened the subtitle timing dialog before
                 // the newly focused "Sync" button can treat it as a second click. Preview
                 // is required: after open, focus moves into the dialog so onKeyEvent on
@@ -1454,7 +1485,10 @@ fun PlayerScreen(
                 .then(playerControlsDim)
         )
 
-        if (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable && uiState.error == null) {
+        if (showStats && uiState.error == null) {
+            AdvancedPlaybackStats(controller,Modifier.align(Alignment.TopStart).padding(16.dp)
+                .widthIn(max=440.dp).zIndex(2.8f).then(playerControlsDim))
+        } else if (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable && uiState.error == null) {
             PlayerDebugStatsOverlay(
                 viewModel = viewModel,
                 modifier = Modifier
@@ -1710,6 +1744,8 @@ fun PlayerScreen(
                 },
                 onSwitchPlayerEngine = { viewModel.onEvent(PlayerEvent.OnSwitchInternalPlayerEngine) },
                 onReportPlaybackIssue = { viewModel.onEvent(PlayerEvent.OnReportPlaybackIssue) },
+                tools = toolOptions,
+                onTool = ::activateTool,
                 onToggleMoreActions = {
                     if (uiState.showMoreDialog) {
                         viewModel.onEvent(PlayerEvent.OnDismissMoreDialog)
@@ -2868,6 +2904,8 @@ private fun PlayerControlsOverlay(
     onToggleAspectRatio: () -> Unit,
     onSwitchPlayerEngine: () -> Unit,
     onReportPlaybackIssue: () -> Unit,
+    tools: PlayerToolsOptions,
+    onTool: (PlayerTool) -> Unit,
     onToggleMoreActions: () -> Unit,
     onOpenInExternalPlayer: (() -> Unit)?,
     onShowStreamInfo: () -> Unit,
@@ -3072,6 +3110,7 @@ private fun PlayerControlsOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f,fill=false).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -3202,27 +3241,31 @@ private fun PlayerControlsOverlay(
                             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            ControlButton(
-                                icon = Icons.Default.Speed,
-                                contentDescription = stringResource(R.string.cd_playback_speed),
-                                onClick = {
-                                    onShowSpeedDialog()
-                                },
-                                upFocusRequester = progressUpTarget,
-                                onDownKey = onHideControls,
-                                onFocused = onResetHideTimer
-                            )
-                            ControlButton(
-                                icon = Icons.Default.AspectRatio,
-                                iconPainter = customAspectPainter,
-                                contentDescription = stringResource(R.string.cd_aspect_ratio),
-                                onClick = {
-                                    onToggleAspectRatio()
-                                },
-                                upFocusRequester = progressUpTarget,
-                                onDownKey = onHideControls,
-                                onFocused = onResetHideTimer
-                            )
+                            val actions = if (com.nuvio.tv.BuildConfig.FLAVOR == "full") tools.visible()
+                                else listOf(PlayerTool.SPEED,PlayerTool.ASPECT)
+                            for (tool in actions) androidx.compose.runtime.key(tool) {
+                                val (icon,title) = when (tool) {
+                                    PlayerTool.SPEED -> Icons.Default.Speed to R.string.cd_playback_speed
+                                    PlayerTool.ASPECT -> Icons.Default.AspectRatio to R.string.cd_aspect_ratio
+                                    PlayerTool.STATS -> Icons.Default.BarChart to R.string.plus_stats
+                                    PlayerTool.MARK -> Icons.Default.Flag to R.string.plus_mark
+                                }
+                                ControlButton(
+                                    icon = icon,
+                                    iconPainter = if (tool == PlayerTool.ASPECT) customAspectPainter else null,
+                                    contentDescription = stringResource(title),
+                                    onClick = {
+                                        when (tool) {
+                                            PlayerTool.SPEED -> onShowSpeedDialog()
+                                            PlayerTool.ASPECT -> onToggleAspectRatio()
+                                            else -> onTool(tool)
+                                        }
+                                    },
+                                    upFocusRequester = progressUpTarget,
+                                    onDownKey = onHideControls,
+                                    onFocused = onResetHideTimer
+                                )
+                            }
                             ControlButton(
                                 icon = Icons.Default.SwapHoriz,
                                 contentDescription = stringResource(R.string.cd_switch_player_engine),

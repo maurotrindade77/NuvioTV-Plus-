@@ -40,6 +40,7 @@ internal fun PlaybackSettingsSections(
     onOpenLiveTrace: (() -> Unit)? = null,
     onOpenAttemptTrace: (() -> Unit)? = null,
     onOpenUsage: (() -> Unit)? = null,
+    onOpenTools: (() -> Unit)? = null,
 ) {
     val sections = visiblePlaybackSections(playerSettings)
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -85,6 +86,12 @@ internal fun PlaybackSettingsSections(
             }
             if (onOpenUsage != null && com.nuvio.tv.BuildConfig.FLAVOR == "full") {
                 item(key = "playback-usage") { UsageEntry(onOpenUsage) }
+            }
+            if (onOpenTools != null && com.nuvio.tv.BuildConfig.FLAVOR == "full") {
+                item(key = "plus-tools") {
+                    SettingsActionRow(stringResource(com.nuvio.tv.R.string.plus_tools),
+                        stringResource(com.nuvio.tv.R.string.plus_tools_summary),onClick=onOpenTools)
+                }
             }
             if (onOpenLiveTrace != null) {
                 item(key = "live-playback-trace") {

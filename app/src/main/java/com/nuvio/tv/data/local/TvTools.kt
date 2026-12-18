@@ -73,6 +73,20 @@ internal class TvTools(private val factory: ProfileDataStoreFactory) {
         }
         return k !in disabled
     }
+    private fun optionKey(owner: LiveScope) = stringPreferencesKey("controls_"+owner.binding)
+    fun options(owner: LiveScope) = store(owner).data.map { prefs ->
+        val raw = prefs[optionKey(owner)]?.takeIf { current(owner) && it.length <= 2048 }
+        raw?.let { runCatching { json.decodeFromString<PlayerToolsOptions>(it) }.getOrNull() }
+            ?.takeIf { it.valid() } ?: PlayerToolsOptions()
+    }.distinctUntilChanged().catch { emit(PlayerToolsOptions()) }
+
+    suspend fun update(owner: LiveScope, options: PlayerToolsOptions) {
+        if (!current(owner) || !options.valid()) return
+        store(owner).edit { prefs ->
+            if (current(owner)) prefs[optionKey(owner)] = json.encodeToString(PlayerToolsOptions.serializer(),options)
+        }
+    }
+
     fun observe(owner: LiveScope) = store(owner).data.map { p ->
         if (current(owner)) (p[enabledKey(owner)]!=false) to decode(p[key(owner)]).prune(System.currentTimeMillis())
         else false to ToolHistory()

@@ -1,0 +1,32 @@
+<resources>
+    <string name="plus_mark">Marcar problema</string>
+    <string name="plus_stats">Estatísticas</string>
+    <string name="plus_marked">Problema marcado neste perfil</string>
+    <string name="plus_paused">Coleta pausada ou indisponível</string>
+    <string name="plus_stats_labels">Motor e protocolo estimado|Formato atual|Codec e transferência|Bitrate declarado|Cargas concluídas na janela|Reserva e descartes|Interrupções|Áudio|Legenda e atraso|Quadros e última ação</string>
+    <string name="plus_tools">Atalhos e diagnósticos locais</string>
+    <string name="plus_tools_summary">Botões, incidentes, histórico de add-ons e cartazes assistidos</string>
+    <string name="plus_incidents">Incidentes</string>
+    <string name="plus_keep">Até 3 por perfil durante 24 h</string>
+    <string name="plus_addons">Histórico de add-ons</string>
+    <string name="plus_period">Até 160 respostas em 7 dias por perfil</string>
+    <string name="plus_record">Registrar incidentes e respostas</string>
+    <string name="plus_control">Também depende da medição de consumo ativa</string>
+    <string name="plus_outputs">Contadores de saída não confirmam som audível ou continuidade. Tempos em ms a partir da marca ou falha.</string>
+    <string name="plus_outcomes">Total · OK / vazio / falha / tempo esgotado / cancelado · média por etapa em ms. Associação à fonte não determina a causa.</string>
+    <string name="plus_stages">Catálogo,Fontes,Renovação de link,Mídia</string>
+    <string name="plus_erase">Limpar</string>
+    <string name="plus_press">Toque</string>
+    <string name="plus_hold">Manter pressionado</string>
+    <string name="plus_keys">Sem atalho,Vermelho,Verde,Amarelo,Azul,F1,F2</string>
+    <string name="plus_conflict">Atalho já utilizado. Escolha outro.</string>
+    <string name="plus_default">Restaurar atalhos e botões padrão</string>
+    <string name="plus_up">Mover para cima</string>
+    <string name="plus_watched">Assistidos na Página inicial</string>
+    <string name="plus_show">Mostrar</string>
+    <string name="plus_dim">Atenuar</string>
+    <string name="plus_hide">Ocultar</string>
+    <string name="plus_active">Ativo</string>
+    <string name="plus_off">Desativado</string>
+    <string name="plus_save_error">Não foi possível salvar</string>
+</resources>

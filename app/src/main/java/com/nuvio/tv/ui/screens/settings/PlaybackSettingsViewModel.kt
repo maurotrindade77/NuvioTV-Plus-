@@ -59,6 +59,10 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     internal fun currentUsageOwner(scope: com.nuvio.tv.data.local.LiveScope) = playerSettingsDataStore.currentUsageOwner(scope)
     internal val usageMeter = playerSettingsDataStore.usageMeter
+    internal val tools = playerSettingsDataStore.tvTools
+    internal val toolOrigins = addonRepository.getInstalledAddons().map { list ->
+        list.map { com.nuvio.tv.data.local.liveOrigin(it.baseUrl) to it.displayName }
+    }
     internal val usageOwner = playerSettingsDataStore.usageOwner
     val playerSettings: Flow<PlayerSettings> = playerSettingsDataStore.playerSettings
     val transparentLetterbox: Flow<Boolean> = deviceLocalPlayerPreferences.transparentLetterbox

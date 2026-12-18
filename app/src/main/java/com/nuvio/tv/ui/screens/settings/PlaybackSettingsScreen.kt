@@ -77,6 +77,8 @@ fun PlaybackSettingsContent(
     )
     val installedAddonNames by viewModel.installedAddonNames.collectAsStateWithLifecycle(initialValue = emptyList())
     val enabledPluginNames by viewModel.enabledPluginNames.collectAsStateWithLifecycle(initialValue = emptyList())
+    var showTools by remember { mutableStateOf(false) }
+    if (showTools) PlayerToolSettings(viewModel) { showTools = false }
     var showUsage by remember { mutableStateOf(false) }
     if (showUsage) UsagePanel(viewModel) { showUsage = false }
     val coroutineScope = rememberCoroutineScope()
@@ -130,6 +132,7 @@ fun PlaybackSettingsContent(
                 },
                 initialFocusRequester = initialFocusRequester,
                 onOpenLiveTrace = { showLiveTrace = true },
+                onOpenTools = { showTools = true },
                 onOpenUsage = { showUsage = true },
                 onOpenAttemptTrace = { showAttemptTrace = true },
             )
