@@ -26,10 +26,10 @@ test -n "$test_id"
 "${adb[@]}" install -t -r "$tests"
 cd "$RUNNER_TEMP/timeline"
 sha256sum --quiet -c timeline.sha256
-cp timeline.sha256 probe.json "$out/"
+cp timeline.sha256 audio-markers.csv probe.json "$out/"
 "${adb[@]}" shell df -h /data
 "${adb[@]}" shell run-as com.nuviodebug.com mkdir -p files/timeline
-tar cf - *.ts timeline.m3u8 timeline.sha256 | "${adb[@]}" shell -T run-as com.nuviodebug.com tar xf - -C files/timeline
+tar cf - *.ts timeline.m3u8 audio-markers.csv timeline.sha256 | "${adb[@]}" shell -T run-as com.nuviodebug.com tar xf - -C files/timeline
 "${adb[@]}" shell 'run-as com.nuviodebug.com sh -c "cd files/timeline && sha256sum -c timeline.sha256"' > "$out/media-check.txt"
 test "$(grep -c ': OK' "$out/media-check.txt")" = "$(wc -l < timeline.sha256)"
 select_mode "$edition"

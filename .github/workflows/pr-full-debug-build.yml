@@ -301,7 +301,11 @@ jobs:
       - name: Verify Usenet Android sidecars
         run: |
           python3 -m unittest discover -s tests -p 'usenet_prebuilts_test.py'
-          python3 native/usenet/scripts/fetch_prebuilts.py
+          for attempt in 1 2 3; do
+              python3 native/usenet/scripts/fetch_prebuilts.py && break
+              if [[ "$attempt" == 3 ]]; then exit 1; fi
+              sleep "$((attempt * 5))"
+          done
           python3 native/usenet/scripts/check_prebuilts.py
 
       - name: Run unit tests and build FullDebug APK
@@ -379,7 +383,7 @@ jobs:
               import re
               names = ["C19PlaybackUsageTest", "C20PlaybackUsageTest", "CurrentStreamIndexTest",
                        "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
-                       "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest"]
+                       "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest"]
               for name in names:
                   source, = Path("app/src/test").rglob(name + ".kt")
                   expected = {method.strip(chr(96)) for method in

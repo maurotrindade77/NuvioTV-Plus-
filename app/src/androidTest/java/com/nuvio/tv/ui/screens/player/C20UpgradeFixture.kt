@@ -6,6 +6,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.NuvioApplication
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.first
+import com.nuvio.tv.data.local.*
 
 /** Schema 2 to schema 2 instrumentation. No RunListener writes a preference on this path. */
 class C20UpgradeFixture {
@@ -27,6 +31,41 @@ class C20UpgradeFixture {
             }
         }
         fun report() = checkNotNull(runBlocking { m.read(owner) })
+        val stores = (context.applicationContext as NuvioApplication).profileStores.get()
+        val http = DeviceLocalPlayerPreferences(context).playbackHttpMode
+        val mode = runBlocking { http.awaitPolicy() }
+        if (phase == "seed") {
+            http.save(PlaybackHttpMode.BLOCK)
+            waitFor { http.state.value.policy?.mode == PlaybackHttpMode.BLOCK }
+        } else check(mode.mode == PlaybackHttpMode.BLOCK)
+        runBlocking {
+            for (pid in 1..3) {
+                val user = LiveSession().scope(pid)
+                val account = liveOrigin("synthetic-$pid")
+                val binding = LiveScope(pid,account,liveOrigin("binding-$pid"),0)
+                val live = stores.get(pid,LiveTvLists.FEATURE)
+                val origin = liveOrigin("shared-fixture")
+                val channel = LiveChannel(origin,"tv","channel-$pid","Station $pid","Fixture",liveTime())
+                val prefs = listOf(
+                    Triple("player_settings","preferred_audio_language",listOf("pt-BR","en","fr")[pid-1]),
+                    Triple("addon_preferences","installed_addon_urls_ordered","[\"https://shared.invalid/manifest.json\"]"),
+                    Triple(WATCH_PROGRESS_RECENT_FEATURE,"watch_progress_map",com.google.gson.Gson().toJson(
+                        mapOf("fixture-$pid" to com.nuvio.tv.domain.model.WatchProgress("fixture-$pid","movie",
+                            "Synthetic $pid",null,null,null,"fixture-$pid",null,null,null,90000L+pid,
+                            900000L,1700000000000L+pid))))
+                )
+                if (phase == "seed") {
+                    live.edit { p -> check(LiveLocal.edit(p,binding,liveTime()) { it.toggle(channel).watched(channel) }) }
+                    for ((feature,k,v) in prefs) stores.get(pid,feature).edit { it[stringPreferencesKey(k)]=v }
+                }
+                val data = live.data.first()
+                check(LiveLocal.read(data,user,liveTime()).lists.favorites.isEmpty())
+                val lists = LiveLocal.read(data,binding,liveTime()).lists
+                check(lists.favorites.single().id == channel.id && lists.recent.single().id == channel.id)
+                for ((feature,k,v) in prefs) check(stores.get(pid,feature).data.first()[stringPreferencesKey(k)] == v)
+            }
+        }
+        Log.i("C18Lab","migration profiles=3 shared=1 recent=3 favorites=3 resume=3 http=block isolated=3")
         if (phase == "seed") {
             check(code==1106L && !preferences.contains("enabled"))
             waitFor { m.enabled.value }

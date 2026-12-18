@@ -48,7 +48,11 @@ control_tree() {
     done
     (
         cd "$control"
-        python3 native/usenet/scripts/fetch_prebuilts.py
+        for attempt in 1 2 3; do
+            python3 native/usenet/scripts/fetch_prebuilts.py && break
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 5))"
+        done
         git diff --exit-code -- app/src/main app/build.gradle.kts app/libs gradle
         sha256sum --check "$results/media.sha256"
     )

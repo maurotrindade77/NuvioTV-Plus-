@@ -124,7 +124,9 @@ class ProfileDataStoreFactory @Inject constructor(
         withContext(Dispatchers.IO) {
             val live = "live_tv_p$profileId.preferences_pb"
             File(context.filesDir, "datastore").listFiles()?.filter {
-                it.name == live || it.name.startsWith("$live.")
+                it.name == live || it.name.startsWith("$live.") ||
+                    it.name == "tv_tools_p$profileId.preferences_pb" ||
+                    it.name.startsWith("tv_tools_p$profileId.preferences_pb.")
             }?.forEach { it.delete() }
         }
     }
@@ -226,7 +228,8 @@ class ProfileDataStoreFactory @Inject constructor(
         // Wrap store to persist a shadow copy after each successful read.
         // The shadow copy is written once on first data emission (app start),
         // ensuring a consistent backup exists before any corruption can occur.
-        val wrappedStore = ShadowCopyDataStore(store, fileName, scope, this)
+        val wrappedStore = if (fileName == "tv_tools" || fileName.startsWith("tv_tools_p")) store
+            else ShadowCopyDataStore(store, fileName, scope, this)
 
         val scoped = ScopedDataStore(wrappedStore, scope, job)
         cache[fileName] = scoped

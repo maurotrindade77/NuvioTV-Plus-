@@ -11,7 +11,7 @@ for ((bit=0;bit<18;bit++)); do
     markers+=",drawbox=x=$((320+80*bit)):y=740:w=64:h=96:c=white:t=fill:enable='mod(trunc(n/$((1<<bit))),2)'"
 done
 ffmpeg -nostdin -v error -y -f lavfi -i "color=color=0x142331:s=1920x1080:r=24000/1001:d=$seconds" \
-  -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=$seconds" \
+  -f lavfi -i "aevalsrc=0.125*sin(2*PI*(350+10*mod(floor(t/3.003)\,127))*t):s=48000:d=$seconds" \
   -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf:fontsize=58:fontcolor=white:x=300:y=430:text='TCL   %{pts\\:hms}   #%{n}',drawbox=x=300:y=540:w=1320:h=6:color=0x94edcf:t=fill,$markers" \
   -c:v libx264 -profile:v baseline -preset ultrafast -threads 3 -crf 24 -g 72 -keyint_min 72 -sc_threshold 0 \
   -af "volume=0.16" -c:a aac -b:a 48k -f hls -hls_time 3.003 -hls_list_size 0 -hls_playlist_type vod \
@@ -43,4 +43,22 @@ if ((seconds >= 130)); then
         cmp "$next.pts" "old-$next.pts"
     done
 fi
-sha256sum *.ts timeline.m3u8 > timeline.sha256
+# Check synthetic AAC independently of the video marker, including the
+# repeated content with rewritten timestamps. No playback capture.
+python3 - <<'AUDIO'
+from pathlib import Path
+import array, subprocess
+with open('audio-markers.csv','w') as out:
+    print('segment,expected_hz,decoded_hz',file=out)
+    for clip in sorted(Path('.').glob('*.ts')):
+        n=int(clip.stem.split('-')[-1])
+        if n>=65: continue
+        expected=350+10*((n-int(clip.stem.startswith('old-')))%127)
+        raw=subprocess.check_output(['ffmpeg','-loglevel','error','-i',str(clip),'-ss','0.75','-t','1','-map','0:a:0','-f','s16le','-ac','1','-ar','48000','-'])
+        data=array.array('h',raw)
+        if len(data)<47999: continue
+        hz=sum(a<=0<b for a,b in zip(data,data[1:]))
+        print(clip.name,expected,hz,sep=',',file=out)
+        assert abs(hz-expected)<=4,(clip,expected,hz)
+AUDIO
+sha256sum *.ts timeline.m3u8 audio-markers.csv > timeline.sha256

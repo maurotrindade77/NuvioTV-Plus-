@@ -36,6 +36,7 @@ class C21DurationTest {
             for (clock in if (quick) variants.take(1) else variants) {
                 host.durationProbe(clock) { c, main ->
                     val pictures = PictureProbe()
+                    val gc = android.os.Debug.getRuntimeStat("art.gc.gc-count")
                     var lastTimer: Any? = null
                     var lastAttempt = -1L
                     var previous = -1L
@@ -104,6 +105,9 @@ class C21DurationTest {
                         log("result=$samples ${pictures.result()} reopens=$changes beyond=$crossing advanced=$advanced rendered=$rendered stuck=${trace.contains("playlist_stuck")} served=${clock.served.get()} ended=${c._exoPlayer?.playbackState==Player.STATE_ENDED}")
                         c.stopAndRelease()
                     }
+                    val runtime = Runtime.getRuntime()
+                    val collected = android.os.Debug.getRuntimeStat("art.gc.gc-count")
+                    log("memoryCase=$samples java=${runtime.totalMemory()-runtime.freeMemory()} native=${android.os.Debug.getNativeHeapAllocatedSize()} gcBefore=$gc gcAfter=$collected")
                     check(rendered && clock.served.get()>0)
                 }
                 samples++
@@ -160,6 +164,8 @@ class C21DurationTest {
                     lastAudio = audio
                     if (tick++%12==0 || command || elapsed>=duration) {
                         val event = visit?.snapshot(now())?.item
+                        val runtime = Runtime.getRuntime()
+                        log("heapAt=$elapsed java=${runtime.totalMemory()-runtime.freeMemory()} native=${android.os.Debug.getNativeHeapAllocatedSize()} gc=${android.os.Debug.getRuntimeStat("art.gc.gc-count")}")
                         log("t=$elapsed mainMs=${now()-before} position=$position video=${format.width}x${format.height} frames=$frames audio=$audio dropped=${player.videoDecoderCounters?.droppedBufferCount} liveOffset=${player.currentLiveOffset} buffer=${player.totalBufferedDuration} playing=${player.isPlaying} bytes=${event?.bytes} attempts=${event?.attempts} cpu=${android.os.Process.getElapsedCpuTime()} pssKiB=${android.os.Debug.getPss()}")
                     }
                     if (command) c.onEvent(PlayerEvent.OnPlayPause)

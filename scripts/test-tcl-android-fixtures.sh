@@ -78,7 +78,11 @@ if [[ "$C17_LAB" == historical || "$C17_LAB" == historical21 ]]; then
     git worktree add --detach "$RUNNER_TEMP/historical" "$reference"
     cp local.dev.properties "$RUNNER_TEMP/historical/"
     cd "$RUNNER_TEMP/historical"
-    python3 native/usenet/scripts/fetch_prebuilts.py
+    for attempt in 1 2 3; do
+        python3 native/usenet/scripts/fetch_prebuilts.py && break
+        if [[ "$attempt" == 3 ]]; then exit 1; fi
+        sleep "$((attempt * 5))"
+    done
     git diff --exit-code -- app/src/main app/build.gradle.kts gradle
     source scripts/c17/lab.sh
     source scripts/c17/upgrade.sh
@@ -188,6 +192,7 @@ PYCAP
 esac
 
 tests=(
+    com.nuvio.tv.ui.screens.player.C22LocalToolsTest
     com.nuvio.tv.ui.screens.player.C20PlaybackUsageAndroidTest
     com.nuvio.tv.ui.screens.player.C20SecureMediaTest
     com.nuvio.tv.ui.screens.player.C19PlaybackUsageAndroidTest
