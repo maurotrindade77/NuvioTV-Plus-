@@ -145,11 +145,10 @@ fun HomeScreen(
     val store = viewModel.playerSettingsDataStore
     val owner by store.usageOwner.collectAsStateWithLifecycle(initialValue=null)
     val watchedSeries by viewModel.watchedSeriesStateHolder.fullyWatchedSeriesIds.collectAsStateWithLifecycle()
-    val dimWatched = androidx.compose.runtime.key(owner) {
-        val active = owner ?: return@key false
+    val dimWatched = owner?.let { active -> androidx.compose.runtime.key(active) {
         val options by remember(active) { store.tvTools.options(active) }.collectAsStateWithLifecycle(initialValue=null)
         com.nuvio.tv.BuildConfig.FLAVOR == "full" && options?.dimWatched == true && store.currentUsageOwner(active)
-    }
+    } } ?: false
     val pendingPosters = uiState.movieWatchedPending
     val faded: (MetaPreview) -> Boolean = remember(dimWatched,watchedSeries,pendingPosters) {
         { item ->
