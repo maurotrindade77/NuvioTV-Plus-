@@ -194,6 +194,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
         emitScrobbleStart()
     }.onFailure { error ->
         Log.e(PlayerRuntimeController.TAG, "libmpv initialize failed: ${error.message}", error)
+        incidents.signal("MPV ERROR",true)
         attemptDiagnostics.event(AttemptEvent.PLAYER_ERROR)
         val technical = error.message?.trim()?.takeIf { it.isNotEmpty() }
         val explanation = context.getString(com.nuvio.tv.R.string.player_error_mpv_playback_failed)

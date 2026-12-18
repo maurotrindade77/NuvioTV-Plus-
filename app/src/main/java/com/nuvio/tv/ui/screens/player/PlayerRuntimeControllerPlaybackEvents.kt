@@ -380,6 +380,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     val playingNow = view.isPlayingNow()
                     subtitleCueTracker.updateText(view.currentSubtitleText())
                     val cacheBuffering = view.isPausedForCacheNow() || view.isCoreIdleNow()
+                    incidents.sample(null,pos,playingNow,cacheBuffering)
                     var firstFrameReady = hasRenderedFirstFrame
                         if (!firstFrameReady) {
                             firstFrameReady = view.isPositionFromRequestedMedia() &&
@@ -504,6 +505,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     rebufferCount = rebufferCount,
                     rebufferTotalMs = rebufferTotalMs
                 )
+                incidents.sample(player,pos,player.isPlaying,player.playbackState==Player.STATE_BUFFERING)
                 observeLiveAttempt(player, playbackHttpConsent.generation)?.let { trace ->
                     val now = SystemClock.elapsedRealtime()
                     val ahead = player.totalBufferedDuration
@@ -1685,6 +1687,15 @@ fun PlayerRuntimeController.onEvent(
     event: PlayerEvent,
     showPlaybackControls: Boolean = true,
 ) {
+    when(event) {
+        PlayerEvent.OnPlayPause, is PlayerEvent.OnSetPaused -> incidents.invalidate("USER PAUSE_PLAY")
+        is PlayerEvent.OnSeekTo,is PlayerEvent.OnSeekBy,PlayerEvent.OnCommitPreviewSeek -> incidents.invalidate("USER SEEK")
+        is PlayerEvent.OnSelectAudioTrack,is PlayerEvent.OnSelectSubtitleTrack -> incidents.invalidate("USER TRACK")
+        is PlayerEvent.OnSetPlaybackSpeed -> incidents.invalidate("USER SPEED")
+        is PlayerEvent.OnSourceStreamSelected,is PlayerEvent.OnEpisodeStreamSelected -> incidents.invalidate("USER SOURCE")
+        PlayerEvent.OnRetry -> incidents.invalidate("USER RETRY")
+        else -> Unit
+    }
     if (showPlaybackControls && event != PlayerEvent.OnParentalGuideHide && event != PlayerEvent.OnCancelPreviewSeek) {
         onUserInteraction()
     }

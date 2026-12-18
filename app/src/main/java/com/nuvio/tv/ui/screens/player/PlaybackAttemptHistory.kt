@@ -323,11 +323,13 @@ internal fun PlayerRuntimeController.openExoRecoveryAttempt() {
 }
 
 internal fun PlayerRuntimeController.markPlaybackAttempt(kind: AttemptEvent) {
+    incidents.signal(kind.name)
     attemptDiagnostics.event(kind)
     livePlaybackTrace.mark(SystemClock.elapsedRealtime(), kind)
 }
 
 internal fun PlayerRuntimeController.recordPlaybackRecoveryAction(action: TraceRecoveryAction, waitMs: Long? = null) {
+    incidents.action(action, waitMs)
     attemptDiagnostics.recovery(action, waitMs)
     livePlaybackTrace.recovery(SystemClock.elapsedRealtime(), action.label, waitMs)
 }

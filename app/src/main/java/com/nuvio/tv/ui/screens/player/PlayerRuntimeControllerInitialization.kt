@@ -1577,7 +1577,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                         refreshStableProgressResetGate()
                     }
 
+                    override fun onSurfaceSizeChanged(width: Int,height: Int) {
+                        if (_exoPlayer === this@apply) incidents.invalidate("SURFACE")
+                    }
                     override fun onTracksChanged(tracks: Tracks) {
+                        if (_exoPlayer === this@apply) incidents.invalidate("TRACKS")
                         if (isCurrentAttempt()) {
                             observeLiveAttempt(this@apply, httpAttempt)?.tracks(
                                 SystemClock.elapsedRealtime(), tracks.liveTraceSelection(), tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)
@@ -1638,6 +1642,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val trace = observeLiveAttempt(this@apply, httpAttempt)
                         val point = trace?.point(currentPosition, totalBufferedDuration, currentLiveOffset.takeUnless { it == C.TIME_UNSET }, errorTime)
                         val evidence = attemptDiagnostics.current(httpAttempt)?.playerFault(errorTime, error.errorCode, error, point)
+                        evidence?.let { incidents.error(it) }
                         if (trace != null && point != null && evidence != null) {
                             trace.playerError(errorTime, error.errorCode, evidence, point)
                         }
@@ -2167,6 +2172,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     ) {
                         playbackAnalyticsDiagnostics.onLoadCompleted(eventTime, loadEventInfo, mediaLoadData)
                         if (loadRecord(loadEventInfo, finished = true) != null) {
+                            if (loadEventInfo.bytesLoaded>0) incidents.mediaResult(com.nuvio.tv.data.local.ToolOutcome.OK)
                             liveTrace()?.apply {
                                 finished(loadEventInfo.loadTaskId, eventTime.realtimeMs,
                                     mediaLoadData.dataType == C.DATA_TYPE_MEDIA && currentManifest is androidx.media3.exoplayer.hls.HlsManifest,
@@ -2220,6 +2226,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (finished) trace?.finished(load.loadTaskId, eventTime.realtimeMs, false)
                         val evidence = record.loadFault(eventTime.realtimeMs,
                             TraceResource.fromLoad(data.dataType, adaptive), load.loadTaskId, error, point, load.bytesLoaded, load.loadDurationMs)
+                        if (evidence!=null && error!=null) incidents.error(evidence)
                         if (trace != null && point != null && evidence != null) {
                             trace.loadFault(eventTime.realtimeMs, evidence, load.loadDurationMs, error == null, point)
                         }

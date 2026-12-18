@@ -1,0 +1,136 @@
+package com.nuvio.tv.data.local
+
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable internal data class IncidentLine(val ms: Long, val fact: String, val attempt: Long)
+@Serializable internal data class TvIncident(
+    val id: String, val time: Long, val reason: String, val partial: Boolean, val lines: List<IncidentLine>
+)
+@Serializable internal enum class ToolStage { CATALOG, SOURCES, LINK, MEDIA }
+@Serializable internal enum class ToolOutcome { OK, EMPTY, FAILURE, TIMEOUT, CANCEL }
+@Serializable internal data class AddonObservation(
+    val time: Long, val key: String, val stage: ToolStage, val outcome: ToolOutcome, val elapsed: Long
+)
+
+@Serializable internal data class ToolHistory(
+    val incidents: List<TvIncident> = emptyList(),
+    val addons: List<AddonObservation> = emptyList(),
+) {
+    fun prune(now: Long) = copy(
+        incidents = incidents.filter { now-it.time in 0 until 86_400_000L }.takeLast(3),
+        addons = addons.filter { now-it.time in 0 until 604_800_000L }.takeLast(160)
+    )
+    fun withIncident(entry: TvIncident, now: Long) =
+        copy(incidents=incidents.filterNot { it.id==entry.id } + entry).prune(now)
+    fun withAddon(entry: AddonObservation, now: Long) = copy(addons=addons+entry).prune(now)
+}
+
+/** Only scoped, typed observations. No request/response objects, file names or playback titles. */
+internal class TvTools(private val factory: ProfileDataStoreFactory) {
+    private val io=CoroutineScope(Dispatchers.IO+SupervisorJob())
+    private val json=Json { ignoreUnknownKeys=true }
+    private val queue=Channel<suspend () -> Unit>(256)
+    private val disabled=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val epoch=java.util.concurrent.atomic.AtomicLong()
+    val revision get()=epoch.get()
+    private fun current(owner: LiveScope) = !factory.isProfileDeleted(owner.profile) &&
+        factory.liveSessions.state.value.scope(owner.profile)==owner
+    private fun store(owner: LiveScope) = factory.get(owner.profile,"tv_tools")
+    private fun key(owner: LiveScope) = stringPreferencesKey("journal_"+owner.binding)
+    private fun decode(raw: String?) = raw?.takeIf { it.length<=131072 }?.let {
+        runCatching { json.decodeFromString<ToolHistory>(it) }.getOrNull()
+    } ?: ToolHistory()
+    private fun enabledKey(owner: LiveScope) = androidx.datastore.preferences.core.booleanPreferencesKey("record_"+owner.binding)
+    private val loaded=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val loading=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    init {
+        io.launch {
+            for (write in queue) try { write() } catch (e: CancellationException) { ensureActive() }
+                catch (_: Exception) { /* A diagnostic must not interrupt playback. */ }
+        }
+    }
+    fun allowed(owner: LiveScope): Boolean {
+        if (!current(owner) || !factory.usageMeter.enabled.value) return false
+        val k=owner.usageKey()
+        if (k !in loaded) {
+            if (loading.add(k)) io.launch {
+                try {
+                    val prefs=store(owner).data.first()
+                    if (current(owner)) {
+                        if (prefs[enabledKey(owner)]==false) disabled.add(k) else disabled.remove(k)
+                        loaded.add(k)
+                        purge(owner)
+                    }
+                } catch (_: Exception) { } finally { loading.remove(k) }
+            }
+            return false
+        }
+        return k !in disabled
+    }
+    fun observe(owner: LiveScope) = store(owner).data.map { p ->
+        if (current(owner)) (p[enabledKey(owner)]!=false) to decode(p[key(owner)]).prune(System.currentTimeMillis())
+        else false to ToolHistory()
+    }.catch { emit(false to ToolHistory()) }
+    fun forget() {
+        epoch.incrementAndGet()
+        loaded.clear()
+        disabled.clear()
+    }
+    fun recording(owner: LiveScope, enabled: Boolean) {
+        if (!current(owner)) return
+        val k=owner.usageKey()
+        if (!enabled) disabled.add(k)
+        epoch.incrementAndGet()
+        io.launch {
+            runCatching {
+                store(owner).edit { p -> if (current(owner)) p[enabledKey(owner)]=enabled }
+                if (enabled && current(owner)) disabled.remove(k)
+            }
+        }
+    }
+    private suspend fun change(owner: LiveScope, update: (ToolHistory)->ToolHistory) {
+        if (!current(owner)) return
+        store(owner).edit { p ->
+            if (!current(owner)) return@edit
+            val k=key(owner)
+            val data=update(decode(p[k])).prune(System.currentTimeMillis())
+            if (data==ToolHistory()) p.remove(k)
+            else {
+                val text=json.encodeToString(ToolHistory.serializer(),data)
+                if (text.toByteArray().size<=131072) p[k]=text
+            }
+        }
+    }
+    suspend fun purge(owner: LiveScope) = change(owner) { it }
+    fun clear(owner: LiveScope, incidents: Boolean) {
+        epoch.incrementAndGet()
+        io.launch { runCatching { change(owner) { if (incidents) it.copy(incidents=emptyList()) else it.copy(addons=emptyList()) } } }
+    }
+    fun save(owner: LiveScope, incident: TvIncident, version: Long) {
+        if (version!=revision || !allowed(owner)) return
+        queue.trySend {
+            change(owner) { if (version==revision && allowed(owner)) it.withIncident(incident,System.currentTimeMillis()) else it }
+        }
+    }
+    fun start(owner: LiveScope, origin: String?, stage: ToolStage): ((ToolOutcome)->Unit)? {
+        if (origin.isNullOrBlank() || !allowed(owner)) return null
+        val id=liveOrigin(owner.binding+"|"+origin).take(16)
+        val start=android.os.SystemClock.elapsedRealtime()
+        val version=revision
+        val completed=java.util.concurrent.atomic.AtomicBoolean()
+        return { result ->
+            if (completed.compareAndSet(false,true) && version==revision && allowed(owner)) {
+                val row=AddonObservation(System.currentTimeMillis(),id,stage,result,android.os.SystemClock.elapsedRealtime()-start)
+                queue.trySend {
+                    change(owner) { if (version==revision && allowed(owner)) it.withAddon(row,System.currentTimeMillis()) else it }
+                }
+            }
+        }
+    }
+}

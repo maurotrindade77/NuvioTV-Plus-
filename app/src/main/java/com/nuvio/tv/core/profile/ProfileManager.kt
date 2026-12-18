@@ -39,6 +39,13 @@ class ProfileManager @Inject constructor(
         .map { true }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
+    internal fun addonObservation(key: String, stage: com.nuvio.tv.data.local.ToolStage):
+        ((com.nuvio.tv.data.local.ToolOutcome) -> Unit)? {
+        if (!activeProfileReady.value) return null
+        val owner = factory.liveSessions.state.value.scope(activeProfileId.value)
+        return factory.tvTools.start(owner, key, stage)
+    }
+
     val hasEverSelectedProfile: StateFlow<Boolean> = profileDataStore.hasEverSelectedProfile
         .stateIn(scope, SharingStarted.Eagerly, false)
 

@@ -80,6 +80,7 @@ internal fun PlayerRuntimeController.prepareUsageVisit() {
 
 internal fun PlayerRuntimeController.usageAttempt(url: String, media3: Boolean): TransferListener? {
     prepareUsageVisit()
+    incidents.opening(media3)
     val owner = playerSettingsDataStore.captureLiveScope(profileId)
     if (owner != usageScope) return null
     val name = buildString {
@@ -121,6 +122,7 @@ internal fun PlayerRuntimeController.usagePlaying(playing: Boolean, live: Boolea
 }
 
 internal fun PlayerRuntimeController.endUsage() {
+    incidents.close("EXIT")
     usageVisit?.let { usageMeter.checkpoint(it, finish = true) }
     usageVisit = null
 }

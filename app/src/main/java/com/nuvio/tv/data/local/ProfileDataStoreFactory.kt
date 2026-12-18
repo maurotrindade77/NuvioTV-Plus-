@@ -59,6 +59,7 @@ internal val discoverLocationMigration = object : DataMigration<Preferences> {
 class ProfileDataStoreFactory @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    internal val tvTools by lazy { TvTools(this) }
     internal val liveSessions = LiveSessions()
     internal val usageMeter by lazy { PlaybackUsageMeter(context,liveSessions) }
     private val liveWrites = kotlinx.coroutines.sync.Mutex()
@@ -103,6 +104,7 @@ class ProfileDataStoreFactory @Inject constructor(
     suspend fun clearProfile(profileId: Int) {
         if (profileId == 1) return
         liveSessions.invalidate(profileId)
+        tvTools.forget()
         usageMeter.delete(profileId)
         deletedProfileIds.add(profileId)
         liveWrites.withLock { /* Drain an edit accepted before invalidation. */ }
@@ -129,6 +131,7 @@ class ProfileDataStoreFactory @Inject constructor(
 
     suspend fun clearProfileScopedData() = withContext(Dispatchers.IO) {
         liveSessions.invalidate()
+        tvTools.forget()
         usageMeter.delete(null)
         liveWrites.withLock {
             val live = synchronized(lock) {

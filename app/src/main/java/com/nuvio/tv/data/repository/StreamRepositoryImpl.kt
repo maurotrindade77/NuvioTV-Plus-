@@ -810,7 +810,10 @@ class StreamRepositoryImpl @Inject constructor(
         val renewal = streamSearchSessions.rejectLink(key, addonKey, source.url)
 
         val lookup = async(start = CoroutineStart.LAZY) {
-            playbackAddonStreams.getStreams(addonStreamUrl(addon, source.type, source.videoId), policy, forceRefresh = true)
+            observeResponse(profileManager.addonObservation(addonKey, com.nuvio.tv.data.local.ToolStage.LINK),
+                { it.streams.isNullOrEmpty() }) {
+                playbackAddonStreams.getStreams(addonStreamUrl(addon, source.type, source.videoId), policy, forceRefresh = true)
+            }
         }
         val watch = launch(start = CoroutineStart.UNDISPATCHED) {
             combine(httpMode.state, profileManager.activeProfileId) { mode, profile ->
@@ -879,7 +882,12 @@ class StreamRepositoryImpl @Inject constructor(
         val addonLogo = addon.logo
         val addonKey = addon.baseUrl.sha256()
 
-        return when (val result = safeApiCall(context) { playbackAddonStreams.getStreams(streamUrl, httpPolicy, forceRefresh) }) {
+        return when (val result = safeApiCall(context) {
+            observeResponse(profileManager.addonObservation(addonKey, com.nuvio.tv.data.local.ToolStage.SOURCES),
+                { it.streams.isNullOrEmpty() }) {
+                playbackAddonStreams.getStreams(streamUrl, httpPolicy, forceRefresh)
+            }
+        }) {
             is NetworkResult.Success -> {
                 val streams = result.data.streams?.map { 
                     it.toDomain(addonName, addonLogo).copy(addonSourceKey = addonKey)

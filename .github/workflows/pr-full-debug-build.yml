@@ -350,7 +350,7 @@ jobs:
             :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
             --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
-            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
+            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
             --tests '*EpisodeRatingsRepositoryTest' --tests '*PlayerStartupPlaybackPolicyTest' \
             --tests '*ManifestPrefixDashTest' --tests '*MemoryBudget*' --stacktrace
           mkdir -p "$RUNNER_TEMP/tcl-android-fixtures"
@@ -379,7 +379,7 @@ jobs:
               import re
               names = ["C19PlaybackUsageTest", "C20PlaybackUsageTest", "CurrentStreamIndexTest",
                        "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
-                       "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest"]
+                       "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest"]
               for name in names:
                   source, = Path("app/src/test").rglob(name + ".kt")
                   expected = {method.strip(chr(96)) for method in

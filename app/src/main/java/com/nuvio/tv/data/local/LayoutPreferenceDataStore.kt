@@ -52,6 +52,9 @@ class LayoutPreferenceDataStore @Inject constructor(
     private val factory: ProfileDataStoreFactory,
     private val profileManager: ProfileManager
 ) {
+    internal fun catalogObservation(base: String) =
+        profileManager.addonObservation(liveOrigin(base), ToolStage.CATALOG)
+
     companion object {
         private const val TAG = "LayoutPreferenceDS"
         private const val FEATURE = "layout_settings"

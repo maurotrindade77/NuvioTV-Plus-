@@ -55,6 +55,8 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
     private var lastPositionForStallMs: Long = -1L
     private var positionLastAdvancedAtMs: Long = sessionStartedAtElapsedMs
     private var positionStallActive: Boolean = false
+    internal val readyStall get() = positionStallActive
+    internal val completedBytes get() = totalBytesLoaded
     private var positionStallCount: Int = 0
     private var longestPositionStallMs: Long = 0L
 

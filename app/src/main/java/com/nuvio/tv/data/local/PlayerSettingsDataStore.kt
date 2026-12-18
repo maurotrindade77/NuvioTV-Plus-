@@ -2152,6 +2152,7 @@ class PlayerSettingsDataStore @Inject constructor(
         store().edit { it[lastPlaybackDiagnosticsKey] = diagnostics.toJson() }
     }
 
+    internal val tvTools get() = factory.tvTools
     internal val usageMeter = factory.usageMeter
     internal val usageOwner = kotlinx.coroutines.flow.combine(profileManager.activeProfileId, factory.liveSessions.state) { profile, session ->
         session.scope(profile)

@@ -555,6 +555,7 @@ class PlayerRuntimeController(
     internal val playbackIssueReportRequestVersion = AtomicLong(0L)
     internal val playbackAnalyticsDiagnostics = PlayerPlaybackAnalyticsDiagnostics()
     internal val livePlaybackTrace = LivePlaybackTrace()
+    internal val incidents = PlaybackIncidents(this)
     internal val attemptDiagnostics = PlaybackAttemptDiagnostics(profileId)
     internal val loadingDiagnosticEvents: ArrayDeque<PlayerLoadingDiagnosticEvent> = ArrayDeque()
     internal val loadingDiagnosticRawEventLines: ArrayDeque<String> = ArrayDeque()
