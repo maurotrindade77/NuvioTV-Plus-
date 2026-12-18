@@ -237,7 +237,7 @@ fun GridContentCard(
                     AsyncImage(
                         model = imageModel,
                         contentDescription = item.name,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().homePosterTone(item,isWatched,isFocused),
                         contentScale = ContentScale.Crop,
                         placeholder = bgPainter,
                         error = bgPainter,

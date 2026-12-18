@@ -429,7 +429,7 @@ fun ContentCard(
                     AsyncImage(
                         model = imageModel,
                         contentDescription = item.name,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().homePosterTone(item,isWatched,isFocused),
                         placeholder = backgroundPainter,
                         error = backgroundPainter,
                         fallback = backgroundPainter,
@@ -774,3 +774,9 @@ private fun isSelectKey(keyCode: Int): Boolean {
         keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
         keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
 }
+
+internal val LocalHomePosterTone = androidx.compose.runtime.compositionLocalOf<(MetaPreview) -> Boolean> { { false } }
+
+@Composable
+internal fun Modifier.homePosterTone(item: MetaPreview, watched: Boolean, focused: Boolean): Modifier =
+    if (watched && !focused && LocalHomePosterTone.current(item)) graphicsLayer { alpha = 0.48f } else this

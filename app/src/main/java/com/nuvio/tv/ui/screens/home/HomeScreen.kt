@@ -142,6 +142,22 @@ fun HomeScreen(
     }
 
     val movieWatchedStatus = uiState.movieWatchedStatus
+    val store = viewModel.playerSettingsDataStore
+    val owner by store.usageOwner.collectAsStateWithLifecycle(initialValue=null)
+    val watchedSeries by viewModel.watchedSeriesStateHolder.fullyWatchedSeriesIds.collectAsStateWithLifecycle()
+    val dimWatched = androidx.compose.runtime.key(owner) {
+        val active = owner ?: return@key false
+        val options by remember(active) { store.tvTools.options(active) }.collectAsStateWithLifecycle(initialValue=null)
+        com.nuvio.tv.BuildConfig.FLAVOR == "full" && options?.dimWatched == true && store.currentUsageOwner(active)
+    }
+    val pendingPosters = uiState.movieWatchedPending
+    val faded: (MetaPreview) -> Boolean = remember(dimWatched,watchedSeries,pendingPosters) {
+        { item ->
+            dimWatched && homeItemStatusKey(item.id,item.apiType) !in pendingPosters &&
+                (item.apiType == "movie" || (item.apiType == "series" && item.id in watchedSeries &&
+                    viewModel.watchedSeriesStateHolder.isSeriesValidationFresh(item.id)))
+        }
+    }
     // Use a stable lambda whose identity NEVER changes. The lambda captures
     // movieWatchedStatus via rememberUpdatedState so it always reads the latest
     // value without forcing downstream recomposition from lambda identity change.
@@ -378,6 +394,9 @@ fun HomeScreen(
                                 )
                         }
                     ) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            com.nuvio.tv.ui.components.LocalHomePosterTone provides faded
+                        ) {
                         when (uiState.homeLayout) {
                             HomeLayout.CLASSIC -> ClassicHomeRoute(
                                 viewModel = viewModel,
@@ -421,6 +440,7 @@ fun HomeScreen(
                                 isCatalogItemWatched = isCatalogItemWatched,
                                 onCatalogItemLongPress = onCatalogItemLongPress
                             )
+                        }
                         }
                     }
                 }
