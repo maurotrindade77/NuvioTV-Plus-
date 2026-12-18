@@ -247,6 +247,8 @@ internal fun PlayerRuntimeController.pauseForLifecycle() {
         }
     }
     // Mark we're in background so onPlayerError can defer recovery to onResume.
+    newPlaybackCommand()
+    incidents.invalidate("BACKGROUND")
     isInBackground = true
 
     // Release the session while backgrounded so Bluetooth controls cannot resume playback.
@@ -695,8 +697,13 @@ internal fun PlayerRuntimeController.seekPlaybackTo(
                     _uiState.update { it.copy(isBuffering = true) }
                 }
             }
-            player.setSeekParameters(seekParameters)
-            player.seekTo(positionMs)
+            val previous = player.seekParameters
+            try {
+                player.setSeekParameters(if (exact) SeekParameters.EXACT else seekParameters)
+                player.seekTo(positionMs)
+            } finally {
+                player.setSeekParameters(previous)
+            }
         }
     }
 }

@@ -1722,6 +1722,7 @@ fun PlayerRuntimeController.onEvent(
                 if (paused == activeIntent) toggleOwnPlayback()
                 return
             }
+            if (paused != userPausedManually) newPlaybackCommand()
             if (incident != null) {
                 incident.paused = paused
                 if (_uiState.value.isRenewingPlaybackSource && !incident.ready && !incident.preparing) {
@@ -2202,6 +2203,7 @@ fun PlayerRuntimeController.onEvent(
             filterEpisodeStreamsByAddon(event.addonName)
         }
         is PlayerEvent.OnEpisodeStreamSelected -> {
+            newPlaybackCommand(replace = true)
             markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)
             switchToEpisodeStream(event.stream)
         }
@@ -2231,6 +2233,7 @@ fun PlayerRuntimeController.onEvent(
             filterSourceStreamsByLanguageAndQuality(com.nuvio.tv.ui.screens.stream.ManualStreamSelection(), clearAddon = true)
         }
         is PlayerEvent.OnSourceStreamSelected -> {
+            newPlaybackCommand(replace = true)
             markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)
             beginStreamFallbackSession(event.stream, _uiState.value.sourceFallbackCandidates())
             switchToSourceStream(event.stream)

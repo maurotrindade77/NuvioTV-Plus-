@@ -851,7 +851,7 @@ internal fun PlayerRuntimeController.cancelStallWatchdog() {
     stallWatchdogJob = null
 }
 
-/** Tiny skip past the buffered edge to force Media3 to cancel the in-flight Range request. */
+/** Never turn the amount of buffered content into a forward seek. */
 internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
     if (sourceRenewalJob?.isActive == true || playbackRecovery?.preparing == true) return
     if (stallWatchdogJob?.isActive == true || liveWindowRecovery?.isRecovering == true) return
@@ -860,6 +860,7 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
     if (!hasRenderedFirstFrame && !playbackRecoverySession.continuity.continuousLive) return
     val generation = playbackHttpConsent.generation
 
+    val intent = RecoveryIntent(this)
     stallWatchdogJob = scope.launch {
         var lastBufferedPosition = player.bufferedPosition
         var lastPosition = player.currentPosition
@@ -874,7 +875,7 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
             val position = player.currentPosition
             if (userPausedManually || !player.playWhenReady || pendingPreviewSeekPosition != null ||
                 lastExoSeekAtMs?.let { nowMs - it < PlayerRuntimeController.STALL_WATCHDOG_THRESHOLD_MS } == true ||
-                buffered != lastBufferedPosition || position != lastPosition
+                player.playbackSuppressionReason != 0 || usefulProgress(position, buffered, lastPosition, lastBufferedPosition)
             ) {
                 lastBufferedPosition = buffered
                 lastPosition = position
@@ -887,8 +888,11 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
             )
             if (decision == PlayerStallWatchdogPolicy.Decision.KeepWaiting) continue
             val live = player.isCurrentMediaItemLive || playbackRecoverySession.continuity.continuousLive
-            if (decision is PlayerStallWatchdogPolicy.Decision.SeekPastBufferedEdge && !live) {
-                player.seekTo(decision.targetMs)
+            if (!intent.valid()) return@launch
+            if (!live && decision is PlayerStallWatchdogPolicy.Decision.SeekPastBufferedEdge) {
+                // No new automatic transport change for a suspicion with playable reserve.
+                incidents.signal("BUFFER RETAIN_POSITION", true)
+                showControlsTemporarily()
             } else {
                 handleStalledPlayback(position, live)
             }
@@ -988,21 +992,20 @@ internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
 ) {
     val generation = playbackHttpConsent.generation
     val url = currentStreamUrl
+    val intent = RecoveryIntent(this)
     cancelFirstFrameWatchdog()
     cancelStallWatchdog()
-    if (clearResumeProgress) {
-        pendingResumeProgress = null
-    }
-    _uiState.update {
-        it.copy(
-            pendingSeekPosition = if (fromPositionMs > 0L) fromPositionMs else null,
-            error = null,
-            showLoadingOverlay = it.loadingOverlayEnabled
-        )
-    }
     scope.launch {
         yield()
-        if (generation != playbackHttpConsent.generation || currentStreamUrl != url) return@launch
+        if (!intent.valid() || generation != playbackHttpConsent.generation || currentStreamUrl != url) return@launch
+        if (clearResumeProgress) pendingResumeProgress = null
+        _uiState.update {
+            it.copy(
+                pendingSeekPosition = fromPositionMs.takeIf { ms -> ms > 0L },
+                error = null,
+                showLoadingOverlay = it.loadingOverlayEnabled
+            )
+        }
         runCatching {
             releasePlayer(flushPlaybackState = true, keepTorrentStream = true)
             reinitializeCurrentStream()

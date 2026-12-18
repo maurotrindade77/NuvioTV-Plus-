@@ -296,6 +296,7 @@ class PlayerRuntimeController(
     internal val playbackRecoverySession = PlaybackRecoverySession()
     internal var lastExoSeekAtMs: Long? = null
     internal var playbackRecovery: PlaybackRecoveryIncident? = null
+    internal var commandSerial = 0L
     internal var sourceRenewalJob: Job? = null
 
     /** URL picked by auto source selection; only this source falls back to the next match on failure. */

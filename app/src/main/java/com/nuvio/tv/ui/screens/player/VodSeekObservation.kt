@@ -57,6 +57,7 @@ internal fun PlayerRuntimeController.observeVodSeek(player: Player) {
 internal fun PlayerRuntimeController.commandSeek(
     target: Long, sync: SeekParameters, origin: SeekOrigin, exact: Boolean = false
 ) {
+    newPlaybackCommand(seek = target)
     val exo = _exoPlayer?.takeUnless { isUsingMpvEngine() || _playbackTimeline.value.isLive }
     if (exo != null) {
         observeVodSeek(exo)
@@ -71,5 +72,8 @@ internal fun PlayerRuntimeController.commandSeek(
             target, adjustment, !exo.playWhenReady)
     }
     seekPlaybackTo(target, sync, exact)
-    if (exo != null) observeVodSeek(exo)
+    if (exo != null) {
+        observeVodSeek(exo)
+        maybeScheduleStallWatchdog()
+    }
 }

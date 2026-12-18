@@ -79,6 +79,10 @@ internal fun PlayerRuntimeController.tryFallbackToNextSourceAfterError(errorMess
     if (sourceFallbackJob?.isActive == true) return true
     if (!streamAutoPlayFallbackActive || autoSwitchInternalPlayerOnErrorEnabled) return false
     if (hasRenderedFirstFrame && !tunneledFirstFrameAssumed) return false
+    if (isInBackground || userPausedManually || sourceRenewalJob?.isActive == true) return false
+    val token = RecoveryIntent(this)
+    fun applicable() = canContinueRecovery(token.valid() && sourceRenewalJob?.isActive != true,
+        _exoPlayer?.isPlaying == true, hasRenderedFirstFrame && !tunneledFirstFrameAssumed, true)
     val failedUrl = currentStreamUrl
     if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
     if (sourceFallbackAttempts >= streamAutoPlayFallbackMaxSources) {
@@ -100,10 +104,12 @@ internal fun PlayerRuntimeController.tryFallbackToNextSourceAfterError(errorMess
         // Joins the shared source search, so results the stream screen already found are reused.
         loadSourceStreams(forceRefresh = false)
         val settings = playerSettingsDataStore.playerSettings.first()
+        if (!applicable()) return@launch
         val installedAddonNames = streamAddonsFor(videoId).map { it.displayName }.toSet()
 
         var polls = 0
         while (sourceFallbackAttempts < streamAutoPlayFallbackMaxSources) {
+            if (!applicable()) return@launch
             val sources = _uiState.value
             val next = nextSourceFallbackCandidate(
                 streams = sources.sourceAllStreams,
@@ -126,6 +132,7 @@ internal fun PlayerRuntimeController.tryFallbackToNextSourceAfterError(errorMess
 
             val playable = (directDebridResolver.resolveToPlayableStream(next, season, episode)
                 as? DirectDebridPlayableResult.Success)?.stream
+            if (!applicable()) return@launch
             val url = playable?.getStreamUrl()
             if (playable == null || url.isNullOrBlank() || url == failedUrl) {
                 Log.d(PlayerRuntimeController.TAG, "Fallback source from ${next.addonName} has no playable link, trying the next one")
@@ -141,8 +148,10 @@ internal fun PlayerRuntimeController.tryFallbackToNextSourceAfterError(errorMess
             return@launch
         }
 
+        if (!applicable()) return@launch
         // The last source that failed may have been saved for reuse.
         streamCacheKey?.let { streamLinkCacheDataStore.remove(it) }
+        if (!applicable()) return@launch
         _uiState.update {
             it.copy(
                 error = errorMessage,

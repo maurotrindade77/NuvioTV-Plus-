@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
@@ -343,6 +344,13 @@ private fun PlayerRuntimeController.isCurrent(incident: PlaybackRecoveryIncident
 
 private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackRecoveryIncident) {
     sourceRenewalJob?.cancel()
+    sourceFallbackJob?.cancel()
+    if (!incident.failure.liveWindow && incident.attempts >= 5) {
+        incidents.signal("LIMIT", true)
+        cancelPlaybackSourceRenewal()
+        presentTerminalPlaybackError(incident.failure.message)
+        return
+    }
     if (incident.failure.liveWindow && !incident.session.liveWindow.canReopenAfterWait) {
         recordLoadingDiagnosticEvent("network_recovery", "terminal")
         cancelPlaybackSourceRenewal()
@@ -352,7 +360,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
     }
     incident.preparing = false
     incident.ready = false
-    val generation = playbackHttpConsent.generation
+    val token = RecoveryIntent(this)
     val failedUrl = currentStreamUrl
     val failure = incident.failure
     val now = SystemClock.elapsedRealtime()
@@ -368,47 +376,39 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             "serverWaitMs=${incident.serverWaitMs(now)} resource=${failure.resource} status=${failure.status}",
         recoveryWaitMs = wait)
     val job = scope.launch(start = CoroutineStart.LAZY) {
-        delay(wait)
-        if (!isCurrent(incident) || playbackHttpConsent.generation != generation || currentStreamUrl != failedUrl) return@launch
-        if (isInBackground || incident.paused) {
-            sourceRenewalJob = null
-            return@launch
+        fun permitted(): Boolean {
+            if (!isCurrent(incident) || !isActive) return false
+            if (!token.valid() || incident.paused) {
+                sourceRenewalJob = null
+                return false
+            }
+            val resumed = failure.stalledAtPosition != null && _exoPlayer?.let {
+                it.playbackState == Player.STATE_READY && it.isPlaying
+            } == true
+            if (canContinueRecovery(true, resumed, false, false)) return true
+            incidents.signal("SPONTANEOUS")
+            cancelPlaybackSourceRenewal()
+            _uiState.update { it.copy(showLoadingOverlay = false, isBuffering = false) }
+            return false
         }
+        delay(wait)
+        if (!permitted()) return@launch
         val network = awaitPlaybackNetwork(context, failedUrl.startsWith("rtsp://", ignoreCase = true))
-        while (true) {
+        while (permitted()) {
             val serverWait = incident.serverWaitMs(SystemClock.elapsedRealtime())
             if (serverWait == 0L) break
             delay(serverWait)
         }
-        if (!isCurrent(incident) || playbackHttpConsent.generation != generation || currentStreamUrl != failedUrl) return@launch
-        if (isInBackground || incident.paused) {
-            sourceRenewalJob = null
-            return@launch
-        }
+        if (!permitted()) return@launch
         val stalledAt = failure.stalledAtPosition
-        if (stalledAt != null && _exoPlayer?.let {
-                it.playbackState == Player.STATE_READY && it.isPlaying && it.currentPosition > stalledAt
-            } == true) {
-            cancelPlaybackSourceRenewal()
-            return@launch
-        }
         val attempt = incident.nextAttempt()
         val changedNetwork = network != null && incident.session.playbackNetwork?.let { it != network } == true
         val lookup = if (failure.renew && (failure.renewBeforeReopening || attempt > 1 || changedNetwork)) {
-            renewPlaybackRecoverySource(incident, failedUrl) {
-                // Revoke only the discarded transport, including bodies already opened.
-                // Lightweight prepare below still works on the untouched first attempt.
-                exoHttpAttempt?.cancelTransport()
-                _exoPlayer?.stop()
-            }
+            renewPlaybackRecoverySource(incident, failedUrl)
         } else {
             null
         }
-        if (!isCurrent(incident) || playbackHttpConsent.generation != generation || currentStreamUrl != failedUrl) return@launch
-        if (isInBackground) {
-            sourceRenewalJob = null
-            return@launch
-        }
+        if (!permitted()) return@launch
         if (lookup?.lookup?.retryAfterMs != null) {
             incident.deferForServer(SystemClock.elapsedRealtime(), lookup.lookup.retryAfterMs)
             sourceRenewalJob = null
@@ -434,7 +434,12 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             return@launch
         }
 
+        if (!permitted()) return@launch
         incident.preparing = true
+        if (lookup != null) {
+            exoHttpAttempt?.cancelTransport()
+            _exoPlayer?.stop()
+        }
         if (failure.liveWindow) incident.session.liveWindow.reserveAfterWait()
         sourceRenewalJob = null
         val resume = RenewalResume(incident.resumePosition, incident.paused)
@@ -488,13 +493,11 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
 private suspend fun PlayerRuntimeController.renewPlaybackRecoverySource(
     incident: PlaybackRecoveryIncident,
     failedUrl: String,
-    onLookupStarted: () -> Unit,
 ): RenewedPlaybackSource? {
     val request = currentSourceStreamsRequest() ?: return null
     val addon = currentAddonName?.takeIf(String::isNotBlank) ?: return null
     val addonKey = currentAddonSourceKey?.takeIf(String::isNotBlank) ?: return null
     if (!incident.reserveLookup(SystemClock.elapsedRealtime())) return null
-    onLookupStarted()
     val lookup = RejectedAddonSource(profileId, request.type, request.videoId, request.season, request.episode,
         addon, addonKey, failedUrl)
     val identity = currentCachedSourceIdentity(addon)
