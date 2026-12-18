@@ -101,7 +101,17 @@ case "$C17_LAB" in
             run_lab "$prefix-$round-$edition" "$package.C21RangeTest"
         done
         exit 0 ;;
-    selector)
+    selector|selector-A)
+        suffix=""
+        if [[ "$C17_LAB" == selector-A ]]; then
+            control_tree
+            cd "$control"
+            python3 "$root/scripts/c17/reference-selector.py"
+            git diff --exit-code -- app/src/main app/build.gradle.kts gradle
+            git diff -- 'app/src/androidTest/*/C21Remote.kt' > "$results/reference.diff"
+            test -s "$results/reference.diff"
+            suffix=-A
+        fi
         assemble_lab
         selection="$package.StreamSourcesPanelRemoteTest#c21Remote,$package.EpisodeSourcesRemoteTest#c21Remote,com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest#c21Remote"
         failed=0
@@ -114,7 +124,7 @@ case "$C17_LAB" in
                 scale=1.0
                 if [[ "$layout" == large* ]]; then scale=1.25; fi
                 "${adb[@]}" shell settings put system font_scale "$scale"
-                trial="panel-selector-$size-$layout"
+                trial="panel-selector-$size-$layout$suffix"
                 "${adb[@]}" shell rm -f '/data/local/tmp/c21-*.png'
                 run_lab "$trial" "$selection" || failed=1
                 for panel in INITIAL CURRENT EPISODE; do
