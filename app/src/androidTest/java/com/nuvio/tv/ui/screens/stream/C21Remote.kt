@@ -234,7 +234,7 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
                     node("origin-$i").assertIsSelected().assertIsDisplayed()
                     assertEquals(if (i == 0) null else "\u0000"+(i-1),addon.value)
                     if (strip) node("strip").assertIsFocused()
-                    else onNode(isFocused()).assert(SemanticsMatcher("card") {
+                    else onNode(isFocused()).assert(SemanticsMatcher("card after origin $i forward=$forward rtl=$rtl") {
                         it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("manual-card-")==true
                     })
                     if (i==8 && strip) capture("distant")

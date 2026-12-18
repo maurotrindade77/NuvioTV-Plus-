@@ -267,6 +267,9 @@ internal fun ManualSourceBrowser(
     var inCards by remember { mutableStateOf(true) }
     var ticket by remember { mutableIntStateOf(0) }
     var requested by remember { mutableStateOf<Long?>(null) }
+    // A removed LazyColumn item may hand focus to a control during remeasure.
+    // Keep the explicit card command separate from incidental focus callbacks.
+    var lateral by remember { mutableStateOf<Long?>(null) }
     val list = rememberLazyListState()
     val controls = remember { primaryFields.associateWith { FocusRequester() } }
     val more = remember { FocusRequester() }
@@ -312,12 +315,15 @@ internal fun ManualSourceBrowser(
             else -> "\u0000"+row.key
         })
     }
-    fun step(right: Boolean) {
+    fun step(right: Boolean, fromCard: Long? = null) {
         val next = neighborOrigin(keys,criteria[SourceField.ORIGIN],view.eligibleOrigins,right,rtl) ?: return
+        lateral = fromCard
+        ticket++
         chooseOrigin(keys.getOrNull(next-1))
         previous = 0
     }
     fun open(item: SourceField?) {
+        lateral = null
         leaveCards()
         menu = item?.let(controls::getValue) ?: more
         field = item
@@ -351,12 +357,14 @@ internal fun ManualSourceBrowser(
         if (menu != null) return@LaunchedEffect
         val target = when {
             restore != null -> view.nearest(catalog.cards.getOrNull(restore)?.id,restore)
+            lateral != null -> view.nearest(lateral,0)
             requested != null -> view.nearest(requested,previous)
             !moved -> view.nearest(activeId)
             inCards -> view.nearest(focus,previous)
             else -> return@LaunchedEffect
         }
         if (target == null) {
+            lateral = null
             if (!loading || criteria.isNotEmpty()) strip.requestFocus()
             return@LaunchedEffect
         }
@@ -370,19 +378,21 @@ internal fun ManualSourceBrowser(
         val command = ticket
         repeat(3) {
             if (command != ticket || menu != null ||
-                !(inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
+                !(lateral != null || inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
             if (list.layoutInfo.visibleItemsInfo.none { it.index == index && it.key == target.id }) {
                 list.scrollToItem(index)
             }
             withFrameNanos { }
             if (command != ticket || menu != null ||
-                !(inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
+                !(lateral != null || inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
             if (list.layoutInfo.visibleItemsInfo.any { it.index == index && it.key == target.id } &&
                 requesters[target.id]?.requestFocus() == true) {
+                lateral = null
                 if (restore != null) restored()
                 return@LaunchedEffect
             }
         }
+        lateral = null
     }
     LaunchedEffect(view,limit) {
         if (!surface.paged || limit >= view.cards.size) return@LaunchedEffect
@@ -395,6 +405,10 @@ internal fun ManualSourceBrowser(
     }
     Column(Modifier.fillMaxSize().onPreviewKeyEvent {
         if (it.type == KeyEventType.KeyDown) {
+            if (lateral != null && it.nativeKeyEvent.repeatCount == 0) {
+                lateral = null
+                ticket++
+            }
             if (it.key == Key.DirectionDown) observer?.input()
             moved = true
             catalog.anchor()
@@ -403,7 +417,7 @@ internal fun ManualSourceBrowser(
     },verticalArrangement=Arrangement.spacedBy(5.dp)) {
         if (summary != null) line("▶ "+stringResource(R.string.sources_playing)+" · "+summary,13,Modifier.basicMarquee(),mint,true)
         OriginStrip(origins,names,chosen,view,strip,controls.getValue(SourceField.AUDIO),
-            ::leaveCards,::chooseOrigin,::step)
+            ::leaveCards,::chooseOrigin) { step(it) }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             for (item in primaryFields) {
                 val value = if (item == SourceField.ORDER) order.name else criteria[item]
@@ -508,7 +522,7 @@ internal fun ManualSourceBrowser(
                             }
                             Key.DirectionLeft, Key.DirectionRight -> {
                                 if (down && event.nativeKeyEvent.repeatCount == 0) {
-                                    step(event.key == Key.DirectionRight)
+                                    step(event.key == Key.DirectionRight,card.id)
                                 }
                                 true
                             }
