@@ -23,6 +23,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.BarChart
@@ -1488,8 +1489,9 @@ fun PlayerScreen(
         )
 
         if (showStats && uiState.error == null) {
-            AdvancedPlaybackStats(controller,Modifier.align(Alignment.TopStart).padding(16.dp)
-                .widthIn(max=440.dp).zIndex(2.8f).then(playerControlsDim))
+            AdvancedPlaybackStats(controller,Modifier.testTag("plus-stats-panel").align(Alignment.TopStart).padding(16.dp)
+                .widthIn(max=if (uiState.showSourcesPanel || uiState.showEpisodesPanel) 398.dp else 440.dp)
+                .then(playerControlsDim))
         } else if (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable && uiState.error == null) {
             PlayerDebugStatsOverlay(
                 viewModel = viewModel,
@@ -3112,7 +3114,10 @@ private fun PlayerControlsOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    modifier = Modifier.weight(1f,fill=false).horizontalScroll(rememberScrollState()),
+                    // The normal transport controls must never start a scroll during preview seeks.
+                    modifier = if (uiState.showMoreDialog) {
+                        Modifier.weight(1f,fill=false).horizontalScroll(rememberScrollState())
+                    } else Modifier,
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -3269,6 +3274,7 @@ private fun PlayerControlsOverlay(
                                     icon = icon,
                                     iconPainter = if (tool == PlayerTool.ASPECT) customAspectPainter else null,
                                     focusRequester = toolFocus.getValue(tool),
+                                    tool = tool,
                                     onFocusState = { focused ->
                                         if (focused) focusedTool = tool
                                         else if (focusedTool == tool && tool in available) focusedTool = null
@@ -3479,6 +3485,7 @@ private fun ControlButton(
     onDownKey: (() -> Unit)? = null,
     onFocused: (() -> Unit)? = null,
     onFocusState: ((Boolean) -> Unit)? = null,
+    tool: PlayerTool? = null,
     contentColor: Color = Color.White
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -3488,6 +3495,7 @@ private fun ControlButton(
         enabled = enabled,
         modifier = Modifier
             .size(NuvioTheme.spacing.xxxl)
+            .then(if (tool != null) Modifier.testTag("plus-action-${tool.name}") else Modifier)
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)
                 else Modifier

@@ -1353,6 +1353,42 @@ class ProductionPlaybackRecoveryTest {
         }
         assertEquals(opened+1,fixture.lookups.get())
         assertEquals(probes,fixture.probes.get())
+        if (!baseline) {
+            // Extra C22 observation after the common C21/C22 measurements.
+            scenario.onActivity {
+                c.onEvent(PlayerEvent.OnDismissSourcesPanel)
+                c.onEvent(PlayerEvent.OnShowMoreDialog)
+            }
+            compose.waitForIdle()
+            compose.onNodeWithTag("plus-action-STATS").performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithTag("plus-stats-panel").assertExists()
+            scenario.onActivity {
+                c.hideControls()
+                c.onEvent(PlayerEvent.OnShowSourcesPanel)
+                position = player.currentPosition
+            }
+            scenario.awaitPlayback(c,"sources with statistics") { uiState.value.sourceAllStreams.size == 4 }
+            manual("strip",Key.DirectionRight)
+            check(!c.uiState.value.sourceSelectedAddonFilter.isNullOrEmpty())
+            manual("strip",Key.DirectionLeft)
+            assertEquals(null,c.uiState.value.sourceSelectedAddonFilter)
+            compose.onNodeWithTag("plus-stats-panel").assertExists()
+            scenario.onActivity {
+                c.onEvent(PlayerEvent.OnDismissSourcesPanel)
+                c.hideControls()
+            }
+            compose.waitForIdle()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithTag("plus-stats-panel").assertDoesNotExist()
+            scenario.awaitPlayback(c,"close statistics without exit") {
+                _exoPlayer === player && player.isPlaying && player.currentPosition > position+500
+            }
+            assertEquals(opened+1,fixture.lookups.get())
+            assertEquals(probes,fixture.probes.get())
+            assertTrue(visit === c.usageVisit)
+            assertEquals(gen,c.playbackHttpConsent.generation)
+            android.util.Log.i("C18Lab","stats opened=true navigated=true closed=true continued=true meter=$enabled")
+        }
     }
 
     private fun exerciseFiltersWhilePlaying(
