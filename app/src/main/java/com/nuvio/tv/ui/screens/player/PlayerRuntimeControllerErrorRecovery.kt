@@ -51,8 +51,7 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
     if (!isRetryablePlaybackError(error)) return false
     if (startupRetryCount >= MAX_STARTUP_AUTO_RETRIES) return false
 
-    val retryPlayer = _exoPlayer
-    val retryGeneration = playbackHttpConsent.generation
+    val intent = RecoveryIntent(this)
     val attempt = startupRetryCount
     startupRetryCount++
 
@@ -74,7 +73,7 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
         }
 
         delay(RETRY_DELAY_MS)
-        if (retryPlayer !== _exoPlayer || retryGeneration != playbackHttpConsent.generation) return@launch
+        if (!intent.current() || hasRenderedFirstFrame || _exoPlayer?.isPlaying == true) return@launch
         val paused = userPausedManually
 
         releasePlayer(flushPlaybackState = false)
@@ -339,8 +338,7 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
     if (!isRetryablePlaybackError(error)) return false
     if (errorRetryCount >= MAX_AUTO_RETRIES) return false
 
-    val retryPlayer = _exoPlayer
-    val retryGeneration = playbackHttpConsent.generation
+    val intent = RecoveryIntent(this)
     val attempt = errorRetryCount
     errorRetryCount++
     recordPlaybackRecoveryAction(TraceRecoveryAction.GENERIC_RETRY, RETRY_DELAY_MS)
@@ -365,7 +363,7 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
         }
 
         delay(RETRY_DELAY_MS)
-        if (retryGeneration != playbackHttpConsent.generation || retryPlayer !== _exoPlayer) return@launch
+        if (!intent.current() || _exoPlayer?.isPlaying == true) return@launch
         val paused = userPausedManually
 
         if (isFirstAttempt) {
@@ -373,7 +371,13 @@ internal fun PlayerRuntimeController.attemptAutoRetry(
             val player = _exoPlayer
             if (player != null) {
                 if (savedPosition > 0L) {
-                    player.seekTo((savedPosition - 1).coerceAtLeast(0L))
+                    val parameters = player.seekParameters
+                    try {
+                        player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+                        player.seekTo(savedPosition)
+                    } finally {
+                        player.setSeekParameters(parameters)
+                    }
                 }
                 openExoRecoveryAttempt()
                 player.prepare()
@@ -621,6 +625,7 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
     if (parsingErrorProbeAttempted) return false
     val mediaHttp = exoHttpAttempt?.takeIf(playbackHttpConsent::isCurrent) ?: return false
     parsingErrorProbeAttempted = true
+    val intent = RecoveryIntent(this)
     val httpAttempt = playbackHttpConsent.generation
 
     val previousMimeType = currentStreamMimeType
@@ -632,21 +637,21 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
 
     errorRetryJob?.cancel()
     errorRetryJob = scope.launch {
-        if (httpAttempt != playbackHttpConsent.generation) return@launch
+        if (!intent.current() || httpAttempt != playbackHttpConsent.generation || _exoPlayer?.isPlaying == true) return@launch
         showRecoveryOverlay()
         val probedMime = PlayerMediaSourceFactory.probeNetworkMimeType(
             url = currentStreamUrl,
             headers = currentHeaders,
             httpAccess = mediaHttp.access,
         )
-        if (httpAttempt != playbackHttpConsent.generation) return@launch
+        if (!intent.current() || httpAttempt != playbackHttpConsent.generation || _exoPlayer?.isPlaying == true) return@launch
 
         // Skip the larger Blu-ray probe once MIME recovery has identified an adaptive manifest.
         val adaptiveManifest = probedMime == MimeTypes.APPLICATION_M3U8 || probedMime == MimeTypes.APPLICATION_MPD ||
             probedMime == MimeTypes.APPLICATION_SS
         if (!adaptiveManifest && currentStreamBluray == null && !BlurayPlaylistResolver.isLikelyBdavM2tsUrl(currentStreamUrl)) {
             val bluray = PlayerMediaSourceFactory.probeBlurayLayout(url = currentStreamUrl, headers = currentHeaders)
-            if (httpAttempt != playbackHttpConsent.generation) return@launch
+            if (!intent.current() || httpAttempt != playbackHttpConsent.generation || _exoPlayer?.isPlaying == true) return@launch
             if (bluray != null) {
                 Log.i(PlayerRuntimeController.TAG, "Stream probe found Blu-ray ${bluray::class.simpleName}. Retrying playback...")
                 currentStreamBluray = bluray

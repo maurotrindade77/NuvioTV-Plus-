@@ -997,7 +997,7 @@ internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
     cancelStallWatchdog()
     scope.launch {
         yield()
-        if (!intent.valid() || generation != playbackHttpConsent.generation || currentStreamUrl != url) return@launch
+        if (!intent.current() || generation != playbackHttpConsent.generation || currentStreamUrl != url || _exoPlayer?.isPlaying == true) return@launch
         if (clearResumeProgress) pendingResumeProgress = null
         _uiState.update {
             it.copy(
@@ -1007,8 +1007,9 @@ internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
             )
         }
         runCatching {
+            val paused = userPausedManually
             releasePlayer(flushPlaybackState = true, keepTorrentStream = true)
-            reinitializeCurrentStream()
+            reinitializeCurrentStream(startPaused = paused)
         }.onFailure { e ->
             _uiState.update {
                 it.copy(

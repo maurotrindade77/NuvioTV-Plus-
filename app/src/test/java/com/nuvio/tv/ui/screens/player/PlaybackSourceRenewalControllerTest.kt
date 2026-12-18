@@ -74,6 +74,37 @@ class PlaybackSourceRenewalControllerTest {
         }
     }
 
+    @Test fun c22OwnerAndCommandGuardLateRenewal() = runTest {
+        withMocks {
+            for (change in listOf("account","back","forward","source","pause","frame")) {
+                val h = Harness(this)
+                val c = h.controller
+                val started = CompletableDeferred<Unit>()
+                val resume = CompletableDeferred<Unit>()
+                coEvery { h.repo.renewRejectedSource(h.request) } coAnswers {
+                    started.complete(Unit)
+                    resume.await()
+                    AddonSourceRenewal(listOf(h.next))
+                }
+                assertTrue(h.fail(false,RejectedMediaResource.MANIFEST))
+                advanceTimeBy(2001)
+                assertTrue(started.isCompleted)
+                when (change) {
+                    "account" -> every { c.playerSettingsDataStore.currentUsageOwner(any()) } returns false
+                    "back" -> c.newPlaybackCommand(seek=90000L)
+                    "forward" -> c.newPlaybackCommand(seek=150000L)
+                    "source" -> c.newPlaybackCommand(replace=true)
+                    "pause" -> c.playbackRecovery!!.paused = true
+                    "frame" -> every { c._exoPlayer } returns mockk<ExoPlayer>(relaxed=true)
+                }
+                resume.complete(Unit)
+                runCurrent()
+                assertTrue(change,h.switches.isEmpty())
+                c.cancelPlaybackSourceRenewal()
+            }
+        }
+    }
+
     @Test fun `duplicate errors and retries share one lookup and cancellation closes it`() = runTest {
         withMocks {
             val harness = Harness(this)
@@ -413,6 +444,12 @@ class PlaybackSourceRenewalControllerTest {
             every { controller.currentAddonName } returns "Addon"
             every { controller.currentAddonSourceKey } returns "installed"
             every { controller.profileId } returns 1
+            val owner = com.nuvio.tv.data.local.LiveSession().scope(1)
+            every { controller.usageScope } returns owner
+            every { controller.playerSettingsDataStore.currentUsageOwner(owner) } returns true
+            var serial = 0L
+            every { controller.commandSerial } answers { serial }
+            every { controller.commandSerial = any() } answers { serial = firstArg() }
             every { controller._uiState } returns state
             every { controller.deviceLocalPlayerPreferences } returns local
             every { controller.playbackHttpConsent } returns consent

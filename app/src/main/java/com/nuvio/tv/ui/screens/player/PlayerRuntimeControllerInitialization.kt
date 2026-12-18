@@ -1268,6 +1268,14 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (isCurrentAttempt()) observeWindow()
                     }
 
+                    override fun onDeviceInfoChanged(deviceInfo: androidx.media3.common.DeviceInfo) {
+                        if (isCurrentAttempt()) incidents.invalidate("DEVICE")
+                    }
+
+                    override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                        if (isCurrentAttempt()) incidents.invalidate("AUDIO_SESSION")
+                    }
+
                     override fun onPositionDiscontinuity(
                         oldPosition: Player.PositionInfo,
                         newPosition: Player.PositionInfo,
@@ -1277,6 +1285,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             httpAttempt != playbackHttpConsent.generation || reason != Player.DISCONTINUITY_REASON_SEEK
                         ) return
                         sourceRenewalBudget.seek()
+                        incidents.invalidate("SEEK ${oldPosition.positionMs} ${newPosition.positionMs}")
                         attemptDiagnostics.current(httpAttempt)?.event(AttemptEvent.SEEK, newPosition.positionMs)
                         lastExoSeekAtMs = SystemClock.elapsedRealtime()
                         if (!isCurrentMediaItemLive && hasRenderedFirstFrame) {
@@ -1439,6 +1448,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             val firstFrameAlreadyRendered = hasRenderedFirstFrame
                             if (readyTransition.nextState.hasRenderedFirstFrame && isTunneledPlayback) {
                                 if (!hasRenderedFirstFrame) recordPlayedRelease()
+                                if (!hasRenderedFirstFrame) incidents.signal("FIRST_FRAME_ASSUMED")
                                 tunneledFirstFrameAssumed = !hasRenderedFirstFrame
                                 hasRenderedFirstFrame = true
                             }
@@ -1602,6 +1612,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     override fun onRenderedFirstFrame() {
                         if (windowRecovery.failed || _exoPlayer !== this@apply ||
                             !playbackHttpConsent.isCurrent(exoAttempt)) return
+                        incidents.signal("FIRST_FRAME_OBSERVED")
                         usageOutput.frame = true
                         val isFirstFrame = !hasRenderedFirstFrame  // capture BEFORE flipping
                         hasRenderedFirstFrame = true
@@ -1672,7 +1683,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (playbackRecovery == null && windowRecovery.handle(
                                 error = error,
                                 knownLive = isCurrentMediaItemLive || _playbackTimeline.value.isLive,
-                                isPolicyCurrent = { deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy === effectivePolicy },
+                                isPolicyCurrent = {
+                                    !isInBackground && playerSettingsDataStore.currentUsageOwner(usageScope) &&
+                                        deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy === effectivePolicy
+                                },
                                 onStart = {
                                     recordPlaybackRecoveryAction(TraceRecoveryAction.WINDOW_FAST)
                                     errorRetryJob?.cancel()
@@ -1999,6 +2013,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                         eventTime: AnalyticsListener.EventTime,
                         playbackParameters: PlaybackParameters
                     ) {
+                        if (_exoPlayer === this@apply && playbackHttpConsent.isCurrent(exoAttempt)) {
+                            incidents.invalidate("SPEED")
+                        }
                         playbackAnalyticsDiagnostics.onPlaybackParametersChanged(eventTime, playbackParameters)
                     }
 
@@ -2131,6 +2148,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         playoutStartSystemTimeMs: Long
                     ) {
                         if (_exoPlayer === this@apply && playbackHttpConsent.isCurrent(exoAttempt)) {
+                            incidents.signal("AUDIO_CLOCK")
                             usageOutput.audio = true
                             usagePlaying(isPlaying, isCurrentMediaItemLive)
                         }
@@ -2226,7 +2244,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (finished) trace?.finished(load.loadTaskId, eventTime.realtimeMs, false)
                         val evidence = record.loadFault(eventTime.realtimeMs,
                             TraceResource.fromLoad(data.dataType, adaptive), load.loadTaskId, error, point, load.bytesLoaded, load.loadDurationMs)
-                        if (evidence!=null && error!=null) incidents.error(evidence)
+                        if (evidence != null && error != null && _exoPlayer === this@apply &&
+                            playbackHttpConsent.isCurrent(exoAttempt)) incidents.error(evidence)
                         if (trace != null && point != null && evidence != null) {
                             trace.loadFault(eventTime.realtimeMs, evidence, load.loadDurationMs, error == null, point)
                         }

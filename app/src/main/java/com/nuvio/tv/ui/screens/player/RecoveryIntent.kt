@@ -14,8 +14,10 @@ internal class RecoveryIntent(private val controller: PlayerRuntimeController) {
     private val generation = controller.playbackHttpConsent.generation
     private val attempt = controller.attemptDiagnostics.current(generation)?.id
 
-    fun valid() = with(controller) {
-        !isInBackground && !userPausedManually && command == commandSerial &&
+    fun valid() = current() && !controller.userPausedManually
+
+    fun current() = with(controller) {
+        !isInBackground && command == commandSerial &&
             player === _exoPlayer && item == currentVideoId && episode == currentEpisode &&
             season == currentSeason && source == currentStreamUrl && addon == currentAddonSourceKey &&
             generation == playbackHttpConsent.generation && attemptDiagnostics.current(generation)?.id == attempt &&
