@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import android.view.KeyEvent
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.platform.app.InstrumentationRegistry
@@ -10,6 +11,26 @@ import kotlinx.coroutines.flow.first
 import org.junit.Test
 
 class C22LocalToolsTest {
+    @Test fun shortcutsCommitOnceOnReleaseAndYieldToPanels() {
+        val key = OptionalButton.GREEN
+        val settings = PlayerToolsOptions(mark=Shortcut(key),stats=Shortcut(key,hold=true))
+        val actions = mutableListOf<PlayerTool>()
+        val buttons = ToolButtons()
+        fun event(down: Boolean, ms: Long, repeat: Int = 0, blocked: Boolean = false, code: Int = key.code) =
+            buttons.handle(settings,KeyEvent(100L,100L+ms,if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP,
+                code,repeat),blocked) { actions.add(it) }
+        check(event(true,0) && event(false,20))
+        check(!event(false,22))
+        check(event(true,0) && event(true,500,1) && event(true,600,2))
+        check(actions == listOf(PlayerTool.MARK))
+        check(event(false,android.view.ViewConfiguration.getLongPressTimeout()+1000L))
+        check(event(true,0) && !event(false,20,blocked=true) && !event(false,30))
+        for (code in listOf(KeyEvent.KEYCODE_BACK,KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) {
+            check(!event(true,0,code=code) && !event(false,100,code=code))
+        }
+        check(actions == listOf(PlayerTool.MARK,PlayerTool.STATS))
+    }
     @Test fun collectionAndClearingAreScoped() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuvioApplication
         val factory = app.profileStores.get()

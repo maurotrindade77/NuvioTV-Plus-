@@ -445,6 +445,8 @@ fun PlayerScreen(
             viewModel.onEvent(PlayerEvent.OnDismissSkipIntro)
         } else if (uiState.postPlayMode is PostPlayMode.StillWatching) {
             viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt)
+        } else if (showStats) {
+            showStats = false
         } else if (uiState.showControls) {
             viewModel.hideControls()
         } else {
@@ -452,11 +454,7 @@ fun PlayerScreen(
         }
     }
 
-    BackHandler {
-        if (showStats && !uiState.showSourcesPanel && !uiState.showEpisodesPanel &&
-            !uiState.showAudioOverlay && !uiState.showSubtitleOverlay) showStats = false
-        else handleBackPress()
-    }
+    BackHandler { handleBackPress() }
 
     LaunchedEffect(
         uiState.playbackEnded,
@@ -710,7 +708,10 @@ fun PlayerScreen(
             .then(if (transparentLetterbox) Modifier else Modifier.background(Color.Black))
             .focusRequester(containerFocusRequester)
             .onFocusChanged {
-                if (!it.hasFocus) viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
+                if (!it.hasFocus) {
+                    shortcuts.clear()
+                    viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
+                }
             }
             .focusable(enabled = uiState.error == null)
             .onPreviewKeyEvent { keyEvent ->
@@ -3244,6 +3245,19 @@ private fun PlayerControlsOverlay(
                         ) {
                             val actions = if (com.nuvio.tv.BuildConfig.FLAVOR == "full") tools.visible()
                                 else listOf(PlayerTool.SPEED,PlayerTool.ASPECT)
+                            val toolFocus = remember { PlayerTool.entries.associateWith { FocusRequester() } }
+                            var focusedTool by remember { mutableStateOf<PlayerTool?>(null) }
+                            val previous = remember { mutableStateOf(actions) }
+                            val available by rememberUpdatedState(actions)
+                            LaunchedEffect(actions) {
+                                val old = focusedTool
+                                if (uiState.showMoreDialog && old != null && old !in actions) {
+                                    val index = previous.value.indexOf(old).coerceIn(0,actions.size)
+                                    val neighbor = actions.getOrNull(index) ?: actions.lastOrNull()
+                                    (neighbor?.let(toolFocus::getValue) ?: streamInfoFocusRequester).requestFocus()
+                                }
+                                previous.value = actions
+                            }
                             for (tool in actions) androidx.compose.runtime.key(tool) {
                                 val (icon,title) = when (tool) {
                                     PlayerTool.SPEED -> Icons.Default.Speed to R.string.cd_playback_speed
@@ -3254,6 +3268,11 @@ private fun PlayerControlsOverlay(
                                 ControlButton(
                                     icon = icon,
                                     iconPainter = if (tool == PlayerTool.ASPECT) customAspectPainter else null,
+                                    focusRequester = toolFocus.getValue(tool),
+                                    onFocusState = { focused ->
+                                        if (focused) focusedTool = tool
+                                        else if (focusedTool == tool && tool in available) focusedTool = null
+                                    },
                                     contentDescription = stringResource(title),
                                     onClick = {
                                         when (tool) {
@@ -3459,6 +3478,7 @@ private fun ControlButton(
     enabled: Boolean = true,
     onDownKey: (() -> Unit)? = null,
     onFocused: (() -> Unit)? = null,
+    onFocusState: ((Boolean) -> Unit)? = null,
     contentColor: Color = Color.White
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -3502,6 +3522,7 @@ private fun ControlButton(
             }
             .onFocusChanged {
                 isFocused = it.isFocused
+                onFocusState?.invoke(it.isFocused)
                 if (it.isFocused) onFocused?.invoke()
             },
         colors = IconButtonDefaults.colors(
