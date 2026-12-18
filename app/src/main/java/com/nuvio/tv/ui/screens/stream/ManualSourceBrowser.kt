@@ -77,7 +77,7 @@ private fun line(text: String, size: Int, modifier: Modifier = Modifier, color: 
 @Composable
 private fun Control(
     tag: String, text: String, modifier: Modifier = Modifier, title: String? = null,
-    applied: Boolean = false, requester: FocusRequester? = null, click: () -> Unit
+    applied: Boolean = false, requester: FocusRequester? = null, compact: Boolean = false, click: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val ink = if (applied) graphite else Color.White
@@ -86,7 +86,7 @@ private fun Control(
         .background(if (applied) Color(0xFFE9EDF3) else if (focused) Color(0xFF35404C) else graphite)
         .border(2.dp,if (focused) if (applied) Color(0xFF11705E) else silver else Color.Transparent,shape)
         .semantics { selected = applied }
-        .clickable(onClick = click).padding(horizontal=8.dp,vertical=6.dp)) {
+        .clickable(onClick = click).padding(horizontal=8.dp,vertical=if (compact) 3.dp else 6.dp)) {
         if (title != null) line(title,11,color=ink.copy(alpha=0.84f))
         line((if (applied) "✓ " else "") + text,13,
             if (focused) Modifier.basicMarquee() else Modifier,color=ink,strong=true)
@@ -422,7 +422,7 @@ internal fun ManualSourceBrowser(
             catalog.anchor()
         }
         false
-    },verticalArrangement=Arrangement.spacedBy(5.dp)) {
+    },verticalArrangement=Arrangement.spacedBy(if (surface == SourceSurface.INITIAL) 3.dp else 5.dp)) {
         if (summary != null) line("▶ "+stringResource(R.string.sources_playing)+" · "+summary,13,Modifier.basicMarquee(),mint,true)
         OriginStrip(origins,names,chosen,view,strip,controls.getValue(SourceField.AUDIO),
             ::leaveCards,::chooseOrigin) { step(it) }
@@ -436,41 +436,10 @@ internal fun ManualSourceBrowser(
                     .semantics { if (short) contentDescription = full }
                     .focusProperties { up = strip; down = more }
                     .onFocusChanged { if (it.isFocused) leaveCards() },
-                    stringResource(labels.getValue(item)),criteria.containsKey(item),controls.getValue(item)) { open(item) }
+                    stringResource(labels.getValue(item)),criteria.containsKey(item),controls.getValue(item),compact=wide) { open(item) }
             }
         }
         val extras = criteria.filterKeys { it in extraFields }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            .onFocusChanged { if (it.hasFocus) leaveCards() }.focusGroup()
-            .onPreviewKeyEvent { event ->
-                if (event.key != Key.DirectionDown) false else {
-                    if (event.type == KeyEventType.KeyDown) view.nearest(focus,previous)?.let { move(it.id) }
-                    true
-                }
-            },horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            Control("more",stringResource(R.string.manual_more)+(if (extras.isEmpty()) "" else " +${extras.size}"),
-                applied=extras.isNotEmpty(),requester=more) { open(null) }
-            if (criteria.isNotEmpty()) Control("clear",stringResource(R.string.stream_filter_clear)) {
-                initialized = true
-                explicitAll = false
-                apply(if (surface == SourceSurface.EPISODE) criteria.filterKeys { it == SourceField.ORIGIN } else emptyMap())
-                if (surface != SourceSurface.EPISODE) onClear()
-                controls.getValue(SourceField.AUDIO).requestFocus()
-            }
-            if (view.pending) Control("reorder",stringResource(R.string.manual_reorder)) {
-                // Keep a stable focus owner while the reorder action leaves composition.
-                val anchor = focus ?: view.cards.firstOrNull()?.id
-                more.requestFocus()
-                apply(criteria)
-                move(anchor)
-            }
-            Control("reload",stringResource(R.string.sources_reload),click=reload)
-            if (onBack != null) Control("back",stringResource(if (surface == SourceSurface.CURRENT)
-                R.string.sources_close else R.string.action_back),click=onBack)
-        }
-        if (extras.isNotEmpty()) line(extras.map { (k,v) ->
-            stringResource(labels.getValue(k))+" "+label(k,v,names)
-        }.joinToString(" · "),12,Modifier.basicMarquee(),mint)
         val total = stringResource(R.string.stream_filter_total,view.cards.size)
         val reason = when {
             removed -> stringResource(R.string.manual_gone)
@@ -479,7 +448,42 @@ internal fun ManualSourceBrowser(
             loading || origins.any { it.status == OriginStatus.SEARCHING } -> stringResource(R.string.manual_search)
             else -> null
         }
-        line(listOfNotNull(total,reason).joinToString(" · "),12,color=silver)
+        val inlineTotal = surface == SourceSurface.INITIAL && reason == null && !view.pending
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())
+                .onFocusChanged { if (it.hasFocus) leaveCards() }.focusGroup()
+                .onPreviewKeyEvent { event ->
+                    if (event.key != Key.DirectionDown) false else {
+                        if (event.type == KeyEventType.KeyDown) view.nearest(focus,previous)?.let { move(it.id) }
+                        true
+                    }
+                },horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                Control("more",stringResource(R.string.manual_more)+(if (extras.isEmpty()) "" else " +${extras.size}"),
+                    applied=extras.isNotEmpty(),requester=more) { open(null) }
+                if (criteria.isNotEmpty()) Control("clear",stringResource(R.string.stream_filter_clear)) {
+                    initialized = true
+                    explicitAll = false
+                    apply(if (surface == SourceSurface.EPISODE) criteria.filterKeys { it == SourceField.ORIGIN } else emptyMap())
+                    if (surface != SourceSurface.EPISODE) onClear()
+                    controls.getValue(SourceField.AUDIO).requestFocus()
+                }
+                if (view.pending) Control("reorder",stringResource(R.string.manual_reorder)) {
+                    // Keep a stable focus owner while the reorder action leaves composition.
+                    val anchor = focus ?: view.cards.firstOrNull()?.id
+                    more.requestFocus()
+                    apply(criteria)
+                    move(anchor)
+                }
+                Control("reload",stringResource(R.string.sources_reload),click=reload)
+                if (onBack != null) Control("back",stringResource(if (surface == SourceSurface.CURRENT)
+                    R.string.sources_close else R.string.action_back),click=onBack)
+            }
+            if (inlineTotal) line(total,12,Modifier.padding(start=4.dp).widthIn(max=154.dp).basicMarquee())
+        }
+        if (extras.isNotEmpty()) line(extras.map { (k,v) ->
+            stringResource(labels.getValue(k))+" "+label(k,v,names)
+        }.joinToString(" · "),12,Modifier.basicMarquee(),mint)
+        if (!inlineTotal) line(listOfNotNull(total,reason).joinToString(" · "),12,color=silver)
         if (cards.isEmpty()) {
             line(when {
                 criteria.isNotEmpty() -> stringResource(R.string.stream_filter_empty)
