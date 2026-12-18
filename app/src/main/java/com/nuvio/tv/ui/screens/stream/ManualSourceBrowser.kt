@@ -365,11 +365,23 @@ internal fun ManualSourceBrowser(
             limit = ((index/100)+1)*100
             withFrameNanos { }
         }
-        if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
-        withFrameNanos { }
-        if (menu == null && (inCards || requested != null || !moved || restore != null)) {
-            requesters[target.id]?.requestFocus()
-            if (restore != null) restored()
+        // During a reorder an old visible index can still refer to a different key.
+        // Wait for the matching composition and stop if navigation left the list.
+        val command = ticket
+        repeat(3) {
+            if (command != ticket || menu != null ||
+                !(inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
+            if (list.layoutInfo.visibleItemsInfo.none { it.index == index && it.key == target.id }) {
+                list.scrollToItem(index)
+            }
+            withFrameNanos { }
+            if (command != ticket || menu != null ||
+                !(inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
+            if (list.layoutInfo.visibleItemsInfo.any { it.index == index && it.key == target.id } &&
+                requesters[target.id]?.requestFocus() == true) {
+                if (restore != null) restored()
+                return@LaunchedEffect
+            }
         }
     }
     LaunchedEffect(view,limit) {
@@ -424,8 +436,11 @@ internal fun ManualSourceBrowser(
                 controls.getValue(SourceField.AUDIO).requestFocus()
             }
             if (view.pending) Control("reorder",stringResource(R.string.manual_reorder)) {
+                // Keep a stable focus owner while the reorder action leaves composition.
+                val anchor = focus ?: view.cards.firstOrNull()?.id
+                more.requestFocus()
                 apply(criteria)
-                move(focus ?: view.cards.firstOrNull()?.id)
+                move(anchor)
             }
             Control("reload",stringResource(R.string.sources_reload),click=reload)
             if (onBack != null) Control("back",stringResource(if (surface == SourceSurface.CURRENT)
@@ -455,7 +470,7 @@ internal fun ManualSourceBrowser(
                 val request = remember { FocusRequester() }
                 DisposableEffect(card.id) {
                     requesters[card.id] = request
-                    onDispose { requesters.remove(card.id) }
+                    onDispose { if (requesters[card.id] === request) requesters.remove(card.id) }
                 }
                 var focused by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxWidth().testTag("manual-card-${card.position}").focusRequester(request)

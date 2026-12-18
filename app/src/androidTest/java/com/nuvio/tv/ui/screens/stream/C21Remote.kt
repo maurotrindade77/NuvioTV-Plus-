@@ -217,7 +217,14 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
         node("origin-0").assertIsSelected()
         capture("all")
         for (strip in listOf(true,false)) {
-            if (!strip) focus("card-0")
+            if (!strip) {
+                for (next in listOf("AUDIO","more")) {
+                    onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+                    node(next).assertIsFocused()
+                }
+                onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+                node("card-0").assertIsFocused()
+            }
             for (forward in listOf(true,false)) {
                 val direction = if (forward != rtl) Key.DirectionRight else Key.DirectionLeft
                 val path = if (forward) (1..8) else (7 downTo 0)
