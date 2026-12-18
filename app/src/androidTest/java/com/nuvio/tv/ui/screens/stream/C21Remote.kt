@@ -45,7 +45,15 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     var projectNs = 0L
     var disposed = 0
     var visible by mutableStateOf(true)
+    var inputAt = -1L
+    var drawMs = -1L
     val observer = object : SourceObserver {
+        override fun input() {
+            if (inputAt < 0) inputAt = SystemClock.elapsedRealtime()
+        }
+        override fun drawn(index: Int) {
+            if (index == 0 && inputAt >= 0 && drawMs < 0) drawMs = SystemClock.elapsedRealtime()-inputAt
+        }
         override fun projected(input: Int, classified: Int, nanos: Long) {
             calls++
             classCount = classified
@@ -234,6 +242,6 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     runOnIdle { visible = false; window.removeOnFrameMetricsAvailableListener(listener) }
     waitForIdle()
     assertTrue(disposed>0)
-    Log.i("C18Lab","selector=$surface rtl=$rtl keyToIdleMs=$duration commits=$commits composeNs=$composeNs " +
+    Log.i("C18Lab","selector=$surface rtl=$rtl keyToIdleMs=$duration keyToDrawMs=$drawMs commits=$commits composeNs=$composeNs " +
         "frames=$frames slow=$slow projects=$calls projectNs=$projectNs classified=$classCount disposed=$disposed pssKiB=${android.os.Debug.getPss()}")
 }

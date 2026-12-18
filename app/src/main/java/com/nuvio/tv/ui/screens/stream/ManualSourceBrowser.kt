@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
@@ -217,6 +218,8 @@ private fun CardBody(card: SourceCard, origin: String, active: Boolean, focused:
 // Instrumentation supplies the observer. No logging, counters or clocks on the release path.
 internal interface SourceObserver {
     fun projected(input: Int, classified: Int, nanos: Long)
+    fun input() {}
+    fun drawn(index: Int) {}
     fun composed(nanos: Long)
     fun disposed()
 }
@@ -380,6 +383,7 @@ internal fun ManualSourceBrowser(
     }
     Column(Modifier.fillMaxSize().onPreviewKeyEvent {
         if (it.type == KeyEventType.KeyDown) {
+            if (it.key == Key.DirectionDown) observer?.input()
             moved = true
             catalog.anchor()
         }
@@ -497,6 +501,10 @@ internal fun ManualSourceBrowser(
                         }
                     }.clip(shape).background(if (focused) Color(0xFF35404C) else graphite)
                     .border(2.dp,if (focused) silver else Color.Transparent,shape)
+                    .then(if (observer != null && focused) Modifier.drawWithContent {
+                        drawContent()
+                        observer.drawn(card.position)
+                    } else Modifier)
                     .clickable(enabled=card.eligible) { confirm(card.id,generation) }.padding(horizontal=10.dp,vertical=7.dp)
                 ) {
                     CardBody(card,names[card.origin] ?: card.stream.addonName,activeId == card.id,focused,
