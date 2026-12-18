@@ -74,8 +74,9 @@ class HomeEnrichmentRepositoryBoundaryTest {
         val viewModel = newViewModel(realRepository(api))
         viewModel.seedCatalog(item(itemId))
 
-        viewModel.onItemFocusPipeline(item(itemId))
+        focusAndSettle(viewModel, item(itemId))
         awaitAtLeast(metaCalls, 1)
+        assertEquals("offline failure cannot be cached", false, itemId in viewModel.prefetchedExternalMetaIds)
 
         reachable.set(true)
         focusAndSettle(viewModel, item(otherId))
@@ -93,7 +94,8 @@ class HomeEnrichmentRepositoryBoundaryTest {
 
     private suspend fun focusAndSettle(viewModel: HomeViewModel, item: MetaPreview) {
         viewModel.onItemFocusPipeline(item)
-        delay(HomeViewModel.EXTERNAL_META_PREFETCH_FOCUS_DEBOUNCE_MS + 400)
+        // The mock counts request starts. Await the result and cache write even on a busy runner.
+        withTimeout(5_000) { checkNotNull(viewModel.tmdbEnrichFocusJob).join() }
     }
 
     private suspend fun awaitAtLeast(counter: AtomicInteger, expected: Int) {
