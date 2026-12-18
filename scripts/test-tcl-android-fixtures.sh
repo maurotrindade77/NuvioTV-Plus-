@@ -106,15 +106,15 @@ case "$C17_LAB" in
                 "${adb[@]}" shell wm size 1280x720
                 "${adb[@]}" shell wm density 213
             fi
-            for layout in standard large; do
+            for layout in standard large standard-rtl large-rtl; do
                 scale=1.0
-                if [[ "$layout" == large ]]; then scale=1.25; fi
+                if [[ "$layout" == large* ]]; then scale=1.25; fi
                 "${adb[@]}" shell settings put system font_scale "$scale"
                 trial="panel-selector-$size-$layout"
                 "${adb[@]}" shell rm -f '/data/local/tmp/c21-*.png'
                 run_lab "$trial" "$selection" || failed=1
                 for panel in INITIAL CURRENT EPISODE; do
-                    for state in top menu filtered zero expanded; do
+                    for state in top menu filtered zero expanded all distant; do
                         file="c21-$panel-$state.png"
                         "${adb[@]}" pull "/data/local/tmp/$file" "$results/$trial/$file" || failed=1
                     done
@@ -122,7 +122,7 @@ case "$C17_LAB" in
                 python3 - "$results/$trial" "$size" <<'PYCAP' || failed=1
 import struct, sys, pathlib
 images = list(pathlib.Path(sys.argv[1]).glob('c21-*.png'))
-assert len(images) == 15
+assert len(images) == 21
 for image in images:
     raw = image.read_bytes()
     assert len(raw)>2000 and raw[:8]==b'\x89PNG\r\n\x1a\n'

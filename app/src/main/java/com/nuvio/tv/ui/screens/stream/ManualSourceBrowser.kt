@@ -15,7 +15,9 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,10 +34,15 @@ private val graphite = Color(0xFF1E2731)
 private val silver = Color(0xFFE1E8F0)
 private val mint = Color(0xFF94EDCF)
 private val shape = RoundedCornerShape(4.dp)
-private val labels = listOf(R.string.manual_origin,R.string.manual_audio,R.string.stream_filter_quality,
-    R.string.manual_order,R.string.manual_subtitle,R.string.manual_type,R.string.manual_image,
-    R.string.manual_codec,R.string.manual_format)
-private val orders = listOf(R.string.manual_brazil,R.string.manual_resolution,R.string.manual_original)
+private val labels = mapOf(
+    SourceField.ORIGIN to R.string.manual_origin, SourceField.AUDIO to R.string.manual_audio,
+    SourceField.QUALITY to R.string.stream_filter_quality, SourceField.ORDER to R.string.manual_order,
+    SourceField.SUBTITLE to R.string.manual_subtitle, SourceField.TYPE to R.string.manual_type,
+    SourceField.IMAGE to R.string.manual_image, SourceField.CODEC to R.string.manual_codec,
+    SourceField.FORMAT to R.string.manual_format
+)
+private val orders = mapOf(SourceOrder.BRAZIL to R.string.manual_brazil,
+    SourceOrder.RESOLUTION to R.string.manual_resolution, SourceOrder.ORIGINAL to R.string.manual_original)
 
 @Composable
 private fun label(field: SourceField, value: String?, names: Map<String,String>): String {
@@ -52,7 +59,7 @@ private fun label(field: SourceField, value: String?, names: Map<String,String>)
         "dual" -> "Dual"
         "multi" -> "Multi"
         else -> when (field) {
-            SourceField.ORDER -> stringResource(orders[SourceOrder.valueOf(value).ordinal])
+            SourceField.ORDER -> stringResource(orders.getValue(SourceOrder.valueOf(value)))
             SourceField.AUDIO, SourceField.SUBTITLE -> if ('-' in value) value.uppercase() else streamLanguageLabel(value)
             else -> value
         }
@@ -100,7 +107,7 @@ internal fun manualOrigins(
     val rows = progress.associateBy { it.key }.toMutableMap()
     for (card in cards) {
         val origin = rows[card.origin]
-        if (origin == null || origin.status == OriginStatus.SEARCHING)
+        if (origin == null)
             rows[card.origin] = OriginProgress(card.origin,card.stream.addonName,OriginStatus.READY)
     }
     for (chip in chips) if (rows.values.none { it.name == chip.name }) {
@@ -130,11 +137,11 @@ private fun Options(
     names: Map<String,String>, view: SourceView, close: () -> Unit,
     open: (SourceField) -> Unit, select: (SourceField,String?) -> Unit
 ) {
-    val extras = SourceField.entries.drop(4)
+    val extras = extraFields
     val counts = field?.let { view.counts.getValue(it) }.orEmpty()
     val keys = when (field) {
         null -> extras.map { it.name }
-        SourceField.ORIGIN -> listOf(null) + origins.map { it.key }
+        SourceField.ORIGIN -> error("Origin uses the fixed row")
         SourceField.ORDER -> SourceOrder.entries.map { it.name }
         else -> listOf(null) + counts.keys.filterNotNull().sorted()
     }
@@ -146,12 +153,12 @@ private fun Options(
             val state = rememberLazyListState(index)
             Column(Modifier.width(396.dp).heightIn(max=420.dp).background(NuvioTheme.colors.BackgroundElevated,shape)
                 .padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                line(stringResource(field?.let { labels[it.ordinal] } ?: R.string.manual_more),18,strong=true)
+                line(stringResource(field?.let { labels.getValue(it) } ?: R.string.manual_more),18,strong=true)
                 LazyColumn(state=state,verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     itemsIndexed(keys) { i,value ->
                         val text = if (field == null) {
                             val extra = extras[i]
-                            stringResource(labels[extra.ordinal])+" · "+label(extra,criteria[extra],names)
+                            stringResource(labels.getValue(extra))+" · "+label(extra,criteria[extra],names)
                         } else {
                             val count = counts[value] ?: 0
                             val info = when (field) {
@@ -223,6 +230,7 @@ internal fun ManualSourceBrowser(
     onChoose: (Stream,Int) -> Unit, expand: () -> Unit = {}, onBack: (() -> Unit)? = null,
     active: Int = -1, summary: String? = null, restore: Int? = null, restored: () -> Unit = {},
     wide: Boolean = surface == SourceSurface.INITIAL, party: (Stream) -> Boolean = { false },
+    pendingAll: Boolean = false,
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
     val observer = LocalSourceObserver.current
@@ -256,9 +264,13 @@ internal fun ManualSourceBrowser(
     var ticket by remember { mutableIntStateOf(0) }
     var requested by remember { mutableStateOf<Long?>(null) }
     val list = rememberLazyListState()
-    val controls = remember { List(5) { FocusRequester() } }
+    val controls = remember { primaryFields.associateWith { FocusRequester() } }
+    val more = remember { FocusRequester() }
+    val strip = remember { FocusRequester() }
+    val keys = remember(origins) { origins.map { it.key } }
+    var explicitAll by remember { mutableStateOf(false) }
     val requesters = remember { mutableMapOf<Long,FocusRequester>() }
-    var menu by remember { mutableIntStateOf(-1) }
+    var menu by remember { mutableStateOf<FocusRequester?>(null) }
     var field by remember { mutableStateOf<SourceField?>(null) }
     val cards = remember(view,limit,focus,requested) { view.page(surface,limit,requested ?: focus) }
     val latest by rememberUpdatedState(view)
@@ -276,7 +288,18 @@ internal fun ManualSourceBrowser(
         revision++
         limit = 100
     }
+    fun leaveCards() {
+        moved = true
+        inCards = false
+        requested = null
+        pressed = null
+    }
     fun chooseOrigin(key: String?) {
+        if (key != null && key !in view.eligibleOrigins) return
+        if (key == criteria[SourceField.ORIGIN] && !(key == null && pendingAll && !explicitAll)) return
+        initialized = true
+        explicitAll = key == null
+        pressed = null
         apply(if (key == null) criteria-SourceField.ORIGIN else criteria+(SourceField.ORIGIN to key))
         val row = origins.firstOrNull { it.key == key }
         onAddon(when {
@@ -285,39 +308,43 @@ internal fun ManualSourceBrowser(
             else -> "\u0000"+row.key
         })
     }
-    fun open(i: Int) {
-        moved = true
-        inCards = false
-        menu = i
-        field = SourceField.entries.getOrNull(i)?.takeIf { i < 4 }
+    fun step(right: Boolean) {
+        val next = neighborOrigin(keys,criteria[SourceField.ORIGIN],view.eligibleOrigins,right,rtl) ?: return
+        chooseOrigin(keys.getOrNull(next-1))
+        previous = 0
+    }
+    fun open(item: SourceField?) {
+        leaveCards()
+        menu = item?.let(controls::getValue) ?: more
+        field = item
     }
     fun dismiss() {
-        val index = menu
-        menu = -1
-        controls.getOrNull(index)?.requestFocus()
+        val target = menu
+        menu = null
+        target?.requestFocus()
     }
     fun confirm(id: Long, batch: Long) {
         val now = android.os.SystemClock.elapsedRealtime()
         val current = latest.cards.singleOrNull { it.id == id } ?: return
-        if (batch != generation || !current.eligible || menu >= 0 || now-lastOk < 650 ||
+        if (batch != generation || !current.eligible || menu != null || now-lastOk < 650 ||
             !valid(batch,current.stream)) return
         lastOk = now
         onChoose(current.stream,current.position)
     }
 
-    LaunchedEffect(origins,chosen,loading) {
-        if (!initialized && origins.isNotEmpty()) {
+    LaunchedEffect(origins,chosen,loading,addon) {
+        if (!initialized && origins.isNotEmpty() && criteria[SourceField.ORIGIN] == null) {
             initialized = !loading || origins.any { it.name == addon || "\u0000"+it.key == addon }
             origins.singleOrNull { it.name == addon || "\u0000"+it.key == addon }?.let { criteria = criteria + (SourceField.ORIGIN to it.key) }
         }
-        if (chosen != null && origin == null && !loading) {
+        if (chosen != null && origin == null && !loading && chosen == criteria[SourceField.ORIGIN]) {
             apply(criteria-SourceField.ORIGIN)
             removed = true
             if (surface != SourceSurface.EPISODE) onClear() else onAddon(null)
         }
     }
     LaunchedEffect(view,activeId,restore,menu,ticket) {
-        if (menu >= 0) return@LaunchedEffect
+        if (menu != null) return@LaunchedEffect
         val target = when {
             restore != null -> view.nearest(catalog.cards.getOrNull(restore)?.id,restore)
             requested != null -> view.nearest(requested,previous)
@@ -326,7 +353,7 @@ internal fun ManualSourceBrowser(
             else -> return@LaunchedEffect
         }
         if (target == null) {
-            if (!loading || criteria.isNotEmpty()) controls.first().requestFocus()
+            if (!loading || criteria.isNotEmpty()) strip.requestFocus()
             return@LaunchedEffect
         }
         val index = view.cards.indexOf(target)
@@ -336,7 +363,7 @@ internal fun ManualSourceBrowser(
         }
         if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
         withFrameNanos { }
-        if (menu < 0 && (inCards || requested != null || !moved || restore != null)) {
+        if (menu == null && (inCards || requested != null || !moved || restore != null)) {
             requesters[target.id]?.requestFocus()
             if (restore != null) restored()
         }
@@ -358,27 +385,34 @@ internal fun ManualSourceBrowser(
         false
     },verticalArrangement=Arrangement.spacedBy(5.dp)) {
         if (summary != null) line("▶ "+stringResource(R.string.sources_playing)+" · "+summary,13,Modifier.basicMarquee(),mint,true)
-        val primary = SourceField.entries.take(4)
-        for (row in primary.chunked(if (wide) 4 else 2)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                for (item in row) {
-                    val i = item.ordinal
-                    val value = if (item == SourceField.ORDER) order.name else criteria[item]
-                    Control(item.name,label(item,value,names)+" · "+view.cards.size,Modifier.weight(1f)
-                        .onFocusChanged { if (it.isFocused) inCards = false },
-                        stringResource(labels[i]),criteria.containsKey(item),controls[i]) { open(i) }
-                }
+        OriginStrip(origins,names,chosen,view,strip,controls.getValue(SourceField.AUDIO),
+            ::leaveCards,::chooseOrigin,::step)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            for (item in primaryFields) {
+                val value = if (item == SourceField.ORDER) order.name else criteria[item]
+                Control(item.name,label(item,value,names),Modifier.weight(fieldWeight(item,wide))
+                    .focusProperties { up = strip; down = more }
+                    .onFocusChanged { if (it.isFocused) leaveCards() },
+                    stringResource(labels.getValue(item)),criteria.containsKey(item),controls.getValue(item)) { open(item) }
             }
         }
-        val extras = criteria.filterKeys { it.ordinal >= 4 }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).onFocusChanged { if (it.hasFocus) inCards = false },
-            horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        val extras = criteria.filterKeys { it in extraFields }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .onFocusChanged { if (it.hasFocus) leaveCards() }.focusGroup()
+            .onPreviewKeyEvent { event ->
+                if (event.key != Key.DirectionDown) false else {
+                    if (event.type == KeyEventType.KeyDown) view.nearest(focus,previous)?.let { move(it.id) }
+                    true
+                }
+            },horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             Control("more",stringResource(R.string.manual_more)+(if (extras.isEmpty()) "" else " +${extras.size}"),
-                applied=extras.isNotEmpty(),requester=controls[4]) { open(4) }
+                applied=extras.isNotEmpty(),requester=more) { open(null) }
             if (criteria.isNotEmpty()) Control("clear",stringResource(R.string.stream_filter_clear)) {
+                initialized = true
+                explicitAll = false
                 apply(if (surface == SourceSurface.EPISODE) criteria.filterKeys { it == SourceField.ORIGIN } else emptyMap())
                 if (surface != SourceSurface.EPISODE) onClear()
-                controls[1].requestFocus()
+                controls.getValue(SourceField.AUDIO).requestFocus()
             }
             if (view.pending) Control("reorder",stringResource(R.string.manual_reorder)) {
                 apply(criteria)
@@ -389,11 +423,12 @@ internal fun ManualSourceBrowser(
                 R.string.sources_close else R.string.action_back),click=onBack)
         }
         if (extras.isNotEmpty()) line(extras.map { (k,v) ->
-            stringResource(labels[k.ordinal])+" "+label(k,v,names)
+            stringResource(labels.getValue(k))+" "+label(k,v,names)
         }.joinToString(" · "),12,Modifier.basicMarquee(),mint)
         val total = stringResource(R.string.stream_filter_total,view.cards.size)
         val reason = when {
             removed -> stringResource(R.string.manual_gone)
+            view.cards.isNotEmpty() && view.cards.none { it.eligible } -> stringResource(R.string.manual_unavailable)
             origin != null -> originDetail(origin,view.cards.size).takeUnless { it == view.cards.size.toString() }
             loading || origins.any { it.status == OriginStatus.SEARCHING } -> stringResource(R.string.manual_search)
             else -> null
@@ -443,21 +478,13 @@ internal fun ManualSourceBrowser(
                                     val next = generateSequence(index+step) { it+step }.takeWhile { it in view.cards.indices }
                                         .firstOrNull { view.cards[it].eligible }
                                     if (next != null) move(view.cards[next].id)
-                                    else if (step < 0) controls[4].requestFocus()
+                                    else if (step < 0) more.requestFocus()
                                 }
                                 true
                             }
                             Key.DirectionLeft, Key.DirectionRight -> {
                                 if (down && event.nativeKeyEvent.repeatCount == 0) {
-                                    val options = listOf(null) + origins.filter { row ->
-                                        catalog.cards.any { it.origin == row.key && it.eligible }
-                                    }.map { it.key }
-                                    val step = if ((event.key == Key.DirectionRight) != rtl) 1 else -1
-                                    val next = options.indexOf(chosen)+step
-                                    if (next in options.indices) {
-                                        chooseOrigin(options[next])
-                                        previous = 0
-                                    }
+                                    step(event.key == Key.DirectionRight)
                                 }
                                 true
                             }
@@ -474,8 +501,8 @@ internal fun ManualSourceBrowser(
         }
     }
     if (observer != null) SideEffect { observer.composed(System.nanoTime()-started) }
-    if (menu >= 0) Options(field,criteria,order,origins,names,view,{
-        if (menu == 4 && field != null) field = null else dismiss()
+    if (menu != null) Options(field,criteria,order,origins,names,view,{
+        if (menu === more && field != null) field = null else dismiss()
     },{ field = it }) { selected,value ->
         when (selected) {
             SourceField.ORDER -> {
@@ -500,3 +527,73 @@ internal fun isManualVod(type: String?, episode: Boolean, live: Boolean) =
         "tv", "other" -> episode
         else -> false
     }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OriginStrip(
+    origins: List<OriginProgress>, names: Map<String,String>, chosen: String?, view: SourceView,
+    requester: FocusRequester, below: FocusRequester, entered: () -> Unit,
+    choose: (String?) -> Unit, step: (Boolean) -> Unit
+) {
+    val scroll = rememberScrollState()
+    val reveal = remember { BringIntoViewRequester() }
+    val counts = view.counts.getValue(SourceField.ORIGIN)
+    val current = origins.indexOfFirst { it.key == chosen } + 1
+    var hasFocus by remember { mutableStateOf(false) }
+    val all = stringResource(R.string.manual_all)
+    Row(Modifier.fillMaxWidth().testTag("manual-strip").focusRequester(requester)
+        .focusProperties { down = below }
+        .onFocusChanged { hasFocus = it.isFocused; if (it.isFocused) entered() }
+        .onPreviewKeyEvent { event ->
+            val down = event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0
+            when (event.key) {
+                Key.DirectionLeft, Key.DirectionRight -> {
+                    if (down) step(event.key == Key.DirectionRight)
+                    true
+                }
+                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                    if (down) choose(origins.getOrNull(current-1)?.key)
+                    true
+                }
+                else -> false
+            }
+        }.focusable().horizontalScroll(scroll),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        for (index in 0..origins.size) {
+            val row = origins.getOrNull(index-1)
+            key(row?.key) {
+                val active = index == current
+                val enabled = row == null || row.key in view.eligibleOrigins
+                val highlighted = hasFocus && active
+                val count = counts[row?.key] ?: 0
+                val info = when {
+                    row != null && count > 0 && !enabled -> stringResource(
+                        if (row.key in view.checkingOrigins) R.string.manual_checking else R.string.manual_unavailable)
+                    else -> originDetail(row,count)
+                }
+                val status = if (info == count.toString()) info else "$count · $info"
+                val name = if (row == null) all else names.getValue(row.key).let {
+                    if (it == all) "#$index · $it" else it
+                }
+                val ink = if (active) graphite else if (enabled) Color.White else silver.copy(alpha=0.78f)
+                val spoken = stringResource(R.string.manual_position,index+1,origins.size+1)
+                Row(Modifier.testTag("manual-origin-$index")
+                    .then(if (active) Modifier.bringIntoViewRequester(reveal) else Modifier)
+                    .semantics { selected = active; stateDescription = spoken; if (!enabled) disabled() }
+                    .focusProperties { canFocus = false }
+                    .clickable(enabled=enabled) { choose(row?.key) }
+                    .border(2.dp,if (highlighted) silver else Color.Transparent,shape)
+                    .padding(2.dp).background(if (highlighted) Color.Black else Color.Transparent,shape)
+                    .padding(2.dp).background(if (active) silver else graphite,shape)
+                    .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    if (active) line("✓ ",13,color=ink,strong=true)
+                    line(name,13,Modifier.widthIn(max=174.dp).then(if (highlighted) Modifier.basicMarquee() else Modifier),ink,true)
+                    line(" · $status",12,color=ink)
+                }
+            }
+        }
+    }
+    LaunchedEffect(current,origins,counts,hasFocus) {
+        withFrameNanos { }
+        reveal.bringIntoView()
+    }
+}

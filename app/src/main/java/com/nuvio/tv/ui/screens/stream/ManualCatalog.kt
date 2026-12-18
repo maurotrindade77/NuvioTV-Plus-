@@ -7,6 +7,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal enum class SourceOrder { BRAZIL, RESOLUTION, ORIGINAL }
 internal enum class SourceSurface(val paged: Boolean) { INITIAL(true), CURRENT(true), EPISODE(false) }
 internal enum class SourceField { ORIGIN, AUDIO, QUALITY, ORDER, SUBTITLE, TYPE, IMAGE, CODEC, FORMAT }
+internal val primaryFields = listOf(SourceField.AUDIO, SourceField.QUALITY, SourceField.ORDER)
+internal val extraFields = listOf(SourceField.SUBTITLE, SourceField.TYPE, SourceField.IMAGE,
+    SourceField.CODEC, SourceField.FORMAT)
+
+internal fun fieldWeight(field: SourceField, wide: Boolean): Float =
+    if (field == SourceField.ORDER) (if (wide) 1.15f else 1.35f) else 1f
+
+/** Index zero is All. Resolve each step from the full installation list, including disabled rows. */
+internal fun neighborOrigin(keys: List<String>, selected: String?, eligible: Set<String>,
+                            right: Boolean, rtl: Boolean): Int? {
+    val step = if (right != rtl) 1 else -1
+    var index = keys.indexOf(selected) + 1 + step
+    while (index in 0..keys.size) {
+        if (index == 0 || keys[index-1] in eligible) return index
+        index += step
+    }
+    return null
+}
+
 internal typealias Criteria = Map<SourceField,String>
 
 internal object ManualOrderSession {
@@ -50,6 +69,8 @@ internal data class SourceCard(
 internal data class SourceView(
     val cards: List<SourceCard>,
     val counts: Map<SourceField, Map<String?,Int>>,
+    val eligibleOrigins: Set<String>,
+    val checkingOrigins: Set<String>,
     val pending: Boolean
 ) {
     fun page(surface: SourceSurface, limit: Int, focus: Long?) =
@@ -115,8 +136,14 @@ internal class ManualCatalog {
         val counts = SourceField.entries.associateWith { field ->
             mutableMapOf<String?,Int>(null to 0).also { map -> selected[field]?.let { map[it] = 0 } }
         }
+        val eligible = mutableSetOf<String>()
+        val checking = mutableSetOf<String>()
         val matches = cards.filter { card ->
             val misses = selected.keys.filter { selected[it] !in card.values[it].orEmpty() }
+            if (misses.isEmpty() || misses.singleOrNull() == SourceField.ORIGIN) {
+                if (card.eligible) eligible += card.origin
+                else if (card.access == 2) checking += card.origin
+            }
             for ((field, options) in card.values) {
                 val aggregate = counts.getValue(field)
                 val increment = if (misses.isEmpty() || misses.singleOrNull() == field) 1 else 0
@@ -138,6 +165,6 @@ internal class ManualCatalog {
             pinned.mapNotNull { pending.remove(it.id) } + pending.values
         }
         lastChoice = choice
-        return SourceView(sequence,counts,sequence != ordered).also { last = it }
+        return SourceView(sequence,counts,eligible,checking,sequence != ordered).also { last = it }
     }
 }

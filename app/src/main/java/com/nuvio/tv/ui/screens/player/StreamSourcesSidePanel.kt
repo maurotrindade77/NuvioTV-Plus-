@@ -101,7 +101,8 @@ internal fun StreamSourcesSidePanel(
                     com.nuvio.tv.ui.screens.stream.SourceSurface.CURRENT,uiState.selectorProfile,uiState.sourceAllStreams,
                     uiState.sourceGeneration,uiState.sourceChips,uiState.sourceProgress,uiState.isLoadingSourceStreams,
                     uiState.sourceStreamsError,uiState.sourceSelectedAddonFilter,onAddonFilterSelected,onClearFilters,onReload,
-                    { stream,_ -> onStreamSelected(stream) },onExpandStreams,onClose,active,uiState.playingLabel())
+                    { stream,_ -> onStreamSelected(stream) },onExpandStreams,onClose,active,uiState.playingLabel(),
+                    pendingAll = uiState.sourceFallbackAddonFilter != null)
             }
         }
         return

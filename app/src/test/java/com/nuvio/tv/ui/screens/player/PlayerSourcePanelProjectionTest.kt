@@ -80,8 +80,12 @@ class PlayerSourcePanelProjectionTest {
         val late = (12..16).map { source("Item $it 4K","Audio pt-BR","B") }
         var cases = 0
         for (screen in SourceSurface.entries) for (order in SourceOrder.entries)
-            for (columns in listOf(2,4)) for (index in 0..15) {
-                assertEquals(if (columns==2) 2 else 1,SourceField.entries.take(4).chunked(columns).size)
+            for (wide in listOf(true,false)) for (index in 0..15) {
+                assertEquals(listOf(SourceField.AUDIO,SourceField.QUALITY,SourceField.ORDER),primaryFields)
+                assertEquals(SourceField.entries.toSet(),(primaryFields+extraFields+SourceField.ORIGIN).toSet())
+                assertEquals(5,extraFields.size)
+                assertEquals(if (wide) 1.15f else 1.35f,fieldWeight(SourceField.ORDER,wide))
+                assertEquals(listOf(SourceOrder.BRAZIL,SourceOrder.RESOLUTION,SourceOrder.ORIGINAL),SourceOrder.entries.toList())
                 val catalog = ManualCatalog()
                 val base = catalog.project(first,emptyMap(),order)
                 val prior = base.cards.getOrNull(index)?.id

@@ -12,6 +12,58 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ManualStreamFiltersTest {
+    @Test fun c22CountsAndStepsBeforePaging() {
+        val sizes = listOf(10,2,2,30,5,18,15,12)
+        val partial = listOf(3,1,0,10,2,6,5,4)
+        val keys = sizes.indices.map { "k$it" }
+        val criteria = mapOf(SourceField.AUDIO to "pt-BR", SourceField.QUALITY to "1080p")
+        val catalog = ManualCatalog()
+        val all = sizes.flatMapIndexed { index,n ->
+            List(n) { i -> stream("Show 1080p","Audio POB",if(index < 2) "Todos" else "Example")
+                .copy(addonSourceKey=keys[index],url="https://example.invalid/$index/$i") }
+        }
+        val selected = catalog.project(all,criteria + (SourceField.ORIGIN to keys[6]),SourceOrder.BRAZIL)
+        assertEquals(94,selected.counts.getValue(SourceField.ORIGIN)[null])
+        assertEquals(15,selected.cards.size)
+        fun steps(view: SourceView, expected: List<Int>) {
+            for (rtl in listOf(true,false)) {
+                val order = listOf(0)+expected
+                for ((left,right) in order.zipWithNext()) {
+                    assertEquals(right,neighborOrigin(keys,keys.getOrNull(left-1),view.eligibleOrigins,!rtl,rtl))
+                    assertEquals(left,neighborOrigin(keys,keys[right-1],view.eligibleOrigins,rtl,rtl))
+                }
+                assertEquals(null,neighborOrigin(keys,null,view.eligibleOrigins,rtl,rtl))
+                assertEquals(null,neighborOrigin(keys,keys[order.last()-1],view.eligibleOrigins,!rtl,rtl))
+            }
+        }
+        steps(selected,(1..8).toList())
+        val checking = com.nuvio.tv.domain.model.StreamDebridCacheStatus("test","test",
+            com.nuvio.tv.domain.model.StreamDebridCacheState.CHECKING)
+        val batch = all.map { row ->
+            val index = keys.indexOf(row.addonSourceKey)
+            when {
+                row.url!!.substringAfterLast('/').toInt() >= partial[index] -> row.copy(name="Show 720p")
+                index == 1 -> row.copy(url=null,debridCacheStatus=checking)
+                else -> row
+            }
+        }
+        val filtered = catalog.project(batch,criteria,SourceOrder.BRAZIL)
+        assertEquals(31,filtered.cards.size)
+        assertEquals(30,filtered.cards.count { it.eligible })
+        assertEquals(partial,keys.map { filtered.counts.getValue(SourceField.ORIGIN)[it] ?: 0 })
+        steps(filtered,listOf(1,4,5,6,7,8))
+        assertEquals(1,neighborOrigin(keys,keys[2],filtered.eligibleOrigins,false,false))
+        assertEquals(4,neighborOrigin(keys,keys[2],filtered.eligibleOrigins,true,false))
+        steps(catalog.project(batch.map { if (it.addonSourceKey==keys[7]) it.copy(url=null) else it },
+            criteria,SourceOrder.BRAZIL),listOf(1,4,5,6,7))
+        steps(catalog.project(batch.map { if (it.debridCacheStatus!=null) it.copy(url="https://example.invalid/renewed") else it },
+            criteria,SourceOrder.BRAZIL),listOf(1,2,4,5,6,7,8))
+        val many = List(500) { all[it%94].copy(url="https://example.invalid/$it") }
+        val view = catalog.project(many,emptyMap(),SourceOrder.ORIGINAL)
+        assertEquals(500,view.page(SourceSurface.CURRENT,100,view.cards.last().id).size)
+        assertEquals(null,neighborOrigin(emptyList(),null,emptySet(),true,false))
+    }
+
     @Test fun `structured language and resolution take precedence over conflicting release text`() {
         val parsed = mockk<StreamClientResolveParsed> {
             every { resolution } returns "1920x1080"

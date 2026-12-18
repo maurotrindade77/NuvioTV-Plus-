@@ -28,4 +28,5 @@
     <string name="manual_unavailable">Unavailable</string>
     <string name="manual_all">All</string>
     <string name="manual_all_f">All</string>
+    <string name="manual_position">%1$d of %2$d</string>
 </resources>

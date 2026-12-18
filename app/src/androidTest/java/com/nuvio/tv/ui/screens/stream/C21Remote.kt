@@ -11,6 +11,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.unit.LayoutDirection
@@ -25,7 +26,7 @@ import org.junit.Assert.*
 internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     val inst = InstrumentationRegistry.getInstrumentation()
     val trial = InstrumentationRegistry.getArguments().getString("trial").orEmpty()
-    val rtl = "large" in trial
+    val rtl = "rtl" in trial
     val profile = 9100+surface.ordinal
     ManualOrderSession.forProfile(profile).value = SourceOrder.BRAZIL
     fun source(name: String, detail: String, key: String) = Stream(name,null,detail,
@@ -74,7 +75,7 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
                     SourceSurface.INITIAL -> RightStreamSection(false,null,null,batch,emptyList(),emptyList(),addon.value,
                         ManualStreamSelection(),emptyList(),emptyList(),batch.size,{},{},{ change(null) },false,false,
                         StreamBadgePlacement.entries.first(),false,change,reload,null,null,{}, { stream,_ -> choose(stream) },
-                        0,null,false,{},{},hazeState=null,modifier=Modifier.fillMaxSize(),
+                        0,null,false,{},{},hazeState=null,modifier=Modifier.fillMaxWidth(0.6f).fillMaxHeight(),
                         browser=StreamScreenUiState(allStreams=batch,selectorProfile=profile,contentType="series",videoId="ep1"))
                 }
             }
@@ -181,12 +182,13 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     node("card-136").assertIsFocused()
     capture("expanded")
     if (surface == SourceSurface.EPISODE) {
-        press("ORIGIN")
-        press("option-1")
+        press("strip",if (rtl) Key.DirectionLeft else Key.DirectionRight)
+        node("origin-1").assertIsSelected()
+        assertEquals("\u0000C",addon.value)
         press("QUALITY")
         press("option-2")
         press("clear")
-        node("ORIGIN").assertIsSelected()
+        node("origin-1").assertIsSelected()
         runOnIdle { episode = "ep3"; batch = listOf(b); addon.value = null }
         node("card-0").assertIsFocused()
     }
@@ -195,6 +197,40 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     val target = if (surface == SourceSurface.EPISODE) "card-0" else "card-136"
     node(target).performKeyInput { pressKey(Key.DirectionCenter); pressKey(Key.DirectionCenter) }
     runOnIdle { assertEquals(1,selected) }
+    if (trial.startsWith("panel-selector")) {
+        val sizes = listOf(10,2,2,30,5,18,15,12)
+        val names = listOf("Sessão Fechada","Torrentio TB","Meteor","AniFrame","PJBR","Fenix Plus","BestCine","Veyra")
+        val matrix = sizes.flatMapIndexed { i,n ->
+            List(n) { j -> source("Test $j 1080p","Audio POB","$i-$j").copy(addonName=names[i]) }
+        }
+        focus("strip")
+        runOnIdle { batch = matrix }
+        waitForIdle()
+        node("origin-0").assertIsSelected()
+        capture("all")
+        for (strip in listOf(true,false)) {
+            if (!strip) focus("card-0")
+            for (forward in listOf(true,false)) {
+                val direction = if (forward != rtl) Key.DirectionRight else Key.DirectionLeft
+                val path = if (forward) (1..8) else (7 downTo 0)
+                for (i in path) {
+                    onNode(isFocused()).performKeyInput { pressKey(direction) }
+                    waitForIdle()
+                    node("origin-$i").assertIsSelected().assertIsDisplayed()
+                    assertEquals(if (i == 0) null else "\u0000"+(i-1),addon.value)
+                    if (strip) node("strip").assertIsFocused()
+                    else onNode(isFocused()).assert(SemanticsMatcher("card") {
+                        it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("manual-card-")==true
+                    })
+                    if (i==8 && strip) capture("distant")
+                }
+                onNode(isFocused()).performKeyInput { pressKey(direction) }
+                node(if (forward) "origin-8" else "origin-0").assertIsSelected()
+            }
+        }
+        assertEquals(0,reloads)
+        assertEquals(1,selected)
+    }
     runOnIdle { visible = false; window.removeOnFrameMetricsAvailableListener(listener) }
     waitForIdle()
     assertTrue(disposed>0)
