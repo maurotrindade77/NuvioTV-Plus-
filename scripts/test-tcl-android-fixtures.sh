@@ -85,7 +85,23 @@ if [[ "$C17_LAB" == historical || "$C17_LAB" == historical21 ]]; then
     done
     git diff --exit-code -- app/src/main app/build.gradle.kts gradle
     source scripts/c17/lab.sh
-    source scripts/c17/upgrade.sh
+    test "$(git rev-parse HEAD)" = "$reference"
+    if [[ "$C17_LAB" == historical21 ]]; then
+        # C21 originally ran as HEAD. Here GitHub identifies the C22 orchestrator.
+        # Pin the upgrade assertion to C21 without modifying its checkout or CI identity.
+        python3 - "$RUNNER_TEMP/upgrade-c21.sh" <<'PYTHON'
+import sys
+from pathlib import Path
+script = Path("scripts/c17/upgrade.sh").read_text()
+needle = 'expected=$GITHUB_SHA; code=1106'
+if script.count(needle) != 1:
+    raise SystemExit("Unrecognized C21 upgrade assertion")
+Path(sys.argv[1]).write_text(script.replace(needle, 'expected=$reference; code=1106'))
+PYTHON
+        source "$RUNNER_TEMP/upgrade-c21.sh"
+    else
+        source scripts/c17/upgrade.sh
+    fi
     exit 0
 fi
 source scripts/c17/lab.sh

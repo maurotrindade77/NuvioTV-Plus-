@@ -58,13 +58,9 @@ control_tree() {
     )
 }
 
-assemble_lab() {
-    local output="$RUNNER_TEMP/tcl-assemble.log"
-    if ! "${gradle[@]}" :app:assembleFullDebugAndroidTest 2>&1 | tee "$output"; then
-        grep -Eq 'repo.maven.apache.org.*status code 429|Could not find com.google.code.gson:gson:2\.10\.1' "$output" || return 1
-        # Use Google's Maven Central mirror on a rate-limited runner or a missing Gson POM, including the control.
-        local mirror="$RUNNER_TEMP/tcl-mirror.gradle"
-        cat > "$mirror" <<'GROOVY'
+use_lab_mirror() {
+    local mirror="$RUNNER_TEMP/tcl-mirror.gradle"
+    cat > "$mirror" <<'GROOVY'
 beforeSettings { settings ->
     [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
         repos.withType(MavenArtifactRepository).all { repository ->
@@ -75,7 +71,14 @@ beforeSettings { settings ->
     }
 }
 GROOVY
-        gradle+=(--init-script "$mirror")
+    gradle+=(--init-script "$mirror")
+}
+
+assemble_lab() {
+    local output="$RUNNER_TEMP/tcl-assemble.log"
+    if ! "${gradle[@]}" :app:assembleFullDebugAndroidTest 2>&1 | tee "$output"; then
+        grep -Eq 'repo.maven.apache.org.*status code 429|Could not find com.google.code.gson:gson:2\.10\.1' "$output" || return 1
+        use_lab_mirror
         "${gradle[@]}" :app:assembleFullDebugAndroidTest
     fi
     local apk
@@ -102,10 +105,29 @@ run_lab() {
     if [[ -d app/build/outputs/androidTest-results ]]; then
         find app/build/outputs/androidTest-results -name 'TEST-*.xml' -delete
     fi
-    "${gradle[@]}" "-Pandroid.testInstrumentationRunnerArguments.class=$selected" \
+    local connected=("-Pandroid.testInstrumentationRunnerArguments.class=$selected" \
         "-Pandroid.testInstrumentationRunnerArguments.meterState=$mode" \
         "-Pandroid.testInstrumentationRunnerArguments.listener=$package.C18Installed" \
-        "-Pandroid.testInstrumentationRunnerArguments.trial=$1" :app:connectedFullDebugAndroidTest --rerun || rc=$?
+        "-Pandroid.testInstrumentationRunnerArguments.trial=$1" :app:connectedFullDebugAndroidTest --rerun)
+    local retry_download=false build_log="$RUNNER_TEMP/tcl-connected.log"
+    "${gradle[@]}" "${connected[@]}" 2>&1 | tee "$build_log" || rc=$?
+    # UTP resolves its host plugins lazily. Retry only pre-instrumentation download failures.
+    if (( rc != 0 )) && ! grep -q ' INSTRUMENTATION_\|Starting [0-9].*tests on' "$build_log" &&
+        ! grep -Fq "trial=$1 sha256=" "$out/observations.txt"; then
+        if grep -Fq "Could not resolve all files for configuration ':app:_internal-unified-test-platform-" "$build_log" &&
+            grep -Fq 'repo.maven.apache.org' "$build_log" && grep -Fq 'status code 429' "$build_log"; then
+            use_lab_mirror
+            retry_download=true
+        elif grep -Fq "Execution failed for task ':app:downloadAudioSyncRuntime'" "$build_log" &&
+            grep -Fq 'SocketTimeoutException: Read timed out' "$build_log"; then
+            sleep 5
+            retry_download=true
+        fi
+        if [[ "$retry_download" == true ]]; then
+            rc=0
+            "${gradle[@]}" "${connected[@]}" || rc=$?
+        fi
+    fi
     find app/build/outputs/androidTest-results -name 'TEST-*.xml' -exec cp {} "$out" \;
     kill "$logger" 2>/dev/null || true
     wait "$logger" || true
