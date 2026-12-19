@@ -16,8 +16,10 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalFocusManager
+import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -241,6 +243,7 @@ internal fun ManualSourceBrowser(
     val started = if (observer == null) 0L else System.nanoTime()
     if (observer != null) DisposableEffect(observer) { onDispose { observer.disposed() } }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val focusManager = LocalFocusManager.current
     val session = remember(profile) { ManualOrderSession.forProfile(profile) }
     val order by session.collectAsState()
     val catalog = remember { ManualCatalog() }
@@ -317,9 +320,13 @@ internal fun ManualSourceBrowser(
     }
     fun step(right: Boolean, fromCard: Long? = null) {
         val next = neighborOrigin(keys,criteria[SourceField.ORIGIN],view.eligibleOrigins,right,rtl) ?: return
+        val destination = keys.getOrNull(next-1)
         lateral = fromCard
         ticket++
-        chooseOrigin(keys.getOrNull(next-1))
+        // Release the disappearing node before the list removes it. Otherwise Compose
+        // may auto-focus a toolbar control and start a competing scroll request.
+        if (fromCard != null && destination != null) focusManager.clearFocus()
+        chooseOrigin(destination)
         previous = 0
     }
     fun open(item: SourceField?) {
@@ -384,6 +391,7 @@ internal fun ManualSourceBrowser(
         // During a reorder an old visible index can still refer to a different key.
         // Wait for the matching composition and stop if navigation left the list.
         val command = ticket
+        if (lateral != null) withFrameNanos { }
         repeat(3) {
             if (command != ticket || menu != null ||
                 !(lateral != null || inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
@@ -590,12 +598,13 @@ private fun OriginStrip(
     choose: (String?) -> Unit, step: (Boolean) -> Unit
 ) {
     val scroll = rememberScrollState()
-    val reveal = remember { BringIntoViewRequester() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var interval by remember(chosen,rtl) { mutableStateOf<IntRange?>(null) }
     val counts = view.counts.getValue(SourceField.ORIGIN)
     val current = origins.indexOfFirst { it.key == chosen } + 1
     var hasFocus by remember { mutableStateOf(false) }
     val all = stringResource(R.string.manual_all)
-    Row(Modifier.fillMaxWidth().testTag("manual-strip").focusRequester(requester)
+    Box(Modifier.fillMaxWidth().testTag("manual-strip").focusRequester(requester)
         .focusProperties { down = below }
         .onFocusChanged { hasFocus = it.isFocused; if (it.isFocused) entered() }
         .onPreviewKeyEvent { event ->
@@ -611,43 +620,60 @@ private fun OriginStrip(
                 }
                 else -> false
             }
-        }.focusable().horizontalScroll(scroll),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-        for (index in 0..origins.size) {
-            val row = origins.getOrNull(index-1)
-            key(row?.key) {
-                val active = index == current
-                val enabled = row == null || row.key in view.eligibleOrigins
-                val highlighted = hasFocus && active
-                val count = counts[row?.key] ?: 0
-                val info = when {
-                    row != null && count > 0 && !enabled -> stringResource(
-                        if (row.key in view.checkingOrigins) R.string.manual_checking else R.string.manual_unavailable)
-                    else -> originDetail(row,count)
-                }
-                val status = if (info == count.toString()) info else "$count · $info"
-                val name = if (row == null) all else names.getValue(row.key).let {
-                    if (it == all) "#$index · $it" else it
-                }
-                val ink = if (active) graphite else if (enabled) Color.White else silver.copy(alpha=0.78f)
-                val spoken = stringResource(R.string.manual_position,index+1,origins.size+1)
-                Row(Modifier.testTag("manual-origin-$index")
-                    .then(if (active) Modifier.bringIntoViewRequester(reveal) else Modifier)
-                    .semantics { selected = active; stateDescription = spoken; if (!enabled) disabled() }
-                    .focusProperties { canFocus = false }
-                    .clickable(enabled=enabled) { choose(row?.key) }
-                    .border(2.dp,if (highlighted) silver else Color.Transparent,shape)
-                    .padding(2.dp).background(if (highlighted) Color.Black else Color.Transparent,shape)
-                    .padding(2.dp).background(if (active) silver else graphite,shape)
-                    .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if (active) line("✓ ",13,color=ink,strong=true)
-                    line(name,13,Modifier.widthIn(max=174.dp).then(if (highlighted) Modifier.basicMarquee() else Modifier),ink,true)
-                    line(" · $status",12,color=ink)
+        }.focusable().horizontalScroll(scroll)) {
+        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            for (index in 0..origins.size) {
+                val row = origins.getOrNull(index-1)
+                key(row?.key) {
+                    val active = index == current
+                    val enabled = row == null || row.key in view.eligibleOrigins
+                    val highlighted = hasFocus && active
+                    val count = counts[row?.key] ?: 0
+                    val info = when {
+                        row != null && count > 0 && !enabled -> stringResource(
+                            if (row.key in view.checkingOrigins) R.string.manual_checking else R.string.manual_unavailable)
+                        else -> originDetail(row,count)
+                    }
+                    val status = if (info == count.toString()) info else "$count · $info"
+                    val name = if (row == null) all else names.getValue(row.key).let {
+                        if (it == all) "#$index · $it" else it
+                    }
+                    val ink = if (active) graphite else if (enabled) Color.White else silver.copy(alpha=0.78f)
+                    val spoken = stringResource(R.string.manual_position,index+1,origins.size+1)
+                    Row(Modifier.testTag("manual-origin-$index")
+                        .then(if (active) Modifier.onGloballyPositioned { coordinates ->
+                            val width = coordinates.size.width
+                            val x = coordinates.positionInParent().x.roundToInt()
+                            val parentWidth = coordinates.parentLayoutCoordinates?.size?.width ?: return@onGloballyPositioned
+                            val start = if (rtl) parentWidth - x - width else x
+                            interval = start until start + width
+                        } else Modifier)
+                        .semantics { selected = active; stateDescription = spoken; if (!enabled) disabled() }
+                        .focusProperties { canFocus = false }
+                        .clickable(enabled=enabled) { choose(row?.key) }
+                        .border(2.dp,if (highlighted) silver else Color.Transparent,shape)
+                        .padding(2.dp).background(if (highlighted) Color.Black else Color.Transparent,shape)
+                        .padding(2.dp).background(if (active) silver else graphite,shape)
+                        .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                        if (active) line("✓ ",13,color=ink,strong=true)
+                        line(name,13,Modifier.widthIn(max=174.dp).then(if (highlighted) Modifier.basicMarquee() else Modifier),ink,true)
+                        line(" · $status",12,color=ink)
+                    }
                 }
             }
         }
     }
-    LaunchedEffect(current,origins,counts,hasFocus) {
-        withFrameNanos { }
-        reveal.bringIntoView()
+    // The inner Row is in content coordinates. Only reveal the clipped edge.
+    val viewport = scroll.viewportSize
+    LaunchedEffect(interval,viewport,hasFocus,current) {
+        val selected = interval ?: return@LaunchedEffect
+        if (viewport <= 0) return@LaunchedEffect
+        val left = selected.first
+        val right = selected.last + 1
+        val offset = scroll.value
+        when {
+            left < offset || right-left > viewport -> scroll.scrollTo(left)
+            right > offset + viewport -> scroll.scrollTo(right - viewport)
+        }
     }
 }
