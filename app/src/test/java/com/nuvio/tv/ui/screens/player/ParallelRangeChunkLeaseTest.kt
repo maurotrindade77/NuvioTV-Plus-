@@ -71,6 +71,9 @@ class ParallelRangeChunkLeaseTest {
         every { Uri.parse(any()) } answers { uriOf(firstArg()) }
         every { SystemClock.elapsedRealtime() } answers { System.nanoTime() / 1_000_000L }
         every { SystemClock.uptimeMillis() } answers { System.nanoTime() / 1_000_000L + clockOffsetMs.get() }
+        // Other test classes use the same static pool. Finish their work with
+        // their own allocator before installing this test's accounting hooks.
+        awaitIdlePool()
         allocateBefore = ParallelRangeDataSource.allocateChunk
         freeBefore = ParallelRangeDataSource.freeChunk
         ParallelRangeDataSource.allocateChunk = memory::allocate
@@ -80,12 +83,14 @@ class ParallelRangeChunkLeaseTest {
     @After
     fun tearDown() {
         opened.forEach { runCatching { it.close() } }
-        teardownSessions()
-        drainPool()
-        ParallelRangeDataSource.allocateChunk = allocateBefore
-        ParallelRangeDataSource.freeChunk = freeBefore
-        server.shutdown()
-        unmockkStatic(Uri::class, SystemClock::class)
+        try {
+            awaitIdlePool()
+        } finally {
+            ParallelRangeDataSource.allocateChunk = allocateBefore
+            ParallelRangeDataSource.freeChunk = freeBefore
+            server.shutdown()
+            unmockkStatic(Uri::class, SystemClock::class)
+        }
     }
 
     private fun uriOf(url: String): Uri = mockk(relaxed = true) {
@@ -216,7 +221,21 @@ class ParallelRangeChunkLeaseTest {
         assertEquals(0, reader.mismatches)
     }
 
+    private fun awaitIdlePool() {
+        teardownSessions()
+        val workers = call(ParallelRangeDataSource.Companion, "getSharedExecutor")
+            as java.util.concurrent.ThreadPoolExecutor
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (workers.activeCount > 0 || workers.queue.isNotEmpty()) {
+            check(System.nanoTime() < end) { "Parallel range workers did not quiesce" }
+            Thread.sleep(10)
+        }
+        drainPool()
+        assertEquals(0, pooled())
+    }
+
     private fun assertAllMemoryReturned() {
+        awaitIdlePool()
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         while (System.nanoTime() < end) {
             teardownSessions()
@@ -226,6 +245,32 @@ class ParallelRangeChunkLeaseTest {
         }
         assertEquals("chunk memory freed twice or never allocated here", 0, memory.badFrees.get())
         assertEquals("every chunk freed exactly once", memory.allocated.get(), memory.freed.get())
+    }
+
+    @Test
+    fun `a late return to a drained size is still reachable after closing the pool`() {
+        val small = memory.allocate(CHUNK.toInt())
+        val large = memory.allocate((CHUNK * 2).toInt())
+        releaseSessionBuffer(pooledBuffer(small), 4)
+        call(ParallelRangeDataSource.Companion, "releaseSessionBuffer", pooledBuffer(large), CHUNK * 2, 4)
+        // While the second size is being freed, emulate completion of a lease
+        // for the first size. This ordering does not depend on scheduler timing.
+        var firstSize = 0L
+        ParallelRangeDataSource.freeChunk = { allocation ->
+            memory.free(allocation)
+            if (firstSize == 0L) {
+                firstSize = if (allocation === small) CHUNK else CHUNK * 2
+            } else if (memory.freed.get() == 2) {
+                val late = pooledBuffer(memory.allocate(firstSize.toInt()))
+                call(ParallelRangeDataSource.Companion, "releaseSessionBuffer", late, firstSize, 4)
+            }
+        }
+        call(ParallelRangeDataSource.Companion, "clearGlobalPool")
+        ParallelRangeDataSource.freeChunk = memory::free
+        ParallelRangeDataSource.drainIdleBuffers(firstSize)
+        assertEquals(3, memory.allocated.get())
+        assertEquals(3, memory.freed.get())
+        assertEquals(0, memory.badFrees.get())
     }
 
     @Test

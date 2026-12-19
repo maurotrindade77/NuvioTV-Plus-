@@ -280,7 +280,8 @@ internal class ParallelRangeDataSource(
         }
 
         private fun recycleBuffer(buffer: PooledBuffer, chunkSz: Long, poolCap: Int) {
-            if (poolCap > 0) {
+            // Serialize only the handoff, never a read, download or native free.
+            if (poolCap > 0) synchronized(globalBufferPool) {
                 val pool = globalBufferPool.computeIfAbsent(chunkSz) { ConcurrentLinkedDeque() }
                 if (pool.size < poolCap) {
                     pool.offerLast(buffer)
@@ -480,12 +481,16 @@ internal class ParallelRangeDataSource(
         }
 
         private fun clearGlobalPool() {
-            globalBufferPool.values.forEach { pool ->
+            // Detach before draining. A final reader may return its buffer while
+            // another size is being freed. Never erase that new owner's queue.
+            val detached = synchronized(globalBufferPool) {
+                globalBufferPool.values.toList().also { globalBufferPool.clear() }
+            }
+            detached.forEach { pool ->
                 while (true) {
                     freeBuffer(pool.pollFirst() ?: break)
                 }
             }
-            globalBufferPool.clear()
             Log.d(TAG, "Cleared global buffer pool as all ParallelRangeDataSource instances are closed")
         }
     }
@@ -1577,8 +1582,7 @@ internal class ParallelRangeDataSource(
     }
 
     private fun acquireBuffer(): PooledBuffer {
-        val pool = globalBufferPool.computeIfAbsent(chunkSize) { ConcurrentLinkedDeque() }
-        val idle = pool.pollLast()
+        val idle = globalBufferPool[chunkSize]?.pollLast()
         if (idle != null) {
             idle.byteBuffer.clear()
             return PooledBuffer(idle.allocation, idle.byteBuffer)
