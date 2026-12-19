@@ -65,7 +65,7 @@ class HomeEnrichmentRepositoryBoundaryTest {
         val reachable = AtomicBoolean(false)
         val api = mockk<AddonApi>()
         coEvery { api.getMeta(any()) } coAnswers {
-            metaCalls.incrementAndGet()
+            if (firstArg<String>().contains(itemId)) metaCalls.incrementAndGet()
             if (!reachable.get()) throw IOException("offline")
             Response.success(
                 MetaResponseDto(meta = MetaDto(id = itemId, type = "series", name = "Test Meta"))
@@ -73,6 +73,9 @@ class HomeEnrichmentRepositoryBoundaryTest {
         }
         val viewModel = newViewModel(realRepository(api))
         viewModel.seedCatalog(item(itemId))
+        // Detail preloading runs in an independent job, with a different cache key.
+        // Only the focus request under test may satisfy the retry count.
+        viewModel.backgroundMetaPrefetchedIds.addAll(listOf(itemId, otherId))
 
         focusAndSettle(viewModel, item(itemId))
         awaitAtLeast(metaCalls, 1)
