@@ -91,11 +91,19 @@ class C22LocalToolsTest {
                 check(factory.liveSessions.state.value.scope(first.profile) == first)
             }
             check(tools.start(first,"test",ToolStage.MEDIA)==null)
-            tools.clear(first,true)
-            phase("clearIssues") { tools.observe(first).first { it.second.incidents.isEmpty() } }
+            phase("clearIssues") {
+                check(!tools.clear(stale, true).await())
+                check(tools.clear(first, true).await())
+                check(factory.liveSessions.state.value.scope(first.profile) == first)
+                tools.observe(first).first { it.second.incidents.isEmpty() }
+            }
             check(tools.observe(first).first().second.addons.single().outcome==ToolOutcome.EMPTY)
-            tools.clear(first,false)
-            phase("clearAddons") { tools.observe(first).first { it.second==ToolHistory() } }
+            phase("clearAddons") {
+                check(!tools.clear(stale, false).await())
+                check(tools.clear(first, false).await())
+                check(factory.liveSessions.state.value.scope(first.profile) == first)
+                tools.observe(first).first { it.second==ToolHistory() }
+            }
             phase("resume") {
                 check(tools.recording(first, true).await())
                 check(store.data.first()[recordingKey] == true)

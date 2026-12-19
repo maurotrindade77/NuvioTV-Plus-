@@ -52,6 +52,7 @@ private fun PlayerToolSettingsForOwner(model: PlaybackSettingsViewModel, owner: 
     var reader by remember { mutableStateOf<Boolean?>(null) }
     var savingRecording by remember { mutableStateOf(false) }
     var failedRecording by remember { mutableStateOf(false) }
+    var failedClear by remember { mutableStateOf<Boolean?>(null) }
     var warning by remember { mutableIntStateOf(0) }
     fun save(next: PlayerToolsOptions) {
         if (!model.currentUsageOwner(owner)) return
@@ -96,8 +97,19 @@ private fun PlayerToolSettingsForOwner(model: PlaybackSettingsViewModel, owner: 
                         modifier=if (issues) Modifier.focusRequester(request) else Modifier)
                 }
                 if (amount > 0) item {
-                    SettingsActionRow(stringResource(R.string.plus_erase)+" · "+stringResource(title),null,
-                        onClick={ tools.clear(owner,issues); coroutine.launch { request.requestFocusAfterFrames() } })
+                    SettingsActionRow(stringResource(R.string.plus_erase)+" · "+stringResource(title),
+                        if (failedClear == issues) stringResource(R.string.plus_save_error) else null,
+                        onClick = {
+                            if (model.currentUsageOwner(owner)) {
+                                val result = tools.clear(owner, issues)
+                                coroutine.launch {
+                                    if (result.await()) {
+                                        failedClear = null
+                                        request.requestFocusAfterFrames()
+                                    } else failedClear = issues
+                                }
+                            }
+                        })
                 }
             }
             item {

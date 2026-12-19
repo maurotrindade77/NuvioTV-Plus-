@@ -133,9 +133,9 @@ internal class TvTools(private val factory: ProfileDataStoreFactory) {
             }
         }
     }
-    private suspend fun change(owner: LiveScope, update: (ToolHistory)->ToolHistory) {
-        if (!current(owner)) return
-        store(owner).edit { p ->
+    private suspend fun change(owner: LiveScope, update: (ToolHistory)->ToolHistory): androidx.datastore.preferences.core.Preferences? {
+        if (!current(owner)) return null
+        return store(owner).edit { p ->
             if (!current(owner)) return@edit
             val k=key(owner)
             val data=update(decode(p[k])).prune(System.currentTimeMillis())
@@ -146,10 +146,25 @@ internal class TvTools(private val factory: ProfileDataStoreFactory) {
             }
         }
     }
-    suspend fun purge(owner: LiveScope) = change(owner) { it }
-    fun clear(owner: LiveScope, incidents: Boolean) {
+    suspend fun purge(owner: LiveScope) { change(owner) { it } }
+
+    fun clear(owner: LiveScope, incidents: Boolean): Deferred<Boolean> {
+        if (!current(owner)) return CompletableDeferred(false)
         epoch.incrementAndGet()
-        io.launch { runCatching { change(owner) { if (incidents) it.copy(incidents=emptyList()) else it.copy(addons=emptyList()) } } }
+        return io.async {
+            try {
+                val saved = change(owner) {
+                    if (incidents) it.copy(incidents = emptyList()) else it.copy(addons = emptyList())
+                } ?: return@async false
+                val history = decode(saved[key(owner)])
+                current(owner) && (if (incidents) history.incidents.isEmpty() else history.addons.isEmpty())
+            } catch (e: CancellationException) {
+                ensureActive()
+                false
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
     fun save(owner: LiveScope, incident: TvIncident, version: Long) {
         if (version!=revision || !allowed(owner)) return
