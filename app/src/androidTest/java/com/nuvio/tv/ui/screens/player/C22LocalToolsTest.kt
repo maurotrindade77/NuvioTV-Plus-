@@ -35,11 +35,31 @@ class C22LocalToolsTest {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuvioApplication
         val factory = app.profileStores.get()
         val tools = factory.tvTools
-        val owners = (41..43).map { factory.liveSessions.state.value.scope(it) }
+        suspend fun <T> phase(name: String, action: suspend () -> T): T {
+            android.util.Log.i("C18Lab","journal phase=$name")
+            return try {
+                withTimeout(8000) { action() }
+            } catch (e: TimeoutCancellationException) {
+                throw AssertionError("Timed out during journal phase $name", e)
+            }
+        }
+        // Cold startup may invalidate a provisional guest generation. Acquire all
+        // owners together after initialisation. Never switch owners during a write.
+        val owners = phase("initial") {
+            var session = factory.liveSessions.state.value
+            while (!tools.allowed(session.scope(41))) {
+                delay(30)
+                val current = factory.liveSessions.state.value
+                if (current != session) check(!tools.allowed(session.scope(41)))
+                session = current
+            }
+            (41..43).map { session.scope(it) }
+        }
         val first = owners.first()
+        val stale = first.copy(generation=first.generation-1)
+        check(!tools.allowed(stale) && tools.start(stale,"test",ToolStage.MEDIA)==null)
         val store = factory.get(first.profile,"tv_tools")
         try {
-            withTimeout(8000) { while (!tools.allowed(first)) delay(30) }
             val key = stringPreferencesKey("controls_"+first.binding)
             store.edit { it[key] = "invalid" }
             check(tools.options(first).first()==PlayerToolsOptions())
@@ -50,7 +70,7 @@ class C22LocalToolsTest {
             observation(ToolOutcome.EMPTY)
             observation(ToolOutcome.OK)
             tools.save(first,TvIncident("one",System.currentTimeMillis(),"MARK",true,emptyList()),tools.revision)
-            withTimeout(8000) {
+            phase("persist") {
                 tools.observe(first).first { it.second.incidents.size==1 && it.second.addons.size==1 }
             }
             for (other in owners.drop(1)) {
@@ -58,16 +78,18 @@ class C22LocalToolsTest {
                 check(tools.observe(other).first().second==ToolHistory())
             }
             tools.recording(first,false)
-            withTimeout(8000) { tools.observe(first).first { !it.first } }
+            phase("pause") { tools.observe(first).first { !it.first } }
             check(tools.start(first,"test",ToolStage.MEDIA)==null)
             tools.clear(first,true)
-            withTimeout(8000) { tools.observe(first).first { it.second.incidents.isEmpty() } }
+            phase("clearIssues") { tools.observe(first).first { it.second.incidents.isEmpty() } }
             check(tools.observe(first).first().second.addons.single().outcome==ToolOutcome.EMPTY)
             tools.clear(first,false)
-            withTimeout(8000) { tools.observe(first).first { it.second==ToolHistory() } }
+            phase("clearAddons") { tools.observe(first).first { it.second==ToolHistory() } }
             tools.recording(first,true)
-            withTimeout(8000) { while (!tools.allowed(first)) delay(20) }
+            phase("resume") { while (!tools.allowed(first)) delay(20) }
             check(factory.usageMeter.enabled.value)
+            check(factory.liveSessions.state.value.scope(41)==first)
+            android.util.Log.i("C18Lab","journal phase=complete profiles=3 staleRejected=true")
         } finally {
             store.edit { it.clear() }
         }
