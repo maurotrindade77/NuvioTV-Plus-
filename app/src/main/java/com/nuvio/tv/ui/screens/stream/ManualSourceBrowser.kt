@@ -29,6 +29,7 @@ import androidx.compose.ui.window.Dialog
 import com.nuvio.tv.R
 import com.nuvio.tv.core.network.*
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.core.streams.StreamBadgePlacement
 import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -39,17 +40,13 @@ private val mint = Color(0xFF94EDCF)
 private val shape = RoundedCornerShape(4.dp)
 private val labels = mapOf(
     SourceField.ORIGIN to R.string.manual_origin, SourceField.AUDIO to R.string.manual_audio,
-    SourceField.QUALITY to R.string.stream_filter_quality, SourceField.ORDER to R.string.manual_order,
+    SourceField.QUALITY to R.string.stream_filter_quality,
     SourceField.SUBTITLE to R.string.manual_subtitle, SourceField.TYPE to R.string.manual_type,
     SourceField.IMAGE to R.string.manual_image, SourceField.CODEC to R.string.manual_codec,
     SourceField.FORMAT to R.string.manual_format
 )
-private val orders = mapOf(SourceOrder.BRAZIL to R.string.manual_brazil,
-    SourceOrder.RESOLUTION to R.string.manual_resolution, SourceOrder.ORIGINAL to R.string.manual_original,
-    SourceOrder.RESOLUTION_SIZE to R.string.manual_resolution_size)
-
 @Composable
-private fun label(field: SourceField, value: String?, names: Map<String,String>): String {
+internal fun label(field: SourceField, value: String?, names: Map<String,String>): String {
     if (value == null) return stringResource(if (field == SourceField.AUDIO) R.string.manual_all else R.string.manual_all_f)
     if (field == SourceField.ORIGIN) return names[value] ?: stringResource(R.string.stream_filter_unknown)
     return when (value) {
@@ -63,7 +60,6 @@ private fun label(field: SourceField, value: String?, names: Map<String,String>)
         "dual" -> "Dual"
         "multi" -> "Multi"
         else -> when (field) {
-            SourceField.ORDER -> stringResource(orders.getValue(SourceOrder.valueOf(value)))
             SourceField.AUDIO, SourceField.SUBTITLE -> if ('-' in value) value.uppercase() else streamLanguageLabel(value)
             else -> value
         }
@@ -137,7 +133,7 @@ private fun originDetail(origin: OriginProgress?, count: Int): String {
 
 @Composable
 private fun Options(
-    field: SourceField?, criteria: Criteria, order: SourceOrder, origins: List<OriginProgress>,
+    field: SourceField?, criteria: Criteria,
     names: Map<String,String>, view: SourceView, close: () -> Unit,
     open: (SourceField) -> Unit, select: (SourceField,String?) -> Unit
 ) {
@@ -146,10 +142,9 @@ private fun Options(
     val keys = when (field) {
         null -> extras.map { it.name }
         SourceField.ORIGIN -> error("Origin uses the fixed row")
-        SourceField.ORDER -> SourceOrder.entries.map { it.name }
         else -> listOf(null) + counts.keys.filterNotNull().sorted()
     }
-    val current = if (field == SourceField.ORDER) order.name else field?.let { criteria[it] }
+    val current = field?.let { criteria[it] }
     val index = keys.indexOf(current).coerceAtLeast(0)
     Dialog(onDismissRequest=close) {
         key(field) {
@@ -165,12 +160,7 @@ private fun Options(
                             stringResource(labels.getValue(extra))+" · "+label(extra,criteria[extra],names)
                         } else {
                             val count = counts[value] ?: 0
-                            val info = when (field) {
-                                SourceField.ORDER -> view.cards.size.toString()
-                                SourceField.ORIGIN -> originDetail(origins.firstOrNull { it.key == value },count)
-                                else -> count.toString()
-                            }
-                            label(field,value,names)+" · "+info
+                            label(field,value,names)+" · "+count
                         }
                         Control("option-$i",text,Modifier.fillMaxWidth(),
                             applied=field != null && current == value,requester=requester.takeIf { i == index }) {
@@ -181,39 +171,6 @@ private fun Options(
             }
             LaunchedEffect(Unit) { withFrameNanos { }; requester.requestFocus() }
         }
-    }
-}
-
-@Composable
-private fun CardBody(card: SourceCard, origin: String, active: Boolean, focused: Boolean, header: String?, party: Boolean) {
-    val tags = card.tags
-    val main = mutableListOf(label(SourceField.QUALITY,tags.quality,emptyMap()))
-    if (tags.quality == "uncertain") main += tags.declarations
-    main += tags.dimensions
-    main += card.values.getValue(SourceField.AUDIO).map { label(SourceField.AUDIO,it,emptyMap()) }
-    if (tags.conflict) main += "⚠"
-    main += tags.types.map { label(SourceField.TYPE,it,emptyMap()) }
-    val details = mutableListOf<String>()
-    if (tags.declaredSubs.isNotEmpty()) details += stringResource(R.string.manual_declared)+" "+tags.declaredSubs.joinToString("/").uppercase()
-    if (tags.returnedSubs.isNotEmpty()) details += stringResource(R.string.manual_returned)+" "+tags.returnedSubs.joinToString("/").uppercase()
-    details += tags.formats + tags.codecs + tags.image + tags.depth
-    details += card.stream.badges.map { it.name }
-    if (!card.eligible) details += stringResource(if (card.access == 2) R.string.manual_checking else R.string.manual_unavailable)
-    if (party) details += stringResource(R.string.party_source)
-    val marquee = if (focused) Modifier.basicMarquee() else Modifier
-    if (header != null) line(header,11,color=mint)
-    Row(verticalAlignment=Alignment.CenterVertically) {
-        line(main.joinToString(" · "),15,Modifier.weight(1f).then(marquee),Color.White,true)
-        if (active) line("▶ "+stringResource(R.string.sources_playing),12,
-            Modifier.background(mint,shape).padding(horizontal=6.dp,vertical=2.dp),graphite,true)
-    }
-    Row {
-        line(origin,12,Modifier.widthIn(max=146.dp).padding(end=8.dp).then(marquee),mint,true)
-        line(card.stream.getDisplayNameOrNull().orEmpty(),12,marquee)
-    }
-    if (details.isNotEmpty()) line(details.joinToString(" · "),12,marquee)
-    card.stream.getDisplayDescription()?.takeIf { it.isNotBlank() && it != card.stream.name }?.let {
-        line(it.replace('\n',' '),11,marquee,silver.copy(alpha=0.85f))
     }
 }
 
@@ -237,6 +194,8 @@ internal fun ManualSourceBrowser(
     active: Int = -1, summary: String? = null, restore: Int? = null, restored: () -> Unit = {},
     wide: Boolean = surface == SourceSurface.INITIAL, party: (Stream) -> Boolean = { false },
     pendingAll: Boolean = false,
+    showAddonLogo: Boolean = true, showFileSizeBadges: Boolean = true,
+    badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
     val observer = LocalSourceObserver.current
@@ -244,21 +203,19 @@ internal fun ManualSourceBrowser(
     if (observer != null) DisposableEffect(observer) { onDispose { observer.disposed() } }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val focusManager = LocalFocusManager.current
-    val session = remember(profile) { ManualOrderSession.forProfile(profile) }
-    val order by session.collectAsState()
-    val catalog = remember { ManualCatalog() }
+    val catalog = remember(profile) { ManualCatalog() }
     var criteria by remember { mutableStateOf<Criteria>(emptyMap()) }
     var initialized by remember { mutableStateOf(addon == null) }
-    var revision by remember { mutableIntStateOf(0) }
     var removed by remember { mutableStateOf(false) }
     var limit by remember { mutableIntStateOf(100) }
-    val view = remember(input,criteria,order,revision) {
+    val statuses = progress?.collectAsState()?.value.orEmpty()
+    val installations = remember(statuses) { statuses.map { it.key } }
+    val view = remember(input,criteria,installations) {
         val before = if (observer == null) 0L else System.nanoTime()
-        catalog.project(input,criteria,order).also {
+        catalog.project(input,criteria,installations).also {
             observer?.projected(input.size,catalog.classified,System.nanoTime()-before)
         }
     }
-    val statuses = progress?.collectAsState()?.value.orEmpty()
     val origins = remember(statuses,input,chips) { manualOrigins(statuses,catalog.cards,chips) }
     val names = remember(origins) { originNames(origins) }
     val chosen = criteria[SourceField.ORIGIN]
@@ -284,6 +241,7 @@ internal fun ManualSourceBrowser(
     var field by remember { mutableStateOf<SourceField?>(null) }
     val cards = remember(view,limit,focus,requested) { view.page(surface,limit,requested ?: focus) }
     val latest by rememberUpdatedState(view)
+    val latestInput by rememberUpdatedState(input)
     var lastOk by remember { mutableLongStateOf(-1000L) }
     var pressed by remember { mutableStateOf<Pair<Long,Long>?>(null) }
 
@@ -294,17 +252,17 @@ internal fun ManualSourceBrowser(
     fun apply(next: Criteria) {
         removed = false
         criteria = next
-        catalog.reorder()
-        revision++
         limit = 100
     }
     fun leaveCards() {
-        moved = true
+        // The TV may auto-focus the first toolbar item when the window attaches.
+        // Only an actual input or selection may cancel the initial card request.
         inCards = false
         requested = null
         pressed = null
     }
     fun chooseOrigin(key: String?) {
+        moved = true
         if (key != null && key !in view.eligibleOrigins) return
         if (key == criteria[SourceField.ORIGIN] && !(key == null && pendingAll && !explicitAll)) return
         initialized = true
@@ -330,6 +288,7 @@ internal fun ManualSourceBrowser(
         previous = 0
     }
     fun open(item: SourceField?) {
+        moved = true
         lateral = null
         leaveCards()
         menu = item?.let(controls::getValue) ?: more
@@ -343,10 +302,11 @@ internal fun ManualSourceBrowser(
     fun confirm(id: Long, batch: Long) {
         val now = android.os.SystemClock.elapsedRealtime()
         val current = latest.cards.singleOrNull { it.id == id } ?: return
+        val stream = latestInput.getOrNull(current.position)?.takeIf { it == current.stream } ?: return
         if (batch != generation || !current.eligible || menu != null || now-lastOk < 650 ||
-            !valid(batch,current.stream)) return
+            !valid(batch,stream)) return
         lastOk = now
-        onChoose(current.stream,current.position)
+        onChoose(stream,current.position)
     }
 
     LaunchedEffect(origins,chosen,loading,addon) {
@@ -360,13 +320,23 @@ internal fun ManualSourceBrowser(
             if (surface != SourceSurface.EPISODE) onClear() else onAddon(null)
         }
     }
+    // Read the previous layout before a batch inserts earlier origins or changes row heights.
+    // LazyColumn anchors its first visible key, which may differ from the focused card.
+    val anchor = remember(view, activeId, restore, menu, ticket) {
+        val id = focus
+        if (!inCards || id == null || requested != null || lateral != null || menu != null || restore != null) null
+        else list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id }?.let { id to it.offset }
+    }
     LaunchedEffect(view,activeId,restore,menu,ticket) {
         if (menu != null) return@LaunchedEffect
         val target = when {
             restore != null -> view.nearest(catalog.cards.getOrNull(restore)?.id,restore)
             lateral != null -> view.nearest(lateral,0)
             requested != null -> view.nearest(requested,previous)
-            !moved -> view.nearest(activeId)
+            // Remeasuring a long insertion can temporarily transfer focus to the toolbar.
+            // Use the pre-layout owner until the next explicit navigation command.
+            anchor != null -> view.nearest(anchor.first, previous)
+            !moved -> view.nearest(focus ?: activeId, previous)
             inCards -> view.nearest(focus,previous)
             else -> {
                 // A new batch may share no identities with the prior scrolled page.
@@ -388,19 +358,25 @@ internal fun ManualSourceBrowser(
             limit = ((index/100)+1)*100
             withFrameNanos { }
         }
-        // During a reorder an old visible index can still refer to a different key.
+        if (anchor?.first == target.id) {
+            val visible = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == target.id }
+            if (visible?.index != index || visible.offset != anchor.second) {
+                list.scrollToItem(index, -anchor.second)
+            }
+        }
+        // During an insertion an old visible index can still refer to a different key.
         // Wait for the matching composition and stop if navigation left the list.
         val command = ticket
         if (lateral != null) withFrameNanos { }
+        fun stillRequested() = command == ticket && menu == null &&
+            (anchor != null || lateral != null || inCards || requested != null || !moved || restore != null)
         repeat(3) {
-            if (command != ticket || menu != null ||
-                !(lateral != null || inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
+            if (!stillRequested()) return@LaunchedEffect
             if (list.layoutInfo.visibleItemsInfo.none { it.index == index && it.key == target.id }) {
                 list.scrollToItem(index)
             }
             withFrameNanos { }
-            if (command != ticket || menu != null ||
-                !(lateral != null || inCards || requested != null || !moved || restore != null)) return@LaunchedEffect
+            if (!stillRequested()) return@LaunchedEffect
             if (list.layoutInfo.visibleItemsInfo.any { it.index == index && it.key == target.id } &&
                 requesters[target.id]?.requestFocus() == true) {
                 lateral = null
@@ -427,7 +403,6 @@ internal fun ManualSourceBrowser(
             }
             if (it.key == Key.DirectionDown) observer?.input()
             moved = true
-            catalog.anchor()
         }
         false
     },verticalArrangement=Arrangement.spacedBy(if (surface == SourceSurface.INITIAL) 3.dp else 5.dp)) {
@@ -436,12 +411,7 @@ internal fun ManualSourceBrowser(
             ::leaveCards,::chooseOrigin) { step(it) }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             for (item in primaryFields) {
-                val value = if (item == SourceField.ORDER) order.name else criteria[item]
-                val full = label(item,value,names)
-                val short = !wide && item == SourceField.ORDER && order == SourceOrder.RESOLUTION_SIZE
-                val shown = if (short) stringResource(R.string.manual_resolution_size_short) else full
-                Control(item.name,shown,Modifier.weight(fieldWeight(item,wide))
-                    .semantics { if (short) contentDescription = full }
+                Control(item.name,label(item,criteria[item],names),Modifier.weight(1f)
                     .focusProperties { up = strip; down = more }
                     .onFocusChanged { if (it.isFocused) leaveCards() },
                     stringResource(labels.getValue(item)),criteria.containsKey(item),controls.getValue(item),compact=wide) { open(item) }
@@ -456,7 +426,7 @@ internal fun ManualSourceBrowser(
             loading || origins.any { it.status == OriginStatus.SEARCHING } -> stringResource(R.string.manual_search)
             else -> null
         }
-        val inlineTotal = surface == SourceSurface.INITIAL && reason == null && !view.pending
+        val inlineTotal = surface == SourceSurface.INITIAL && reason == null
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())
                 .onFocusChanged { if (it.hasFocus) leaveCards() }.focusGroup()
@@ -475,13 +445,6 @@ internal fun ManualSourceBrowser(
                     if (surface != SourceSurface.EPISODE) onClear()
                     controls.getValue(SourceField.AUDIO).requestFocus()
                 }
-                if (view.pending) Control("reorder",stringResource(R.string.manual_reorder)) {
-                    // Keep a stable focus owner while the reorder action leaves composition.
-                    val anchor = focus ?: view.cards.firstOrNull()?.id
-                    more.requestFocus()
-                    apply(criteria)
-                    move(anchor)
-                }
                 Control("reload",stringResource(R.string.sources_reload),click=reload)
                 if (onBack != null) Control("back",stringResource(if (surface == SourceSurface.CURRENT)
                     R.string.sources_close else R.string.action_back),click=onBack)
@@ -499,7 +462,8 @@ internal fun ManualSourceBrowser(
                 else -> error ?: stringResource(R.string.stream_no_streams)
             },14,Modifier.padding(8.dp).basicMarquee())
         }
-        LazyColumn(modifier=Modifier.fillMaxWidth().weight(1f),state=list,verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        LazyColumn(modifier=Modifier.fillMaxWidth().weight(1f),state=list,
+            verticalArrangement=Arrangement.spacedBy(if (surface == SourceSurface.INITIAL) 20.dp else 8.dp)) {
             itemsIndexed(cards,key={ _,card -> card.id }) { index,card ->
                 val request = remember { FocusRequester() }
                 DisposableEffect(card.id) {
@@ -511,7 +475,6 @@ internal fun ManualSourceBrowser(
                     .onFocusChanged {
                         focused = it.isFocused
                         if (it.isFocused) {
-                            if (moved) catalog.anchor()
                             inCards = true
                             focus = card.id
                             previous = index
@@ -548,32 +511,26 @@ internal fun ManualSourceBrowser(
                             }
                             else -> false
                         }
-                    }.clip(shape).background(if (focused) Color(0xFF35404C) else graphite)
-                    .border(2.dp,if (focused) silver else Color.Transparent,shape)
+                    }.sourceCardSurface(card.id, focused)
                     .then(if (observer != null && focused) Modifier.drawWithContent {
                         drawContent()
                         observer.drawn(card.position)
                     } else Modifier)
-                    .clickable(enabled=card.eligible) { confirm(card.id,generation) }.padding(horizontal=10.dp,vertical=7.dp)
+                    .clickable(enabled=card.eligible) { confirm(card.id,generation) }.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     CardBody(card,names[card.origin] ?: card.stream.addonName,activeId == card.id,focused,
-                        streamProviderHeader(card.stream,cards.getOrNull(index-1)?.stream),party(card.stream))
+                        streamProviderHeader(card.stream,cards.getOrNull(index-1)?.stream),party(card.stream),
+                        showAddonLogo, showFileSizeBadges, badgePlacement)
                 }
             }
         }
     }
     if (observer != null) SideEffect { observer.composed(System.nanoTime()-started) }
-    if (menu != null) Options(field,criteria,order,origins,names,view,{
+    if (menu != null) Options(field,criteria,names,view,{
         if (menu === more && field != null) field = null else dismiss()
     },{ field = it }) { selected,value ->
-        when (selected) {
-            SourceField.ORDER -> {
-                session.value = SourceOrder.valueOf(checkNotNull(value))
-                apply(criteria)
-            }
-            SourceField.ORIGIN -> chooseOrigin(value)
-            else -> apply(if (value == null) criteria-selected else criteria+(selected to value))
-        }
+        apply(if (value == null) criteria-selected else criteria+(selected to value))
         dismiss()
     }
 }

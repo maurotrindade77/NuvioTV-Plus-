@@ -1,19 +1,14 @@
 <resources>
     <string name="manual_origin">Fonte</string>
     <string name="manual_audio">Áudio</string>
-    <string name="manual_order">Ordem</string>
     <string name="manual_subtitle">Legenda</string>
     <string name="manual_type">Tipo</string>
     <string name="manual_image">Imagem</string>
     <string name="manual_codec">Codec</string>
     <string name="manual_format">Formato</string>
     <string name="manual_more">Mais filtros</string>
-    <string name="manual_brazil">PT-BR primeiro</string>
-    <string name="manual_resolution">Maior resolução</string>
-    <string name="manual_original">Ordem original</string>
     <string name="manual_uncertain">Incerta</string>
     <string name="manual_other">Outras</string>
-    <string name="manual_reorder">Reordenar</string>
     <string name="manual_search">Buscando</string>
     <string name="manual_empty">Sem fontes</string>
     <string name="manual_filtered">0 com filtros</string>
@@ -29,6 +24,4 @@
     <string name="manual_all">Todos</string>
     <string name="manual_all_f">Todas</string>
     <string name="manual_position">%1$d de %2$d</string>
-    <string name="manual_resolution_size">Resolução e tamanho</string>
-    <string name="manual_resolution_size_short">Res. e tamanho</string>
 </resources>

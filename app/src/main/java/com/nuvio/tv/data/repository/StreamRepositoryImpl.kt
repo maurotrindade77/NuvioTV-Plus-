@@ -338,8 +338,9 @@ class StreamRepositoryImpl @Inject constructor(
                                 is NetworkResult.Success -> {
                                     if (streamsResult.data.isNotEmpty()) {
                                         complete(addonKey, OriginStatus.READY)
-                                        val namedStreams = streamsResult.data.map {
-                                            it.copy(addonName = addon.displayName, addonLogo = addon.logo, addonSourceKey = addonKey)
+                                        val namedStreams = streamsResult.data.mapIndexed { index, stream ->
+                                            stream.copy(addonName = addon.displayName, addonLogo = addon.logo,
+                                                addonSourceKey = addonKey, responseIndex = index)
                                         }
                                         resultChannel.send(
                                             AddonStreams(
@@ -360,7 +361,9 @@ class StreamRepositoryImpl @Inject constructor(
                                                 AddonStreams(
                                                     addonName = addon.displayName,
                                                     addonLogo = addon.logo,
-                                                    streams = inlineStreams.map { it.copy(addonSourceKey = addonKey) }
+                                                    streams = inlineStreams.mapIndexed { index, stream ->
+                                                        stream.copy(addonSourceKey = addonKey, responseIndex = index)
+                                                    }
                                                 )
                                             )
                                         } else {
@@ -671,7 +674,9 @@ class StreamRepositoryImpl @Inject constructor(
                     val addonStreams = AddonStreams(
                         addonName = addonName,
                         addonLogo = null,
-                        streams = results.map { result -> result.toPluginStream(scraper, addonName) }
+                        streams = results.mapIndexed { index, result ->
+                            result.toPluginStream(scraper, addonName).copy(responseIndex = index)
+                        }
                     )
                     resultChannel.send(addonStreams)
                     Log.d(TAG, "Streamed ${results.size} results from ${scraper.name}")
@@ -828,8 +833,8 @@ class StreamRepositoryImpl @Inject constructor(
             if (!current()) return@coroutineScope AddonSourceRenewal()
             val networkResponse = response.raw().networkResponse
             val fresh = networkResponse != null && networkResponse.code != 304
-            val sources = response.body()?.streams.orEmpty().takeIf { fresh }.orEmpty().map { dto ->
-                dto.toDomain(addon.displayName, addon.logo).copy(addonSourceKey = addonKey)
+            val sources = response.body()?.streams.orEmpty().takeIf { fresh }.orEmpty().mapIndexed { index, dto ->
+                dto.toDomain(addon.displayName, addon.logo).copy(addonSourceKey = addonKey, responseIndex = index)
             }
             if (sources.isNotEmpty()) {
                 val group = AddonStreams(addon.displayName, addon.logo, sources)

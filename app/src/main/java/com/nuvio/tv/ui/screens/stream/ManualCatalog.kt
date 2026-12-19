@@ -2,17 +2,12 @@ package com.nuvio.tv.ui.screens.stream
 
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamDebridCacheState
-import kotlinx.coroutines.flow.MutableStateFlow
 
-internal enum class SourceOrder { BRAZIL, RESOLUTION, ORIGINAL, RESOLUTION_SIZE }
 internal enum class SourceSurface(val paged: Boolean) { INITIAL(true), CURRENT(true), EPISODE(false) }
-internal enum class SourceField { ORIGIN, AUDIO, QUALITY, ORDER, SUBTITLE, TYPE, IMAGE, CODEC, FORMAT }
-internal val primaryFields = listOf(SourceField.AUDIO, SourceField.QUALITY, SourceField.ORDER)
+internal enum class SourceField { ORIGIN, AUDIO, QUALITY, SUBTITLE, TYPE, IMAGE, CODEC, FORMAT }
+internal val primaryFields = listOf(SourceField.AUDIO, SourceField.QUALITY)
 internal val extraFields = listOf(SourceField.SUBTITLE, SourceField.TYPE, SourceField.IMAGE,
     SourceField.CODEC, SourceField.FORMAT)
-
-internal fun fieldWeight(field: SourceField, wide: Boolean): Float =
-    if (field == SourceField.ORDER) (if (wide) 1.15f else 1.35f) else 1f
 
 /** Index zero is All. Resolve each step from the full installation list, including disabled rows. */
 internal fun neighborOrigin(keys: List<String>, selected: String?, eligible: Set<String>,
@@ -28,17 +23,15 @@ internal fun neighborOrigin(keys: List<String>, selected: String?, eligible: Set
 
 internal typealias Criteria = Map<SourceField,String>
 
-internal object ManualOrderSession {
-    private val orders = mutableMapOf<Int,MutableStateFlow<SourceOrder>>()
-    @Synchronized fun forProfile(profile: Int) = orders.getOrPut(profile) { MutableStateFlow(SourceOrder.BRAZIL) }
-}
-
 /** Only keyed installations use this opaque token. Names remain compatible with legacy queues. */
 internal fun Stream.matchesOrigin(token: String?) =
     token == null || if (token.startsWith("\u0000")) originKey() == token.drop(1) else addonName == token
 
 internal fun Stream.originKey() = addonSourceKey ?: serverTarget?.let { "server:${it.item.connectionId}" }
     ?: "group:$addonName"
+
+// The same addon may be installed twice with the same name and file URLs.
+internal fun Stream.manualKey(occurrence: Int = 0) = originKey() + "\u0000" + stableKey(occurrence)
 
 internal data class SourceCard(
     val id: Long, val stream: Stream, val tags: SourceEvidence, val position: Int
@@ -70,8 +63,7 @@ internal data class SourceView(
     val cards: List<SourceCard>,
     val counts: Map<SourceField, Map<String?,Int>>,
     val eligibleOrigins: Set<String>,
-    val checkingOrigins: Set<String>,
-    val pending: Boolean
+    val checkingOrigins: Set<String>
 ) {
     fun page(surface: SourceSurface, limit: Int, focus: Long?) =
         if (!surface.paged) cards else cards.take(maxOf(limit, ((cards.indexOfFirst { it.id == focus }.coerceAtLeast(0) / 100)+1)*100))
@@ -91,12 +83,8 @@ internal class ManualCatalog {
     private var snapshot: List<Stream>? = null
     var cards: List<SourceCard> = emptyList()
         private set
-    private var last: SourceView? = null
-    private var lastChoice: Pair<Criteria,SourceOrder>? = null
-    private var anchored = false
-
-    fun anchor() { anchored = true }
-    fun reorder() { anchored = false; last = null }
+    private var reference = emptyList<SourceCard>()
+    private var installationOrder = emptyList<String>()
 
     private fun identity(s: Stream): List<Any?> = listOf(
         s.originKey(),s.pluginSourceName,s.serverTarget?.key() ?: s.getEffectiveInfoHash() ?: s.ytId ?:
@@ -108,6 +96,8 @@ internal class ManualCatalog {
     private fun update(input: List<Stream>) {
         val old = cards
         val byIdentity = old.groupBy { identity(it.stream) }
+        val bySlot = old.filter { it.stream.responseIndex != null }
+            .groupBy { identity(it.stream) to it.stream.responseIndex }
         val byTemplate = old.groupBy { template(it.stream) }
         val newIds = input.groupingBy(::identity).eachCount()
         val newTemplates = input.groupingBy(::template).eachCount()
@@ -120,6 +110,7 @@ internal class ManualCatalog {
             val label = template(s)
             val prior = unchanged[index] ?: (
                 byIdentity[key]?.singleOrNull()?.takeIf { newIds[key] == 1 && key[2] != null } ?:
+                bySlot[key to s.responseIndex]?.singleOrNull()?.takeIf { key[2] != null } ?:
                 byTemplate[label]?.singleOrNull()?.takeIf { newTemplates[label] == 1 && s.name != null &&
                     (s.description != null || s.title != null) && s.getEffectiveInfoHash() == null }
             )?.takeIf { used.add(it.id) }
@@ -129,16 +120,27 @@ internal class ManualCatalog {
         snapshot = input
     }
 
-    fun project(input: List<Stream>, selected: Criteria, order: SourceOrder): SourceView {
-        val choice = selected to order
-        if (snapshot === input && lastChoice == choice) last?.let { return it }
-        if (snapshot !== input) update(input)
+    // Keep cards in the caller's index space for playing, restoring and confirming.
+    // Rebuild the display reference only on a batch or installation change, never on focus/filter.
+    fun project(input: List<Stream>, selected: Criteria, installations: List<String> = emptyList()): SourceView {
+        if (snapshot !== input || installationOrder != installations) {
+            if (snapshot !== input) update(input)
+            installationOrder = installations
+            val groups = cards.groupBy { it.origin }
+            reference = buildList {
+                // Unconfigured origins follow the configured row in C22 encounter order.
+                for (key in installations.toSet() + groups.keys) {
+                    val group = groups[key] ?: continue
+                    addAll(group.sortedBy { it.stream.responseIndex ?: Int.MAX_VALUE })
+                }
+            }
+        }
         val counts = SourceField.entries.associateWith { field ->
             mutableMapOf<String?,Int>(null to 0).also { map -> selected[field]?.let { map[it] = 0 } }
         }
         val eligible = mutableSetOf<String>()
         val checking = mutableSetOf<String>()
-        val matches = cards.filter { card ->
+        val matches = reference.filter { card ->
             val misses = selected.keys.filter { selected[it] !in card.values[it].orEmpty() }
             if (misses.isEmpty() || misses.singleOrNull() == SourceField.ORIGIN) {
                 if (card.eligible) eligible += card.origin
@@ -152,22 +154,6 @@ internal class ManualCatalog {
             }
             misses.isEmpty()
         }
-        val ordered = when (order) {
-            SourceOrder.ORIGINAL -> matches
-            SourceOrder.RESOLUTION_SIZE -> matches.sortedWith(compareBy<SourceCard> { it.access }
-                .thenByDescending { it.tags.pixels }
-                .thenByDescending { it.stream.behaviorHints?.videoSize?.takeIf { size -> size > 0L } })
-            SourceOrder.BRAZIL -> matches.sortedWith(compareBy<SourceCard> { it.access }.thenBy { it.tags.priority }
-                .thenByDescending { it.tags.pixels })
-            SourceOrder.RESOLUTION -> matches.sortedWith(compareBy<SourceCard> { it.access }.thenByDescending { it.tags.pixels }
-                .thenBy { it.tags.priority })
-        }
-        val pinned = last?.cards?.takeIf { anchored && choice == lastChoice }
-        val sequence = if (pinned == null) ordered else {
-            val pending = ordered.associateBy { it.id }.toMutableMap()
-            pinned.mapNotNull { pending.remove(it.id) } + pending.values
-        }
-        lastChoice = choice
-        return SourceView(sequence,counts,eligible,checking,sequence != ordered).also { last = it }
+        return SourceView(matches, counts, eligible, checking)
     }
 }

@@ -22,11 +22,6 @@ internal data class SourceEvidence(
     val depth: Set<String>
 ) {
     val subs = declaredSubs + returnedSubs
-    val priority = when {
-        "pt-BR" in audio -> 0
-        "pt-BR" in subs -> 1
-        else -> 2
-    }
 }
 
 internal object SourceClassifier {

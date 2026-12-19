@@ -194,11 +194,31 @@ private fun EpisodeStreamsView(
 ) {
     if (com.nuvio.tv.ui.screens.stream.isManualVod(uiState.contentType,true,uiState.channelRoute || uiState.isLive)) {
         androidx.compose.runtime.key(uiState.selectorProfile,uiState.episodeStreamsForVideoId) {
+            val target = uiState.episodeStreamsSeason?.let { season ->
+                uiState.episodeStreamsEpisode?.let { episode -> "S$season E$episode" }
+            }
+            val playing = uiState.currentSeason?.let { season ->
+                uiState.currentEpisode?.let { episode -> "S$season E$episode" }
+            }
+            val title = com.nuvio.tv.ui.screens.stream.safeSourceText(uiState.episodeStreamsTitle)
+            val selected = listOfNotNull(target, title).joinToString(" · ")
+            if (selected.isNotEmpty()) Text(selected, color = NuvioTheme.colors.TextPrimary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sameEpisode = if (target != null && playing != null) target == playing
+                else uiState.currentVideoId != null && uiState.currentVideoId == uiState.episodeStreamsForVideoId
+            val active = if (sameEpisode) findCurrentStreamIndex(uiState.episodeAllStreams,
+                uiState.currentStreamInfoHash, uiState.currentStreamFileIdx, uiState.currentStreamAddonName,
+                uiState.currentStreamUrl, uiState.currentStreamName, uiState.currentStreamDescription,
+                null, uiState.playingOrigin) else -1
             com.nuvio.tv.ui.screens.stream.ManualSourceBrowser(
                 com.nuvio.tv.ui.screens.stream.SourceSurface.EPISODE,uiState.selectorProfile,uiState.episodeAllStreams,
                 uiState.episodeGeneration,uiState.episodeSourceChips,uiState.episodeProgress,uiState.isLoadingEpisodeStreams,
                 uiState.episodeStreamsError,uiState.episodeSelectedAddonFilter,onAddonFilterSelected,{},onReload,
-                { stream,_ -> onStreamSelected(stream) },onBack=onBackToEpisodes,summary=uiState.playingLabel())
+                { stream,_ -> onStreamSelected(stream) },onBack=onBackToEpisodes, active = active,
+                summary = listOfNotNull(playing, uiState.playingLabel()).joinToString(" · ").ifBlank { null },
+                showAddonLogo = uiState.showAddonLogo,
+                showFileSizeBadges = uiState.showFileSizeBadges,
+                badgePlacement = uiState.streamBadgePlacement)
         }
         return
     }

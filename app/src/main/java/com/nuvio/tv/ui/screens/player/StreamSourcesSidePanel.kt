@@ -102,7 +102,10 @@ internal fun StreamSourcesSidePanel(
                     uiState.sourceGeneration,uiState.sourceChips,uiState.sourceProgress,uiState.isLoadingSourceStreams,
                     uiState.sourceStreamsError,uiState.sourceSelectedAddonFilter,onAddonFilterSelected,onClearFilters,onReload,
                     { stream,_ -> onStreamSelected(stream) },onExpandStreams,onClose,active,uiState.playingLabel(),
-                    pendingAll = uiState.sourceFallbackAddonFilter != null)
+                    pendingAll = uiState.sourceFallbackAddonFilter != null,
+                    showAddonLogo = uiState.showAddonLogo,
+                    showFileSizeBadges = uiState.showFileSizeBadges,
+                    badgePlacement = uiState.streamBadgePlacement)
             }
         }
         return
@@ -691,5 +694,6 @@ internal fun findCurrentStreamIndex(
 internal fun PlayerUiState.playingLabel(): String? {
     val track = audioTracks.firstOrNull { it.isSelected || it.index == selectedAudioTrackIndex }
     val observed = track?.language?.let { stringResource(R.string.manual_active)+" "+it.uppercase() }
-    return listOfNotNull(currentStreamAddonName,currentStreamName,observed).joinToString(" · ").ifBlank { null }
+    return listOfNotNull(currentStreamAddonName, currentStreamName, observed)
+        .mapNotNull { com.nuvio.tv.ui.screens.stream.safeSourceText(it) }.joinToString(" · ").ifBlank { null }
 }

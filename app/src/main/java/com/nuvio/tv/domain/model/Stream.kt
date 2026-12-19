@@ -46,7 +46,9 @@ data class Stream(
     /** True when [url] was produced by Nuvio's own debrid resolver, not returned by the add-on. */
     val debridResolved: Boolean = false,
     val declaredType: String? = null,
-    val addonSourceKey: String? = null
+    val addonSourceKey: String? = null,
+    /** Within this installation's response, before debrid presentation. Manual VOD display only. */
+    @Transient val responseIndex: Int? = null
 ) {
     fun isUsenet(): Boolean = !nzbUrl.isNullOrBlank() && url.isNullOrBlank()
     /**

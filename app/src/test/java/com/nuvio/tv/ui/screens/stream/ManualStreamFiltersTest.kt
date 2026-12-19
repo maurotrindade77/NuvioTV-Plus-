@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ManualStreamFiltersTest {
-    @Test fun c22IndividualSizesAreStableAndOnlyBreakResolutionTies() {
+    @Test fun c23SizeResolutionAndAccessNeverReorderAnInstallation() {
         fun item(name: String, size: Long?=null) = stream(name,"Pack 110 GB").copy(
             behaviorHints=com.nuvio.tv.domain.model.StreamBehaviorHints(null,null,null,null,videoSize=size))
         val a=item("A 1080p",300L)
@@ -23,8 +23,8 @@ class ManualStreamFiltersTest {
         val f=item("F 1080p",-2L)
         val g=item("G 720p",800L)
         val h=item("H 4K",9999L).copy(url=null)
-        assertEquals(listOf(d,c,a,b,e,f,g,h),ManualCatalog().project(
-            listOf(h,e,g,a,b,f,c,d),emptyMap(),SourceOrder.RESOLUTION_SIZE).cards.map { it.stream })
+        assertEquals(listOf(h,e,g,a,b,f,c,d),ManualCatalog().project(
+            listOf(h,e,g,a,b,f,c,d),emptyMap()).cards.map { it.stream })
     }
 
     @Test fun c22CountsAndStepsBeforePaging() {
@@ -37,7 +37,7 @@ class ManualStreamFiltersTest {
             List(n) { i -> stream("Show 1080p","Audio POB",if(index < 2) "Todos" else "Example")
                 .copy(addonSourceKey=keys[index],url="https://example.invalid/$index/$i") }
         }
-        val selected = catalog.project(all,criteria + (SourceField.ORIGIN to keys[6]),SourceOrder.BRAZIL)
+        val selected = catalog.project(all,criteria + (SourceField.ORIGIN to keys[6]))
         assertEquals(94,selected.counts.getValue(SourceField.ORIGIN)[null])
         assertEquals(15,selected.cards.size)
         fun steps(view: SourceView, expected: List<Int>) {
@@ -62,7 +62,7 @@ class ManualStreamFiltersTest {
                 else -> row
             }
         }
-        val filtered = catalog.project(batch,criteria,SourceOrder.BRAZIL)
+        val filtered = catalog.project(batch,criteria)
         assertEquals(31,filtered.cards.size)
         assertEquals(30,filtered.cards.count { it.eligible })
         assertEquals(partial,keys.map { filtered.counts.getValue(SourceField.ORIGIN)[it] ?: 0 })
@@ -70,11 +70,11 @@ class ManualStreamFiltersTest {
         assertEquals(1,neighborOrigin(keys,keys[2],filtered.eligibleOrigins,false,false))
         assertEquals(4,neighborOrigin(keys,keys[2],filtered.eligibleOrigins,true,false))
         steps(catalog.project(batch.map { if (it.addonSourceKey==keys[7]) it.copy(url=null) else it },
-            criteria,SourceOrder.BRAZIL),listOf(1,4,5,6,7))
+            criteria),listOf(1,4,5,6,7))
         steps(catalog.project(batch.map { if (it.debridCacheStatus!=null) it.copy(url="https://example.invalid/renewed") else it },
-            criteria,SourceOrder.BRAZIL),listOf(1,2,4,5,6,7,8))
+            criteria),listOf(1,2,4,5,6,7,8))
         val many = List(500) { all[it%94].copy(url="https://example.invalid/$it") }
-        val view = catalog.project(many,emptyMap(),SourceOrder.ORIGINAL)
+        val view = catalog.project(many,emptyMap())
         assertEquals(500,view.page(SourceSurface.CURRENT,100,view.cards.last().id).size)
         assertEquals(null,neighborOrigin(emptyList(),null,emptySet(),true,false))
     }
@@ -217,12 +217,10 @@ class ManualStreamFiltersTest {
         for (surface in SourceSurface.entries) {
             val catalog = ManualCatalog()
             val batch = listOf(b,a)
-            fun project(vararg filters: Pair<SourceField,String>, order: SourceOrder = SourceOrder.BRAZIL) =
-                catalog.project(batch,mapOf(*filters),order)
+            fun project(vararg filters: Pair<SourceField,String>) =
+                catalog.project(batch,mapOf(*filters))
             fun show(view: SourceView) = view.page(surface,100,null).map { it.stream }
-            assertEquals(listOf(a,b),show(project()))
-            assertEquals(batch,show(project(order=SourceOrder.RESOLUTION)))
-            assertEquals(batch,show(project(order=SourceOrder.ORIGINAL)))
+            assertEquals(batch,show(project()))
             val br = SourceField.AUDIO to "pt-BR"
             val uhd = SourceField.QUALITY to "2160p"
             assertEquals(listOf(a),show(project(br)))
@@ -243,7 +241,7 @@ class ManualStreamFiltersTest {
         for (surface in SourceSurface.entries) {
             val c = ManualCatalog()
             for (count in listOf(0,1,100,101,137,201)) {
-                val view = c.project(all.take(count),emptyMap(),SourceOrder.ORIGINAL)
+                val view = c.project(all.take(count),emptyMap())
                 assertEquals(if (surface.paged) minOf(count,100) else count,view.page(surface,100,null).size)
                 for (index in listOf(98,99,100,136,200).filter { it<count }) {
                     val id = view.cards[index].id
@@ -251,11 +249,10 @@ class ManualStreamFiltersTest {
                 }
             }
             val input = all.take(137)
-            val last = c.project(input,emptyMap(),SourceOrder.ORIGINAL).cards.last().id
-            assertEquals(last,c.project(input,emptyMap(),SourceOrder.BRAZIL).cards.first().id)
-            assertEquals(last,c.project(input,emptyMap(),SourceOrder.ORIGINAL).page(surface,100,last)[136].id)
+            val last = c.project(input,emptyMap()).cards.last().id
+            assertEquals(last,c.project(input,emptyMap()).page(surface,100,last)[136].id)
             val batch = all.take(105)+all.takeLast(3).map { it.copy(description="Audio POB") }
-            val filtered = c.project(batch,mapOf(SourceField.AUDIO to "en"),SourceOrder.BRAZIL)
+            val filtered = c.project(batch,mapOf(SourceField.AUDIO to "en"))
             assertEquals(105,filtered.cards.size)
             assertEquals(if (surface.paged) 100 else 105,filtered.page(surface,100,null).size)
             assertEquals(105,filtered.page(surface,200,null).size)

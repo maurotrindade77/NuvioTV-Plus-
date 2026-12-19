@@ -28,7 +28,6 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     val trial = InstrumentationRegistry.getArguments().getString("trial").orEmpty()
     val rtl = "rtl" in trial
     val profile = 9100+surface.ordinal
-    ManualOrderSession.forProfile(profile).value = SourceOrder.BRAZIL
     fun source(name: String, detail: String, key: String) = Stream(name,null,detail,
         "https://example.invalid/$key",null,null,null,null,null,"Fixture with an exceptionally long name",null,
         addonSourceKey=key.take(1))
@@ -63,7 +62,8 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
         override fun disposed() { disposed++ }
     }
     val addon = mutableStateOf<String?>(null)
-    val choose: (Stream) -> Unit = { selected++ }
+    var played: Stream? = null
+    val choose: (Stream) -> Unit = { played = it; selected++ }
     val change: (String?) -> Unit = { addon.value = it }
     val reload: () -> Unit = { reloads++ }
     setContent {
@@ -115,8 +115,12 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
         image.recycle()
     }
     waitForIdle()
-    node("card-1").assertIsFocused()
-    val bounds = node("card-1").fetchSemanticsNode().boundsInRoot
+    val current = surface == SourceSurface.CURRENT
+    val first = if (current) "card-1" else "card-0"
+    val next = if (current) "card-0" else "card-1"
+    node(first).assertIsFocused()
+    node("ORDER").assertDoesNotExist()
+    node("reorder").assertDoesNotExist()
     capture("top")
     val frames = java.util.concurrent.atomic.AtomicInteger()
     val slow = java.util.concurrent.atomic.AtomicInteger()
@@ -132,20 +136,18 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     }
     val projections = calls
     val start = SystemClock.elapsedRealtime()
-    press("card-1",Key.DirectionDown)
-    node("card-0").assertIsFocused()
+    press(first, if (current) Key.DirectionUp else Key.DirectionDown)
+    node(next).assertIsFocused()
     val duration = SystemClock.elapsedRealtime()-start
     assertEquals(projections,calls)
-    assertEquals(bounds,node("card-1").fetchSemanticsNode().boundsInRoot)
-    press("ORDER")
+    press("AUDIO")
     node("option-0").assertIsFocused()
     node("option-0").performKeyInput { pressKey(Key.DirectionDown) }
     node("option-1").assertIsFocused()
     capture("menu")
     inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
     waitForIdle()
-    node("ORDER").assertIsFocused()
-    assertEquals(SourceOrder.BRAZIL,ManualOrderSession.forProfile(profile).value)
+    node("AUDIO").assertIsFocused()
     press("QUALITY")
     press("option-2") // 2160p
     node("card-1").assertDoesNotExist()
@@ -156,15 +158,18 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     onNodeWithText(inst.targetContext.getString(R.string.stream_filter_empty)).assertExists()
     capture("zero")
     press("clear")
-    node("card-1").assertExists()
+    // With tall cards the second item can be outside the composed viewport.
+    node("card-0").assertExists()
+    press("card-0", Key.DirectionDown)
+    node("card-1").assertIsFocused()
     press("more")
     press("option-0")
     press("option-1")
     node("more").assertIsSelected()
     press("clear")
     // Keep a focused 1080p row while a much larger batch of higher-ranked releases arrives.
-    press("card-1",Key.DirectionUp)
-    focus("card-1")
+    press("more", Key.DirectionDown)
+    node("card-1").assertIsFocused()
     runOnIdle { batch = listOf(a) }
     node("card-0").assertIsFocused()
     val initial = listOf(a) + List(10) { source("Original $it 720p","Audio ENG","F$it") }
@@ -172,9 +177,8 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     runOnIdle { batch = initial }
     node("card-0").assertIsFocused()
     runOnIdle { batch = later + initial }
-    // Tags refer to input positions. Alpha stays first until reorder, then becomes sixth.
-    node("card-5").assertIsFocused()
-    press("reorder")
+    // Earlier origins insert immediately. The identical focused file is now sixth.
+    node("reorder").assertDoesNotExist()
     node("card-5").assertIsFocused()
     press("card-5",Key.DirectionUp)
     node("card-4").assertIsFocused()
@@ -185,8 +189,7 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     Log.i("C18Lab","batch=11+5 surface=$surface rtl=$rtl focusBefore=0 focusAfter=5 fifthNew=4")
     val more = List(136) { source("4K number $it","Audio POB","C$it") }
     runOnIdle { batch = more + a }
-    node("card-136").assertIsFocused()
-    press("reorder")
+    node("reorder").assertDoesNotExist()
     node("card-136").assertIsFocused()
     capture("expanded")
     if (surface == SourceSurface.EPISODE) {
@@ -204,7 +207,10 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     assertEquals(0,selected)
     val target = if (surface == SourceSurface.EPISODE) "card-0" else "card-136"
     node(target).performKeyInput { pressKey(Key.DirectionCenter); pressKey(Key.DirectionCenter) }
-    runOnIdle { assertEquals(1,selected) }
+    runOnIdle {
+        assertEquals(1, selected)
+        assertEquals(if (surface == SourceSurface.EPISODE) b else a, played)
+    }
     if (trial.startsWith("panel-selector")) {
         val sizes = listOf(10,2,2,30,5,18,15,12)
         val names = listOf("Sessão Fechada","Torrentio TB","Meteor","AniFrame","PJBR","Fenix Plus","BestCine","Veyra")

@@ -64,6 +64,25 @@ class DebridStreamPresentationTest {
         )
     }
 
+    @Test
+    fun `manual projection restores interleaving only for survivors of real debrid filtering`() {
+        val ordinary = debridStream("One").copy(clientResolve = null, url = "https://example.invalid/1")
+        val original = listOf(
+            ordinary,
+            debridStream("Movie.1080p.WEB-DL.x265.mkv"),
+            ordinary.copy(url = "https://example.invalid/2"),
+            debridStream("Movie.720p.WEBRip.x264.mkv"),
+            debridStream("Movie.2160p.BluRay.HEVC.mkv")
+        ).mapIndexed { index, stream -> stream.copy(addonSourceKey = "a", responseIndex = index) }
+        val presented = presentation.apply(
+            listOf(AddonStreams("Addon", null, original)), settings, includeBadgeMatches = false
+        ).single().streams
+        assertEquals(listOf(0, 2), presented.takeLast(2).map { it.responseIndex })
+        val view = com.nuvio.tv.ui.screens.stream.ManualCatalog().project(presented, emptyMap())
+        assertEquals(listOf(0, 1, 2, 4), view.cards.map { it.stream.responseIndex })
+        view.cards.forEach { assertEquals(it.stream, presented[it.position]) }
+    }
+
     private fun debridStream(filename: String): Stream = Stream(
         name = "TB cached",
         title = "Movie",

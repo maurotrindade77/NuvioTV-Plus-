@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.ui.screens.stream.originKey
 import com.nuvio.tv.ui.screens.stream.withPresentedBadges
 import com.nuvio.tv.ui.screens.stream.ManualStreamFilters
 import com.nuvio.tv.ui.screens.stream.ManualStreamSelection
@@ -211,7 +212,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
     sourceStreamsJob = null
     val newScope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob(scope.coroutineContext[Job]))
     sourceStreamsScope = newScope
-    _uiState.update { it.copy(sourceGeneration = it.sourceGeneration+1, sourceProgress = null) }
+    _uiState.update { it.copy(sourceGeneration = it.sourceGeneration+1, sourceProgress = if (isResume) it.sourceProgress else null) }
     sourceChipErrorDismissJob?.cancel()
     sourceStreamsJob = newScope.launch {
         sourceStreamsCacheRequestKey = requestKey
@@ -239,6 +240,10 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
         val preferredServerNames = serverStreams.preferredSourceNames(type, vid)
         var debridPreparationLaunched = false
 
+        val resumeManual = isResume && com.nuvio.tv.ui.screens.stream.isManualVod(
+            state.contentType, state.currentEpisode != null, state.channelRoute || state.isLive
+        )
+        var freshOrigins: Set<String>? = null
         // On resume, skip chip reset — keep existing chip statuses
         if (!isResume) {
             updateSourceChipsForFetchStart(type, vid, installedAddons)
@@ -261,10 +266,11 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
                     val addonStreams = StreamAutoPlaySelector.orderAddonStreams(result.data, sourceOrder, preferredServerNames)
                     val allStreams = addonStreams.flatMap { it.streams }
                     val availableAddons = addonStreams.map { it.addonName }
+                    if (resumeManual) freshOrigins = allStreams.mapTo(mutableSetOf()) { it.originKey() }
                     _uiState.update {
-                        // On resume, merge fresh results with any previously cached streams
+                        // Success is cumulative. Keep cached installations only until they respond.
                         val mergedAllStreams = if (isResume && it.sourceAllStreams.isNotEmpty()) {
-                            mergeSourceStreams(it.sourceAllStreams, allStreams)
+                            mergeSourceStreams(it.sourceAllStreams, allStreams, freshOrigins)
                         } else {
                             allStreams
                         }
@@ -322,7 +328,17 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
         }
         if (sourceStreamsScope !== newScope) return@launch
         sourceStreamsFetchCompleted = true
-        _uiState.update { it.copy(isLoadingSourceStreams = false) }
+        _uiState.update { current ->
+            val completed = freshOrigins
+            if (completed == null) current.copy(isLoadingSourceStreams = false)
+            else {
+                val final = current.sourceAllStreams.filter { it.originKey() in completed }
+                sourceManualFilters.projectPlayerSources(current.copy(
+                    isLoadingSourceStreams = false, sourceAllStreams = final,
+                    sourceAvailableAddons = final.map { it.addonName }.distinct()
+                ))
+            }
+        }
         markRemainingSourceChipsAsError()
     }
 }
@@ -331,7 +347,8 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
  * Merge fresh stream results with previously cached streams.
  * Newer entries for the same stream (matched by addon + url/infoHash) replace older ones.
  */
-private fun mergeSourceStreams(cached: List<Stream>, fresh: List<Stream>): List<Stream> {
+internal fun mergeSourceStreams(cached: List<Stream>, fresh: List<Stream>, freshOrigins: Set<String>?): List<Stream> {
+    if (freshOrigins != null) return fresh + cached.filterNot { it.originKey() in freshOrigins }
     val merged = LinkedHashMap<String, Stream>()
     cached.forEach { stream -> merged[stream.mergeKey()] = stream }
     fresh.forEach { stream -> merged[stream.mergeKey()] = stream }

@@ -540,9 +540,13 @@ fun StreamScreen(
                     onStreamSelected = { stream, currentIndex ->
                         if (currentIndex >= 0) {
                             focusedStreamIndex = currentIndex
-                            val baseKey = stream.stableKey(0)
-                            val occurrence = (if (isManualVod(uiState.contentType,uiState.isEpisode,uiState.channelRoute)) uiState.allStreams else uiState.filteredStreams).take(currentIndex).count { it.stableKey(0) == baseKey }
-                            savedStreamKey = stream.stableKey(occurrence)
+                            val manual = isManualVod(uiState.contentType,uiState.isEpisode,uiState.channelRoute)
+                            val streams = if (manual) uiState.allStreams else uiState.filteredStreams
+                            fun keyFor(item: Stream, occurrence: Int = 0) =
+                                if (manual) item.manualKey(occurrence) else item.stableKey(occurrence)
+                            val baseKey = keyFor(stream)
+                            val occurrence = streams.take(currentIndex).count { keyFor(it) == baseKey }
+                            savedStreamKey = keyFor(stream, occurrence)
                         }
                         scope.coroutineLaunch {
                             val playbackInfo = viewModel.resolveStreamForPlayback(
@@ -858,21 +862,24 @@ internal fun RightStreamSection(
                     SharedChoice(shared.hostName) { onSharedStreamSelected(shared.stream) }
                 }
                 val all = browser.allStreams
-                val restore = remember(shouldRestoreFocusedStream,all,savedStreamKey) {
+                val restore = remember(shouldRestoreFocusedStream,all,savedStreamKey,isLoading,focusedStreamIndex) {
                     if (!shouldRestoreFocusedStream) null else {
                         val seen = mutableMapOf<String,Int>()
                         all.indexOfFirst {
-                            val k = it.stableKey()
+                            val k = it.manualKey()
                             val occurrence = seen.getOrDefault(k,0)
                             seen[k] = occurrence+1
-                            it.stableKey(occurrence) == savedStreamKey
-                        }.takeIf { it >= 0 } ?: focusedStreamIndex
+                            it.manualKey(occurrence) == savedStreamKey
+                        }.takeIf { it >= 0 } ?: focusedStreamIndex.takeUnless { isLoading && savedStreamKey != null }
                     }
                 }
                 ManualSourceBrowser(SourceSurface.INITIAL,browser.selectorProfile,all,browser.sourceGeneration,
                     sourceChips,browser.sourceProgress,isLoading,error,selectedAddonFilter,onAddonFilterSelected,
                     onClearFilters,if (error != null) onRetry else onRefresh,onStreamSelected,onExpandStreams,
-                    restore=restore,restored=onRestoreFocusedStreamHandled,party={ partySource?.matches(it) == true },valid=valid)
+                    restore=restore,restored=onRestoreFocusedStreamHandled,party={ partySource?.matches(it) == true },valid=valid,
+                    showAddonLogo = showAddonLogo,
+                    showFileSizeBadges = showFileSizeBadges,
+                    badgePlacement = badgePlacement)
             }
         }
         return

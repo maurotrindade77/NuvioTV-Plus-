@@ -706,7 +706,9 @@ class StreamRepositoryPluginIsolationTest {
         assertEquals(listOf(high.title, low.title), after.single { it.addonName == BuiltInUsenetService.GROUP_NAME }.streams.map { it.title })
         for (groups in listOf(before, after)) {
             assertEquals(serverStreams, groups.single { it.addonName == "Server" }.streams)
-            assertEquals(listOf("Addon 720p", "Addon 2160p"), groups.single { it.addonName == "Fast Addon" }.streams.map { it.name })
+            val addon = groups.single { it.addonName == "Fast Addon" }.streams
+            assertEquals(listOf("Addon 720p", "Addon 2160p"), addon.map { it.name })
+            assertEquals(listOf(0, 1), addon.map { it.responseIndex })
         }
         assertEquals(before.single { it.addonName == "Fast Addon" }, after.single { it.addonName == "Fast Addon" })
     }

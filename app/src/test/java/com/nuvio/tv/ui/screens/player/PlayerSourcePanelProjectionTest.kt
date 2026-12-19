@@ -75,36 +75,38 @@ class PlayerSourcePanelProjectionTest {
         name, null, description, "https://fixture.invalid/${name.replace(' ', '-')}", null,
         null, null, null, null, addon, null,
     )
-    @Test fun c21BatchFocusMatrix() {
+    @Test fun c23BatchFocusMatrix() {
+        assertEquals(listOf(SourceField.AUDIO, SourceField.QUALITY), primaryFields)
+        assertEquals(listOf(SourceField.SUBTITLE, SourceField.TYPE, SourceField.IMAGE,
+            SourceField.CODEC, SourceField.FORMAT), extraFields)
         val first = (1..11).map { source("Item $it 720p","Audio eng","A") }
         val late = (12..16).map { source("Item $it 4K","Audio pt-BR","B") }
-        var cases = 0
-        for (screen in SourceSurface.entries) for (order in SourceOrder.entries)
-            for (wide in listOf(true,false)) for (index in 0..15) {
-                assertEquals(listOf(SourceField.AUDIO,SourceField.QUALITY,SourceField.ORDER),primaryFields)
-                assertEquals(SourceField.entries.toSet(),(primaryFields+extraFields+SourceField.ORIGIN).toSet())
-                assertEquals(5,extraFields.size)
-                assertEquals(if (wide) 1.15f else 1.35f,fieldWeight(SourceField.ORDER,wide))
-                assertEquals(listOf(SourceOrder.BRAZIL,SourceOrder.RESOLUTION,SourceOrder.ORIGINAL,SourceOrder.RESOLUTION_SIZE),SourceOrder.entries.toList())
-                val catalog = ManualCatalog()
-                val base = catalog.project(first,emptyMap(),order)
-                val prior = base.cards.getOrNull(index)?.id
-                catalog.anchor()
-                val batch = late + first
-                val pinned = catalog.project(batch,emptyMap(),order)
-                if (prior != null) assertEquals(prior,pinned.cards[index].id)
-                val focus = pinned.cards[index]
-                assertEquals(true,pinned.pending)
-                assertEquals(true,pinned === catalog.project(batch,emptyMap(),order))
-                catalog.reorder()
-                val sorted = catalog.project(batch,emptyMap(),order)
-                val restored = sorted.nearest(focus.id)
-                assertEquals(focus.id,restored?.id)
-                assertEquals(focus.stream,sorted.page(screen,100,focus.id).single { it.id == focus.id }.stream)
-                assertEquals(16,catalog.classified)
-                cases++
-            }
-        assertEquals(384,cases)
+        for (screen in SourceSurface.entries) for (index in first.indices) {
+            val catalog = ManualCatalog()
+            val order = listOf("group:B", "group:A")
+            val prior = catalog.project(first, emptyMap(), order).cards[index]
+            val batch = first + late
+            val updated = catalog.project(batch, emptyMap(), order)
+            assertEquals(late + first, updated.cards.map { it.stream })
+            assertEquals(prior.id, updated.cards[index + late.size].id)
+            val restored = updated.nearest(prior.id)!!
+            assertEquals(first[index], batch[restored.position])
+            assertEquals(first[index], updated.page(screen,100,prior.id).single { it.id == prior.id }.stream)
+            assertEquals(16, catalog.classified)
+        }
+    }
+
+    @Test fun c23ResumeReplacesTheRespondingInstallationIncludingRemovedResults() {
+        val old = source("Old","Audio eng","Shared").copy(addonSourceKey="a")
+        val one = old.copy(name="One", url="https://example.invalid/1")
+        val two = old.copy(name="Two", url="https://example.invalid/2")
+        val other = old.copy(addonSourceKey="b")
+        val cached = listOf(one, old, other, two)
+        val partial = mergeSourceStreams(cached, listOf(two,one), setOf("a"))
+        assertEquals(listOf(two,one,other), partial)
+        val complete = listOf(other,two,one)
+        assertEquals(complete, mergeSourceStreams(partial, complete, setOf("a","b")))
+        assertEquals(cached, mergeSourceStreams(cached, listOf(two,one), null))
     }
 
     @Test fun c21EligibilityProfileAndRenewedMetadata() {
@@ -113,17 +115,13 @@ class PlayerSourcePanelProjectionTest {
         val checking = first.copy(url=null,infoHash="fixture",debridCacheStatus=
             com.nuvio.tv.domain.model.StreamDebridCacheStatus("test","test",com.nuvio.tv.domain.model.StreamDebridCacheState.CHECKING))
         val catalog = ManualCatalog()
-        val original = catalog.project(listOf(first,second,checking),emptyMap(),SourceOrder.BRAZIL)
-        assertEquals(false,original.cards.last().eligible)
+        val original = catalog.project(listOf(first,second,checking),emptyMap())
+        assertEquals(false,original.cards.single { it.stream == checking }.eligible)
         val refreshed = first.copy(url=first.url+"?renewed",description="Audio pt-BR")
-        val next = catalog.project(listOf(second,refreshed),emptyMap(),SourceOrder.BRAZIL)
-        assertEquals(original.cards.first().id,next.cards.first().id)
+        val next = catalog.project(listOf(second,refreshed),emptyMap())
+        assertEquals(original.cards.first().id,next.cards.last().id)
         assertEquals(1,next.counts.getValue(SourceField.AUDIO)["pt-BR"])
         assertEquals(2,manualOrigins(emptyList(),next.cards,emptyList()).size)
-        val order = ManualOrderSession.forProfile(991)
-        order.value = SourceOrder.RESOLUTION
-        assertEquals(SourceOrder.BRAZIL,ManualOrderSession.forProfile(992).value)
-        assertEquals(SourceOrder.RESOLUTION,ManualOrderSession.forProfile(991).value)
         assertEquals(false,isManualVod("tv",false,false))
         assertEquals(false,isManualVod("series",true,true))
         assertEquals(true,isManualVod("tv",true,false))
@@ -140,7 +138,7 @@ class PlayerSourcePanelProjectionTest {
         val timedOut = active.copy(key="c",status=com.nuvio.tv.core.network.OriginStatus.TIMEOUT)
         val empty = active.copy(key="d",status=com.nuvio.tv.core.network.OriginStatus.EMPTY)
         val failed = active.copy(key="e",status=com.nuvio.tv.core.network.OriginStatus.FAILED)
-        val cards = ManualCatalog().project(listOf(b),emptyMap(),SourceOrder.ORIGINAL).cards
+        val cards = ManualCatalog().project(listOf(b),emptyMap()).cards
         val rows = manualOrigins(listOf(active,timedOut,empty,failed),cards,emptyList())
         assertEquals(listOf(active,timedOut,empty,failed),rows.take(4))
         assertEquals(com.nuvio.tv.core.network.OriginStatus.READY,rows.last().status)

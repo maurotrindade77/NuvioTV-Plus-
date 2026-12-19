@@ -1,19 +1,14 @@
 <resources>
     <string name="manual_origin">Source</string>
     <string name="manual_audio">Audio</string>
-    <string name="manual_order">Order</string>
     <string name="manual_subtitle">Subtitles</string>
     <string name="manual_type">Type</string>
     <string name="manual_image">Picture</string>
     <string name="manual_codec">Codec</string>
     <string name="manual_format">Format</string>
     <string name="manual_more">More filters</string>
-    <string name="manual_brazil">PT-BR first</string>
-    <string name="manual_resolution">Highest resolution</string>
-    <string name="manual_original">Original order</string>
     <string name="manual_uncertain">Conflicting</string>
     <string name="manual_other">Other</string>
-    <string name="manual_reorder">Reorder</string>
     <string name="manual_search">Searching</string>
     <string name="manual_empty">No sources</string>
     <string name="manual_filtered">0 after filters</string>
@@ -29,6 +24,4 @@
     <string name="manual_all">All</string>
     <string name="manual_all_f">All</string>
     <string name="manual_position">%1$d of %2$d</string>
-    <string name="manual_resolution_size">Resolution and size</string>
-    <string name="manual_resolution_size_short">Res. and size</string>
 </resources>
