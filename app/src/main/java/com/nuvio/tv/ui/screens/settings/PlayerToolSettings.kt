@@ -50,6 +50,8 @@ private fun PlayerToolSettingsForOwner(model: PlaybackSettingsViewModel, owner: 
     val coroutine = rememberCoroutineScope()
     val request = remember { FocusRequester() }
     var reader by remember { mutableStateOf<Boolean?>(null) }
+    var savingRecording by remember { mutableStateOf(false) }
+    var failedRecording by remember { mutableStateOf(false) }
     var warning by remember { mutableIntStateOf(0) }
     fun save(next: PlayerToolsOptions) {
         if (!model.currentUsageOwner(owner)) return
@@ -64,9 +66,26 @@ private fun PlayerToolSettingsForOwner(model: PlaybackSettingsViewModel, owner: 
         LazyColumn(Modifier.fillMaxWidth().heightIn(max=352.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             item {
                 SettingsActionRow(stringResource(R.string.plus_record),
-                    stringResource(if (usage) R.string.plus_control else R.string.plus_paused),
+                    stringResource(when {
+                        failedRecording -> R.string.plus_save_error
+                        usage -> R.string.plus_control
+                        else -> R.string.plus_paused
+                    }),
                     stringResource(if (usage && recording) R.string.plus_active else R.string.plus_off),
-                    onClick={ tools.recording(owner,!recording) },enabled=usage,modifier=Modifier)
+                    onClick = {
+                        if (!savingRecording && model.currentUsageOwner(owner)) {
+                            savingRecording = true
+                            failedRecording = false
+                            val saved = tools.recording(owner, !recording)
+                            coroutine.launch {
+                                try {
+                                    failedRecording = !saved.await()
+                                } finally {
+                                    savingRecording = false
+                                }
+                            }
+                        }
+                    }, enabled = usage, modifier = Modifier)
             }
             for (issues in listOf(true,false)) {
                 val title = if (issues) R.string.plus_incidents else R.string.plus_addons

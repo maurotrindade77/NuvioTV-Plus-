@@ -46,7 +46,10 @@ class C22LocalToolsTest {
         // Cold startup may invalidate a provisional guest generation. Acquire all
         // owners together after initialisation. Never switch owners during a write.
         val owners = phase("initial") {
-            var session = factory.liveSessions.state.value
+            // A fresh, signed-out AVD begins with provisional guest generation zero.
+            // AuthManager invalidates it when startup confirms the signed-out state.
+            var session = factory.liveSessions.state.first { it.generation > 0 }
+            check(session.account == "guest")
             while (!tools.allowed(session.scope(41))) {
                 delay(30)
                 val current = factory.liveSessions.state.value
@@ -58,7 +61,9 @@ class C22LocalToolsTest {
         val first = owners.first()
         val stale = first.copy(generation=first.generation-1)
         check(!tools.allowed(stale) && tools.start(stale,"test",ToolStage.MEDIA)==null)
+        check(!tools.recording(stale, false).await())
         val store = factory.get(first.profile,"tv_tools")
+        val recordingKey = androidx.datastore.preferences.core.booleanPreferencesKey("record_"+first.binding)
         try {
             val key = stringPreferencesKey("controls_"+first.binding)
             store.edit { it[key] = "invalid" }
@@ -77,16 +82,25 @@ class C22LocalToolsTest {
                 check(tools.options(other).first()==PlayerToolsOptions())
                 check(tools.observe(other).first().second==ToolHistory())
             }
-            tools.recording(first,false)
-            phase("pause") { tools.observe(first).first { !it.first } }
+            phase("pause") {
+                val saved = tools.recording(first, false)
+                check(!tools.allowed(first))
+                check(saved.await())
+                check(store.data.first()[recordingKey] == false)
+                tools.observe(first).first { !it.first }
+                check(factory.liveSessions.state.value.scope(first.profile) == first)
+            }
             check(tools.start(first,"test",ToolStage.MEDIA)==null)
             tools.clear(first,true)
             phase("clearIssues") { tools.observe(first).first { it.second.incidents.isEmpty() } }
             check(tools.observe(first).first().second.addons.single().outcome==ToolOutcome.EMPTY)
             tools.clear(first,false)
             phase("clearAddons") { tools.observe(first).first { it.second==ToolHistory() } }
-            tools.recording(first,true)
-            phase("resume") { while (!tools.allowed(first)) delay(20) }
+            phase("resume") {
+                check(tools.recording(first, true).await())
+                check(store.data.first()[recordingKey] == true)
+                while (!tools.allowed(first)) delay(20)
+            }
             check(factory.usageMeter.enabled.value)
             check(factory.liveSessions.state.value.scope(41)==first)
             android.util.Log.i("C18Lab","journal phase=complete profiles=3 staleRejected=true")

@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -36,6 +38,8 @@ internal class TvTools(private val factory: ProfileDataStoreFactory) {
     private val io=CoroutineScope(Dispatchers.IO+SupervisorJob())
     private val json=Json { ignoreUnknownKeys=true }
     private val queue=Channel<suspend () -> Unit>(256)
+    private val recordingWrites = Mutex()
+    private val saving = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val disabled=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val epoch=java.util.concurrent.atomic.AtomicLong()
     val revision get()=epoch.get()
@@ -58,15 +62,18 @@ internal class TvTools(private val factory: ProfileDataStoreFactory) {
     fun allowed(owner: LiveScope): Boolean {
         if (!current(owner) || !factory.usageMeter.enabled.value) return false
         val k=owner.usageKey()
+        if (k in saving) return false
         if (k !in loaded) {
             if (loading.add(k)) io.launch {
                 try {
-                    val prefs=store(owner).data.first()
-                    if (current(owner)) {
-                        if (prefs[enabledKey(owner)]==false) disabled.add(k) else disabled.remove(k)
-                        loaded.add(k)
-                        purge(owner)
+                    recordingWrites.withLock {
+                        val prefs = store(owner).data.first()
+                        if (current(owner) && k !in saving) {
+                            if (prefs[enabledKey(owner)] == false) disabled.add(k) else disabled.remove(k)
+                            loaded.add(k)
+                        }
                     }
+                    if (current(owner)) purge(owner)
                 } catch (_: Exception) { } finally { loading.remove(k) }
             }
             return false
@@ -96,15 +103,33 @@ internal class TvTools(private val factory: ProfileDataStoreFactory) {
         loaded.clear()
         disabled.clear()
     }
-    fun recording(owner: LiveScope, enabled: Boolean) {
-        if (!current(owner)) return
-        val k=owner.usageKey()
-        if (!enabled) disabled.add(k)
+    // Stop accepting events immediately. A cold read must never undo a newer choice.
+    // The store owns this write even when the dialog closes before acknowledgement.
+    fun recording(owner: LiveScope, enabled: Boolean): Deferred<Boolean> {
+        val k = owner.usageKey()
+        if (!current(owner) || !saving.add(k)) return CompletableDeferred(false)
         epoch.incrementAndGet()
-        io.launch {
-            runCatching {
-                store(owner).edit { p -> if (current(owner)) p[enabledKey(owner)]=enabled }
-                if (enabled && current(owner)) disabled.remove(k)
+        return io.async {
+            try {
+                recordingWrites.withLock {
+                    if (!current(owner)) return@withLock false
+                    if (!enabled) disabled.add(k)
+                    val saved = store(owner).edit { prefs ->
+                        if (current(owner)) prefs[enabledKey(owner)] = enabled
+                    }
+                    if (!current(owner) || saved[enabledKey(owner)] != enabled) return@withLock false
+                    if (enabled) disabled.remove(k)
+                    loaded.add(k)
+                    true
+                }
+            } catch (e: CancellationException) {
+                ensureActive()
+                false
+            } catch (_: Exception) {
+                false
+            } finally {
+                if (!current(owner)) loaded.remove(k)
+                saving.remove(k)
             }
         }
     }
