@@ -1378,8 +1378,18 @@ class ProductionPlaybackRecoveryTest {
                 c.hideControls()
             }
             compose.waitForIdle()
+            compose.onNodeWithTag("plus-stats-panel").assertExists()
+            scenario.onActivity {
+                check(c._exoPlayer === player && player.isPlaying)
+                check(!c.uiState.value.showSourcesPanel && !c.uiState.value.showMoreDialog)
+                android.util.Log.i("C18Lab","stats beforeBack=true playing=true")
+            }
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             compose.onNodeWithTag("plus-stats-panel").assertDoesNotExist()
+            scenario.onActivity {
+                android.util.Log.i("C18Lab","stats afterBack=true same=${c._exoPlayer===player} ended=${c.uiState.value.playbackEnded}")
+                check(c._exoPlayer === player)
+            }
             scenario.awaitPlayback(c,"close statistics without exit") {
                 _exoPlayer === player && player.isPlaying && player.currentPosition > position+500
             }

@@ -382,8 +382,16 @@ fun PlayerScreen(
         }
     }
 
+    // The TV may deliver one gesture via both KeyEvent and OnBackPressedDispatcher.
+    // A dismissed passive overlay must not let the matching release exit playback.
+    val statsBack = remember(controller) { longArrayOf(-1L, -1L) }
+    fun dismissStats() {
+        statsBack[0] = android.os.SystemClock.uptimeMillis()
+        showStats = false
+    }
     val handleBackPress = handleBackPress@{
         if (externalHandoffInProgress) return@handleBackPress
+        if (android.os.SystemClock.uptimeMillis() - statsBack[0] in 0L..150L) return@handleBackPress
         if (uiState.isRenewingPlaybackSource) {
             exitPlayerFromError()
         } else if (postPlayRecommendationState.canReturnToPlayer && !uiState.playbackEnded) {
@@ -447,7 +455,7 @@ fun PlayerScreen(
         } else if (uiState.postPlayMode is PostPlayMode.StillWatching) {
             viewModel.onEvent(PlayerEvent.OnDismissStillWatchingPrompt)
         } else if (showStats) {
-            showStats = false
+            dismissStats()
         } else if (uiState.showControls) {
             viewModel.hideControls()
         } else {
@@ -698,6 +706,9 @@ fun PlayerScreen(
         uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog || uiState.showMoreDialog ||
         shouldConfirmNextEpisodeOnEnd || uiState.postPlayMode is PostPlayMode.StillWatching ||
         postPlayRecommendationState.isVisible || uiState.error != null
+    val statsOnTop = showStats && !panelOrDialogOpen && !uiState.showStreamInfoOverlay &&
+        !uiState.showPauseOverlay && !uiState.isRenewingPlaybackSource && !uiState.playbackEnded
+    BackHandler(enabled = statsOnTop) { dismissStats() }
     val cancelExoPreview = panelOrDialogOpen && uiState.internalPlayerEngine == InternalPlayerEngine.EXOPLAYER
     LaunchedEffect(cancelExoPreview) {
         if (cancelExoPreview) viewModel.onEvent(PlayerEvent.OnCancelPreviewSeek)
@@ -735,6 +746,19 @@ fun PlayerScreen(
                     return@onPreviewKeyEvent true
                 }
 
+                val native = keyEvent.nativeKeyEvent
+                if (native.keyCode == KeyEvent.KEYCODE_BACK || native.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                    if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                        statsBack[1] = if (statsOnTop) native.downTime else -1L
+                    }
+                    if (statsBack[1] == native.downTime || statsOnTop) {
+                        if (native.action == KeyEvent.ACTION_UP) {
+                            statsBack[1] = -1L
+                            if (!native.isCanceled && statsOnTop) dismissStats()
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                }
                 val postPlayHandlesBack = postPlayRecommendationState.isVisible ||
                     postPlayRecommendationState.isLoadingRecommendation ||
                     postPlayRecommendationState.isTrailerPlaying
