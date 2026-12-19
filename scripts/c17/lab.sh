@@ -6,13 +6,19 @@ root=$PWD
 git rev-parse 'HEAD^{tree}' > "$results/tree.txt"
 "${adb[@]}" shell getprop ro.build.version.sdk > "$results/android-sdk.txt"
 base=b45d8c4d21190266155b19e99940cd7caaaf7704
-candidate_code=1107
+control_code=1106
+# Preserve the historical C21 reference for the transport and reference labs.
+if [[ "$C17_LAB" == upgrade || "$C17_LAB" == navigation ]]; then
+    base=7b34494ab2b34dd9db773e0852f7e21b9226249b
+    control_code=1107
+fi
+candidate_code=1108
 if [[ "$TCL_LAB_STAGE" == baseline ]]; then
     git fetch --no-tags --depth=1 origin "$base"
     git diff --exit-code "$base" -- app/src/main app/build.gradle.kts gradle
-    candidate_code=1106
+    candidate_code=$control_code
 fi
-control="$RUNNER_TEMP/c21-control"
+control="$RUNNER_TEMP/tcl-control"
 fixture=app/src/androidTest/java/com/nuvio/tv/ui/screens/player/ProductionPlaybackRecoveryTest.kt
 assets=app/src/androidTest/assets
 package=com.nuvio.tv.ui.screens.player
@@ -95,7 +101,7 @@ run_lab() {
         *-A|*-B) [[ "$PWD" == "$control" ]] || return 1 ;;
         *) [[ "$PWD" == "$root" ]] || return 1 ;;
     esac
-    if [[ "$PWD" == "$control" ]]; then expected=$base; code=1106; fi
+    if [[ "$PWD" == "$control" ]]; then expected=$base; code=$control_code; fi
     if [[ "$1" == *-B || "$1" == *-D ]]; then mode=false; fi
     git rev-parse HEAD > "$out/revision.txt"
     test "$(cat "$out/revision.txt")" = "$expected" || return 1

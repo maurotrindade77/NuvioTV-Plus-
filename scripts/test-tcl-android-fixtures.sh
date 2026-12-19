@@ -130,6 +130,9 @@ case "$C17_LAB" in
         fi
         assemble_lab
         selection="$package.StreamSourcesPanelRemoteTest#c21Remote,$package.EpisodeSourcesRemoteTest#c21Remote,com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest#c21Remote"
+        if [[ "$C17_LAB" == selector && "$TCL_LAB_STAGE" != baseline ]]; then
+            selection+=",com.nuvio.tv.ui.screens.stream.C23SourceCardTest"
+        fi
         failed=0
         for size in 1080 720; do
             if [[ "$size" == 720 ]]; then

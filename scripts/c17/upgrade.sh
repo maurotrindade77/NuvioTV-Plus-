@@ -23,7 +23,7 @@ for enabled in true false; do
         mkdir -p "$out"
         if [[ "$phase" == seed ]]; then cd "$control"; else cd "$root"; fi
         git rev-parse HEAD > "$out/revision.txt"
-        if [[ "$phase" == seed ]]; then expected=$base; code=1106; else expected=$GITHUB_SHA; code=1107; fi
+        if [[ "$phase" == seed ]]; then expected=$base; code=$control_code; else expected=$GITHUB_SHA; code=$candidate_code; fi
         test "$(cat "$out/revision.txt")" = "$expected"
         app=$(find app/build/outputs/apk/full/debug -name '*x86_64*.apk' -print -quit)
         test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)

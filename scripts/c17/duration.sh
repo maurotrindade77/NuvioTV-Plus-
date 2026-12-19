@@ -6,10 +6,10 @@ if [[ "$edition" == A ]]; then
     control_tree
     cd "$control"
     expected=$base
-    code=1106
+    code=$control_code
 else
     expected=$GITHUB_SHA
-    code=1107
+    code=$candidate_code
 fi
 assemble_lab
 "${gradle[@]}" :app:assembleFullDebug :app:assembleFullDebugAndroidTest
