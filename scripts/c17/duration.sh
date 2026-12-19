@@ -45,8 +45,12 @@ for trial in check full; do
     logger=$!
     method=continuous
     if [[ "$C17_LAB" == stuck-* ]]; then method=stagnation; fi
+    extra=()
+    if [[ "$TCL_LAB_STAGE" == smoke && "$C17_LAB" == stuck-* && "$trial" == check ]]; then
+        extra=(-e staleBoundary true)
+    fi
     timeout 11000 "${adb[@]}" shell am instrument -w -r -e class "$package.C21DurationTest#$method" \
-      -e meterState true -e listener "$package.C18Installed" -e trial "$C17_LAB-$trial" \
+      "${extra[@]}" -e meterState true -e listener "$package.C18Installed" -e trial "$C17_LAB-$trial" \
       "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/$trial/instrument.txt"
     sleep 1
     kill "$logger" 2>/dev/null || true

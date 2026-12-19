@@ -33,7 +33,12 @@ class C21DurationTest {
             } + listOf("proxy","stale","late","segment","permanent","discontinuity","restamped").map { cause ->
                 TestTimeline(name,"channel",true,cause, listOf(1,3,5)[pass])
             } + listOf("tv","movie","event").map { TestTimeline(name,it,false,"finite") }
-            for (clock in if (quick) variants.take(1) else variants) {
+            // Supplemental smoke study only. Keep the full 48-case campaign unchanged.
+            val replay = quick && InstrumentationRegistry.getArguments().getString("staleBoundary") == "true"
+            val probes = if (replay) listOf(1, 10, 10, 1).map {
+                TestTimeline(name, fault = "stale", staleResponse = it)
+            } else emptyList()
+            for (clock in if (quick) variants.take(1) + probes else variants) {
                 host.durationProbe(clock) { c, main ->
                     val pictures = PictureProbe()
                     val gc = android.os.Debug.getRuntimeStat("art.gc.gc-count")
@@ -48,12 +53,14 @@ class C21DurationTest {
                     var changes = 0
                     var rendered = false
                     val duration = when {
+                        clock.staleResponse != null -> 123000
                         quick -> 46000
                         !clock.live -> 20000
                         clock.fault == "permanent" -> 57000
                         else -> 123000
                     }
                     log("case=$samples pass=$pass route=${clock.route.ifEmpty { "absent" }} linked=${clock.linked} fault=${clock.fault} step=${clock.advance}")
+                    clock.staleResponse?.let { log("edgeCase=$samples response=$it") }
                     var tick = 0
                     while (now()-clock.start < duration) {
                         val posted = now()
@@ -209,7 +216,8 @@ private fun log(text: String) = Log.i("C21Clock",text)
 
 internal class TestTimeline(
     val trial: String, val route: String = if (trial.startsWith("film")) "movie" else "channel",
-    val linked: Boolean = true, val fault: String = "", val advance: Int = 1
+    val linked: Boolean = true, val fault: String = "", val advance: Int = 1,
+    val staleResponse: Int? = null
 ) {
     val live = !trial.startsWith("film") && fault != "finite"
     val short = trial.endsWith("-check")
@@ -218,6 +226,19 @@ internal class TestTimeline(
     val served = AtomicInteger()
     val fired = AtomicInteger()
     val start by lazy { now() }
+
+    private var lastPoll = -1L
+    private var refreshed = false
+    // The original stale fixture switches at 32 s. At the second reopening we saw
+    // requests just before and just after that boundary. Replay both observations
+    // by request order so runner speed cannot choose the reply for the player.
+    @Synchronized private fun boundaryReply(elapsed: Long, published: Int): Int {
+        if (published >= 10 && lastPoll >= 0 && elapsed - lastPoll in 0L..700L) refreshed = true
+        lastPoll = elapsed
+        val first = if (refreshed) checkNotNull(staleResponse) else (published-9).coerceIn(0,1)
+        log("edgeAt=$elapsed edgeSequence=$first clustered=$refreshed")
+        return first
+    }
 
     fun respond(path: String, request: RecordedRequest): MockResponse? {
         if (path == "/a.m3u8" || path == "/vod.m3u8") {
@@ -229,6 +250,7 @@ internal class TestTimeline(
             val first = when {
                 phase < 0 -> published
                 fault == "permanent" -> held
+                staleResponse != null && elapsed in 26000L..35000L -> boundaryReply(elapsed, published)
                 fault == "stale" && phase in 14000..20000 -> (published-9).coerceAtLeast(0)
                 fault == "late" && phase < 15000 -> published
                 fault !in setOf("origin","proxy","stale","restamped","discontinuity") -> published
