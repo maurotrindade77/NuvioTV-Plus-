@@ -1,12 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Never downgrade or reuse an installation. Each half gets a fresh TV on
+# the same runner. Run the second half even if a measurement fails.
+if [[ "$C17_LAB" == lag-AC || "$C17_LAB" == lag-CA ]]; then
+    test "$TCL_LAB_STAGE" = lag
+    test "$TCL_ANDROID_FIXTURES_ONLY" = true
+    order=${C17_LAB#lag-}
+    failed=0
+    for leg in "${order:0:1}" "${order:1:1}"; do
+        C17_LAB="lag-$leg" bash "$0" || failed=1
+    done
+    exit "$failed"
+fi
+
 results="${RUNNER_TEMP:?}/tcl-android-fixtures"
+if [[ "$C17_LAB" == lag-* ]]; then results="$results/pair-$C17_LAB"; fi
 mkdir -p "$results"
 report() { printf '%s\n' "$*" | tee "$results/status.txt" >> "${GITHUB_STEP_SUMMARY:?}"; }
 export ANDROID_USER_HOME="$RUNNER_TEMP/tcl-android-user"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+if [[ "$C17_LAB" == lag-* ]]; then
+    export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd-$C17_LAB"
+fi
 mkdir -p "$ANDROID_AVD_HOME"
 
 if [[ ! -e /dev/kvm ]]; then
@@ -42,7 +59,7 @@ fi
     -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader -memory 2304 -cores 2 \
     > "$results/emulator.log" 2>&1 &
 emulator_pid=$!
-trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+trap 'kill "$emulator_pid" 2>/dev/null || true; wait "$emulator_pid" 2>/dev/null || true' EXIT
 adb=("$ANDROID_HOME/platform-tools/adb" -s emulator-5554)
 booted=false
 for _ in {1..50}; do
@@ -106,7 +123,7 @@ PYTHON
 fi
 source scripts/c17/lab.sh
 case "$C17_LAB" in
-    film-*|live-*|stuck-*|loss-*|sport-*|swap-*|local-*|surface-*) source scripts/c17/duration.sh; exit 0 ;;
+    film-*|live-*|stuck-*|loss-*|lag-*|sport-*|swap-*|local-*|surface-*) source scripts/c17/duration.sh; exit 0 ;;
     range)
         assemble_both
         prefix=range

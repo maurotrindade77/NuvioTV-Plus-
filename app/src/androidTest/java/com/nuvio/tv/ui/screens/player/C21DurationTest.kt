@@ -78,7 +78,8 @@ class C21DurationTest {
         var samples = 0
         val quick = name.endsWith("-check")
         val routes = listOf("channel","tv","").flatMap { route -> listOf(true,false).map { route to it } }
-        val loss = name.startsWith("loss-")
+        val lagStudy = name.startsWith("lag-")
+        val loss = name.startsWith("loss-") || lagStudy
         for (pass in 0 until if (quick || loss) 1 else 3) {
             val variants = routes.map { (route,linked) ->
                 TestTimeline(name,route,linked,"origin",listOf(1,3,5)[pass])
@@ -91,6 +92,8 @@ class C21DurationTest {
                 TestTimeline(name, fault = "stale", staleResponse = it)
             } else emptyList()
             val experiments = when {
+                lagStudy -> (if (quick) listOf("paced404","shifted404") else listOf("late404"))
+                    .map { TestTimeline(name, fault=it) }
                 loss -> (if (quick) listOf("single404") else listOf("single404","alt404","both404",
                     "cache404","permanent404","late404")).map { TestTimeline(name, fault=it) }
                 quick -> variants.take(1) + probes
@@ -117,6 +120,7 @@ class C21DurationTest {
                     var prevSample = 0L
                     val duration = when {
                         clock.fault=="late404" -> 1_040_000
+                        lagStudy -> 95_000
                         loss && !quick -> 155_000
                         clock.staleResponse != null -> 123000
                         quick -> 46000
@@ -127,6 +131,7 @@ class C21DurationTest {
                     log("case=$samples pass=$pass route=${clock.route.ifEmpty { "absent" }} linked=${clock.linked} fault=${clock.fault} step=${clock.advance}")
                     clock.staleResponse?.let { log("edgeCase=$samples response=$it") }
                     var tick = 0
+                    var shifted = false
                     while (now()-clock.start < duration) {
                         val posted = now()
                         main {
@@ -143,6 +148,13 @@ class C21DurationTest {
                             val manifest = p?.currentManifest as? androidx.media3.exoplayer.hls.HlsManifest
                             val applied = manifest?.mediaPlaylist?.mediaSequence ?: -1
                             val pos = p?.currentPosition ?: -1
+                            // Synthetic viewer action only in the predeclared counterfactual.
+                            if (clock.fault=="shifted404" && !shifted && time>=5000 && p?.isPlaying==true && pos>=30030) {
+                                shifted=true
+                                log("viewer=$time from=$pos to=${pos-30030L}")
+                                p.seekTo(pos-30030L)
+                            }
+                            if (lagStudy && tick%4==0) log("lagSample=$time cpu=${android.os.Process.getElapsedCpuTime()} speed=${p?.playbackParameters?.speed} height=${p?.videoFormat?.height} liveOffset=${p?.currentLiveOffset}")
                             val point = if (applied>=0 && pos>=0) applied*3003L+pos else -1L
                             val frames = p?.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
                             val audio = p?.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
@@ -189,6 +201,7 @@ class C21DurationTest {
                         if (loss) {
                             log("loss=${clock.fault} first404=${clock.first404.get()} rejected=${clock.fired.get()} postVideo=$postVideo postAudio=$postAudio postBothMs=$recovered reopens=$changes routeSwitches=${clock.switches.get()} terminal=${c.uiState.value.error!=null}")
                             check(clock.fired.get()>0)
+                            if (clock.fault=="shifted404") check(shifted)
                         }
                         c.stopAndRelease()
                     }
@@ -383,7 +396,11 @@ internal class TestTimeline(
             val route = if (alternate) path[2].digitToInt() else 0
             val previous = previousRoute.getAndSet(route)
             if (previous >= 0 && route != previous) switches.incrementAndGet()
-            val threshold = if (fault=="late404") 901000L else 12000L
+            val threshold = when(fault) {
+                "late404" -> 901000L
+                "paced404", "shifted404" -> 25000L
+                else -> 12000L
+            }
             if (elapsed >= threshold) {
                 badRoute.compareAndSet(-1,route)
                 val reject = when (fault) {

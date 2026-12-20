@@ -1,0 +1,9 @@
+# Contraprova do 404 tardio
+
+O caso late404 integrado nas duas instalações com coleta ligada respondeu 404 ao mesmo 00319.ts aos 901,148 e 901,357 s. As posições absolutas calculadas por sequência e posição na janela, logo antes do erro, já diferiam em 28,379 s. No instante da reabertura a imagem avançou 83 IDs no controle e 798 na candidata. É sinal adverso. As duas séries originais serão mantidas.
+
+Rodada adicional na mesma produção, em dois runners. Ordem AC em um e CA no outro. Uma TV virtual nova por versão, em cada runner, com a mesma mídia e sem reaproveitar instalação. Primeiro emular reprodução normal e com ação deliberada do espectador de voltar 30,030 s no instante de 5 s, cada uma por 95 s, 404 transitório a partir de 25 s. Em seguida repetir 1.040 s por edição com o defeito original a partir de 901 s e sem interação. Manter as contagens e o resultado de cada repetição.
+
+Comparar distância à extremidade, reserva, avanço do relógio de mídia, CPU, tempo da thread principal, descartes antes da falha, duração da espera, tentativas, último ID anterior e primeiro posterior, reconstituição do ponto pela sequência e avanço sustentado. Distinguir a diferença de chegada à falha do comportamento ao reabrir. Um arquivo 404 único pode estar disponível novamente ou a cena seguinte ainda pode estar na janela. Medir a disponibilidade no servidor sintético sem usar rede adicional de produção.
+
+Se a piora da candidata reaparecer em condições pareadas de entrada, suspender promoção e investigar a mudança responsável. Se o controle reproduzir a perda sob atraso equivalente e as duas novas ordens não indicarem piora sistemática na candidata, preservar a política de live sem alegar equivalência estatística ou solução do defeito. Evidência de limitação geral do caminho de live exige documentação e roteiro físico. A busca deliberada é apenas um estímulo de teste.

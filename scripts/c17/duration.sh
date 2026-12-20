@@ -44,7 +44,7 @@ select_mode "$edition"
 digest=$(sha256sum "$app" | cut -d' ' -f1)
 testsha=$(sha256sum "$tests" | cut -d' ' -f1)
 for trial in check full; do
-    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport ]] || break
+    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag ]] || break
     mkdir -p "$out/$trial"
     obs="$out/$trial/observations.txt"
     "${adb[@]}" shell am force-stop com.nuviodebug.com
@@ -54,7 +54,7 @@ for trial in check full; do
     method=continuous
     if [[ "$TCL_LAB_STAGE" == surface ]]; then method=surfaceBinding; fi
     if [[ "$TCL_LAB_STAGE" == sport ]]; then method=sportCases; fi
-    if [[ "$C17_LAB" == stuck-* || "$C17_LAB" == loss-* ]]; then method=stagnation; fi
+    if [[ "$C17_LAB" == stuck-* || "$C17_LAB" == loss-* || "$C17_LAB" == lag-* ]]; then method=stagnation; fi
     extra=()
     if [[ "$TCL_LAB_STAGE" == smoke && "$C17_LAB" == stuck-* && "$trial" == check ]]; then
         extra=(-e staleBoundary true)
