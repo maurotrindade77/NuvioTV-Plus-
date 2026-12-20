@@ -44,7 +44,7 @@ class C20UpgradeFixture {
         val dns = context.getSharedPreferences("app_network",0)
         val info = context.packageManager.getPackageInfo(context.packageName,android.content.pm.PackageManager.GET_PERMISSIONS)
         val permissions = checkNotNull(info.requestedPermissions).mapIndexed { i, name ->
-            name + "=" + (info.requestedPermissionsFlags[i] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED)
+            name + "=" + (checkNotNull(info.requestedPermissionsFlags)[i] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED)
         }.sorted().joinToString(",")
         check(permissions.isNotEmpty())
         if (phase=="seed") {
