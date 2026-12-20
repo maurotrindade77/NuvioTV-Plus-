@@ -11,6 +11,14 @@ else
     expected=$GITHUB_SHA
     code=$candidate_code
 fi
+if [[ "$C17_LAB" == surface-X ]]; then
+    # Disposable x86_64 FullDebug checkout. The candidate source tree and release remain unchanged.
+    test "$TCL_LAB_STAGE" = surface
+    test "$TCL_ANDROID_FIXTURES_ONLY" = true
+    python3 scripts/c17/surface-experiment.py
+    git diff -- app/src/main > "$results/experiment.diff"
+    sha256sum "$results/experiment.diff"
+fi
 assemble_lab
 "${gradle[@]}" :app:assembleFullDebug :app:assembleFullDebugAndroidTest
 out="$results/$C17_LAB"
@@ -44,6 +52,7 @@ for trial in check full; do
     "${adb[@]}" logcat -b main -v brief -s C18Lab:I C21Clock:I > "$obs" &
     logger=$!
     method=continuous
+    if [[ "$TCL_LAB_STAGE" == surface ]]; then method=surfaceBinding; fi
     if [[ "$TCL_LAB_STAGE" == sport ]]; then method=sportCases; fi
     if [[ "$C17_LAB" == stuck-* || "$C17_LAB" == loss-* ]]; then method=stagnation; fi
     extra=()

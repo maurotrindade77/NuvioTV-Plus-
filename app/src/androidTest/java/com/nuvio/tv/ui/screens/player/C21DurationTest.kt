@@ -21,6 +21,51 @@ class C21DurationTest {
     @get:Rule val compose = host.compose
     private val trial get() = checkNotNull(InstrumentationRegistry.getArguments().getString("trial"))
 
+    /** Distinguish a failed decoder from a detached surface after player replacement. */
+    @Test(timeout=950_000)
+    fun surfaceBinding() {
+        for ((index,mode) in listOf("healthy","swap","cache404","cache404","swap").withIndex()) {
+            val clock=TestTimeline(trial,fault=if(mode=="cache404") mode else "")
+            val limit=when(mode) { "healthy" -> 15000L; "swap" -> 38000L; else -> 93000L }
+            host.sportProbe(clock) { c,main,switch ->
+                var first=false
+                var back=false
+                val picture=PictureProbe()
+                var last=0L
+                var previous: Any?=null
+                var players=0
+                val origin=clock.start
+                while(now()-origin<limit) {
+                    main {
+                        val t=now()-origin
+                        val p=c._exoPlayer ?: return@main
+                        if (p!==previous) { players++; previous=p }
+                        val gen=c.playbackHttpConsent.generation
+                        val view=c.exoPlayerView
+                        val surface=view?.videoSurfaceView as? android.view.SurfaceView
+                        val id=c.attemptDiagnostics.current(gen)?.id ?: -1L
+                        picture.sample(c,gen,id,t)
+                        if(t-last>=500L) {
+                            val frames=p.videoDecoderCounters?.apply { ensureUpdated() }
+                            val audio=p.audioDecoderCounters?.apply { ensureUpdated() }
+                            log("binding=$mode index=$index t=$t attempt=$id gen=$gen players=$players playing=${p.isPlaying} state=${p.playbackState} current=${view?.player===p} attached=${view?.isAttachedToWindow} valid=${surface?.holder?.surface?.isValid} shown=${view?.isShown} height=${p.videoFormat?.height} selected=${p.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)} frames=${frames?.renderedOutputBufferCount} skipped=${frames?.skippedOutputBufferCount} dropped=${frames?.droppedBufferCount} audio=${audio?.renderedOutputBufferCount} pos=${p.currentPosition} ${picture.result()}")
+                            last=t
+                        }
+                        if(mode=="swap" && !first && t>6000) { switch(true); first=true }
+                        if(mode=="swap" && !back && t>21000) { switch(false); back=true }
+                    }
+                    Thread.sleep(170)
+                }
+                main {
+                    log("bindingEnd=$mode index=$index players=$players requests=${clock.served.get()} failures=${clock.fired.get()} ${picture.result()}")
+                    c.stopAndRelease()
+                }
+                check(clock.served.get()>0)
+            }
+        }
+        log("passed=$trial surface=1")
+    }
+
     @Test(timeout = 8_000_000L)
     fun sportCases() {
         SportStudy(host, trial).run()
@@ -298,7 +343,7 @@ internal class TestTimeline(
                 "#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1920x1080\n/r2.m3u8\n")
         }
         val routeId = when(path) { "/r1.m3u8" -> 1; "/r2.m3u8" -> 2; else -> 0 }
-        if (path == "/a.m3u8" || path == "/vod.m3u8" || routeId>0 || fault.endsWith("404") && path=="/b.m3u8") {
+        if (path == "/a.m3u8" || path == "/vod.m3u8" || routeId>0 || (fault.endsWith("404") || trial.startsWith("surface-")) && path=="/b.m3u8") {
             val elapsed = now()-start
             val published = (elapsed / 3003L).toInt()
             val offset = if (elapsed < 59000 || fault=="permanent") 12000L else 59000L

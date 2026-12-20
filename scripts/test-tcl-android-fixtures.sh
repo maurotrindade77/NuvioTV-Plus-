@@ -106,7 +106,7 @@ PYTHON
 fi
 source scripts/c17/lab.sh
 case "$C17_LAB" in
-    film-*|live-*|stuck-*|loss-*|sport-*|swap-*|local-*) source scripts/c17/duration.sh; exit 0 ;;
+    film-*|live-*|stuck-*|loss-*|sport-*|swap-*|local-*|surface-*) source scripts/c17/duration.sh; exit 0 ;;
     range)
         assemble_both
         prefix=range
