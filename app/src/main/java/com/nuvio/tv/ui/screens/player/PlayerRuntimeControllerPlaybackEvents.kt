@@ -1692,6 +1692,11 @@ fun PlayerRuntimeController.onEvent(
         is PlayerEvent.OnPreviewSeekBy, is PlayerEvent.OnSetPlaybackSpeed -> invalidateVodIntervention()
         else -> Unit
     }
+    when (event) {
+        is PlayerEvent.OnPreviewSeekBy, is PlayerEvent.OnSelectAudioTrack, is PlayerEvent.OnSelectSubtitleTrack,
+        is PlayerEvent.OnSetPlaybackSpeed, PlayerEvent.OnRetry -> exoHttpAttempt?.hls?.repair?.invalidate()
+        else -> Unit
+    }
     when(event) {
         PlayerEvent.OnPlayPause, is PlayerEvent.OnSetPaused -> incidents.invalidate("USER PAUSE_PLAY")
         is PlayerEvent.OnSeekTo,is PlayerEvent.OnSeekBy,PlayerEvent.OnCommitPreviewSeek -> incidents.invalidate("USER SEEK")

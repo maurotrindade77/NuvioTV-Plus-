@@ -122,6 +122,8 @@ internal data class PlaybackRecoveryFailure(
 /** A successful prepare can end an incident, but cannot refund that source's requests. */
 internal class PlaybackRecoverySession {
     val liveWindow = LiveWindowRecoveryBudget()
+    var hlsBudget = HlsRepairBudget()
+        private set
     var continuity = PlaybackSourceContinuity()
         private set
     var playbackNetwork: Network? = null
@@ -154,6 +156,7 @@ internal class PlaybackRecoverySession {
 
     fun reset() {
         liveWindow.reset()
+        hlsBudget = HlsRepairBudget()
         lastLookupMs = null
         serverDeadlineMs = 0L
         attemptedUrls.clear()

@@ -1,0 +1,69 @@
+package com.nuvio.tv.ui.screens.player
+
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UriUtil
+import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+
+/** A live position is relative to its playlist. Consume this once on the new player.
+ * Never identify content from MEDIA-SEQUENCE or wall-clock stamps across providers. */
+internal class HlsSourceHandoff private constructor(
+    private val position: Long,
+    private val previous: HlsMediaPlaylist,
+    private val followingLive: Boolean,
+) {
+    fun destination(requested: Long, next: HlsMediaPlaylist?): Long? {
+        if (requested != position || next == null || next.hasEndTag) return requested
+        val mapped = sharedPosition(previous,next,position)
+        if (mapped != null) return mapped
+        // With a different window and no content match, a viewer following live should
+        // stay at the destination's natural live point. Do not erase a deliberate delay.
+        return if (followingLive && previous.durationUs != next.durationUs) null else requested
+    }
+
+    companion object {
+        fun capture(player: Player, position: Long, deliberate: Boolean): HlsSourceHandoff? {
+            if (!player.isCurrentMediaItemLive || !player.isCurrentMediaItemDynamic || position <= 0) return null
+            val p = (player.currentManifest as? HlsManifest)?.mediaPlaylist ?: return null
+            val timeline = player.currentTimeline
+            val index = player.currentMediaItemIndex
+            if (p.hasEndTag || index !in 0 until timeline.windowCount) return null
+            val default = timeline.getWindow(index,Timeline.Window()).defaultPositionMs
+            return HlsSourceHandoff(position,p,!deliberate && default >= 0 && position >= default)
+        }
+
+        fun sharedPosition(old: HlsMediaPlaylist, next: HlsMediaPlaylist, position: Long): Long? {
+            if (old.hasEndTag || next.hasEndTag || old.segments.size !in 2..256 ||
+                next.segments.size !in 2..256 || position !in 0 until old.durationUs / 1000) return null
+            val time = position * 1000
+            val index = old.segments.indexOfLast { it.relativeStartTimeUs <= time }
+            if (index < 0) return null
+            fun identity(p: HlsMediaPlaylist, i: Int): String? {
+                val s = p.segments.getOrNull(i) ?: return null
+                if (s.hasGapTag || s.byteRangeLength != -1L || s.initializationSegment != null ||
+                    s.fullSegmentEncryptionKeyUri != null || s.drmInitData != null || s.parts.isNotEmpty()) return null
+                return UriUtil.resolve(p.baseUri,s.url)
+            }
+            val key = identity(old,index) ?: return null
+            if (old.segments.indices.count { identity(old,it)==key } != 1) return null
+            val j = next.segments.indices.singleOrNull { identity(next,it)==key } ?: return null
+            val from = old.segments[index]
+            val to = next.segments[j]
+            fun disc(p: HlsMediaPlaylist, i: Int) = p.discontinuitySequence + p.segments[i].relativeDiscontinuitySequence
+            if (from.durationUs != to.durationUs || disc(old,index) != disc(next,j)) return null
+            val neighbor = listOf(-1,1).any { delta ->
+                val companion = identity(old,index+delta) ?: return@any false
+                companion != key && companion == identity(next,j+delta) &&
+                    old.segments[index+delta].durationUs == next.segments[j+delta].durationUs &&
+                    disc(old,index+delta) == disc(old,index) && disc(next,j+delta) == disc(next,j)
+            }
+            if (!neighbor) return null
+            val target = to.relativeStartTimeUs + (time - from.relativeStartTimeUs)
+            if (target < 0 || target >= next.durationUs - next.targetDurationUs) return null
+            if (old.hasProgramDateTime && next.hasProgramDateTime &&
+                old.startTimeUs + time != next.startTimeUs + target) return null
+            return target / 1000
+        }
+    }
+}

@@ -220,6 +220,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         clearKeys: String? = null,
         httpAccess: MediaHttpAccess,
         reads: VodReadProgress? = null,
+        hlsRepair: HlsSegmentRepair? = null,
     ): MediaSource {
         val sanitizedHeaders = sanitizeHeaders(headers)
         // A Blu-ray folder plays its feature playlist, clip by clip.
@@ -261,7 +262,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             else -> "progressive"
         })
         val httpDataSourceFactory = if (isAdaptive) {
-            createAdaptiveDataSourceFactory(context, url, sanitizedHeaders, isHls, mediaAccess)
+            createAdaptiveDataSourceFactory(context, url, sanitizedHeaders, isHls, mediaAccess,
+                hlsRepair = hlsRepair.takeIf { isHls && clearKeys.isNullOrEmpty() })
         } else {
             PlayerPlaybackNetworking.createDataSourceFactory(context, sanitizedHeaders, sourceUrl = url, httpAccess = mediaAccess)
         }
@@ -589,9 +591,10 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             isHls: Boolean,
             access: MediaHttpAccess,
             baseClient: OkHttpClient = PlayerPlaybackNetworking.playbackHttpClient,
+            hlsRepair: HlsSegmentRepair? = null,
         ): DataSource.Factory {
             val factory = DefaultDataSource.Factory(context, PlayerPlaybackNetworking.createHttpDataSourceFactory(
-                headers, useLongReadTimeout = isLoopbackUrl(url), sourceUrl = url, baseClient = baseClient, httpAccess = access,
+                headers, useLongReadTimeout = isLoopbackUrl(url), sourceUrl = url, baseClient = baseClient, httpAccess = access, hlsRepair = hlsRepair,
             ))
             return if (isHls) HlsParameterSetInitDataSource.Factory(factory) else factory
         }

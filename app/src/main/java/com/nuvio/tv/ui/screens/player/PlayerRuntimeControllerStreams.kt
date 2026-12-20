@@ -1040,6 +1040,10 @@ internal fun PlayerRuntimeController.switchToSourceStream(
 
     val resumePositionMs = if (renewalResume == null) currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
         else renewalResume.position ?: 0L
+    val liveHandoff = if (com.nuvio.tv.BuildConfig.FLAVOR == "full" && renewalResume == null &&
+        streamFallbackResumePosition == null && LivePlaybackUiPolicy.isLiveContentType(contentType)) {
+        _exoPlayer?.let { HlsSourceHandoff.capture(it,resumePositionMs,lastExoSeekAtMs != null || userPausedManually) }
+    } else null
     flushPlaybackSnapshotForSwitchOrExit()
 
     val newHeaders = PlayerMediaSourceFactory.sanitizeHeaders(
@@ -1114,6 +1118,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         playbackUrl, playbackHeaders,
         startPaused = renewalResume?.paused ?: (fallbackPosition != null && streamFallbackStartPaused),
         keepPlaybackRecovery = keepRecovery,
+        liveHandoff = liveHandoff,
     )
     recordDistinctPluginPlay(
         bingeGroup = stream.behaviorHints?.bingeGroup,

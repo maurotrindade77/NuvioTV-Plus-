@@ -80,7 +80,7 @@ class C18Installed : RunListener() {
         val code = info.longVersionCode
         val abi = android.os.Build.SUPPORTED_ABIS.first()
         check(c.packageName=="com.nuviodebug.com" && abi=="x86_64" && android.os.Build.VERSION.SDK_INT==36)
-        check(code in 1106L..1109L)
+        check(code in 1106L..1110L)
         Log.i("C18Lab","trial=$trial sha256=$sha code=$code testSha=$testSha package=${c.packageName} name=${info.versionName} abi=$abi sdk=${android.os.Build.VERSION.SDK_INT}")
     }
 }

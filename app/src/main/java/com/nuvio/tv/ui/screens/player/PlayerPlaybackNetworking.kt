@@ -11,6 +11,7 @@ import com.nuvio.tv.core.network.MediaHttpAccess
 import com.nuvio.tv.core.network.validatedMediaRedirects
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.nuvio.tv.core.network.PlaybackSocketFactory
+import okhttp3.Call
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -138,6 +139,7 @@ internal object PlayerPlaybackNetworking {
         sourceUrl: String? = null,
         baseClient: OkHttpClient = playbackHttpClient,
         httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
+        hlsRepair: HlsSegmentRepair? = null,
     ): DataSource.Factory {
         val requestHeaders = defaultHeaders.mapNotNull { (rawKey, rawValue) ->
             val key = rawKey.trim()
@@ -149,10 +151,12 @@ internal object PlayerPlaybackNetworking {
             }
         }.toMap()
         val client = createHttpClient(requestHeaders, useLongReadTimeout, sourceUrl, baseClient, httpAccess)
-        val httpFactory = OkHttpDataSource.Factory(client).apply {
+        fun configure(calls: Call.Factory) = OkHttpDataSource.Factory(calls).apply {
             setUserAgent(PlayerMediaSourceFactory.DEFAULT_USER_AGENT)
             httpAccess.usage?.let { setTransferListener(it) }
         }
+        val httpFactory = if (hlsRepair == null) configure(client)
+            else HlsRepairDataSource.Factory(hlsRepair,client,::configure)
         return LoggingDataSourceFactory(httpFactory, "HTTP")
     }
 

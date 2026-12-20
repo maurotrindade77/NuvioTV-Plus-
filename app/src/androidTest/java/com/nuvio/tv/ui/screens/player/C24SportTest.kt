@@ -47,6 +47,7 @@ internal class SportServer(val case: String, val direct: Boolean) {
     @Volatile var armedAt = -1L
     @Volatile var firstError = -1L
     @Volatile var latest = -1
+    val finite=case=="movie" || case=="series"
     private val alt=case.contains("alt")
     private var nextFault = -1
     private val rejected=mutableMapOf<Int,Int>()
@@ -78,6 +79,10 @@ internal class SportServer(val case: String, val direct: Boolean) {
     }
 
     @Synchronized private fun reject(clip: Int, route: Int): Boolean {
+        if (finite && armedAt>=0 && failures.get()==0 && reserve>8000 && age>armedAt+2000) {
+            failures.incrementAndGet()
+            return true
+        }
         if (previousRoute>=0 && previousRoute!=route) changes.incrementAndGet()
         previousRoute=route
         // In the original joined scenario the last advertised clip can expire
@@ -110,6 +115,11 @@ internal class SportServer(val case: String, val direct: Boolean) {
         if (playlist) {
             val b=path!="/a.m3u8"
             val response=MockResponse().setHeader("Cache-Control","no-store").setHeader("Content-Type","application/vnd.apple.mpegurl")
+            if (finite) return response.setBody(buildString {
+                append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:15\n#EXT-X-PLAYLIST-TYPE:VOD\n")
+                repeat(22) { append("#EXTINF:15.015,\n/s/5/0/${5*it}.ts\n") }
+                append("#EXT-X-ENDLIST\n")
+            })
             if (alt && path=="/b.m3u8") {
                 return response.setBody("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2900000,RESOLUTION=1920x1080\n/v1.m3u8\n"+
                     "#EXT-X-STREAM-INF:BANDWIDTH=1900000,RESOLUTION=1920x1080\n/v2.m3u8\n")
@@ -140,7 +150,7 @@ internal class SportServer(val case: String, val direct: Boolean) {
         val failed=step==5 && reject(clip,route)
         record("sportGet=$t clip=$clip step=$step route=$route ageMs=$offset first=$oldest reserve=$reserve fail=$failed")
         if(failed) {
-            val wait=if(case.startsWith("joint-")) 355L else (reserve-15000).coerceIn(0,9500)+355
+            val wait=if(case.startsWith("joint-") || finite) 355L else (reserve-15000).coerceIn(0,9500)+355
             Thread.sleep(wait)
             if (firstError<0) firstError=age
             record("sport404=$age clip=$clip route=$route reserve=$reserve inWindow=${eligible(clip)} wait=$wait")
@@ -209,6 +219,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val series=trial.substringBefore('-')
         val cases=when {
             short -> listOf("direct")
+            series=="repair" -> listOf("single","single:pause","persistent","movie","series","joint-healthy")
             series=="display" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned","single","persistent")
             series=="joint" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned")
             series=="swap" -> listOf("direct","ab","ba","aba","ab-skew","aba-skew","ab-delayed",
@@ -251,7 +262,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 var event=-1L
                 var lastState=0
                 val start=server.age
-                if (method!="production") main {
+                if (method!="production" && series!="repair") main {
                     val url=c.currentStreamUrl
                     val client=PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl=url,
                         httpAccess=MediaHttpAccess(MediaHttpPermit()))
@@ -269,6 +280,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     short -> 5500L
                     exerciseSwap -> if(case.startsWith("aba")) 34000L else 22000L
                     case=="joint-healthy" -> 26000L
+                    series=="repair" && case=="persistent" -> 66000L
+                    series=="repair" && server.finite -> 87000L
+                    series=="repair" -> 150000L
                     series=="joint" || series=="display" -> 179000L
                     case=="healthy" -> 78000L
                     else -> 165000L
@@ -383,6 +397,10 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 Thread.sleep(800)
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
+                if (series=="repair" && !short && case!="joint-healthy") {
+                    check(server.failures.get()>=1)
+                    if (method=="pause") check(clicked)
+                }
                 if ((series=="joint" || series=="display") && case.startsWith("joint-") && !short && case!="joint-healthy") {
                     check(did && server.failures.get()==2)
                 }

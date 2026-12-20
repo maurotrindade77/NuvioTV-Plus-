@@ -19,6 +19,7 @@ internal class PlaybackHttpAttempt(
     connectionTrace: (() -> MediaConnectionTrace?)? = null,
 ) {
     val reads = VodReadProgress()
+    var hls: HlsRepairObserver? = null
     private val transportOwner = permit ?: MediaHttpPermit()
     var access = MediaHttpAccess(
         permit, generation, policy.mode.name, transportOwner = transportOwner, connectionTrace = connectionTrace,
@@ -35,6 +36,7 @@ internal class PlaybackHttpAttempt(
 
     fun cancelTransport() {
         transportCancelled = true
+        hls?.repair?.invalidate()
         transportOwner.revoke()
     }
 }
@@ -65,6 +67,7 @@ internal class PlaybackHttpConsent {
     /** Returns true if active media calls need to be restarted under the new policy. */
     fun updatePolicy(next: PlaybackHttpPolicy): Boolean {
         if (policy === next) return false
+        activeAttempt?.hls?.repair?.invalidate()
         policy = next
         temporaryPermission = false
         offerVersion++
@@ -131,6 +134,7 @@ internal class PlaybackHttpConsent {
 internal fun PlayerRuntimeController.observePlaybackHttpMode() {
     scope.launch {
         com.nuvio.tv.core.network.AppDns.defaultNetworkChanges.collect { time ->
+            if (time != null) exoHttpAttempt?.hls?.repair?.invalidate()
             if (time != null) attemptDiagnostics.current(playbackHttpConsent.generation)
                 ?.event(AttemptEvent.NETWORK_CHANGED, now = time)
         }

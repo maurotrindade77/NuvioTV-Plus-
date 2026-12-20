@@ -667,6 +667,7 @@ internal fun PlayerRuntimeController.seekPlaybackTo(
     seekParameters: SeekParameters = SeekParameters.CLOSEST_SYNC,
     exact: Boolean = false
 ) {
+    exoHttpAttempt?.hls?.repair?.invalidate()
     if (isUsingMpvEngine()) {
         mpvView?.let { view ->
             if (exact) view.seekToMsExact(positionMs) else view.seekToMs(positionMs)
@@ -717,6 +718,7 @@ internal fun PlayerRuntimeController.setPlaybackSpeedInternal(speed: Float) {
 }
 
 internal fun PlayerRuntimeController.setPlaybackPaused(paused: Boolean) {
+    if (paused) exoHttpAttempt?.hls?.repair?.invalidate()
     if (isUsingMpvEngine()) {
         mpvView?.setPaused(paused)
         _uiState.update { it.copy(isPlaying = !paused) }

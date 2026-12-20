@@ -622,6 +622,7 @@ internal fun PlayerRuntimeController.attachAddonSubtitleViaMediaReload(subtitle:
             bluray = currentStreamBluray,
             clearKeys = currentClearKeys,
             httpAccess = httpAttempt.access,
+            hlsRepair = httpAttempt.hls?.repair,
         ),
         currentPosition
     )

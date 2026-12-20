@@ -1177,7 +1177,7 @@ class ProductionPlaybackRecoveryTest {
     }
 
     internal fun sportProbe(timeline: TestTimeline, run: (PlayerRuntimeController,(() -> Unit) -> Unit,
-        (Boolean) -> Unit) -> Unit) = channelPlayer("channel", timeline=timeline) { scenario,c,fixture ->
+        (Boolean) -> Unit) -> Unit) = channelPlayer(timeline.sport?.takeIf { it.finite }?.case ?: "channel", timeline=timeline) { scenario,c,fixture ->
         run(c,{ action -> scenario.onActivity { action() } }, { useB ->
             c.onEvent(PlayerEvent.OnSourceStreamSelected(fixture.stream(if (useB) fixture.sourceB else fixture.sourceA)),
                 showPlaybackControls = false)
@@ -1501,7 +1501,7 @@ class ProductionPlaybackRecoveryTest {
     fun c21NavigateWhilePlaying() = channelPlayer("series") { scenario,c,fixture ->
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val version = context.packageManager.getPackageInfo(context.packageName,0).longVersionCode
-        check(version in 1106L..1109L)
+        check(version in 1106L..1110L)
         val originalOrderOnly = version >= 1108L
         val baseline = version == 1106L
         val meter = (context.applicationContext as com.nuvio.tv.NuvioApplication).profileStores.get().usageMeter

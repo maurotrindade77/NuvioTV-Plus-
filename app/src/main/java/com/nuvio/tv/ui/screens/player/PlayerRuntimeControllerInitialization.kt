@@ -200,6 +200,7 @@ internal fun PlayerRuntimeController.initializePlayer(
     allowEngineFailover: Boolean = true,
     startPaused: Boolean = false,
     keepPlaybackRecovery: Boolean = false,
+    liveHandoff: HlsSourceHandoff? = null,
 ) {
     // A delayed callback must not retire the grant of the replacement source.
     if (url != currentStreamUrl || headers != currentHeaders) return
@@ -1192,6 +1193,15 @@ internal fun PlayerRuntimeController.initializePlayer(
                     currentStreamMimeType, currentStreamBluray)
                 if (!afrPreflightGate.isCurrent(afrPreflightToken) || _exoPlayer !== this ||
                     httpAttempt != playbackHttpConsent.generation) return@launch
+                if (com.nuvio.tv.BuildConfig.FLAVOR == "full") {
+                    exoAttempt.hls = HlsRepairObserver(this, playbackRecoverySession.hlsBudget, {
+                        _exoPlayer === this && !isReleasingPlayer && playbackHttpConsent.isCurrent(exoAttempt) &&
+                            !userPausedManually && !isInBackground && playbackRecovery == null &&
+                            playerSettingsDataStore.currentUsageOwner(usageScope)
+                    }) { action, elapsed ->
+                        recordLoadingDiagnosticEvent("hls_segment_404", action, detail = "ms=$elapsed")
+                    }
+                }
                 val initialMediaSource = mediaSourceFactory.createMediaSource(
                     context = context,
                     url = url,
@@ -1208,6 +1218,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     clearKeys = currentClearKeys,
                     httpAccess = exoAttempt.access,
                     reads = exoAttempt.reads,
+                    hlsRepair = exoAttempt.hls?.repair,
                 )
 
                 if (initialResumePosition > 0L) {
@@ -1243,6 +1254,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     beforePrepare = { openExoRecoveryAttempt() },
                 )
                 liveWindowRecovery = windowRecovery
+                var handoff = liveHandoff
                 addListener(object : Player.Listener {
                     private fun isCurrentAttempt() = _exoPlayer === this@apply && !isReleasingPlayer &&
                         playbackHttpConsent.isCurrent(exoAttempt)
@@ -1266,7 +1278,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-                        if (isCurrentAttempt()) observeWindow()
+                        if (isCurrentAttempt()) {
+                            exoAttempt.hls?.applied(currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)
+                            observeWindow()
+                        }
                     }
 
                     override fun onDeviceInfoChanged(deviceInfo: androidx.media3.common.DeviceInfo) {
@@ -1285,6 +1300,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (isReleasingPlayer || _exoPlayer !== this@apply ||
                             httpAttempt != playbackHttpConsent.generation || reason != Player.DISCONTINUITY_REASON_SEEK
                         ) return
+                        exoAttempt.hls?.repair?.invalidate()
                         sourceRenewalBudget.seek()
                         incidents.invalidate("SEEK ${oldPosition.positionMs} ${newPosition.positionMs}")
                         attemptDiagnostics.current(httpAttempt)?.event(AttemptEvent.SEEK, newPosition.positionMs)
@@ -1496,7 +1512,14 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 PlayerStartupPlaybackPolicy.ReadyAction.None -> Unit
                             }
                             tryApplyPendingResumeProgress(this@apply)
-                            _uiState.value.pendingSeekPosition?.let { position ->
+                            val transfer = handoff
+                            handoff = null
+                            _uiState.value.pendingSeekPosition?.let { requested ->
+                                val position = if (transfer != null && isCurrentMediaItemLive && isCurrentMediaItemDynamic)
+                                    transfer.destination(requested, (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist)
+                                else requested
+                                _uiState.update { it.copy(pendingSeekPosition = null) }
+                                if (position == null) return@let
                                 seekTo(position)
                                 if (NuvioExoPlayerPerformanceHelper.enabled) {
                                     seekBufferingUiDeferred = true
@@ -1509,7 +1532,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                                         }
                                     }
                                 }
-                                _uiState.update { it.copy(pendingSeekPosition = null) }
                             }
                             tryAutoSelectPreferredSubtitleFromAvailableTracks()
                             if (!NuvioExoPlayerPerformanceHelper.shouldGuardTrackRebuild() || !hasRenderedFirstFrame) {
@@ -1548,7 +1570,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                         refreshStableProgressResetGate()
                     }
 
+                    override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+                        exoAttempt.hls?.repair?.invalidate()
+                    }
+
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (!isPlaying) exoAttempt.hls?.repair?.invalidate()
                         if (!isCurrentAttempt()) return
                         usagePlaying(isPlaying, isCurrentMediaItemLive)
                         if (isPlaying && userPausedManually) {
@@ -1593,6 +1620,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (_exoPlayer === this@apply) incidents.invalidate("SURFACE")
                     }
                     override fun onTracksChanged(tracks: Tracks) {
+                        exoAttempt.hls?.repair?.invalidate()
                         if (_exoPlayer === this@apply) incidents.invalidate("TRACKS")
                         if (isCurrentAttempt()) {
                             observeLiveAttempt(this@apply, httpAttempt)?.tracks(
@@ -2191,6 +2219,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                         mediaLoadData: MediaLoadData
                     ) {
                         playbackAnalyticsDiagnostics.onLoadCompleted(eventTime, loadEventInfo, mediaLoadData)
+                        if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && loadEventInfo.bytesLoaded > 0 &&
+                            currentManifest is androidx.media3.exoplayer.hls.HlsManifest) {
+                            exoAttempt.hls?.loaded(loadEventInfo.loadDurationMs)
+                        }
                         if (loadRecord(loadEventInfo, finished = true) != null) {
                             if (loadEventInfo.bytesLoaded>0) incidents.mediaResult(com.nuvio.tv.data.local.ToolOutcome.OK)
                             liveTrace()?.apply {
