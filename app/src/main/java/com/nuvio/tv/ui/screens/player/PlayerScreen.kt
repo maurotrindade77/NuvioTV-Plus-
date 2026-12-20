@@ -401,6 +401,8 @@ fun PlayerScreen(
             exitPlayer()
         } else if (shouldConfirmNextEpisodeOnEnd) {
             returnToDetailsFromEndPrompt()
+        } else if (uiState.error != null && uiState.playbackWait == PlaybackWait.FAILED && uiState.showSourcesPanel) {
+            viewModel.onEvent(PlayerEvent.OnDismissSourcesPanel)
         } else if (uiState.error != null) {
             exitPlayerFromError()
         } else if (uiState.showAudioOverlay || uiState.showSubtitleOverlay) {
@@ -1593,7 +1595,8 @@ fun PlayerScreen(
         }
 
         // Error state
-        if (uiState.error != null) {
+        val failedVod = controller.failedVod.takeIf { uiState.playbackWait == PlaybackWait.FAILED }
+        if (uiState.error != null && !(failedVod != null && uiState.showSourcesPanel)) {
             val httpOffer = uiState.httpPlaybackOffer
             ErrorOverlay(
                 message = uiState.error!!,
@@ -1601,7 +1604,9 @@ fun PlayerScreen(
                     uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER,
                 onSwitchToMpv = { viewModel.onEvent(PlayerEvent.OnSwitchToMpvPlayer) },
                 onAllowHttp = httpOffer?.let { offer -> { viewModel.onEvent(PlayerEvent.OnAllowHttpPlayback(offer)) } },
+                onSources = failedVod?.let { { controller.chooseFailedVod(it, sources = true) } },
                 onRetry = when {
+                    failedVod != null -> ({ controller.chooseFailedVod(failedVod, sources = false) })
                     uiState.canRetryLiveWindow -> ({ viewModel.onEvent(PlayerEvent.OnRetry) })
                     uiState.canRetryPlaybackNotFound -> ({ viewModel.onEvent(PlayerEvent.OnRetryPlaybackNotFound) })
                     else -> null
@@ -2075,7 +2080,7 @@ fun PlayerScreen(
 
         // Sources panel scrim
         AnimatedVisibility(
-            visible = uiState.showSourcesPanel && uiState.error == null,
+            visible = uiState.showSourcesPanel && (uiState.error == null || failedVod != null),
             enter = fadeIn(animationSpec = tween(120)),
             exit = fadeOut(animationSpec = tween(120))
 ) {
@@ -2088,7 +2093,7 @@ fun PlayerScreen(
 
         // Sources panel (slides in from right)
         AnimatedVisibility(
-            visible = uiState.showSourcesPanel && uiState.error == null,
+            visible = uiState.showSourcesPanel && (uiState.error == null || failedVod != null),
             enter = slideInHorizontally(
                 animationSpec = tween(220),
                 initialOffsetX = { it.towardEnd(isRtl) }
@@ -4318,6 +4323,7 @@ private fun ErrorOverlay(
     onSwitchToMpv: (() -> Unit)? = null,
     onAllowHttp: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
+    onSources: (() -> Unit)? = null,
     showReportAction: Boolean,
     reportStatus: PlaybackIssueReportStatus,
     reportId: String?,
@@ -4327,6 +4333,7 @@ private fun ErrorOverlay(
 ) {
     val exitFocusRequester = remember { FocusRequester() }
     val reportFocusRequester = remember { FocusRequester() }
+    val sourcesFocusRequester = remember { FocusRequester() }
     val alternativeFocusRequester = remember { FocusRequester() }
     val alternative = onAllowHttp ?: onRetry ?: onSwitchToMpv.takeIf { showSwitchToMpvAction }
     val focusAlternativeOnOpen = onAllowHttp == null && alternative != null
@@ -4336,7 +4343,8 @@ private fun ErrorOverlay(
     var alternativeFocused by remember(alternative != null) { mutableStateOf(false) }
     var reportFocused by remember(showReportAction) { mutableStateOf(false) }
     var exitFocused by remember(focusAlternativeOnOpen) { mutableStateOf(false) }
-    val hasOverlayFocus = alternativeFocused || reportFocused || exitFocused
+    var sourcesFocused by remember(onSources != null) { mutableStateOf(false) }
+    val hasOverlayFocus = sourcesFocused || alternativeFocused || reportFocused || exitFocused
 
     LaunchedEffect(targetButtonPlaced, targetFocusRequester) {
         if (!targetButtonPlaced) return@LaunchedEffect
@@ -4438,9 +4446,18 @@ private fun ErrorOverlay(
                             .onPlaced { if (focusAlternativeOnOpen) targetButtonPlaced = true }
                             .onFocusChanged { alternativeFocused = it.isFocused }
                             .focusProperties {
-                                end = if (showReportAction) reportFocusRequester else exitFocusRequester
+                                end = if (onSources != null) sourcesFocusRequester else if (showReportAction) reportFocusRequester else exitFocusRequester
                             }
                     )
+                }
+                if (onSources != null) {
+                    PlayerOverlayButton(stringResource(R.string.sources_title), onSources, false,
+                        Modifier.focusRequester(sourcesFocusRequester)
+                            .onFocusChanged { sourcesFocused = it.isFocused }
+                            .focusProperties {
+                                start = alternativeFocusRequester
+                                end = if (showReportAction) reportFocusRequester else exitFocusRequester
+                            })
                 }
                 if (showReportAction) {
                     PlayerOverlayButton(
@@ -4457,7 +4474,7 @@ private fun ErrorOverlay(
                             .focusRequester(reportFocusRequester)
                             .onFocusChanged { reportFocused = it.isFocused }
                             .focusProperties {
-                                if (alternative != null) start = alternativeFocusRequester
+                                if (onSources != null) start = sourcesFocusRequester else if (alternative != null) start = alternativeFocusRequester
                                 end = exitFocusRequester
                             }
                     )
@@ -4475,6 +4492,8 @@ private fun ErrorOverlay(
                         .focusProperties {
                             start = if (showReportAction) {
                                 reportFocusRequester
+                            } else if (onSources != null) {
+                                sourcesFocusRequester
                             } else if (alternative != null) {
                                 alternativeFocusRequester
                             } else {

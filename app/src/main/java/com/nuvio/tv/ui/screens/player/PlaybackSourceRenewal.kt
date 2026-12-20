@@ -350,8 +350,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
     sourceFallbackJob?.cancel()
     if (!incident.failure.liveWindow && incident.attempts >= 5) {
         incidents.signal("LIMIT", true)
-        cancelPlaybackSourceRenewal()
-        presentTerminalPlaybackError(incident.failure.message)
+        endMediaRecovery(incident)
         return
     }
     if (incident.failure.liveWindow && !incident.session.liveWindow.canReopenAfterWait) {
@@ -477,8 +476,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             }
             recordLoadingDiagnosticEvent("network_recovery", "terminal",
                 detail = "incident=${incident.id} status=${failure.status}")
-            cancelPlaybackSourceRenewal()
-            presentTerminalPlaybackError(failure.message)
+            endMediaRecovery(incident)
             return@launch
         }
 
@@ -525,6 +523,9 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             }
         }
         if (isCurrent(incident) && incident.preparing && sourceRenewalJob == null) {
+            // The reopen creates a new attempt. A token from before prepare is stale here.
+            val prepared = if (guard != null) RecoveryIntent(this@schedulePlaybackRecovery) else null
+            val opening = if (prepared != null) vodSample() else null
             sourceRenewalJob = scope.launch {
                 delay(30_000L)
                 if (!isCurrent(incident) || !incident.preparing) return@launch
@@ -532,6 +533,22 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                 if (incident.paused || isInBackground) {
                     incident.preparing = false
                     return@launch
+                }
+                if (prepared != null && opening != null) {
+                    val p = _exoPlayer
+                    if (!prepared.valid() || p == null || p.playerError != null ||
+                        !p.playWhenReady || p.playbackSuppressionReason != 0 ||
+                        pendingPreviewSeekPosition != null || vodSample()?.changedFrom(opening) != false) {
+                        incident.preparing = false
+                        if (prepared.valid() && p != null && p.playbackState == Player.STATE_BUFFERING &&
+                            p.playerError == null && p.playWhenReady && p.playbackSuppressionReason == 0 &&
+                            pendingPreviewSeekPosition == null) {
+                            cancelPlaybackSourceRenewal()
+                            _uiState.update { it.copy(showLoadingOverlay = false) }
+                            offerVodChoice("PREPARE_PROGRESS")
+                        }
+                        return@launch
+                    }
                 }
                 if (!failure.liveWindow || incident.session.liveWindow.canReopenAfterWait) {
                     releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)
@@ -661,6 +678,8 @@ internal fun PlayerRuntimeController.cancelPlaybackSourceRenewal() {
     sourceRenewalJob?.cancel()
     sourceRenewalJob = null
     playbackRecovery = null
+    failedVod = null
     _uiState.update { it.copy(isRenewingPlaybackSource = false, waitingForNetwork = false,
+        playbackWait = it.playbackWait.takeUnless { wait -> wait == PlaybackWait.FAILED },
         loadingMessage = if (it.waitingForNetwork) null else it.loadingMessage) }
 }

@@ -4,7 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import kotlinx.coroutines.flow.update
 
-enum class PlaybackWait { SLOW, CHOICE }
+enum class PlaybackWait { SLOW, CHOICE, FAILED }
 
 /** No media identifiers, wall clock, traffic counters or history. Main thread only. */
 internal data class VodSample(
@@ -110,4 +110,31 @@ internal fun PlayerRuntimeController.invalidateVodIntervention() {
     commandSerial++
     cancelStallWatchdog()
     maybeScheduleStallWatchdog()
+}
+
+internal class FailedVod(val intent: RecoveryIntent, val incident: PlaybackRecoveryIncident)
+
+internal fun PlayerRuntimeController.endMediaRecovery(incident: PlaybackRecoveryIncident) {
+    cancelPlaybackSourceRenewal()
+    presentTerminalPlaybackError(incident.failure.message)
+    if (incident.resumePosition == null || incident.session.continuity.continuousLive) return
+    failedVod = FailedVod(RecoveryIntent(this), incident)
+    _uiState.update { it.copy(playbackWait = PlaybackWait.FAILED) }
+}
+
+internal fun PlayerRuntimeController.chooseFailedVod(choice: FailedVod?, sources: Boolean) {
+    if (choice == null || choice !== failedVod || !choice.intent.current()) return
+    val incident = choice.incident
+    if (deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy !== incident.policy ||
+        _uiState.value.playbackWait != PlaybackWait.FAILED) return
+    if (sources) {
+        showSourcesPanel()
+        return
+    }
+    // Only a deliberate retry gets a fresh incident. The session retains server and lookup deadlines.
+    incidents.invalidate("USER RETRY")
+    failedVod = null
+    _uiState.update { it.copy(playbackWait = null) }
+    startPlaybackRecovery(incident.failure.copy(retryAfterMs = null, stalledAtPosition = null),
+        RenewalResume(incident.resumePosition, paused = false))
 }

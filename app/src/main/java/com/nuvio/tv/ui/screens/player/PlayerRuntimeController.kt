@@ -493,6 +493,7 @@ class PlayerRuntimeController(
     internal var vodTelemetryJob: Job? = null
     internal var firstFrameWatchdogJob: Job? = null
     internal var stallWatchdogJob: Job? = null
+    internal var failedVod: FailedVod? = null
     internal var vodChoiceIntent: RecoveryIntent? = null
     internal var seekSourceLogJob: Job? = null
     internal var hideControlsJob: Job? = null

@@ -205,4 +205,67 @@ class C24RecoveryTest {
             verify(exactly = 0) { r.player.stop() }
         }
     }
+
+    @Test fun spontaneousReturnDuringOfflineWaitUnregistersAndClearsNotice() = exercise { r ->
+        val f = PlaybackNetworkRecoveryTest.Fixture()
+        every { r.h.context.getSystemService(ConnectivityManager::class.java) } returns f.manager
+        every { r.h.context.getString(any()) } returns "offline"
+        r.reserve = 0
+        r.total = 0
+        r.c.maybeScheduleStallWatchdog()
+        tick(37_000)
+        assertTrue(r.h.state.value.waitingForNetwork)
+        assertEquals(0, r.c.playbackRecovery?.attempts)
+        r.state = Player.STATE_READY
+        r.c.finishSpontaneousRefill()
+        runCurrent()
+        assertFalse(r.h.state.value.waitingForNetwork)
+        assertFalse(r.h.state.value.showLoadingOverlay)
+        assertNull(r.c.playbackRecovery)
+        verify(exactly=1) { f.manager.unregisterNetworkCallback(f.callback.captured) }
+        verify(exactly=0) { r.player.stop() }
+    }
+
+    @Test fun exhaustedVodCanShowSourcesWithoutSwitchAndOnlyManualRetryResumes() = exercise { r ->
+        var terminal: FailedVod? = null
+        every { r.c.failedVod } answers { terminal }
+        every { r.c.failedVod = any() } answers { terminal = firstArg() }
+        every { r.c.showSourcesPanel() } returns Unit
+        every { r.c.presentTerminalPlaybackError(any(),any(),any(),any(),any()) } returns Unit
+        assertTrue(r.h.fail(false, RejectedMediaResource.SEGMENT, status = 503))
+        val pending = checkNotNull(r.c.playbackRecovery)
+        repeat(5) { pending.nextAttempt() }
+        r.c.endMediaRecovery(pending)
+        val action = checkNotNull(terminal)
+        assertEquals(PlaybackWait.FAILED,r.h.state.value.playbackWait)
+        r.c.chooseFailedVod(action,true)
+        tick(5_000)
+        verify(exactly=1) { r.c.showSourcesPanel() }
+        assertTrue(r.h.switches.isEmpty())
+        assertEquals(0,r.preparing)
+        r.c.chooseFailedVod(action,false)
+        tick(2_000)
+        assertEquals(1,r.preparing)
+        assertEquals(42_000L,r.c.playbackRecovery?.resumePosition)
+        assertSame(pending.session,r.c.playbackRecovery?.session)
+        r.c.chooseFailedVod(action,false)
+        tick(2_000)
+        assertEquals(1,r.preparing)
+    }
+
+    @Test fun progressDuringPreparationVetoesSecondRebuild() = exercise { r ->
+        r.reserve = 0
+        r.total = 0
+        every { r.player.prepare() } answers { r.preparing++; Unit }
+        r.c.maybeScheduleStallWatchdog()
+        tick(34_000)
+        assertEquals(1, r.preparing)
+        r.reserve = 1000
+        r.total = 1000
+        tick(40_000)
+        assertEquals(PlaybackWait.CHOICE,r.h.state.value.playbackWait)
+        assertNull(r.c.playbackRecovery)
+        verify(exactly=1) { r.player.stop() }
+        assertEquals(1, r.preparing)
+    }
 }
