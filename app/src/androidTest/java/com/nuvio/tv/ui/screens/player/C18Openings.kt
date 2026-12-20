@@ -103,6 +103,11 @@ class C18Openings {
             while (!surface.holder.surface.isValid && now()<limit) Thread.sleep(10)
             check(surface.holder.surface.isValid)
             check(segment.isNotEmpty() && png.isNotEmpty())
+            val trial = InstrumentationRegistry.getArguments().getString("trial").orEmpty()
+            if (trial.startsWith("dns-")) {
+                repeat(3) { sample(trial,surface,it) }
+                return@use
+            }
             repeat(10) {
                 val cases = listOf("cold","warm","reuse","cold302","reuse302")
                 for (condition in if (it%2==0) cases else cases.reversed())
@@ -118,7 +123,14 @@ class C18Openings {
         val firstSequence=AtomicInteger(-1)
         val redirects=AtomicInteger()
         val grid=condition=="shared" || condition=="distinct"
-        val loopback=InetAddress.getByName("127.0.0.1")
+        val comparison = condition.startsWith("dns-")
+        val custom = condition.contains("-custom-")
+        val system = condition.startsWith("dns-system-")
+        val target = if (!comparison) InetAddress.getByName("127.0.0.1") else {
+            val network = app.getSystemService(android.net.ConnectivityManager::class.java)
+            checkNotNull(network.getLinkProperties(network.activeNetwork)).linkAddresses.map { it.address }
+                .filterIsInstance<java.net.Inet4Address>().first { !it.isLoopbackAddress }
+        }
         val a=AtomicInteger()
         val aaaa=AtomicInteger()
         val media=AtomicInteger()
@@ -137,11 +149,21 @@ class C18Openings {
             Message(question.header.id).apply {
                 header.setFlag(Flags.QR.toInt())
                 addRecord(q,Section.QUESTION)
-                if(v4) addRecord(ARecord(q.name,DClass.IN,60,loopback),Section.ANSWER)
+                if(v4) addRecord(ARecord(q.name,DClass.IN,60,target),Section.ANSWER)
                 else addRecord(SOARecord(q.name,DClass.IN,60,q.name,q.name,1,1,1,1,60),Section.AUTHORITY)
             }.toWire()
         })
-        val session=AppDns.Session(true,createResolver={dns})
+        val systemQueries = AtomicInteger()
+        val systemStub = object : okhttp3.Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                check(hostname == "video.example")
+                systemQueries.incrementAndGet()
+                Thread.sleep(40)
+                return listOf(target)
+            }
+        }
+        val session=AppDns.Session(!system,systemDns=systemStub,createResolver={dns})
+        val expectedDns=if(system) AttemptDns.SYSTEM else AttemptDns.CLOUDFLARE
         // Process-local injection only in this isolated test. No setting is written.
         val field=AppDns::class.java.getDeclaredField("session").apply { isAccessible=true }
         val previous=field.get(null)
@@ -152,7 +174,7 @@ class C18Openings {
         try {
             field.set(null,session)
             MockWebServer().use { server ->
-                server.start(loopback,0)
+                server.start(target,0)
                 server.dispatcher=object:okhttp3.mockwebserver.Dispatcher() {
                     override fun dispatch(request:RecordedRequest):MockResponse {
                         val path=request.path.orEmpty()
@@ -202,7 +224,13 @@ class C18Openings {
                     }
                     check(a.getAndSet(0)==1 && aaaa.getAndSet(0)==1)
                 }
-                val record=recentPlaybackAttempts.open(8031,AttemptEngine.MEDIA3,AttemptDns.CLOUDFLARE)
+                if (comparison) {
+                    check(AppDns.isSessionResolver(base.dns) && AppDns.activeCloudflare == !system)
+                    val routes=base.proxy?.let { listOf(it) } ?: base.proxySelector.select(java.net.URI(entry))
+                    check(routes.all { it.type()==java.net.Proxy.Type.DIRECT })
+                    Log.i("C18Lab","grid=$condition index=$index pid=${Process.myPid()} resolver=$expectedDns proxy=${base.proxy} route=direct cache=cold loopback=${target.isLoopbackAddress} custom=$custom")
+                }
+                val record=recentPlaybackAttempts.open(8031,AttemptEngine.MEDIA3,expectedDns)
                 val meter = app.profileStores.get().usageMeter
                 val visit = if (meter.enabled.value) meter.begin("fixture", "HLS") else null
                 visit?.attempt(null,true)
@@ -238,7 +266,16 @@ class C18Openings {
                 val cpu=Process.getElapsedCpuTime()
                 val start=now()
                 inst.runOnMainSync {
-                    val p=ExoPlayer.Builder(app).build()
+                    val builder=ExoPlayer.Builder(app)
+                    if (comparison) {
+                        val b = com.nuvio.tv.data.local.BufferSettings()
+                        val budget = com.nuvio.tv.ui.screens.settings.MemoryBudget.budgetMb * 1024L * 1024L
+                        builder.setLoadControl(if (custom) com.nuvio.tv.core.player.BitrateAwareLoadControl(
+                            b.minBufferMs,b.maxBufferMs,b.bufferForPlaybackMs,b.bufferForPlaybackAfterRebufferMs,
+                            true,b.backBufferDurationMs,true,budget
+                        ) else androidx.media3.exoplayer.DefaultLoadControl.Builder().setBackBuffer(1500,true).build())
+                    }
+                    val p=builder.build()
                     player=p
                     audioClock.start = start
                     p.addAnalyticsListener(audioClock)
@@ -286,7 +323,7 @@ class C18Openings {
                 if (!preconnect) snap.javaClass.methods.firstOrNull { it.name=="getDnsSummary" }?.let { method ->
                     val summary=checkNotNull(method.invoke(snap))
                     typed = summary.javaClass.getMethod("getDurationMs").invoke(summary) as Long
-                    check(summary.javaClass.getMethod("getObserved").invoke(summary)==AttemptDns.CLOUDFLARE)
+                    check(summary.javaClass.getMethod("getObserved").invoke(summary)==expectedDns)
                 }
                 inst.runOnMainSync {
                     val p=player!!
@@ -321,7 +358,9 @@ class C18Openings {
                 record.close()
                 check(reused.get()>0 && playlists.get()>0 && observed.isNotEmpty())
                 check(media.get()==playlists.get()+segments.get())
-                if(!grid) {
+                if(system) {
+                    check(systemQueries.get()>=1 && a.get()==0 && aaaa.get()==0)
+                } else if(!grid) {
                     val dnsQueries=if(condition=="warm" || preconnect) 0 else 1
                     check(a.get()==dnsQueries && aaaa.get()==dnsQueries)
                 } else check(covers.get()==8 && catalogs.get()==4)

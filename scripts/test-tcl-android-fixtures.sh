@@ -106,7 +106,7 @@ PYTHON
 fi
 source scripts/c17/lab.sh
 case "$C17_LAB" in
-    film-*|live-*|stuck-*) source scripts/c17/duration.sh; exit 0 ;;
+    film-*|live-*|stuck-*|loss-*) source scripts/c17/duration.sh; exit 0 ;;
     range)
         assemble_both
         prefix=range
@@ -161,6 +161,20 @@ for image in images:
     assert len(raw)>2000 and raw[:8]==b'\x89PNG\r\n\x1a\n'
     assert struct.unpack_from('>II',raw,16)==(int(sys.argv[2])*16//9,int(sys.argv[2]))
 PYCAP
+            done
+        done
+        exit "$failed" ;;
+    dns-grid)
+        assemble_both
+        failed=0
+        for edition in A C D B; do
+            select_mode "$edition"
+            cases=(system-stock cloud-stock cloud-custom system-custom)
+            if [[ "$edition" == C || "$edition" == B ]]; then
+                cases=(system-custom cloud-custom cloud-stock system-stock)
+            fi
+            for condition in "${cases[@]}"; do
+                run_lab "dns-$condition-$edition" "$package.C18Openings#pairedColdWarmAndGrid" || failed=1
             done
         done
         exit "$failed" ;;

@@ -44,7 +44,7 @@ for trial in check full; do
     "${adb[@]}" logcat -b main -v brief -s C18Lab:I C21Clock:I > "$obs" &
     logger=$!
     method=continuous
-    if [[ "$C17_LAB" == stuck-* ]]; then method=stagnation; fi
+    if [[ "$C17_LAB" == stuck-* || "$C17_LAB" == loss-* ]]; then method=stagnation; fi
     extra=()
     if [[ "$TCL_LAB_STAGE" == smoke && "$C17_LAB" == stuck-* && "$trial" == check ]]; then
         extra=(-e staleBoundary true)

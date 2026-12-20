@@ -27,7 +27,8 @@ class C21DurationTest {
         var samples = 0
         val quick = name.endsWith("-check")
         val routes = listOf("channel","tv","").flatMap { route -> listOf(true,false).map { route to it } }
-        for (pass in 0 until if (quick) 1 else 3) {
+        val loss = name.startsWith("loss-")
+        for (pass in 0 until if (quick || loss) 1 else 3) {
             val variants = routes.map { (route,linked) ->
                 TestTimeline(name,route,linked,"origin",listOf(1,3,5)[pass])
             } + listOf("proxy","stale","late","segment","permanent","discontinuity","restamped").map { cause ->
@@ -38,7 +39,13 @@ class C21DurationTest {
             val probes = if (replay) listOf(1, 10, 10, 1).map {
                 TestTimeline(name, fault = "stale", staleResponse = it)
             } else emptyList()
-            for (clock in if (quick) variants.take(1) + probes else variants) {
+            val experiments = when {
+                loss -> (if (quick) listOf("single404") else listOf("single404","alt404","both404",
+                    "cache404","permanent404","late404")).map { TestTimeline(name, fault=it) }
+                quick -> variants.take(1) + probes
+                else -> variants
+            }
+            for (clock in experiments) {
                 host.durationProbe(clock) { c, main ->
                     val pictures = PictureProbe()
                     val gc = android.os.Debug.getRuntimeStat("art.gc.gc-count")
@@ -52,7 +59,14 @@ class C21DurationTest {
                     var prior = -1L
                     var changes = 0
                     var rendered = false
+                    var postVideo = -1L
+                    var postAudio = -1L
+                    var recovered = 0L
+                    var returning = false
+                    var prevSample = 0L
                     val duration = when {
+                        clock.fault=="late404" -> 1_040_000
+                        loss && !quick -> 155_000
                         clock.staleResponse != null -> 123000
                         quick -> 46000
                         !clock.live -> 20000
@@ -91,6 +105,17 @@ class C21DurationTest {
                                 lastAudio = 0
                                 log("generation=$gen attempt=$attempt t=$time previous=$previous")
                             }
+                            if (loss && time >= clock.first404.get()) {
+                                val videoAdvanced = frames > lastFrames
+                                val audioAdvanced = audio > lastAudio
+                                if (videoAdvanced && postVideo < 0) postVideo = time
+                                if (audioAdvanced && postAudio < 0) postAudio = time
+                                if (p?.isPlaying == true && videoAdvanced && audioAdvanced) {
+                                    if (returning) recovered += (time-prevSample).coerceIn(0L,450L)
+                                    returning = true
+                                } else returning = false
+                                prevSample = time
+                            }
                             if (point>=0 && frames>lastFrames && audio>lastAudio && p?.isPlaying == true) {
                                 rendered = true
                                 if (prior>=0 && point>prior) {
@@ -110,6 +135,10 @@ class C21DurationTest {
                     main {
                         val trace = c.livePlaybackTrace.snapshot(now()).orEmpty()
                         log("result=$samples ${pictures.result()} reopens=$changes beyond=$crossing advanced=$advanced rendered=$rendered stuck=${trace.contains("playlist_stuck")} served=${clock.served.get()} ended=${c._exoPlayer?.playbackState==Player.STATE_ENDED}")
+                        if (loss) {
+                            log("loss=${clock.fault} first404=${clock.first404.get()} rejected=${clock.fired.get()} postVideo=$postVideo postAudio=$postAudio postBothMs=$recovered reopens=$changes routeSwitches=${clock.switches.get()} terminal=${c.uiState.value.error!=null}")
+                            check(clock.fired.get()>0)
+                        }
                         c.stopAndRelease()
                     }
                     val runtime = Runtime.getRuntime()
@@ -139,6 +168,9 @@ class C21DurationTest {
             var audio = 0
             var lastFrames = 0
             var lastAudio = 0
+            var dropCounters: androidx.media3.exoplayer.DecoderCounters? = null
+            var previousDropped = 0
+            var drops = 0L
             var stall = 0L
             var playing = 0L
             var playedAdvance = 0L
@@ -152,6 +184,13 @@ class C21DurationTest {
                 val command = commandTimes.getOrNull(commands)?.let { elapsed >= it } == true
                 val before = now()
                 main {
+                    player.videoDecoderCounters?.let { counters ->
+                        counters.ensureUpdated()
+                        val count = counters.droppedBufferCount
+                        drops += if (dropCounters === counters && count >= previousDropped) count-previousDropped else count
+                        previousDropped = count
+                        dropCounters = counters
+                    }
                     check(player === c._exoPlayer && generation == c.playbackHttpConsent.generation && visit === c.usageVisit)
                     check(player.playbackParameters.speed == 1f && player.playerError == null)
                     val format = checkNotNull(player.videoFormat)
@@ -173,7 +212,7 @@ class C21DurationTest {
                         val event = visit?.snapshot(now())?.item
                         val runtime = Runtime.getRuntime()
                         log("heapAt=$elapsed java=${runtime.totalMemory()-runtime.freeMemory()} native=${android.os.Debug.getNativeHeapAllocatedSize()} gc=${android.os.Debug.getRuntimeStat("art.gc.gc-count")}")
-                        log("t=$elapsed mainMs=${now()-before} position=$position video=${format.width}x${format.height} frames=$frames audio=$audio dropped=${player.videoDecoderCounters?.droppedBufferCount} liveOffset=${player.currentLiveOffset} buffer=${player.totalBufferedDuration} playing=${player.isPlaying} bytes=${event?.bytes} attempts=${event?.attempts} cpu=${android.os.Process.getElapsedCpuTime()} pssKiB=${android.os.Debug.getPss()}")
+                        log("t=$elapsed mainMs=${now()-before} position=$position video=${format.width}x${format.height} frames=$frames audio=$audio dropped=${player.videoDecoderCounters?.droppedBufferCount} cumulativeDrops=$drops gc=${android.os.Debug.getRuntimeStat("art.gc.gc-count")} liveOffset=${player.currentLiveOffset} buffer=${player.totalBufferedDuration} playing=${player.isPlaying} bytes=${event?.bytes} attempts=${event?.attempts} cpu=${android.os.Process.getElapsedCpuTime()} pssKiB=${android.os.Debug.getPss()}")
                     }
                     if (command) c.onEvent(PlayerEvent.OnPlayPause)
                 }
@@ -225,6 +264,10 @@ internal class TestTimeline(
     private val playlist = File(dir,"timeline.m3u8").readText()
     val served = AtomicInteger()
     val fired = AtomicInteger()
+    val first404 = java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE)
+    val switches = AtomicInteger()
+    private val previousRoute = AtomicInteger(-1)
+    private val badRoute = AtomicInteger(-1)
     val start by lazy { now() }
 
     private var lastPoll = -1L
@@ -241,7 +284,14 @@ internal class TestTimeline(
     }
 
     fun respond(path: String, request: RecordedRequest): MockResponse? {
-        if (path == "/a.m3u8" || path == "/vod.m3u8") {
+        val alternate = fault == "alt404" || fault == "both404"
+        if (alternate && (path == "/a.m3u8" || path == "/b.m3u8")) {
+            return MockResponse().setHeader("Content-Type","application/vnd.apple.mpegurl").setBody(
+                "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080\n/r1.m3u8\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1920x1080\n/r2.m3u8\n")
+        }
+        val routeId = when(path) { "/r1.m3u8" -> 1; "/r2.m3u8" -> 2; else -> 0 }
+        if (path == "/a.m3u8" || path == "/vod.m3u8" || routeId>0 || fault.endsWith("404") && path=="/b.m3u8") {
             val elapsed = now()-start
             val published = (elapsed / 3003L).toInt()
             val offset = if (elapsed < 59000 || fault=="permanent") 12000L else 59000L
@@ -268,13 +318,39 @@ internal class TestTimeline(
                 append("#EXT-X-MEDIA-SEQUENCE:$first\n")
                 for (n in first until first+20) {
                     if (fault=="discontinuity" && n==held+20) append("#EXT-X-DISCONTINUITY\n")
-                    append("#EXTINF:3.003,\n${n.toString().padStart(5,'0')}.ts\n")
+                    val prefix = if (routeId>0) "/r$routeId/" else ""
+                    append("#EXTINF:3.003,\n$prefix${n.toString().padStart(5,'0')}.ts\n")
                 }
             }
             return MockResponse().setHeader("Content-Type","application/vnd.apple.mpegurl").setBody(body)
         }
-        if (!path.matches(Regex("/[0-9]{5}\\.ts"))) return null
-        val clip = path.drop(1)
+        if (!path.matches(Regex("/(?:r[12]/)?[0-9]{5}\\.ts"))) return null
+        val clip = path.substringAfterLast('/')
+        if (fault.endsWith("404")) {
+            val elapsed = now()-start
+            val route = if (alternate) path[2].digitToInt() else 0
+            val previous = previousRoute.getAndSet(route)
+            if (previous >= 0 && route != previous) switches.incrementAndGet()
+            val threshold = if (fault=="late404") 901000L else 12000L
+            if (elapsed >= threshold) {
+                badRoute.compareAndSet(-1,route)
+                val reject = when (fault) {
+                    "permanent404","both404" -> true
+                    "alt404" -> route==badRoute.get()
+                    "cache404" -> elapsed < threshold+25000L
+                    else -> first404.get()==Long.MAX_VALUE
+                }
+                if (reject) {
+                    first404.compareAndSet(Long.MAX_VALUE,elapsed)
+                    fired.incrementAndGet()
+                    log("task=segment status=404 t=$elapsed route=$route clip=$clip alternative=$alternate cache=${fault=="cache404"}")
+                    return MockResponse().setResponseCode(404).apply {
+                        if (fault=="cache404") setHeader("Cache-Control","max-age=30").setHeader("Age","4")
+                        else setHeader("Cache-Control","no-store")
+                    }
+                }
+            }
+        }
         val oldImage = fault=="restamped" && (clip=="00023.ts" || clip=="00039.ts")
         val file = File(dir,if (oldImage) "old-$clip" else clip)
         if (!file.isFile) return MockResponse().setResponseCode(404)
