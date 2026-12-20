@@ -164,6 +164,16 @@ PYCAP
             done
         done
         exit "$failed" ;;
+    segment)
+        assemble_both
+        failed=0
+        index=0
+        for edition in A C D B C A B D B D C A D B A C; do
+            select_mode "$edition"
+            index=$((index+1))
+            run_lab "fixed-$index-$edition" "$package.ProductionPlaybackRecoveryTest#c24SameSegment" || failed=1
+        done
+        exit "$failed" ;;
     dns-grid)
         assemble_both
         failed=0

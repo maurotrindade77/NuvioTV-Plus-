@@ -1284,6 +1284,63 @@ class ProductionPlaybackRecoveryTest {
         check(fixture.injections.get() == 1 && returned)
     }
 
+    /** Anchor to the server response and to the new attempt, not to the end of startup. */
+    @Test(timeout=75_000)
+    fun c24SameSegment() = channelPlayer(stimulus="fixed") { scenario,c,fixture ->
+        val start=SystemClock.elapsedRealtime()
+        var current=c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id
+        var reopens=0
+        var video=0
+        var audio=0
+        var atVideo=-1L
+        var atAudio=-1L
+        var atBoth=-1L
+        var durable=-1L
+        var lastOld=-1L
+        var switched=-1L
+        var playingAt=-1L
+        var healthy=false
+        fixture.missing.set(true)
+        while(SystemClock.elapsedRealtime()-start < 45_000 && !healthy) {
+            scenario.onActivity {
+                val now=SystemClock.elapsedRealtime()
+                val p=c._exoPlayer ?: return@onActivity
+                val id=c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id
+                val injected=fixture.failureAt.get()
+                if(id!=null && id!=current) {
+                    reopens++
+                    current=id
+                    video=0
+                    audio=0
+                    if (switched<0) switched=now
+                    playingAt=-1L
+                }
+                val v=p.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
+                val a=p.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
+                if (reopens==0 && v>video && a>audio) lastOld=now
+                if (injected>0 && reopens>0 && id!=null) {
+                    if (v>video && atVideo<0) atVideo=now-injected
+                    if (a>audio && atAudio<0) atAudio=now-injected
+                    if (p.isPlaying && a>audio && v>video) {
+                        if(atBoth<0) atBoth=now-injected
+                        if(playingAt<0) playingAt=now
+                        if(now-playingAt>=5000 && now-injected>=15000) {
+                            healthy=true
+                            durable=now-injected
+                        }
+                    }
+                    if(!p.isPlaying) playingAt=-1L
+                }
+                video=v
+                audio=a
+            }
+            Thread.sleep(100)
+        }
+        val t=fixture.failureAt.get()
+        android.util.Log.i("C18Lab","fixed segment=6 errorMs=${t-start} hits=${fixture.injections.get()} switchMs=${if(switched<0)-1 else switched-t} videoMs=$atVideo audioMs=$atAudio bothMs=$atBoth durableMs=$durable gapMs=${if(atBoth<0 || lastOld<0)-1 else t+atBoth-lastOld} reopens=$reopens lookups=${fixture.lookups.get()} healthy=$healthy")
+        check(t>start && fixture.injections.get()==1 && healthy)
+    }
+
     private fun channelPlayer(
         contentType: String = "channel",
         startSequence: Int = 0,
@@ -1669,6 +1726,7 @@ class ProductionPlaybackRecoveryTest {
     ) {
         val injections = AtomicInteger()
         val missing = AtomicBoolean()
+        val failureAt = java.util.concurrent.atomic.AtomicLong(-1L)
         // Explicit numeric address keeps the no-DNS window scenario independent of emulator reverse DNS.
         private val base = http.url("/").newBuilder().host(host).build()
         private fun url(path: String) = checkNotNull(base.resolve(path))
@@ -1800,6 +1858,11 @@ class ProductionPlaybackRecoveryTest {
                                 return MockResponse().setHeader("Content-Type", "video/mp2t")
                                     .setBody(Buffer().write(bytes)).setBodyDelay(10, TimeUnit.SECONDS)
                                     .throttleBody(bytes.size.toLong() / 3 + 1, 10, TimeUnit.SECONDS)
+                            }
+                            if (stimulus == "fixed" && number == 6 && missing.compareAndSet(true,false)) {
+                                failureAt.set(SystemClock.elapsedRealtime())
+                                injections.incrementAndGet()
+                                return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store")
                             }
                             if (stimulus == "missing" && missing.compareAndSet(true, false)) {
                                 injections.incrementAndGet()
