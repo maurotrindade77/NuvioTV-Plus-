@@ -354,7 +354,7 @@ internal class TestTimeline(
     val linked: Boolean = true, val fault: String = "", val advance: Int = 1,
     val staleResponse: Int? = null, val sport: SportServer? = null
 ) {
-    val live = !trial.startsWith("film") && fault != "finite"
+    val live = !trial.startsWith("film") && fault != "finite" && sport?.finite != true
     val short = trial.endsWith("-check")
     private val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"timeline")
     private val playlist = File(dir,"timeline.m3u8").readText()

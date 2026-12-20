@@ -1755,7 +1755,8 @@ class ProductionPlaybackRecoveryTest {
         var status = ""
         while (SystemClock.elapsedRealtime() < deadline) {
             // C24DisplayTest deliberately runs with the platform frame clock.
-            if (InstrumentationRegistry.getArguments().getString("trial")?.startsWith("display-") != true) {
+            val trial = InstrumentationRegistry.getArguments().getString("trial").orEmpty()
+            if (!trial.startsWith("display-") && !trial.startsWith("repair-")) {
                 compose.waitForIdle()
             }
             onActivity {

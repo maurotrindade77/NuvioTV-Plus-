@@ -235,7 +235,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
             val exerciseSwap=series=="swap" && !short
             val direct=!case.startsWith("ab") && !case.startsWith("joint-") && case!="joined"
             val server=SportServer(case,direct)
-            val timeline=TestTimeline(trial,sport=server)
+            val timeline=TestTimeline(trial,route=if (server.finite) case else "channel",sport=server)
             record("sportCase=$case policy=$method trial=$trial direct=$direct")
             host.sportProbe(timeline) { c,main,switch ->
                 val probe=PictureProbe(true)
