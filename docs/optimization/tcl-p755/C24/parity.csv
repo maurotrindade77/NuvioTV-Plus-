@@ -1,0 +1,61 @@
+rev,caso,status,servidor
+77cc0bb5f,1,200,/barrier.m3u8=200:ref=true:public=true
+77cc0bb5f,2,200,/barrier.ts=200:ref=true:public=true
+77cc0bb5f,3,200,/same=302:ref=true:public=true /barrier.ts=200:ref=true:public=true
+77cc0bb5f,4,200,/cross=302:ref=true:public=true /barrier.ts=200:ref=true:public=true
+77cc0bb5f,5,200,/barrier.m3u8=200:ref=true:public=true
+77cc0bb5f,6,200,/barrier.ts=200:ref=true:public=true
+77cc0bb5f,7,200,/open=307:ref=true:public=true /pass.ts=200:ref=true:public=true
+77cc0bb5f,8,200,/pass.ts=200:ref=true:public=true
+77cc0bb5f,9,404,/missing.m3u8=404:ref=true:public=true
+77cc0bb5f,10,404,/missing.ts=404:ref=true:public=true
+77cc0bb5f,11,206,/vod.mp4=206:ref=true:public=true
+77cc0bb5f,12,428,/ua.ts=428:ref=true:public=true
+7f7af4cce,1,200,/barrier.m3u8=200:ref=true:public=true
+7f7af4cce,2,200,/barrier.ts=200:ref=true:public=true
+7f7af4cce,3,200,/same=302:ref=true:public=true /barrier.ts=200:ref=true:public=true
+7f7af4cce,4,200,/cross=302:ref=true:public=true /barrier.ts=200:ref=true:public=true
+7f7af4cce,5,200,/barrier.m3u8=200:ref=true:public=true
+7f7af4cce,6,200,/barrier.ts=200:ref=true:public=true
+7f7af4cce,7,200,/open=307:ref=true:public=true /pass.ts=200:ref=true:public=true
+7f7af4cce,8,200,/pass.ts=200:ref=true:public=true
+7f7af4cce,9,404,/missing.m3u8=404:ref=true:public=true
+7f7af4cce,10,404,/missing.ts=404:ref=true:public=true
+7f7af4cce,11,206,/vod.mp4=206:ref=true:public=true
+7f7af4cce,12,428,/ua.ts=428:ref=true:public=true
+c23,1,200,/barrier.m3u8=200:ref=true:public=true
+c23,2,200,/barrier.ts=200:ref=true:public=true
+c23,3,200,/same=302:ref=true:public=true /barrier.ts=200:ref=true:public=true
+c23,4,404,/cross=302:ref=true:public=true /barrier.ts=404:ref=false:public=true
+c23,5,404,/barrier.m3u8=404:ref=false:public=true
+c23,6,404,/barrier.ts=404:ref=false:public=true
+c23,7,200,/open=307:ref=true:public=true /pass.ts=200:ref=false:public=true
+c23,8,200,/pass.ts=200:ref=false:public=true
+c23,9,404,/missing.m3u8=404:ref=true:public=true
+c23,10,404,/missing.ts=404:ref=true:public=true
+c23,11,206,/vod.mp4=206:ref=false:public=true
+c23,12,428,/ua.ts=428:ref=true:public=true
+c24,1,200,/barrier.m3u8=200:ref=true:public=true
+c24,2,200,/barrier.ts=200:ref=true:public=true
+c24,3,200,/same=302:ref=true:public=true /barrier.ts=200:ref=true:public=true
+c24,4,404,/cross=302:ref=true:public=true /barrier.ts=404:ref=false:public=true
+c24,5,404,/barrier.m3u8=404:ref=false:public=true
+c24,6,404,/barrier.ts=404:ref=false:public=true
+c24,7,200,/open=307:ref=true:public=true /pass.ts=200:ref=false:public=true
+c24,8,200,/pass.ts=200:ref=false:public=true
+c24,9,404,/missing.m3u8=404:ref=true:public=true
+c24,10,404,/missing.ts=404:ref=true:public=true
+c24,11,206,/vod.mp4=206:ref=false:public=true
+c24,12,428,/ua.ts=428:ref=true:public=true
+e52632387,1,200,/barrier.m3u8=200:ref=true:public=true
+e52632387,2,200,/barrier.ts=200:ref=true:public=true
+e52632387,3,200,/same=302:ref=true:public=true /barrier.ts=200:ref=true:public=true
+e52632387,4,200,/cross=302:ref=true:public=true /barrier.ts=200:ref=true:public=true
+e52632387,5,200,/barrier.m3u8=200:ref=true:public=true
+e52632387,6,200,/barrier.ts=200:ref=true:public=true
+e52632387,7,200,/open=307:ref=true:public=true /pass.ts=200:ref=true:public=true
+e52632387,8,200,/pass.ts=200:ref=true:public=true
+e52632387,9,404,/missing.m3u8=404:ref=true:public=true
+e52632387,10,404,/missing.ts=404:ref=true:public=true
+e52632387,11,206,/vod.mp4=206:ref=true:public=true
+e52632387,12,200,/ua.ts=428:ref=true:public=true /ua.ts=200:ref=true:public=true

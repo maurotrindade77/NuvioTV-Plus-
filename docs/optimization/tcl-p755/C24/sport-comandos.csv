@@ -1,0 +1,4 @@
+lab,diretorio,sportCase,policy,sportCommand,action,novos_get_mesmo,get_apos_saida,clip
+local-C,local-C/full,single,pause,33152,pause,1,0,70
+local-C,local-C/full,single,switch,33263,switch,0,0,70
+local-C,local-C/full,single,exit,33208,exit,0,0,70

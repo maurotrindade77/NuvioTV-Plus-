@@ -1,0 +1,17 @@
+lab,diretorio,duracao_ms,paradas,paradas_h,parado_ms,paradas_ms,pausas_do_usuario_ms,erros,velocidades,aberta
+clock-AC,pair-clock-A/clock-A/check,58110,0,0.0,0,,615|595|572,,1.0,False
+clock-AC,pair-clock-A/clock-A/full,3720010,2,1.935,1310,739|571,643|562|569,1002|1002,1.0,False
+clock-AC,pair-clock-C/clock-C/check,58231,0,0.0,0,,560|578|584,,1.0,False
+clock-AC,pair-clock-C/clock-C/full,3721000,2,1.935,911,622|289,564|607|560,1002|1002,1.0,False
+clock-CA,pair-clock-A/clock-A/check,59016,0,0.0,0,,571|564|560,,1.0,False
+clock-CA,pair-clock-A/clock-A/full,3720239,0,0.0,0,,566|562|563,,1.0,False
+clock-CA,pair-clock-C/clock-C/check,58982,0,0.0,0,,568|562|564,,1.0,False
+clock-CA,pair-clock-C/clock-C/full,3720488,0,0.0,0,,576|573|561,,1.0,False
+vodclock-AC,pair-vodclock-A/vodclock-A/check,58999,0,0.0,0,,698|656|679,,1.0,False
+vodclock-AC,pair-vodclock-A/vodclock-A/full,1080186,0,0.0,0,,728|692|653,,1.0,False
+vodclock-AC,pair-vodclock-C/vodclock-C/check,59237,0,0.0,0,,711|688|709,,1.0,False
+vodclock-AC,pair-vodclock-C/vodclock-C/full,1080386,0,0.0,0,,674|678|711,,1.0,False
+vodclock-CA,pair-vodclock-A/vodclock-A/check,58471,0,0.0,0,,712|682|771,,1.0,False
+vodclock-CA,pair-vodclock-A/vodclock-A/full,1080585,0,0.0,0,,720|670|663,,1.0,False
+vodclock-CA,pair-vodclock-C/vodclock-C/check,58499,0,0.0,0,,702|715|795,,1.0,False
+vodclock-CA,pair-vodclock-C/vodclock-C/full,1080836,0,0.0,0,,758|793|766,,1.0,False

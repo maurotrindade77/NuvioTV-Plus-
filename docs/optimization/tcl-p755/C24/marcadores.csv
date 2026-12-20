@@ -1,0 +1,17 @@
+caso,segmento,quadro,id_som,pts_video,ancora,resultado,delta_video_ms,delta_audio_ms
+normal,23,1656,23,6344130,23,correto,0,0
+repeticao_PTS_regular,23,1584,22,6344130,23,falha,-3003,-3003
+omissao_PTS_regular,23,1728,24,6344130,23,falha,3003,3003
+som_anterior,23,1656,22,6344130,23,falha,0,-3003
+imagem_anterior,23,1584,23,6344130,23,falha,-3003,0
+som_adiantado,23,1656,24,6344130,23,falha,0,3003
+descontinuidade_autorizada,23,1728,24,6614400,24,correto,0,0
+salto_sem_autorizacao,23,1728,24,6614400,23,falha,3003,3003
+normal,39,2808,39,10668450,39,correto,0,0
+repeticao_PTS_regular,39,2736,38,10668450,39,falha,-3003,-3003
+omissao_PTS_regular,39,2880,40,10668450,39,falha,3003,3003
+som_anterior,39,2808,38,10668450,39,falha,0,-3003
+imagem_anterior,39,2736,39,10668450,39,falha,-3003,0
+som_adiantado,39,2808,40,10668450,39,falha,0,3003
+descontinuidade_autorizada,39,2880,40,10938720,40,correto,0,0
+salto_sem_autorizacao,39,2880,40,10938720,39,falha,3003,3003

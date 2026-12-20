@@ -1,0 +1,12 @@
+etapa,artefato,diretorio,resource,status,number,t,injections,returned,firstFrames,firstAudio,last,reopens,lookups
+calibration,tcl-calibration,control-C,segment,404,6,686239,1,true,939,939,15048,1,0
+calibration,tcl-calibration,control-D,segment,404,5,772269,1,true,287,287,15015,1,0
+preflight,tcl-supervision,supervision-A,segment,404,5,741367,1,true,617,617,15044,1,0
+preflight,tcl-supervision,supervision-B,segment,404,4,1039515,1,true,138,138,15061,1,0
+preflight,tcl-supervision,supervision-C,segment,404,5,893922,1,true,1915,1915,15006,1,0
+preflight,tcl-supervision,supervision-D,segment,404,5,968554,1,true,1825,1825,15087,1,0
+integrated,tcl-android-fixtures,suite,segment,404,4,707597,1,true,938,938,15018,1,0
+integrated,tcl-supervision,supervision-A,segment,404,5,610517,1,true,736,736,15008,1,0
+integrated,tcl-supervision,supervision-B,segment,404,4,1021993,1,true,322,322,15019,1,0
+integrated,tcl-supervision,supervision-C,segment,404,5,801872,1,true,1815,1815,15040,1,0
+integrated,tcl-supervision,supervision-D,segment,404,4,911661,1,true,394,394,15091,1,0

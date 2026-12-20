@@ -1,0 +1,19 @@
+etapa,escopo,classes,tests,failures,errors,skipped
+base,testFullDebugUnitTest,552,4030,0,0,1
+base,testFullReleaseUnitTest,552,4030,0,0,1
+red,C24 FullDebug,1,5,4,0,0
+reading,C24 FullDebug,2,6,4,0,0
+vod,C24 FullDebug,2,6,1,0,0
+vod2,C24 FullDebug,3,13,1,0,0
+isolated,C24 FullDebug,2,9,3,0,0
+network2,C24 FullDebug,4,17,0,0,0
+terminal,C24 FullDebug,4,20,0,0,0
+full,testFullDebugUnitTest,556,4050,1,0,1
+full,testFullReleaseUnitTest,556,4050,0,0,1
+complete,testFullDebugUnitTest,556,4050,1,0,1
+complete,testFullReleaseUnitTest,556,4050,0,0,1
+clean-suite,testFullDebugUnitTest,556,4050,0,0,1
+clean-suite,testFullReleaseUnitTest,556,4050,0,0,1
+uncached,testFullReleaseUnitTest,556,4050,0,0,1
+build,testFullDebugUnitTest,556,4050,0,0,1
+build,testFullReleaseUnitTest,89,523,0,0,0

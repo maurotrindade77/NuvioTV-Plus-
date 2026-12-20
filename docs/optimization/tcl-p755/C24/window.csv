@@ -1,0 +1,9 @@
+rev,tipo,dinamico,continuo,estabilidade_ms
+c23,channel,false,false,5000
+c23,channel,true,true,12000
+c23,null,true,false,5000
+c23,other,true,false,5000
+c24,channel,false,false,5000
+c24,channel,true,true,12000
+c24,null,true,false,5000
+c24,other,true,false,5000

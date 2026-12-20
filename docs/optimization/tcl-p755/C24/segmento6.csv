@@ -1,0 +1,17 @@
+etapa,artefato,diretorio,segment,errorMs,hits,switchMs,videoMs,audioMs,bothMs,durableMs,gapMs,reopens,lookups,healthy
+segment,tcl-segment,fixed-1-A,6,1111,1,8414,8630,8630,8833,15041,2685,1,0,true
+segment,tcl-segment,fixed-10-D,6,2195,1,6939,7191,7191,7191,15039,2516,1,0,true
+segment,tcl-segment,fixed-11-C,6,2443,1,6731,7069,6935,7069,15003,2476,1,0,true
+segment,tcl-segment,fixed-12-A,6,2593,1,6911,7265,7265,7265,15081,2623,1,0,true
+segment,tcl-segment,fixed-13-D,6,2869,1,6907,7470,7470,7470,15014,2830,1,0,true
+segment,tcl-segment,fixed-14-B,6,2038,1,6864,7321,7321,7321,15020,2591,1,0,true
+segment,tcl-segment,fixed-15-A,6,2467,1,7053,7414,7414,7782,15032,3057,1,0,true
+segment,tcl-segment,fixed-16-C,6,2830,1,6570,7119,7119,7119,15038,2678,1,0,true
+segment,tcl-segment,fixed-2-C,6,2530,1,6855,7447,7447,7447,15076,2763,1,0,true
+segment,tcl-segment,fixed-3-D,6,2553,1,6799,7197,7197,7197,15015,2589,1,0,true
+segment,tcl-segment,fixed-4-B,6,2195,1,7008,7386,7386,7386,15081,2609,1,0,true
+segment,tcl-segment,fixed-5-C,6,2935,1,6836,7117,7262,7600,15034,3137,1,0,true
+segment,tcl-segment,fixed-6-A,6,2339,1,6995,7339,7464,7924,15020,3110,1,0,true
+segment,tcl-segment,fixed-7-B,6,2424,1,7192,7730,7730,7730,15096,2812,1,0,true
+segment,tcl-segment,fixed-8-D,6,3206,1,6977,7335,7449,8024,15084,3271,1,0,true
+segment,tcl-segment,fixed-9-B,6,2429,1,6739,7193,7065,7193,15079,2612,1,0,true
