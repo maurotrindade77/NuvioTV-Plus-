@@ -27,6 +27,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.transformLatest
@@ -413,13 +415,33 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         }
         delay(wait)
         if (!permitted()) return@launch
-        val network = awaitPlaybackNetwork(context, failedUrl.startsWith("rtsp://", ignoreCase = true))
+        val localNetworkAllowed = failedUrl.startsWith("rtsp://", ignoreCase = true)
+        val network = awaitPlaybackNetwork(context, localNetworkAllowed) { validatedPending ->
+            if (permitted()) {
+                val notice = context.getString(if (validatedPending) R.string.player_validating else R.string.player_offline)
+                _uiState.update { it.copy(waitingForNetwork = true, loadingMessage = notice, showLoadingOverlay = true) }
+            }
+        }
+        if (!permitted()) return@launch
+        if (_uiState.value.waitingForNetwork) {
+            _uiState.update { it.copy(waitingForNetwork = false, loadingMessage = null) }
+        }
+        fun networkChanged(): Boolean = !localNetworkAllowed && network != null &&
+            network != currentPlaybackNetwork(context)
+        fun deferStaleNetwork() {
+            sourceRenewalJob = null
+            schedulePlaybackRecovery(incident)
+        }
         while (permitted()) {
             val serverWait = incident.serverWaitMs(SystemClock.elapsedRealtime())
             if (serverWait == 0L) break
             delay(serverWait)
         }
         if (!permitted()) return@launch
+        if (networkChanged()) {
+            deferStaleNetwork()
+            return@launch
+        }
         val stalledAt = failure.stalledAtPosition
         val attempt = incident.nextAttempt()
         val changedNetwork = network != null && incident.session.playbackNetwork?.let { it != network } == true
@@ -433,6 +455,12 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             incident.deferForServer(SystemClock.elapsedRealtime(), lookup.lookup.retryAfterMs)
             sourceRenewalJob = null
             schedulePlaybackRecovery(incident)
+            return@launch
+        }
+        // A lookup may have suspended on a former default network. Discard its
+        // result, retaining both the lookup budget and any server deadline.
+        if (networkChanged() || incident.serverWaitMs(SystemClock.elapsedRealtime()) > 0) {
+            deferStaleNetwork()
             return@launch
         }
         val replacement = lookup?.replacement?.takeIf {
@@ -569,7 +597,11 @@ internal fun currentPlaybackNetwork(context: Context): Network? = try {
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-internal suspend fun awaitPlaybackNetwork(context: Context, localNetworkAllowed: Boolean): Network? {
+internal suspend fun awaitPlaybackNetwork(
+    context: Context,
+    localNetworkAllowed: Boolean,
+    onWait: (validating: Boolean) -> Unit = {},
+): Network? {
     return try {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
         if (localNetworkAllowed) return manager.activeNetwork
@@ -584,23 +616,30 @@ internal suspend fun awaitPlaybackNetwork(context: Context, localNetworkAllowed:
         if (initial.validated) return initial.network
 
         callbackFlow {
+            // The callback may describe a previous default. Only use it as a wake-up.
             val callback = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { trySend(status()) }
-                override fun onLost(network: Network) { trySend(status()) }
+                override fun onAvailable(network: Network) { trySend(Unit) }
+                override fun onLost(network: Network) { trySend(Unit) }
                 override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                    // Re-read the current default to ignore callbacks queued for an old network.
-                    trySend(status())
+                    trySend(Unit)
                 }
             }
             manager.registerDefaultNetworkCallback(callback)
-            trySend(status())
+            trySend(Unit)
             awaitClose { manager.unregisterNetworkCallback(callback) }
-        }.distinctUntilChanged().transformLatest { state ->
-            val network = state.network ?: return@transformLatest
-            // A failed Android validation is not proof that a local/media endpoint
-            // is unreachable. Give validation time, then permit one real attempt.
-            if (!state.validated) delay(10_000L)
-            emit(network)
+        }.conflate().map { status() }.distinctUntilChanged().transformLatest { state ->
+            var current = state
+            while (true) {
+                if (!current.validated) onWait(current.network != null)
+                val network = current.network ?: return@transformLatest
+                // Local media servers can work even if Android cannot validate Internet access.
+                if (!current.validated) delay(10_000L)
+                current = status()
+                if (current.network == network) {
+                    emit(network)
+                    return@transformLatest
+                }
+            }
         }.first()
     } catch (_: SecurityException) {
         null
@@ -622,5 +661,6 @@ internal fun PlayerRuntimeController.cancelPlaybackSourceRenewal() {
     sourceRenewalJob?.cancel()
     sourceRenewalJob = null
     playbackRecovery = null
-    _uiState.update { it.copy(isRenewingPlaybackSource = false) }
+    _uiState.update { it.copy(isRenewingPlaybackSource = false, waitingForNetwork = false,
+        loadingMessage = if (it.waitingForNetwork) null else it.loadingMessage) }
 }

@@ -216,6 +216,7 @@ data class PlayerUiState(
     val httpPlaybackOffer: Long? = null,
     val canRetryPlaybackNotFound: Boolean = false,
     val canRetryLiveWindow: Boolean = false,
+    val waitingForNetwork: Boolean = false,
     val isRenewingPlaybackSource: Boolean = false,
     val playbackWait: PlaybackWait? = null,
     val showSwitchToMpvErrorAction: Boolean = false,

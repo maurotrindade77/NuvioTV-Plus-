@@ -1450,13 +1450,17 @@ fun PlayerScreen(
             message = if (uiState.isEpisodeAutoPlaySearching) {
                 stringResource(R.string.stream_finding_source).takeIf { uiState.showPlayerLoadingStatus }
             } else {
-                if (uiState.isRenewingPlaybackSource) stringResource(R.string.player_loading_reconnecting)
+                if (uiState.isRenewingPlaybackSource && uiState.waitingForNetwork) uiState.loadingMessage
+                else if (uiState.isRenewingPlaybackSource) stringResource(R.string.player_loading_reconnecting)
                 else uiState.loadingMessage.takeIf { uiState.showPlayerLoadingStatus || uiState.isTorrentStream }
             },
             progress = uiState.loadingProgress.takeUnless { uiState.isEpisodeAutoPlaySearching },
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(2f)
+                .then(if (uiState.waitingForNetwork) Modifier.semantics {
+                    liveRegion = LiveRegionMode.Polite
+                } else Modifier)
         )
 
         if (uiState.playbackIssueReportsEnabled &&

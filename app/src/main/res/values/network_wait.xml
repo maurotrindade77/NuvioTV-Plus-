@@ -1,0 +1,4 @@
+<resources>
+    <string name="player_offline">Offline. Waiting for a network. Press Back to exit.</string>
+    <string name="player_validating">Checking network access. Press Back to exit.</string>
+</resources>

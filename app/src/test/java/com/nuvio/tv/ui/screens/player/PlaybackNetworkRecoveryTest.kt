@@ -61,7 +61,7 @@ class PlaybackNetworkRecoveryTest {
         verify(exactly = 1) { fixture.manager.unregisterNetworkCallback(callback) }
     }
 
-    private class Fixture {
+    internal class Fixture {
         val wifi = mockk<Network>()
         var active: Network? = null
         var validated = false

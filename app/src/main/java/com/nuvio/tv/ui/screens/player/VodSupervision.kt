@@ -4,7 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import kotlinx.coroutines.flow.update
 
-enum class PlaybackWait { SLOW, CHOICE, OFFLINE, VALIDATING }
+enum class PlaybackWait { SLOW, CHOICE }
 
 /** No media identifiers, wall clock, traffic counters or history. Main thread only. */
 internal data class VodSample(

@@ -1,0 +1,4 @@
+<resources>
+    <string name="player_offline">Sem rede. Aguardando conexão. Pressione Voltar para sair.</string>
+    <string name="player_validating">Verificando o acesso à rede. Pressione Voltar para sair.</string>
+</resources>
