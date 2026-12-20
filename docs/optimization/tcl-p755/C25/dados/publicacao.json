@@ -1,0 +1,260 @@
+{
+  "link": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/tag/tcl-p755-candidato-25",
+  "publicada": "2026-12-20T20:30:50Z",
+  "arquivo": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-25/NuvioTV-Plus-TCL-P755-Candidato-25.apk",
+  "id": 912434484,
+  "sha256": "6f86a793608b32d5452ce2fe570f3180ec522304e0e4af5c13bde781166c720e",
+  "bytes": 72622577,
+  "revisao": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+  "blob": "cd3d237e8079b66f22d93a30b98d104267a1ff8d",
+  "repair": {
+    "run": 50673377763,
+    "jobs": [
+      {
+        "id": 156362311681,
+        "name": "tcl-lab-media",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:04:14Z",
+        "end": "2026-12-20T20:04:44Z",
+        "step": null
+      },
+      {
+        "id": 156362311930,
+        "name": "timeline",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:04:15Z",
+        "end": "2026-12-20T20:05:08Z",
+        "step": null
+      },
+      {
+        "id": 156362651047,
+        "name": "repair-A",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:05:14Z",
+        "end": "2026-12-20T20:26:15Z",
+        "step": null
+      },
+      {
+        "id": 156362651049,
+        "name": "upgrade-BLOCK-true",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:05:13Z",
+        "end": "2026-12-20T20:17:47Z",
+        "step": null
+      },
+      {
+        "id": 156362651068,
+        "name": "upgrade-ASK-true",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:05:13Z",
+        "end": "2026-12-20T20:18:20Z",
+        "step": null
+      },
+      {
+        "id": 156362651075,
+        "name": "upgrade-BLOCK-false",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:05:14Z",
+        "end": "2026-12-20T20:23:16Z",
+        "step": null
+      },
+      {
+        "id": 156362651088,
+        "name": "upgrade-ASK-false",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:05:14Z",
+        "end": "2026-12-20T20:23:10Z",
+        "step": null
+      },
+      {
+        "id": 156362651105,
+        "name": "repair-C",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:05:14Z",
+        "end": "2026-12-20T20:24:19Z",
+        "step": null
+      },
+      {
+        "id": 156362651108,
+        "name": "upgrade-ALLOW-true",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:05:14Z",
+        "end": "2026-12-20T20:23:49Z",
+        "step": null
+      },
+      {
+        "id": 156362651141,
+        "name": "upgrade-ALLOW-false",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:05:14Z",
+        "end": "2026-12-20T20:21:34Z",
+        "step": null
+      }
+    ]
+  },
+  "build": {
+    "run": 50673365570,
+    "jobs": [
+      {
+        "id": 156362275543,
+        "name": "Build and test unsigned TCL FullRelease",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:04:08Z",
+        "end": "2026-12-20T20:28:21Z",
+        "step": null
+      }
+    ]
+  },
+  "sign": {
+    "run": 50676032641,
+    "jobs": [
+      {
+        "id": 156370695785,
+        "name": "Record TCL signing request",
+        "sha": "f743d3c7edfecdf53a0faee33d4232cdd5189532",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:29:13Z",
+        "end": "2026-12-20T20:29:17Z",
+        "step": null
+      },
+      {
+        "id": 156370749910,
+        "name": "Protected TCL signing and distribution",
+        "sha": "f743d3c7edfecdf53a0faee33d4232cdd5189532",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:29:24Z",
+        "end": "2026-12-20T20:29:37Z",
+        "step": null
+      }
+    ]
+  },
+  "upload": {
+    "run": 50676110594,
+    "jobs": [
+      {
+        "id": 156370948968,
+        "name": "Verify and upload the signed TCL candidate",
+        "sha": "15b5a2ed375a53c57e42431166d5c1747e0976ef",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-20T20:30:05Z",
+        "end": "2026-12-20T20:30:25Z",
+        "step": null
+      }
+    ]
+  },
+  "artefatos": [
+    {
+      "id": 17386335779,
+      "name": "tcl-repair-A",
+      "digest": "sha256:b4e602d905b6af9ae2b28905a2b813346c41fa0d9c06e7d5bdf6993ab61b8000",
+      "size_in_bytes": 62206,
+      "created_at": "2026-12-20T20:26:11Z",
+      "expires_at": "2026-12-27T20:26:10Z"
+    },
+    {
+      "id": 17386460188,
+      "name": "tcl-repair-C",
+      "digest": "sha256:4c242f2016a258856745f67ce554095923690419e51724daef807019d8b2c3d2",
+      "size_in_bytes": 69058,
+      "created_at": "2026-12-20T20:24:15Z",
+      "expires_at": "2026-12-27T20:24:14Z"
+    },
+    {
+      "id": 17385294328,
+      "name": "tcl-upgrade-ALLOW-false",
+      "digest": "sha256:3aed4db8bf2a7b79f194d0084f3547642e804dabb61e337dc6a9ba3f1473f5fe",
+      "size_in_bytes": 13000,
+      "created_at": "2026-12-20T20:21:27Z",
+      "expires_at": "2026-12-27T20:21:26Z"
+    },
+    {
+      "id": 17385088919,
+      "name": "tcl-upgrade-ALLOW-true",
+      "digest": "sha256:b00eea6306aa27de497c6683ba0e1ab6383010532063cf377122c8370218ab91",
+      "size_in_bytes": 12968,
+      "created_at": "2026-12-20T20:23:45Z",
+      "expires_at": "2026-12-27T20:23:44Z"
+    },
+    {
+      "id": 17385916353,
+      "name": "tcl-upgrade-ASK-false",
+      "digest": "sha256:02f44abd8240bc5214bbe5a07e808738cf9b08753531a5eb2860fba169181541",
+      "size_in_bytes": 12990,
+      "created_at": "2026-12-20T20:23:06Z",
+      "expires_at": "2026-12-27T20:23:05Z"
+    },
+    {
+      "id": 17386280260,
+      "name": "tcl-upgrade-ASK-true",
+      "digest": "sha256:95edde07773f222f5a935b45c3cd2475f2c81748cebbb6a7e78bc8a08715c43d",
+      "size_in_bytes": 12956,
+      "created_at": "2026-12-20T20:18:16Z",
+      "expires_at": "2026-12-27T20:18:15Z"
+    },
+    {
+      "id": 17385787594,
+      "name": "tcl-upgrade-BLOCK-false",
+      "digest": "sha256:79ae59211c5491c1c49112a4090c20784198a293f2cf7ca9aa2020ee903413c9",
+      "size_in_bytes": 13004,
+      "created_at": "2026-12-20T20:23:11Z",
+      "expires_at": "2026-12-27T20:23:11Z"
+    },
+    {
+      "id": 17385393818,
+      "name": "tcl-upgrade-BLOCK-true",
+      "digest": "sha256:eac0956065f661439254dd76c5510e3f345f71d2eedf718091fd2a583361dc49",
+      "size_in_bytes": 12971,
+      "created_at": "2026-12-20T20:17:43Z",
+      "expires_at": "2026-12-27T20:17:42Z"
+    },
+    {
+      "id": 17385739465,
+      "name": "tcl-full-release-unsigned",
+      "digest": "sha256:42d05438d15631fb25d879212b3e205af0574248bf71fd2e932cee6d0b8c1323",
+      "size_in_bytes": 65419128,
+      "created_at": "2026-12-20T20:28:18Z",
+      "expires_at": "2026-12-27T20:28:16Z"
+    },
+    {
+      "id": 17386222741,
+      "name": "tcl-jvm-tests",
+      "digest": "sha256:52e536b98662c5b55933869bab99546bbe820159e17521ab92bf3d94e6f94296",
+      "size_in_bytes": 140085,
+      "created_at": "2026-12-20T20:28:19Z",
+      "expires_at": "2026-12-27T20:28:19Z"
+    },
+    {
+      "id": 17386151611,
+      "name": "tcl-full-release-signed",
+      "digest": "sha256:7990f78eb853bdff73bd491379e50a371c096a78b22069b87b6b086b877fad8f",
+      "size_in_bytes": 72623141,
+      "created_at": "2026-12-20T20:29:36Z",
+      "expires_at": "2026-12-27T20:29:34Z"
+    }
+  ]
+}

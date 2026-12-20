@@ -1,0 +1,9 @@
+allprojects {
+    tasks.withType(Test).configureEach {
+        if (name == 'testFullDebugUnitTest') {
+            doFirst {
+                new File(System.getenv('C25_WORK'), 'testcp').text = classpath.asPath
+            }
+        }
+    }
+}

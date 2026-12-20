@@ -1,0 +1,16 @@
+versao,caso,t,clip,reserva,ate_proximo_get,proximo_ok,reserva_2
+C24,single,42437,75,23151,25830,True,0
+C24,single,123762,100,23551,,,
+C24,pausa,32479,70,15522,,,
+C24,persistent,33793,75,29838,33569,False,0
+C24,persistent,67717,75,0,,,
+C24,movie,12344,20,49700,55315,True,0
+C24,series,13090,20,49655,54832,True,161
+C25,single,33208,70,14696,832,True,13869
+C25,single,93482,95,29538,31650,True,0
+C25,pausa,32373,70,14598,,,
+C25,persistent,39289,75,22828,756,False,22118
+C25,persistent,47539,75,14667,16745,False,0
+C25,persistent,64639,75,0,,,
+C25,movie,11931,20,49618,800,True,48831
+C25,series,12022,20,49654,762,True,48960

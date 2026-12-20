@@ -1,0 +1,12 @@
+name,tests,skipped,failures,errors,time
+com.nuvio.tv.ui.screens.player.C22RecoveryIntentTest,4,0,0,0,0.006
+com.nuvio.tv.ui.screens.player.C24NetworkTest,4,0,0,0,5.338
+com.nuvio.tv.ui.screens.player.C24ReadProgressTest,1,0,0,0,0.059
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,12,0,0,0,19.485
+com.nuvio.tv.ui.screens.player.C24SupervisionTest,3,0,0,0,0.005
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,11,0,0,0,5.832
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,8,0,0,0,0.114
+com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest,6,0,0,0,0.058
+com.nuvio.tv.ui.screens.player.PlaybackNetworkRecoveryTest,2,0,0,0,0.015
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,29,0,0,0,11.177
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,10,0,0,0,5.065

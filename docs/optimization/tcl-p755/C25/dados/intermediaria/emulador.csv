@@ -1,0 +1,15 @@
+versao,caso,elapsed,worstGap,bothMs,errors,fatals,injections,requests,attemptsChanged,terminal,command,pictures,faults
+C24,single,150006,3045,144016,2,2,2,15,2,false,false,983,34
+C24,pausa,46154,368,39143,1,0,1,5,0,false,true,314,0
+C24,persistent,66043,303,45589,3,3,1,6,2,false,false,311,157
+C24,movie,87036,5864,80919,1,1,1,13,1,false,false,563,41
+C24,series,87083,5692,81385,1,1,1,13,1,false,false,567,40
+C24,joint-healthy,26033,3014,23028,0,0,0,11,1,false,false,156,10
+C24,ab-delayed,26042,2769,22525,0,0,0,27,1,false,false,150,10
+C25,single,150022,306,149707,0,0,2,16,0,false,false,1062,0
+C25,pausa,37920,323,31126,1,0,1,5,0,false,true,276,0
+C25,persistent,66055,197,44988,3,3,1,8,2,false,false,323,162
+C25,movie,87009,201,86854,0,0,1,12,0,false,false,632,0
+C25,series,87124,210,86977,0,0,1,12,0,false,false,628,0
+C25,joint-healthy,26003,1278,24790,0,0,0,10,1,false,false,173,2
+C25,ab-delayed,26059,1605,23819,0,0,0,30,1,false,false,176,3
