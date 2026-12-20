@@ -164,6 +164,14 @@ PYCAP
             done
         done
         exit "$failed" ;;
+    patience)
+        assemble_both
+        failed=0
+        for edition in A C D B; do
+            select_mode "$edition"
+            run_lab "patience-$edition" "$package.ProductionPlaybackRecoveryTest#c24WaitForSlowBody" || failed=1
+        done
+        exit "$failed" ;;
     segment)
         assemble_both
         failed=0

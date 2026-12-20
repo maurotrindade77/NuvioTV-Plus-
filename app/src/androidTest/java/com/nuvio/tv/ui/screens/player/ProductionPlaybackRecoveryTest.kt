@@ -1197,6 +1197,10 @@ class ProductionPlaybackRecoveryTest {
     @Test(timeout = 90_000)
     fun c24ResidualHold() = slowVod("residual")
 
+    // The fixture also compiles against C23, which lacks the C24 string resources.
+    @Test(timeout = 105_000)
+    fun c24WaitForSlowBody() = slowVod("patience")
+
     private fun slowVod(stimulus: String) = channelPlayer("movie", stimulus = stimulus) { scenario, c, fixture ->
         val original = checkNotNull(c._exoPlayer)
         val attempt = c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id
@@ -1212,7 +1216,42 @@ class ProductionPlaybackRecoveryTest {
         var beforeAudio = 0
         var advanced = false
         var returned = false
-        while (SystemClock.elapsedRealtime() - start < 60_000L && !advanced) {
+        val patience = stimulus == "patience"
+        var notice = false
+        var choice = false
+        var focused = false
+        var cleared = false
+        var inspectedNotice = false
+        var inspectedChoice = false
+        val accept = c.usageMeter.enabled.value
+        fun label(name: String, fallback: String): String {
+            val id = c.context.resources.getIdentifier(name,"string",c.context.packageName)
+            return if (id == 0) fallback else c.context.getString(id)
+        }
+        val waitText = label("vod_wait","Keep waiting")
+        val loadingText = label("vod_still_loading","Still loading. Your position is preserved.")
+        fun visible(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        val limit = if (patience) 85_000L else 60_000L
+        while (SystemClock.elapsedRealtime() - start < limit && !advanced) {
+            if (patience && blocked >= 0) {
+                val age = SystemClock.elapsedRealtime() - start - blocked
+                if (!inspectedNotice && age >= 18_000) {
+                    inspectedNotice = true
+                    notice = visible(loadingText)
+                    android.util.Log.i("C18Lab","patience age=$age notice=$notice")
+                }
+                if (!inspectedChoice && age >= 47_500) {
+                    inspectedChoice = true
+                    choice = visible(waitText)
+                    focused = compose.onAllNodes(hasText(waitText) and isFocused()).fetchSemanticsNodes().size == 1
+                    if (accept && focused) {
+                        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+                        Thread.sleep(500)
+                        cleared = !visible(waitText)
+                    }
+                    android.util.Log.i("C18Lab","patience age=$age choice=$choice focus=$focused accept=$accept cleared=$cleared")
+                }
+            }
             scenario.onActivity {
                 val time = SystemClock.elapsedRealtime() - start
                 val p = c._exoPlayer ?: return@onActivity
@@ -1245,12 +1284,18 @@ class ProductionPlaybackRecoveryTest {
             }
             Thread.sleep(125)
         }
+        val clean = !patience || (!visible(loadingText) && !visible(waitText))
         scenario.onActivity {
             val same = c._exoPlayer === original && c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id == attempt
             val code = c.context.packageManager.getPackageInfo(c.context.packageName,0).longVersionCode
             android.util.Log.i("C18Lab", "slow stimulus=$stimulus checked=$checked watched=$watched code=$code meter=${c.usageMeter.enabled.value} blocked=$blocked resumed=$resumed partial=$partial same=$same returned=$returned advanced=$advanced requests=${fixture.injections.get()} lookups=${fixture.lookups.get()}")
             check(fixture.injections.get() >= 1 && blocked >= 0 && advanced)
-            if (stimulus=="residual") {
+            if (patience) {
+                android.util.Log.i("C18Lab","patience code=$code meter=$accept notice=$notice choice=$choice focus=$focused cleared=$cleared clean=$clean")
+                check(inspectedChoice && clean)
+                if (code >= 1109L) check(notice && choice && focused && (!accept || cleared))
+            }
+            if (stimulus=="residual" || patience) {
                 check(checked > 0)
                 if (code >= 1109L) check(watched == checked)
             }
@@ -1847,7 +1892,7 @@ class ProductionPlaybackRecoveryTest {
                                 return MockResponse().setResponseCode(503).setHeader("Retry-After", "1")
                             }
                             val number = path.substringAfterLast('/').substringBefore('.').toInt()
-                            if (stimulus == "residual" && number == 4 && injections.getAndIncrement() == 0) {
+                            if ((stimulus == "residual" || stimulus == "patience") && number == 4 && injections.getAndIncrement() == 0) {
                                 // Valid MPEG-TS null packets keep the socket active without advancing
                                 // audio or video. The real segment follows at the original timestamp.
                                 val bytes = segments[number % segments.size]
@@ -1856,7 +1901,8 @@ class ProductionPlaybackRecoveryTest {
                                     this[0]=0x47; this[1]=0x1f; this[3]=0x10
                                 }
                                 val body = Buffer()
-                                repeat(2 * (bytes.size / 188)) { body.write(packet) }
+                                val intervals = if (stimulus == "patience") 5 else 2
+                                repeat(intervals * (bytes.size / 188)) { body.write(packet) }
                                 body.write(bytes)
                                 return MockResponse().setHeader("Content-Type","video/mp2t")
                                     .setBody(body).setBodyDelay(10, TimeUnit.SECONDS)
