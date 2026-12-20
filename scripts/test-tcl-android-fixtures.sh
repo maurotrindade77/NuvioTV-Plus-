@@ -3,25 +3,25 @@ set -euo pipefail
 
 # Never downgrade or reuse an installation. Each half gets a fresh TV on
 # the same runner. Run the second half even if a measurement fails.
-if [[ "$C17_LAB" == lag-AC || "$C17_LAB" == lag-CA ]]; then
-    test "$TCL_LAB_STAGE" = lag
+if [[ "$C17_LAB" =~ ^(lag|clock)-(AC|CA)$ ]]; then
+    test "$TCL_LAB_STAGE" = "${C17_LAB%-*}"
     test "$TCL_ANDROID_FIXTURES_ONLY" = true
-    order=${C17_LAB#lag-}
+    order=${C17_LAB#*-}
     failed=0
     for leg in "${order:0:1}" "${order:1:1}"; do
-        C17_LAB="lag-$leg" bash "$0" || failed=1
+        C17_LAB="$TCL_LAB_STAGE-$leg" bash "$0" || failed=1
     done
     exit "$failed"
 fi
 
 results="${RUNNER_TEMP:?}/tcl-android-fixtures"
-if [[ "$C17_LAB" == lag-* ]]; then results="$results/pair-$C17_LAB"; fi
+if [[ "$C17_LAB" == lag-* || "$C17_LAB" == clock-* ]]; then results="$results/pair-$C17_LAB"; fi
 mkdir -p "$results"
 report() { printf '%s\n' "$*" | tee "$results/status.txt" >> "${GITHUB_STEP_SUMMARY:?}"; }
 export ANDROID_USER_HOME="$RUNNER_TEMP/tcl-android-user"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
-if [[ "$C17_LAB" == lag-* ]]; then
+if [[ "$C17_LAB" == lag-* || "$C17_LAB" == clock-* ]]; then
     export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd-$C17_LAB"
 fi
 mkdir -p "$ANDROID_AVD_HOME"
@@ -123,7 +123,7 @@ PYTHON
 fi
 source scripts/c17/lab.sh
 case "$C17_LAB" in
-    film-*|live-*|stuck-*|loss-*|lag-*|sport-*|swap-*|local-*|surface-*) source scripts/c17/duration.sh; exit 0 ;;
+    film-*|live-*|stuck-*|loss-*|lag-*|clock-*|sport-*|swap-*|local-*|surface-*) source scripts/c17/duration.sh; exit 0 ;;
     range)
         assemble_both
         prefix=range

@@ -242,6 +242,19 @@ class C21DurationTest {
             var last = start
             var commands = 0
             val commandTimes = listOf(3000L,duration/2,duration-9000L)
+            val paired = name.startsWith("clock-")
+            val listener = object : Player.Listener {
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    log("clockError=${now()-start} code=${error.errorCode} position=${player.currentPosition}")
+                }
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    log("clockState=${now()-start} playing=$isPlaying ready=${player.playWhenReady} state=${player.playbackState} buffer=${player.totalBufferedDuration}")
+                }
+                override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                    log("clockJump=${now()-start} from=${oldPosition.positionMs} to=${newPosition.positionMs} reason=$reason")
+                }
+            }
+            if (paired) main { player.addListener(listener) }
             var tick = 0
             while (true) {
                 val elapsed = now()-start
@@ -275,6 +288,11 @@ class C21DurationTest {
                     if (tick++%12==0 || command || elapsed>=duration) {
                         val event = visit?.snapshot(now())?.item
                         val runtime = Runtime.getRuntime()
+                        if (paired) {
+                            val positionInfo=player.currentManifest as? androidx.media3.exoplayer.hls.HlsManifest
+                            val seq=positionInfo?.mediaPlaylist?.mediaSequence ?: -1L
+                            log("clockTick=$elapsed seq=$seq point=${seq*3003L+position} system=${System.currentTimeMillis()} monotonic=${System.nanoTime()/1000000L} speed=${player.playbackParameters.speed} audioRate=${player.audioFormat?.sampleRate}")
+                        }
                         log("heapAt=$elapsed java=${runtime.totalMemory()-runtime.freeMemory()} native=${android.os.Debug.getNativeHeapAllocatedSize()} gc=${android.os.Debug.getRuntimeStat("art.gc.gc-count")}")
                         log("t=$elapsed mainMs=${now()-before} position=$position video=${format.width}x${format.height} frames=$frames audio=$audio dropped=${player.videoDecoderCounters?.droppedBufferCount} cumulativeDrops=$drops gc=${android.os.Debug.getRuntimeStat("art.gc.gc-count")} liveOffset=${player.currentLiveOffset} buffer=${player.totalBufferedDuration} playing=${player.isPlaying} bytes=${event?.bytes} attempts=${event?.attempts} cpu=${android.os.Process.getElapsedCpuTime()} pssKiB=${android.os.Debug.getPss()}")
                     }
@@ -307,6 +325,7 @@ class C21DurationTest {
                 check(player.isPlaying)
                 if (!clock.live) check(player.currentPosition >= required)
                 check(player.isCurrentMediaItemLive == clock.live)
+                if (paired) player.removeListener(listener)
                 log("passed=$name elapsed=${now()-start} playing=$playing advance=$playedAdvance frames=$frames audio=$audio position=${player.currentPosition} served=${clock.served.get()} commands=$commands")
                 c.stopAndRelease()
             }

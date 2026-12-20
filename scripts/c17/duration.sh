@@ -44,7 +44,7 @@ select_mode "$edition"
 digest=$(sha256sum "$app" | cut -d' ' -f1)
 testsha=$(sha256sum "$tests" | cut -d' ' -f1)
 for trial in check full; do
-    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag ]] || break
+    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock ]] || break
     mkdir -p "$out/$trial"
     obs="$out/$trial/observations.txt"
     "${adb[@]}" shell am force-stop com.nuviodebug.com
