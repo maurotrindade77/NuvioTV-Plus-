@@ -1,0 +1,24 @@
+# Protocolo prévio da C24
+
+Controle de distribuição `2dd8dd5699ff5ed7f3dd9b85ef04e98368ecb0b2` em árvore separada. Integração iniciada em `3572fd7c6`. O ajuste `eee62ddb3` apenas habilitou o estágio de navegação e identificou o cartão por índice e texto descendente. Mesmo aplicativo. Comparar arquivos da produção do controle com git antes e depois da cópia dos testes.
+
+## Matriz e regra de decisão
+
+| Bloco | Repetições e orçamento por caso | Critério |
+|---|---|---|
+| JVM do controlador e relógio virtual | Uma trajetória determinística por combinação e por revisão, sem espera de parede. Até 180 s virtuais. Controle intacto, teste injetado, mudanças isoladas e conjunto. | Primeiro quadro como pré-condição VOD. Monitor único a cada 1 s. Nenhuma busca automática além do ponto. Manter a posição com reserva residual aos 15 s e reavaliar sem callback aos 16 s. Nenhuma ação após invalidação ou durante recarga útil. |
+| Reserva e concorrência | 0, 1, 120, 5000 ms, duração ausente, fim, pausa, preview, erros, gotas de 10 ms, ruído de 1 ms, pulsos de 260 ms a cada 14 s, avanços e retornos aos 16, 18, 21, 23 e 28 s. Um caso por comando e fronteira. | Não confundir contadores de rede, áudio isolado, READY ou somas de transferências com reprodução. Aviso sem seek no limiar. Se persistir a dúvida, decisão manual acessível e acompanhamento limitado. Se elegível e esgotada, um encaminhamento, com o orçamento da recuperação existente. |
+| Rede | Uma por transição com tempo virtual. Sem rede até 180 s, oscilação, validação ausente por 10 s, cancelamento, retomada, troca durante consulta e Retry-After. | Aviso claro, Voltar, nenhum consumo de tentativa offline, remoção de callbacks e nova conferência da rede e da intenção. Não exigir internet de RTSP e arquivos locais. |
+| Android TV | Duas condições de coleta para controle e candidata, revisão e hash dos APKs instalados. Até 180 min por job curto, 310 min por filme. | ExoPlayer real em mídia sintética. Separar falha de infraestrutura, falha funcional e ausência de retorno. Identificar atividade do player e preservar trilhas e intenção. |
+| Seletores e migração | Oito configurações dos três seletores. Três perfis sintéticos por combinação de modo HTTP e medição, instalação inicial, atualização e reabertura após encerramento. | Nenhum dado perdido, mudança antes de OK, vazamento de perfil ou quebra de navegação. |
+| Transporte e live | Uma passagem das suítes de regressão, janelas e intervalos, controles de 404, alternativas, 1002, Retry-After, origem e cache. Grade de seis ordens de abertura e quatro sequências de blocos em ida e volta. | Sem alteração de DNS, buffer, paralelismo, retry, janela, classificação ou decodificação sem contraprova direta. A análise de posição proposta é somente observacional. |
+| Sessões longas | Uma por versão de 162 min de filme e 62 min ao vivo em HD, com verificação curta anterior. | Manter os critérios originais de avanço, falhas e tempos. Som e imagem reais só onde houver observação da saída. |
+| Instalação e distribuição | Uma verificação do controle, unsigned, assinado e download. | Versão superior, mesma identidade, assinatura e 28 binários ARM32. Sem publicar se houver falha central, de segurança, de dados, comando obsoleto ou regressão reproduzível. |
+
+Ordem A = C23 ligada, B = C23 pausada, C = C24 ligada, D = C24 pausada para as medições de consumo. A e C para comparação longa. Conservar ensaios sem retorno no denominador. Repetir falhas após diagnóstico incluindo o controle do mesmo par. Não acumular retentativas como novos casos. Distinguir as variantes, aparelhos, rede, mídia, estado do cache e protocolo. Confirmar que a fonte usada é a mesma antes de interpretar tempos.
+
+## Variabilidade prévia
+
+No controle de desempenho disponível do núcleo preservado da C22 (run 50503482159, 8 por condição), medianas de CPU 88,84 e 91,71 ms/s com desvios absolutos medianos de 16,96 e 16,63 ms/s. PSS mediano de 390484,5 e 390231 KiB, amplitudes de 2214 e 1578 KiB. Nenhuma pausa. Isso é referência histórica, não uma medição da C23. Manter os sinais mais conservadores usados anteriormente de 10,309 ms/s de CPU e 2048 KiB de PSS entre medianas, além de inspecionar diferenças pareadas e a amplitude do controle contemporâneo. Investigar nova interrupção, aumento persistente de memória, descarte, abertura ou resposta além do intervalo dos controles. Mediana, desvio absoluto mediano, extremos e p95 por posto superior apenas se n ≥ 20. Um par ou contadores internos isolados não sustentam benefício de desempenho ou continuidade audiovisual.
+
+Proteção absoluta contra perda de dados, mudança de posição indevida, redução de qualidade induzida e piora reproduzível. Sem TV física autorizada, o máximo permitido é pré-release para teste. Hipóteses sem prova permanecem fora.
