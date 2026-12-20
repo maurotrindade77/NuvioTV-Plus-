@@ -71,11 +71,12 @@ internal class HlsSegmentRepair(
     val epoch get() = generation.get()
     // Analytics includes the first error, our wait and both transfers in one duration.
     // Never estimate the next successful transfer from that combined load.
-    private val recovered = AtomicReference<Int?>()
+    private class Completed(val fingerprint: Int)
+    private val recovered = AtomicReference<Completed?>()
 
     fun consumeRecovery(spec: DataSpec): Boolean {
         val key = recovered.get() ?: return false
-        return key == spec.uri.toString().hashCode() && recovered.compareAndSet(key, null)
+        return key.fingerprint == spec.uri.toString().hashCode() && recovered.compareAndSet(key, null)
     }
 
     inner class Lease(val version: Long, val url: String, val window: RepairWindow, val start: Long) {
@@ -96,7 +97,7 @@ internal class HlsSegmentRepair(
         }
         fun finish(reason: String) {
             if (active.compareAndSet(this,null)) {
-                if (reason == "received") recovered.set(url.hashCode())
+                if (reason == "received") recovered.set(Completed(url.hashCode()))
                 report(reason,clock()-start)
             }
         }

@@ -356,8 +356,9 @@ jobs:
       - name: Run the TCL JVM tests
         if: env.TCL_UNSIGNED_RELEASE == 'true'
         run: |
-          ./gradlew -PtclUnsignedRelease=true :app:testFullDebugUnitTest \
-            :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
+          # Keep the two large Kotlin compilations out of each other's memory budget.
+          ./gradlew --max-workers=2 -PtclUnsignedRelease=true :app:testFullDebugUnitTest --stacktrace
+          ./gradlew --max-workers=2 -PtclUnsignedRelease=true :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
             --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
             --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
