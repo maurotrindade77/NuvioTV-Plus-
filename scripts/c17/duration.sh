@@ -11,9 +11,9 @@ else
     expected=$GITHUB_SHA
     code=$candidate_code
 fi
-if [[ "$C17_LAB" == surface-X ]]; then
+if [[ "$C17_LAB" == surface-X || "$C17_LAB" == joint-Y || "$C17_LAB" == joint-Z ]]; then
     # Disposable x86_64 FullDebug checkout. The candidate source tree and release remain unchanged.
-    test "$TCL_LAB_STAGE" = surface
+    [[ "$TCL_LAB_STAGE" == surface || "$TCL_LAB_STAGE" == joint ]]
     test "$TCL_ANDROID_FIXTURES_ONLY" = true
     python3 scripts/c17/surface-experiment.py
     git diff -- app/src/main > "$results/experiment.diff"
@@ -44,7 +44,7 @@ select_mode "$edition"
 digest=$(sha256sum "$app" | cut -d' ' -f1)
 testsha=$(sha256sum "$tests" | cut -d' ' -f1)
 for trial in check full; do
-    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock || "$TCL_LAB_STAGE" == vodclock ]] || break
+    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock || "$TCL_LAB_STAGE" == vodclock || "$TCL_LAB_STAGE" == joint ]] || break
     mkdir -p "$out/$trial"
     obs="$out/$trial/observations.txt"
     "${adb[@]}" shell am force-stop com.nuviodebug.com
@@ -53,7 +53,7 @@ for trial in check full; do
     logger=$!
     method=continuous
     if [[ "$TCL_LAB_STAGE" == surface ]]; then method=surfaceBinding; fi
-    if [[ "$TCL_LAB_STAGE" == sport ]]; then method=sportCases; fi
+    if [[ "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == joint ]]; then method=sportCases; fi
     if [[ "$C17_LAB" == stuck-* || "$C17_LAB" == loss-* || "$C17_LAB" == lag-* ]]; then method=stagnation; fi
     extra=()
     if [[ "$TCL_LAB_STAGE" == smoke && "$C17_LAB" == stuck-* && "$trial" == check ]]; then

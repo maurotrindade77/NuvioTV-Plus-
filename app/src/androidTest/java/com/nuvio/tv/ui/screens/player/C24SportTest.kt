@@ -80,6 +80,17 @@ internal class SportServer(val case: String, val direct: Boolean) {
     @Synchronized private fun reject(clip: Int, route: Int): Boolean {
         if (previousRoute>=0 && previousRoute!=route) changes.incrementAndGet()
         previousRoute=route
+        // In the original joined scenario the last advertised clip can expire
+        // as a test target before the delayed viewer requests it. Keep that
+        // fixture intact. The crossed probe faults a real GET, not a timer.
+        if (case.startsWith("joint-") && case!="joint-healthy" && armedAt>=0 && failures.get()<2) {
+            val since=if (firstError<0) armedAt else firstError
+            val delay=if(firstError<0) 30000L else 67000L
+            if(age>=since+delay && eligible(clip)) {
+                failures.incrementAndGet()
+                return true
+            }
+        }
         if(clip==nextFault && failures.get()<2) {
             nextFault=-1
             failures.incrementAndGet()
@@ -129,7 +140,7 @@ internal class SportServer(val case: String, val direct: Boolean) {
         val failed=step==5 && reject(clip,route)
         record("sportGet=$t clip=$clip step=$step route=$route ageMs=$offset first=$oldest reserve=$reserve fail=$failed")
         if(failed) {
-            val wait=(reserve-15000).coerceIn(0,9500)+355
+            val wait=if(case.startsWith("joint-")) 355L else (reserve-15000).coerceIn(0,9500)+355
             Thread.sleep(wait)
             if (firstError<0) firstError=age
             record("sport404=$age clip=$clip route=$route reserve=$reserve inWindow=${eligible(clip)} wait=$wait")
@@ -198,6 +209,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val series=trial.substringBefore('-')
         val cases=when {
             short -> listOf("direct")
+            series=="joint" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned")
             series=="swap" -> listOf("direct","ab","ba","aba","ab-skew","aba-skew","ab-delayed",
                 "ab-explicit","ab-default","ab-aligned","ab-skew-aligned","ab-delayed-aligned")
             series=="local" -> listOf("single:normal","single:beta8","single:retry",
@@ -209,7 +221,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
             val case=item.substringBefore(':')
             val method=item.substringAfter(':',"production")
             val exerciseSwap=series=="swap" && !short
-            val direct=!case.startsWith("ab") && case!="joined"
+            val direct=!case.startsWith("ab") && !case.startsWith("joint-") && case!="joined"
             val server=SportServer(case,direct)
             val timeline=TestTimeline(trial,sport=server)
             record("sportCase=$case policy=$method trial=$trial direct=$direct")
@@ -255,6 +267,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 val budget=when {
                     short -> 5500L
                     exerciseSwap -> if(case.startsWith("aba")) 34000L else 22000L
+                    case=="joint-healthy" -> 26000L
+                    series=="joint" -> 179000L
                     case=="healthy" -> 78000L
                     else -> 165000L
                 }
@@ -307,6 +321,10 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                         val interval=if(exerciseSwap) 200L else 500L
                         if(t-lastPrint>=interval || lastState!=p.playbackState) {
                             val format=p.videoFormat
+                            if(series=="joint") {
+                                val view=c.exoPlayerView
+                                record("sportBinding=$t id=$id current=${view?.player===p} attached=${view?.isAttachedToWindow} frames=$v audio=$a")
+                            }
                             record("sportTick=$t id=$id state=${p.playbackState} playing=${p.isPlaying} seq=$seq step=$step pos=$position default=$default total=${server.reserve} ahead=${p.bufferedPosition-position} frames=$v audio=$a resolution=${format?.width}x${format?.height} speed=${p.playbackParameters.speed} drop=${p.videoDecoderCounters?.droppedBufferCount}")
                             lastPrint=t
                             lastState=p.playbackState
@@ -364,6 +382,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 Thread.sleep(800)
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
+                if (series=="joint" && !short && case!="joint-healthy") {
+                    check(did && server.failures.get()==2)
+                }
             }
         }
     }
