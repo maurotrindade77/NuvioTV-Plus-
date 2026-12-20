@@ -2221,7 +2221,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         playbackAnalyticsDiagnostics.onLoadCompleted(eventTime, loadEventInfo, mediaLoadData)
                         if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA && loadEventInfo.bytesLoaded > 0 &&
                             currentManifest is androidx.media3.exoplayer.hls.HlsManifest) {
-                            exoAttempt.hls?.loaded(loadEventInfo.loadDurationMs)
+                            exoAttempt.hls?.loaded(loadEventInfo.dataSpec, loadEventInfo.loadDurationMs)
                         }
                         if (loadRecord(loadEventInfo, finished = true) != null) {
                             if (loadEventInfo.bytesLoaded>0) incidents.mediaResult(com.nuvio.tv.data.local.ToolOutcome.OK)

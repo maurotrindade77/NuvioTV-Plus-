@@ -30,7 +30,13 @@ internal class HlsSourceHandoff private constructor(
             val index = player.currentMediaItemIndex
             if (p.hasEndTag || index !in 0 until timeline.windowCount) return null
             val default = timeline.getWindow(index,Timeline.Window()).defaultPositionMs
-            return HlsSourceHandoff(position,p,!deliberate && default >= 0 && position >= default)
+            return HlsSourceHandoff(position,p,followsLive(position,default,p.targetDurationUs,deliberate))
+        }
+
+        // A refresh can move the recommended point by one segment while playing normally.
+        internal fun followsLive(position: Long, default: Long, targetUs: Long, deliberate: Boolean): Boolean {
+            if (deliberate || default < 0 || targetUs <= 0L) return false
+            return position >= default - targetUs / 1000
         }
 
         fun sharedPosition(old: HlsMediaPlaylist, next: HlsMediaPlaylist, position: Long): Long? {

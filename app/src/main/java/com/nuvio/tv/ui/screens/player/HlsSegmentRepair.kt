@@ -69,6 +69,14 @@ internal class HlsSegmentRepair(
     private val generation = AtomicLong()
     private val active = AtomicReference<Lease?>()
     val epoch get() = generation.get()
+    // Analytics includes the first error, our wait and both transfers in one duration.
+    // Never estimate the next successful transfer from that combined load.
+    private val recovered = AtomicReference<Int?>()
+
+    fun consumeRecovery(spec: DataSpec): Boolean {
+        val key = recovered.get() ?: return false
+        return key == spec.uri.toString().hashCode() && recovered.compareAndSet(key, null)
+    }
 
     inner class Lease(val version: Long, val url: String, val window: RepairWindow, val start: Long) {
         private val stopped = CountDownLatch(1)
@@ -87,7 +95,10 @@ internal class HlsSegmentRepair(
             return valid()
         }
         fun finish(reason: String) {
-            if (active.compareAndSet(this,null)) report(reason,clock()-start)
+            if (active.compareAndSet(this,null)) {
+                if (reason == "received") recovered.set(url.hashCode())
+                report(reason,clock()-start)
+            }
         }
         fun ready(): Boolean {
             if (!valid() || stopped.await(DELAY, TimeUnit.MILLISECONDS) || !valid()) return false
@@ -157,8 +168,8 @@ internal class HlsRepairObserver(
         repair.playlistChanged(manifest)
     }
 
-    fun loaded(elapsed: Long) {
-        if (elapsed <= 0L) return
+    fun loaded(spec: DataSpec, elapsed: Long) {
+        if (repair.consumeRecovery(spec) || elapsed <= 0L) return
         if (recent.size == 5) recent.removeFirst()
         recent.addLast(elapsed)
     }

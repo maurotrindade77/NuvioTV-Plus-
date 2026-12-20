@@ -169,6 +169,21 @@ class C25PlaybackRepairTest {
         for (tag in listOf("#EXT-X-GAP","#EXT-X-MAP:URI=\"init.mp4\"","#EXT-X-BYTERANGE:500@0",
             "#EXT-X-KEY:METHOD=AES-128,URI=\"/k\"","#EXTINF:3,\na.ts")) Assert.assertNull(tag,lookup(tag+"\n"))
     }
+    @Test fun repairedLoadDoesNotPoisonTheNextTransferEstimate() {
+        server.enqueue(miss())
+        server.enqueue(MockResponse().setBody("ok"))
+        Assert.assertEquals("ok",read())
+        val spec = DataSpec.Builder().setUri(Uri.parse(uri)).build()
+        Assert.assertFalse(fix.consumeRecovery(spec.withUri(Uri.parse(entry))))
+        Assert.assertTrue(fix.consumeRecovery(spec))
+        Assert.assertFalse(fix.consumeRecovery(spec))
+    }
+    @Test fun normalRefreshAllowsOnlyOneCadenceAndRespectsIntent() {
+        Assert.assertTrue(HlsSourceHandoff.followsLive(51030,51051,3000000,false))
+        Assert.assertFalse(HlsSourceHandoff.followsLive(51030,51051,3000000,true))
+        Assert.assertFalse(HlsSourceHandoff.followsLive(18000,51051,3000000,false))
+        Assert.assertFalse(HlsSourceHandoff.followsLive(51030,C.TIME_UNSET,3000000,false))
+    }
     @Test fun sharedWindowNeedsUniqueMatchingContentAndTime() {
         fun list(names:String, seq:Int, date:String=""):HlsMediaPlaylist {
             val body = "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:$seq\n"+date+

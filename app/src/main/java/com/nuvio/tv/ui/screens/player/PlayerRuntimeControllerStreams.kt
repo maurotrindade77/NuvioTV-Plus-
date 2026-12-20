@@ -1125,7 +1125,11 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         playbackIdentity = stream.getEffectiveInfoHash() ?: playbackUrl
     )
 
-    if (renewalResume == null && streamFallbackResumePosition == null) loadSavedProgressFor(currentSeason, currentEpisode)
+    // A saved VOD position (even under the same catalog ID) must not race the
+    // handoff from the active live window or replace the user's live position.
+    if (renewalResume == null && streamFallbackResumePosition == null && liveHandoff == null) {
+        loadSavedProgressFor(currentSeason, currentEpisode)
+    }
 }
 
 internal fun PlayerRuntimeController.dismissEpisodesPanel() {

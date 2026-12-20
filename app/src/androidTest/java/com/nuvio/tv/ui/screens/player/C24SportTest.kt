@@ -219,7 +219,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val series=trial.substringBefore('-')
         val cases=when {
             short -> listOf("direct")
-            series=="repair" -> listOf("single","single:pause","persistent","movie","series","joint-healthy")
+            series=="repair" -> listOf("single","single:pause","persistent","movie","series","joint-healthy","ab-delayed")
             series=="display" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned","single","persistent")
             series=="joint" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned")
             series=="swap" -> listOf("direct","ab","ba","aba","ab-skew","aba-skew","ab-delayed",
@@ -235,6 +235,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
             val exerciseSwap=series=="swap" && !short
             val direct=!case.startsWith("ab") && !case.startsWith("joint-") && case!="joined"
             val server=SportServer(case,direct)
+            // Retain the shared catalog ID across VOD and the following live switch
+            // to exercise an unrelated resume entry in the progress database.
             val timeline=TestTimeline(trial,route=if (server.finite) case else "channel",sport=server)
             record("sportCase=$case policy=$method trial=$trial direct=$direct")
             host.sportProbe(timeline) { c,main,switch ->
@@ -279,7 +281,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 val budget=when {
                     short -> 5500L
                     exerciseSwap -> if(case.startsWith("aba")) 34000L else 22000L
-                    case=="joint-healthy" -> 26000L
+                    case=="joint-healthy" || (series=="repair" && case=="ab-delayed") -> 26000L
                     series=="repair" && case=="persistent" -> 66000L
                     series=="repair" && server.finite -> 87000L
                     series=="repair" -> 150000L
@@ -397,7 +399,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 Thread.sleep(800)
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
-                if (series=="repair" && !short && case!="joint-healthy") {
+                if (series=="repair" && !short && case in setOf("single","persistent","movie","series")) {
                     check(server.failures.get()>=1)
                     if (method=="pause") check(clicked)
                 }
