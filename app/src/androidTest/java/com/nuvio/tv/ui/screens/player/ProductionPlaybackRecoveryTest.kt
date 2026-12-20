@@ -1176,6 +1176,15 @@ class ProductionPlaybackRecoveryTest {
         }
     }
 
+    internal fun sportProbe(timeline: TestTimeline, run: (PlayerRuntimeController,(() -> Unit) -> Unit,
+        (Boolean) -> Unit) -> Unit) = channelPlayer("channel", timeline=timeline) { scenario,c,fixture ->
+        run(c,{ action -> scenario.onActivity { action() } }, { useB ->
+            c.onEvent(PlayerEvent.OnSourceStreamSelected(fixture.stream(if (useB) fixture.sourceB else fixture.sourceA)),
+                showPlaybackControls = false)
+        })
+        android.util.Log.i("C21Clock","sportLookups=${fixture.lookups.get()} media=${fixture.media.get()}")
+    }
+
     internal fun durationProbe(timeline: TestTimeline, run: (PlayerRuntimeController,(() -> Unit) -> Unit) -> Unit) =
         channelPlayer(timeline.route, timeline=timeline) { scenario,c,_ ->
             run(c) { action -> scenario.onActivity { action() } }
@@ -1361,7 +1370,7 @@ class ProductionPlaybackRecoveryTest {
             http.start(address, 0)
             val fixture = PlaybackFixture(http, segments, startSequence, lab, checkNotNull(address.hostAddress),timeline,stimulus)
             val live = timeline?.live ?: (contentType == "channel")
-            val initialUrl = if (live) fixture.sourceA else fixture.vod
+            val initialUrl = if (timeline?.sport?.direct == true) fixture.sourceB else if (live) fixture.sourceA else fixture.vod
             // This server binds to the emulator NIC (not necessarily loopback).
             val meter = (context.applicationContext as com.nuvio.tv.NuvioApplication).profileStores.get().usageMeter
             val origin = android.net.Uri.parse(initialUrl).host

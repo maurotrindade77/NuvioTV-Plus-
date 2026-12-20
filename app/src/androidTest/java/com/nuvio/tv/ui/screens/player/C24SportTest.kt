@@ -1,0 +1,370 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+package com.nuvio.tv.ui.screens.player
+
+import android.os.SystemClock.elapsedRealtime as now
+import android.util.Log
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Timeline
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nuvio.tv.core.network.MediaHttpAccess
+import com.nuvio.tv.core.network.MediaHttpPermit
+import com.nuvio.tv.core.util.findCause
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
+
+private fun record(line: String) { Log.i("C21Clock",line) }
+
+/** The same encoded TS packets in 3.003 and 15.015 second groups. The source clock
+ * is known to this server only. The player gets no artificial live position. */
+internal class SportServer(val case: String, val direct: Boolean) {
+    private val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"timeline")
+    private val shift = if (case.contains("skew")) 10 else 0
+    val start = now()
+    val age get() = now()-start
+    val changes = AtomicInteger()
+    val failures = AtomicInteger()
+    val requests = AtomicInteger()
+    val timeouts = AtomicInteger()
+    val attempts = AtomicInteger()
+    @Volatile var reserve = -1L
+    @Volatile var active = false
+    @Volatile var armedAt = -1L
+    @Volatile var firstError = -1L
+    @Volatile var latest = -1
+    private val alt=case.contains("alt")
+    private var nextFault = -1
+    private val rejected=mutableMapOf<Int,Int>()
+    private var previousRoute=-1
+    private var issueAt = -1L
+    private val failMedia = case in setOf("single","persistent","timeout-single","alt","alt-both","joined")
+    fun origin(b: Boolean): Int = if (b) 20-shift+(age/15015).toInt()*5 else 50+(age/3003).toInt()
+    fun eligible(id: Int) = id in latest until latest+50
+
+    @Synchronized private fun sequence(t: Long): Int {
+        var next = origin(true)
+        if (armedAt>=0 && failMedia && failures.get()<2 && latest>=0 && next>latest && nextFault<0) {
+            val target = if(firstError<0) armedAt+30000 else firstError+67000
+            // Release an announced segment while previously delivered media still drains.
+            // Record, rather than presume, the resulting reserve and actual error interval.
+            if (t>=target-26000) {
+                if (reserve>23900 && t<target+3500) next=latest
+                else {
+                    nextFault=next+45
+                    issueAt=t
+                    record("sportArm=$t target=$target clip=$nextFault ahead=$reserve")
+                }
+            }
+        }
+        if (nextFault>=0 && t-issueAt>23000) nextFault=-1
+        if (next!=latest) record("sportList=$t prior=$latest first=$next last=${next+45} reserve=$reserve")
+        latest=next
+        return next
+    }
+
+    @Synchronized private fun reject(clip: Int, route: Int): Boolean {
+        if (previousRoute>=0 && previousRoute!=route) changes.incrementAndGet()
+        previousRoute=route
+        if(clip==nextFault && failures.get()<2) {
+            nextFault=-1
+            failures.incrementAndGet()
+            rejected[clip]=route
+            return true
+        }
+        return when(case) {
+            "persistent","alt-both" -> rejected.containsKey(clip)
+            "alt" -> rejected[clip]==route
+            else -> false
+        }
+    }
+
+    fun respond(path: String, request: RecordedRequest): MockResponse? {
+        val t=age
+        val playlist=path in setOf("/a.m3u8","/b.m3u8","/v1.m3u8","/v2.m3u8")
+        if (playlist) {
+            val b=path!="/a.m3u8"
+            val response=MockResponse().setHeader("Cache-Control","no-store").setHeader("Content-Type","application/vnd.apple.mpegurl")
+            if (alt && path=="/b.m3u8") {
+                return response.setBody("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2900000,RESOLUTION=1920x1080\n/v1.m3u8\n"+
+                    "#EXT-X-STREAM-INF:BANDWIDTH=1900000,RESOLUTION=1920x1080\n/v2.m3u8\n")
+            }
+            val route=when(path){ "/v1.m3u8"->1; "/v2.m3u8"->2; else->0 }
+            if (case.startsWith("timeout") && b && armedAt>=0 && t>armedAt+3000 &&
+                timeouts.compareAndSet(0,1)) {
+                record("sportTimeout=$t resource=manifest reserve=$reserve")
+                response.setHeadersDelay(17500,TimeUnit.MILLISECONDS)
+            }
+            val first=if(b) sequence(t) else origin(false)
+            val step=if(b) 5 else 1
+            val count=if(b) 10 else 20
+            val length=if(b) "15.015" else "3.003"
+            return response.setBody(buildString {
+                append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${step*3}\n#EXT-X-MEDIA-SEQUENCE:${first/step}\n")
+                repeat(count) { append("#EXTINF:$length,\n/s/$step/$route/${first+step*it}.ts\n") }
+            })
+        }
+        if(!path.startsWith("/s/")) return null
+        val parts=path.split('/')
+        val step=parts[2].toInt()
+        val route=parts[3].toInt()
+        val clip=parts[4].substringBefore('.').toInt()
+        requests.incrementAndGet()
+        val oldest=if(step==5) latest else origin(false)
+        val offset=(oldest+(if(step==5)50 else 20)-clip)*3003L
+        val failed=step==5 && reject(clip,route)
+        record("sportGet=$t clip=$clip step=$step route=$route ageMs=$offset first=$oldest reserve=$reserve fail=$failed")
+        if(failed) {
+            val wait=(reserve-15000).coerceIn(0,9500)+355
+            Thread.sleep(wait)
+            if (firstError<0) firstError=age
+            record("sport404=$age clip=$clip route=$route reserve=$reserve inWindow=${eligible(clip)} wait=$wait")
+            return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store")
+        }
+        val bytes=Buffer()
+        repeat(step) { part ->
+            val file=File(dir,(clip+part).toString().padStart(5,'0')+".ts")
+            check(file.isFile)
+            bytes.write(file.readBytes())
+        }
+        val pos=request.getHeader("Range")?.substringAfter("bytes=")?.substringBefore('-')?.toLongOrNull() ?: 0
+        val n=bytes.size
+        if (pos !in 0 until n) return MockResponse().setResponseCode(416)
+        bytes.skip(pos)
+        return MockResponse().setHeader("Content-Type","video/mp2t").setHeader("Cache-Control","no-store").apply {
+            if (pos>0) setResponseCode(206).setHeader("Content-Range","bytes $pos-${n-1}/$n")
+        }.setBody(bytes)
+    }
+}
+
+private class OneRetry(
+    val server: SportServer, val parent: LoadErrorHandlingPolicy, val enabled: Boolean
+) : LoadErrorHandlingPolicy by parent {
+    private val seen=mutableSetOf<Int>()
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        val normal=parent.getRetryDelayMsFor(loadErrorInfo)
+        val status=loadErrorInfo.exception.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
+        val clip=loadErrorInfo.loadEventInfo.dataSpec.uri.lastPathSegment?.substringBefore('.')?.toIntOrNull()
+        val retry=enabled && normal==C.TIME_UNSET && status==404 && clip!=null &&
+            loadErrorInfo.mediaLoadData.dataType==C.DATA_TYPE_MEDIA && loadErrorInfo.errorCount==1 &&
+            server.active && server.reserve>8000 && server.eligible(clip) && seen.add(clip)
+        record("sportRetry=${server.age} status=$status normal=$normal allow=$retry clip=$clip active=${server.active} reserve=${server.reserve}")
+        if(retry) server.attempts.incrementAndGet()
+        return if(retry) 750L else normal
+    }
+}
+
+private class SportEvents(private val server: SportServer) : AnalyticsListener {
+    var fatal=0
+    var errors=0
+    override fun onLoadError(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo,
+        mediaLoadData: MediaLoadData, error: IOException, wasCanceled: Boolean) {
+        errors++
+        val status=error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
+        record("sportTask=${server.age} type=${mediaLoadData.dataType} status=$status error=${error.javaClass.simpleName} id=${loadEventInfo.loadTaskId} duration=${loadEventInfo.loadDurationMs} reserve=${eventTime.totalBufferedDurationMs} cancelled=$wasCanceled")
+    }
+    override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo,
+        mediaLoadData: MediaLoadData) {
+        if(mediaLoadData.dataType==C.DATA_TYPE_MANIFEST)
+            record("sportManifest=${server.age} id=${loadEventInfo.loadTaskId} duration=${loadEventInfo.loadDurationMs}")
+    }
+    override fun onPlayerError(eventTime: AnalyticsListener.EventTime,error: PlaybackException) {
+        fatal++
+        record("sportFatal=${server.age} code=${error.errorCode} reserve=${eventTime.totalBufferedDurationMs}")
+    }
+    override fun onPositionDiscontinuity(eventTime: AnalyticsListener.EventTime, oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo, reason:Int) {
+        record("sportSeek=${server.age} from=${oldPosition.positionMs} to=${newPosition.positionMs} reason=$reason")
+    }
+}
+
+internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, private val trial: String) {
+    fun run() {
+        val short=trial.endsWith("-check")
+        val series=trial.substringBefore('-')
+        val cases=when {
+            short -> listOf("direct")
+            series=="swap" -> listOf("direct","ab","ba","aba","ab-skew","aba-skew","ab-delayed",
+                "ab-explicit","ab-default","ab-aligned","ab-skew-aligned","ab-delayed-aligned")
+            series=="local" -> listOf("single:normal","single:beta8","single:retry",
+                "persistent:normal","persistent:beta8","persistent:retry",
+                "single:pause","single:switch","single:exit")
+            else -> listOf("healthy","single","persistent","timeout","timeout-single","alt","alt-both","joined")
+        }
+        for (item in cases) {
+            val case=item.substringBefore(':')
+            val method=item.substringAfter(':',"production")
+            val exerciseSwap=series=="swap" && !short
+            val direct=!case.startsWith("ab") && case!="joined"
+            val server=SportServer(case,direct)
+            val timeline=TestTimeline(trial,sport=server)
+            record("sportCase=$case policy=$method trial=$trial direct=$direct")
+            host.sportProbe(timeline) { c,main,switch ->
+                val probe=PictureProbe(true)
+                val events=SportEvents(server)
+                var observed: ExoPlayer?=null
+                var lastAttempt=-1L
+                var changes=0
+                var first=false
+                var firstAudio=false
+                var firstBoth=false
+                var frames=0
+                var audio=0
+                var lastPair=-1L
+                var gap=0L
+                var endState=false
+                var timePlaying=0L
+                var monitored=0L
+                var did=false
+                var second=false
+                var selected=false
+                var clicked=false
+                var explicit=false
+                var lastPrint=-1000L
+                var event=-1L
+                var lastState=0
+                val start=server.age
+                if (method!="production") main {
+                    val url=c.currentStreamUrl
+                    val client=PlayerPlaybackNetworking.createHttpDataSourceFactory(sourceUrl=url,
+                        httpAccess=MediaHttpAccess(MediaHttpPermit()))
+                    val base=if(method=="beta8") C24Beta8Policy() else PlayerLoadErrorHandlingPolicy(c.mediaSourceFactory.loadFailures)
+                    val policy=OneRetry(server,base,method !in setOf("normal","beta8"))
+                    val p=checkNotNull(c._exoPlayer)
+                    val media=HlsMediaSource.Factory(client).setLoadErrorHandlingPolicy(policy)
+                        .createMediaSource(MediaItem.fromUri(url))
+                    // Identical test-only entry before arming any fault. No controller
+                    // recovery or seek is used to install the comparison policy.
+                    p.setMediaSource(media)
+                    p.prepare()
+                }
+                val budget=when {
+                    short -> 5500L
+                    exerciseSwap -> if(case.startsWith("aba")) 34000L else 22000L
+                    case=="healthy" -> 78000L
+                    else -> 165000L
+                }
+                var stop=false
+                while(!stop && server.age-start < budget) {
+                    main {
+                        val t=server.age
+                        val elapsed=t-start
+                        val p=c._exoPlayer
+                        if (p==null) {
+                            if(c.uiState.value.error!=null) { endState=true; stop=true }
+                            return@main
+                        }
+                        if(p!==observed) {
+                            p.addAnalyticsListener(events)
+                            observed=p
+                            record("sportPlayer=$t")
+                        }
+                        val generation=c.playbackHttpConsent.generation
+                        val id=c.attemptDiagnostics.current(generation)?.id ?: lastAttempt
+                        if(lastAttempt!=id) {
+                            if(lastAttempt>=0) changes++
+                            lastAttempt=id
+                            frames=0; audio=0; first=false; firstAudio=false; firstBoth=false
+                            record("sportAttempt=$t id=$id generation=$generation")
+                        }
+                        probe.sample(c,generation,id,t)
+                        val position=p.currentPosition
+                        val window=p.currentTimeline
+                        val default=if(p.currentMediaItemIndex in 0 until window.windowCount)
+                            window.getWindow(p.currentMediaItemIndex,Timeline.Window()).defaultPositionMs else -1L
+                        val playlist=(p.currentManifest as? HlsManifest)?.mediaPlaylist
+                        val seq=playlist?.mediaSequence ?: -1L
+                        val step=if (playlist?.segments?.size==10) 5 else 1
+                        val v=p.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
+                        val a=p.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
+                        server.reserve=p.totalBufferedDuration
+                        server.active=p.playWhenReady && !c.userPausedManually && p.playerError==null
+                        if(!first && v>frames) { record("sportVideo=$t id=$id"); first=true }
+                        if(!firstAudio && a>audio) { record("sportAudio=$t id=$id"); firstAudio=true }
+                        if(v>frames && a>audio && p.isPlaying) {
+                            if(!firstBoth) { record("sportBoth=$t id=$id"); firstBoth=true }
+                            if(lastPair>=0) {
+                                gap=maxOf(gap,t-lastPair)
+                                timePlaying+=(t-lastPair).coerceAtMost(250L)
+                            }
+                            lastPair=t
+                        }
+                        frames=v; audio=a
+                        val interval=if(exerciseSwap) 200L else 500L
+                        if(t-lastPrint>=interval || lastState!=p.playbackState) {
+                            val format=p.videoFormat
+                            record("sportTick=$t id=$id state=${p.playbackState} playing=${p.isPlaying} seq=$seq step=$step pos=$position default=$default total=${server.reserve} ahead=${p.bufferedPosition-position} frames=$v audio=$a resolution=${format?.width}x${format?.height} speed=${p.playbackParameters.speed} drop=${p.videoDecoderCounters?.droppedBufferCount}")
+                            lastPrint=t
+                            lastState=p.playbackState
+                        }
+                        if(server.armedAt<0 && p.isPlaying && elapsed>=1500) server.armedAt=t
+                        if(case.contains("delayed") && !selected && elapsed>=1800 && p.isPlaying) {
+                            selected=true
+                            p.seekTo(18000)
+                            record("sportManual=$t target=18000")
+                        }
+                        val back=case.startsWith("aba") && did && !second && elapsed>17500
+                        val go=(!direct || case=="ba") && !did && elapsed>6000
+                        if((go || back) && p.isPlaying && seq>=0) {
+                            val b=!back && case!="ba"
+                            val absolute=seq*step*3003L+position
+                            val target=absolute-server.origin(b)*3003L
+                            val extent=if(b) 150150L else 60060L
+                            switch(b)
+                            val proposed=c.uiState.value.pendingSeekPosition
+                            val applied=when {
+                                case.endsWith("-default")->null
+                                case.endsWith("-aligned")->target.takeIf { it in 0 until extent }
+                                else -> proposed
+                            }
+                            if(applied!=proposed) c._uiState.value=c.uiState.value.copy(pendingSeekPosition=applied)
+                            record("sportSwitch=$t toB=$b old=$position absolute=$absolute newOrigin=${server.origin(b)} target=$target inside=${target in 0 until extent} proposed=$proposed applied=$applied")
+                            if(back) second=true else did=true
+                        }
+                        if(case=="ab-explicit" && did && elapsed>12500 && !explicit && p.isPlaying) {
+                            explicit=true
+                            p.seekTo(65000)
+                            record("sportManual=$t target=65000")
+                        }
+                        if(method in setOf("pause","switch","exit") && !clicked && server.firstError>=0 &&
+                            t-server.firstError in 100..2000) {
+                            clicked=true; event=t
+                            record("sportCommand=$t action=$method")
+                            when(method) {
+                                "switch" -> switch(false)
+                                "pause" -> c.onEvent(PlayerEvent.OnSetPaused(true),showPlaybackControls=false)
+                                "exit" -> { c.stopAndRelease(); stop=true }
+                            }
+                        }
+                        if(clicked && t-event>6500) stop=true
+                        if(c.uiState.value.error!=null) { endState=true; stop=true }
+                        monitored=t
+                    }
+                    Thread.sleep(125L)
+                }
+                main {
+                    val t=server.age
+                    record("sportResult=$case policy=$method t=$t elapsed=${t-start} last=$lastPair worstGap=$gap bothMs=$timePlaying measured=$monitored errors=${events.errors} fatals=${events.fatal} injections=${server.failures.get()} first404=${server.firstError} manifestsDelayed=${server.timeouts.get()} requests=${server.requests.get()} routes=${server.changes.get()} attemptsChanged=$changes observedRetries=${server.attempts.get()} terminal=$endState did=$did second=$second explicit=$explicit command=$clicked ${probe.result()}")
+                    if (method!="exit" || !clicked) c.stopAndRelease()
+                }
+                Thread.sleep(800)
+                record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
+                check(server.requests.get()>0)
+            }
+        }
+    }
+}
