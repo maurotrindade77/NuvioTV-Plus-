@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -130,18 +131,23 @@ private fun DetailText(value: String, focused: Boolean) {
     // Only the text scrolls. The card measures identically before, during and after focus.
     val scroll = rememberScrollState()
     val density = LocalDensity.current
-    val height = with(density) { 36.sp.toDp() }
+    // Android 14+ scales large sp values differently. Use the same scaled font
+    // and line ratio as Text, rounding each line up before reserving two lines.
+    val fontSize = 14.sp
+    val lineRatio = 18f / 14f
+    val linePx = with(density) { kotlin.math.ceil(fontSize.toPx() * lineRatio) }
+    val height = with(density) { (2 * linePx).toDp() }
     val max = scroll.maxValue
-    LaunchedEffect(value, focused, max) {
+    LaunchedEffect(value, focused, max, linePx) {
         scroll.scrollTo(0)
         if (focused && max in 1 until Int.MAX_VALUE) {
             delay(1300)
-            val duration = (max * 1000f / with(density) { 18.sp.toPx() }).toInt()
+            val duration = (max * 1000f / linePx).toInt()
             scroll.animateScrollTo(max, tween(duration, easing = LinearEasing))
         }
     }
     Text(value, Modifier.heightIn(max = height).verticalScroll(scroll, enabled = false),
-        color = secondary, fontSize = 14.sp, lineHeight = 18.sp)
+        color = secondary, fontSize = fontSize, lineHeight = lineRatio.em)
 }
 
 @Composable

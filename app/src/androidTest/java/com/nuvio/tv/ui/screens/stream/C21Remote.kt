@@ -121,6 +121,16 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     node(first).assertIsFocused()
     node("ORDER").assertDoesNotExist()
     node("reorder").assertDoesNotExist()
+    if (surface == SourceSurface.INITIAL) {
+        // Compare the visible viewport to the actual second line, including nonlinear font scaling.
+        val description = onNodeWithText("Beta 4K\nAudio original JPN · Legenda PT-BR", useUnmergedTree = true)
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        description.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        val secondLineBottom = results.single().getLineBottom(1)
+        val viewport = description.fetchSemanticsNode().boundsInRoot.height
+        assertTrue("Two lines need $secondLineBottom px, visible $viewport px", viewport >= secondLineBottom - 1f)
+        Log.i("C18Lab", "detailViewport=$viewport secondLineBottom=$secondLineBottom")
+    }
     capture("top")
     val frames = java.util.concurrent.atomic.AtomicInteger()
     val slow = java.util.concurrent.atomic.AtomicInteger()
