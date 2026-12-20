@@ -181,7 +181,7 @@ class C25PlaybackRepairTest {
         Assert.assertNull(HlsSourceHandoff.sharedPosition(a,list("bcdec",40),6500))
         Assert.assertNull(HlsSourceHandoff.sharedPosition(a,list("acfx",40),6500))
         Assert.assertNull(HlsSourceHandoff.sharedPosition(a,list("abc",40),6500))
-        val date="#EXT-X-PROGRAM-DATE-TIME:2026-12-20T12:00:00Z\n"
+        val date="#EXT-X-PROGRAM-DATE-TIME:2026-12-20T12:00:00.000Z\n"
         Assert.assertNull(HlsSourceHandoff.sharedPosition(list("abcdef",40,date),list("bcdefgh",70,date),6500))
     }
 }
