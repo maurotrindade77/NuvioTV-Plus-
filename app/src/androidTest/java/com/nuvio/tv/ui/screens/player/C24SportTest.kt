@@ -209,6 +209,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val series=trial.substringBefore('-')
         val cases=when {
             short -> listOf("direct")
+            series=="display" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned","single","persistent")
             series=="joint" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned")
             series=="swap" -> listOf("direct","ab","ba","aba","ab-skew","aba-skew","ab-delayed",
                 "ab-explicit","ab-default","ab-aligned","ab-skew-aligned","ab-delayed-aligned")
@@ -268,7 +269,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     short -> 5500L
                     exerciseSwap -> if(case.startsWith("aba")) 34000L else 22000L
                     case=="joint-healthy" -> 26000L
-                    series=="joint" -> 179000L
+                    series=="joint" || series=="display" -> 179000L
                     case=="healthy" -> 78000L
                     else -> 165000L
                 }
@@ -321,7 +322,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                         val interval=if(exerciseSwap) 200L else 500L
                         if(t-lastPrint>=interval || lastState!=p.playbackState) {
                             val format=p.videoFormat
-                            if(series=="joint") {
+                            if(series=="joint" || series=="display") {
                                 val view=c.exoPlayerView
                                 record("sportBinding=$t id=$id current=${view?.player===p} attached=${view?.isAttachedToWindow} frames=$v audio=$a")
                             }
@@ -382,7 +383,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 Thread.sleep(800)
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
-                if (series=="joint" && !short && case!="joint-healthy") {
+                if ((series=="joint" || series=="display") && case.startsWith("joint-") && !short && case!="joint-healthy") {
                     check(did && server.failures.get()==2)
                 }
             }

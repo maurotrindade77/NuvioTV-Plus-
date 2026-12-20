@@ -1754,8 +1754,10 @@ class ProductionPlaybackRecoveryTest {
         var observed = false
         var status = ""
         while (SystemClock.elapsedRealtime() < deadline) {
-            // Advance the Compose test clock so the player Surface and panel effects are mounted.
-            compose.waitForIdle()
+            // C24DisplayTest deliberately runs with the platform frame clock.
+            if (InstrumentationRegistry.getArguments().getString("trial")?.startsWith("display-") != true) {
+                compose.waitForIdle()
+            }
             onActivity {
                 observed = controller.condition()
                 val player = controller._exoPlayer

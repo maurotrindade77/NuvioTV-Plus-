@@ -15,6 +15,18 @@ import org.junit.Test
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
+/** Run the same ActivityScenario without installing the Compose test scheduler.
+ * During long media waits Android must keep recomposing for replacement players.
+ * No changes to the app, player, SurfaceView or playback events. */
+@UnstableApi
+class C24DisplayTest {
+    @Test(timeout=950_000L)
+    fun surfaceBinding() = C21DurationTest().surfaceBinding()
+
+    @Test(timeout=1_600_000L)
+    fun sportCases() = C21DurationTest().sportCases()
+}
+
 @UnstableApi
 class C21DurationTest {
     private val host = ProductionPlaybackRecoveryTest()
@@ -376,7 +388,7 @@ internal class TestTimeline(
                 "#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1920x1080\n/r2.m3u8\n")
         }
         val routeId = when(path) { "/r1.m3u8" -> 1; "/r2.m3u8" -> 2; else -> 0 }
-        if (path == "/a.m3u8" || path == "/vod.m3u8" || routeId>0 || (fault.endsWith("404") || trial.startsWith("surface-")) && path=="/b.m3u8") {
+        if (path == "/a.m3u8" || path == "/vod.m3u8" || routeId>0 || (fault.endsWith("404") || trial.startsWith("surface-") || trial.startsWith("display-")) && path=="/b.m3u8") {
             val elapsed = now()-start
             val published = (elapsed / 3003L).toInt()
             val offset = if (elapsed < 59000 || fault=="permanent") 12000L else 59000L

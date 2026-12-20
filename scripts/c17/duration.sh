@@ -44,7 +44,7 @@ select_mode "$edition"
 digest=$(sha256sum "$app" | cut -d' ' -f1)
 testsha=$(sha256sum "$tests" | cut -d' ' -f1)
 for trial in check full; do
-    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock || "$TCL_LAB_STAGE" == vodclock || "$TCL_LAB_STAGE" == joint ]] || break
+    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock || "$TCL_LAB_STAGE" == vodclock || "$TCL_LAB_STAGE" == joint || "$TCL_LAB_STAGE" == display ]] || break
     mkdir -p "$out/$trial"
     obs="$out/$trial/observations.txt"
     "${adb[@]}" shell am force-stop com.nuviodebug.com
@@ -55,11 +55,16 @@ for trial in check full; do
     if [[ "$TCL_LAB_STAGE" == surface ]]; then method=surfaceBinding; fi
     if [[ "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == joint ]]; then method=sportCases; fi
     if [[ "$C17_LAB" == stuck-* || "$C17_LAB" == loss-* || "$C17_LAB" == lag-* ]]; then method=stagnation; fi
+    fixture_class=C21DurationTest
+    if [[ "$TCL_LAB_STAGE" == display ]]; then
+        fixture_class=C24DisplayTest
+        if [[ "$trial" == check ]]; then method=surfaceBinding; else method=sportCases; fi
+    fi
     extra=()
     if [[ "$TCL_LAB_STAGE" == smoke && "$C17_LAB" == stuck-* && "$trial" == check ]]; then
         extra=(-e staleBoundary true)
     fi
-    timeout 11000 "${adb[@]}" shell am instrument -w -r -e class "$package.C21DurationTest#$method" \
+    timeout 11000 "${adb[@]}" shell am instrument -w -r -e class "$package.$fixture_class#$method" \
       "${extra[@]}" -e meterState true -e listener "$package.C18Installed" -e trial "$C17_LAB-$trial" \
       "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/$trial/instrument.txt"
     sleep 1
