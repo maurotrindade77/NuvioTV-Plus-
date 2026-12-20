@@ -219,12 +219,13 @@ class C21DurationTest {
     @Test(timeout = 10_600_000L)
     fun continuous() {
         val name = trial
-        val clock = TestTimeline(name)
+        val crossFilm = name.startsWith("vodclock-")
+        val clock = TestTimeline(name.replace("vodclock-","film-"))
         host.durationProbe(clock) { c, main ->
             val start = now()
-            val minutes = if (clock.live) 62 else 162
+            val minutes = if (crossFilm) 18 else if (clock.live) 62 else 162
             val duration = if (clock.short) 58_000L else minutes*60_000L
-            val required = if (clock.short) 30000L else if (clock.live) 3600000L else 9600000L
+            val required = if (clock.short) 30000L else if (crossFilm) 960000L else if (clock.live) 3600000L else 9600000L
             val player = checkNotNull(c._exoPlayer)
             val generation = c.playbackHttpConsent.generation
             val visit = c.usageVisit
@@ -242,7 +243,7 @@ class C21DurationTest {
             var last = start
             var commands = 0
             val commandTimes = listOf(3000L,duration/2,duration-9000L)
-            val paired = name.startsWith("clock-")
+            val paired = crossFilm || name.startsWith("clock-")
             val listener = object : Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     log("clockError=${now()-start} code=${error.errorCode} position=${player.currentPosition}")
@@ -315,7 +316,7 @@ class C21DurationTest {
                 // same session running until both the clock and the movie qualify.
                 if (elapsed >= duration) {
                     if (clock.short || clock.live || lastPosition >= required) break
-                    check(elapsed < 10_400_000L) { "Movie below $required ms at $elapsed ms" }
+                    check(elapsed < (if (crossFilm) 1_160_000L else 10_400_000L)) { "Movie below $required ms at $elapsed ms" }
                 }
                 Thread.sleep(1500)
             }
