@@ -1562,6 +1562,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         )
                         _uiState.update { it.copy(isPlaying = isPlaying) }
                         if (isPlaying) {
+                            finishSpontaneousRefill()
                             cancelPauseOverlay()
                             startProgressUpdates()
                             startWatchProgressSaving()

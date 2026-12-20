@@ -324,6 +324,7 @@ internal fun PlayerRuntimeController.startPlaybackRecovery(
     val policy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy ?: return false
     val previous = playbackRecovery?.takeIf { it.policy === policy }
     if (previous != null && !previous.preparing && sourceRenewalJob?.isActive == true &&
+        !(previous.failure.stalledAtPosition != null && failure.stalledAtPosition == null) &&
         (failure.canReopen || !previous.failure.canReopen)
     ) {
         previous.resumePosition = resume.position
@@ -363,6 +364,8 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
     val token = RecoveryIntent(this)
     val failedUrl = currentStreamUrl
     val failure = incident.failure
+    val guard = if (failure.stalledAtPosition != null && incident.resumePosition != null &&
+        incident.attempts == 0 && _exoPlayer?.playbackState == Player.STATE_BUFFERING) vodSample() else null
     val now = SystemClock.elapsedRealtime()
     val wait = incident.delayMs(now)
     errorRetryJob?.cancel()
@@ -381,6 +384,23 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             if (!token.valid() || incident.paused) {
                 sourceRenewalJob = null
                 return false
+            }
+            if (guard != null) {
+                val player = _exoPlayer ?: return false
+                val update = vodSample() ?: return false
+                if (player.playbackState != Player.STATE_BUFFERING || player.playerError != null ||
+                    player.playbackSuppressionReason != 0 || pendingPreviewSeekPosition != null ||
+                    !player.playWhenReady || update.changedFrom(guard)
+                ) {
+                    // No attempt is spent by this check. Never stop a player that is refilling.
+                    cancelPlaybackSourceRenewal()
+                    _uiState.update { it.copy(showLoadingOverlay = false,
+                        isBuffering = player.playbackState == Player.STATE_BUFFERING) }
+                    if (player.playbackState == Player.STATE_BUFFERING && player.playerError == null) {
+                        offerVodChoice("REFILL")
+                    }
+                    return false
+                }
             }
             val resumed = failure.stalledAtPosition != null && _exoPlayer?.let {
                 it.playbackState == Player.STATE_READY && it.isPlaying
@@ -438,7 +458,9 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         incident.preparing = true
         if (lookup != null) {
             exoHttpAttempt?.cancelTransport()
+            if (!isCurrent(incident) || !isActive || !token.valid()) return@launch
             _exoPlayer?.stop()
+            if (!isCurrent(incident) || !isActive || !token.valid()) return@launch
         }
         if (failure.liveWindow) incident.session.liveWindow.reserveAfterWait()
         sourceRenewalJob = null
@@ -456,11 +478,15 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                 liveWindowRecovery?.failed != true
             ) {
                 // Keep the existing item and track overrides. Live uses its own window.
-                if (stalledAt != null) player.stop()
+                if (stalledAt != null && lookup == null) {
+                    player.stop()
+                    if (!isCurrent(incident) || !isActive || !token.valid()) return@launch
+                }
                 if (resume.position == null && incident.session.continuity.continuousLive) {
                     player.seekToDefaultPosition()
                 }
                 player.playWhenReady = !resume.paused
+                if (!isCurrent(incident) || !isActive || !token.valid()) return@launch
                 openExoRecoveryAttempt()
                 player.prepare()
             } else {

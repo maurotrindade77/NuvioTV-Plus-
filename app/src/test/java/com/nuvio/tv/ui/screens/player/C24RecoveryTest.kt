@@ -31,6 +31,9 @@ class C24RecoveryTest {
         var controls = 0
         init {
             every { c._exoPlayer } returns player
+            var choice: RecoveryIntent? = null
+            every { c.vodChoiceIntent } answers { choice }
+            every { c.vodChoiceIntent = any() } answers { choice = firstArg() }
             every { c.stallWatchdogJob } answers { watchdog }
             every { c.stallWatchdogJob = any() } answers { watchdog = firstArg() }
             every { c.hasRenderedFirstFrame } returns true
@@ -138,5 +141,68 @@ class C24RecoveryTest {
         r.c.cancelPlaybackSourceRenewal()
         runCurrent()
         verify(exactly = 1) { connection.unregisterNetworkCallback(callback.captured) }
+    }
+
+    @Test fun spontaneousReturnAcrossBoundaries() {
+        for (sec in listOf(16,18,21,23,28,32)) exercise { r ->
+            r.reserve = 0
+            r.total = 0
+            r.c.maybeScheduleStallWatchdog()
+            tick(sec * 1_000L)
+            r.state = Player.STATE_READY
+            tick(45_000)
+            verify(exactly = 0) { r.player.stop() }
+            assertEquals(0, r.preparing)
+            assertFalse(r.h.state.value.isRenewingPlaybackSource)
+        }
+    }
+
+    @Test fun refillAfterReferralVetoesStop() = exercise { r ->
+        r.reserve = 0
+        r.total = 0
+        r.c.maybeScheduleStallWatchdog()
+        tick(32_000)
+        assertTrue(r.h.state.value.isRenewingPlaybackSource)
+        r.reserve = 1
+        tick(3_000)
+        assertEquals(0, r.preparing)
+        assertNull(r.c.playbackRecovery)
+        verify(exactly = 0) { r.player.stop() }
+    }
+
+    @Test fun declinedSourceDoesNotGetAnInvisibleRetry() = exercise { r ->
+        every { r.c.currentStreamUrl } returns "http://127.0.0.1/video.mp4"
+        r.reserve = 0
+        r.total = 0
+        r.c.maybeScheduleStallWatchdog()
+        tick(50_000)
+        assertEquals(PlaybackWait.CHOICE, r.h.state.value.playbackWait)
+        assertEquals(0, r.preparing)
+        assertNull(r.c.playbackRecovery)
+    }
+
+    @Test fun invalidationsBeforeAndAfterHandoff() {
+        val changes = listOf<(Run)->Unit>(
+            { r -> r.c.newPlaybackCommand(replace=true) },
+            { r -> r.c.newPlaybackCommand(seek=986_000) },
+            { r -> every { r.c.currentEpisode } returns 7 },
+            { r -> every { r.c.isInBackground } returns true },
+            { r -> every { r.c.currentStreamUrl } returns "https://other.invalid/media" },
+            { r -> every { r.c.playerSettingsDataStore.currentUsageOwner(r.c.usageScope) } returns false },
+            { r -> every { r.c.userPausedManually } returns true },
+            { r -> r.c.playbackHttpConsent.beginAttempt() },
+            { r -> every { r.c.pendingPreviewSeekPosition } returns 999_000L },
+            { r -> every { r.player.playerError } returns mockk() }
+        )
+        for (sec in listOf(14,32)) for (change in changes) exercise { r ->
+            r.reserve = 0
+            r.total = 0
+            r.c.maybeScheduleStallWatchdog()
+            tick(sec*1_000L)
+            change(r)
+            tick(40_000)
+            assertEquals(0, r.preparing)
+            verify(exactly = 0) { r.player.stop() }
+        }
     }
 }

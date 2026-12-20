@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicLong
 internal class VodReadProgress {
     private val frontier = AtomicLong(-1L)
     val edge: Long get() = frontier.get()
+    fun reset() { frontier.set(-1L) }
 
     fun wrap(factory: DataSource.Factory, media: Uri) = DataSource.Factory {
         val upstream = factory.createDataSource()

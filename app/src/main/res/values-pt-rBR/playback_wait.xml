@@ -1,0 +1,5 @@
+<resources>
+    <string name="vod_still_loading">Ainda carregando. Sua posição foi mantida.</string>
+    <string name="vod_slow_choice">A reprodução continua parada. Você pode aguardar, tentar novamente ou escolher outra fonte.</string>
+    <string name="vod_wait">Continuar aguardando</string>
+</resources>

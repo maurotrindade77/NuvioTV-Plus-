@@ -313,6 +313,7 @@ internal fun mediaAttemptDns(url: String): AttemptDns {
 }
 
 internal fun PlayerRuntimeController.openExoRecoveryAttempt() {
+    exoHttpAttempt?.reads?.reset()
     usageVisit?.attempt(currentAddonName, mediaAttemptDns(currentStreamUrl) != AttemptDns.UNOBSERVED)
     markPlaybackAttempt(AttemptEvent.REOPEN)
     val generation = playbackHttpConsent.generation

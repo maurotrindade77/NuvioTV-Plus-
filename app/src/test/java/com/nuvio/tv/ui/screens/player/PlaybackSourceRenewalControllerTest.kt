@@ -311,6 +311,7 @@ class PlaybackSourceRenewalControllerTest {
                 every { player.currentPosition } answers { position }
                 every { player.bufferedPosition } answers { position }
                 every { player.duration } returns C.TIME_UNSET
+                every { player.playerError } returns null // Relaxed MockK otherwise synthesizes a fatal ExoPlaybackException.
                 every { player.playWhenReady } returns true
                 every { player.isPlaying } answers { playbackState == Player.STATE_READY }
                 every { player.prepare() } answers { controller.onPlaybackRecoveryReady() }

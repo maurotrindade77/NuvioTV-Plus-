@@ -1555,6 +1555,39 @@ fun PlayerScreen(
             modifier = playerControlsDim
         )
 
+        if (uiState.error == null && !uiState.showSourcesPanel && !uiState.showEpisodesPanel &&
+            !uiState.showMoreDialog && !postPlayRecommendationState.isVisible) {
+            if (uiState.playbackWait == PlaybackWait.SLOW) {
+                Text(stringResource(R.string.vod_still_loading), color = Color.White,
+                    modifier = Modifier.align(Alignment.TopCenter).zIndex(3f)
+                        .background(Color.Black.copy(alpha = 0.85f)).padding(16.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            if (uiState.playbackWait == PlaybackWait.CHOICE) {
+                val token = controller.vodChoiceIntent
+                val keepWaiting = { controller.chooseVodWait(token, retry = false, sources = false) }
+                Dialog(onDismissRequest = keepWaiting) {
+                    val focus = remember { FocusRequester() }
+                    Column(Modifier.width(420.dp).background(NuvioTheme.colors.BackgroundElevated,
+                        RoundedCornerShape(NuvioTheme.radii.xl)).padding(NuvioTheme.spacing.xl),
+                        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)) {
+                        Text(stringResource(R.string.vod_slow_choice), color = NuvioTheme.colors.TextPrimary,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        PlayerOverlayButton(stringResource(R.string.vod_wait), keepWaiting, true,
+                            Modifier.focusRequester(focus))
+                        PlayerOverlayButton(stringResource(R.string.action_retry), {
+                            controller.chooseVodWait(token, retry = true, sources = false)
+                        }, false)
+                        PlayerOverlayButton(stringResource(R.string.sources_title), {
+                            controller.chooseVodWait(token, retry = false, sources = true)
+                        }, false)
+                        PlayerOverlayButton(stringResource(R.string.action_back), exitPlayerFromError, false)
+                    }
+                    LaunchedEffect(token) { focus.requestFocusAfterFrames(frames = 1) }
+                }
+            }
+        }
+
         // Error state
         if (uiState.error != null) {
             val httpOffer = uiState.httpPlaybackOffer

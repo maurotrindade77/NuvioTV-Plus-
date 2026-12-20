@@ -1687,6 +1687,11 @@ fun PlayerRuntimeController.onEvent(
     event: PlayerEvent,
     showPlaybackControls: Boolean = true,
 ) {
+    when (event) {
+        is PlayerEvent.OnSelectAudioTrack, is PlayerEvent.OnSelectSubtitleTrack,
+        is PlayerEvent.OnPreviewSeekBy, is PlayerEvent.OnSetPlaybackSpeed -> invalidateVodIntervention()
+        else -> Unit
+    }
     when(event) {
         PlayerEvent.OnPlayPause, is PlayerEvent.OnSetPaused -> incidents.invalidate("USER PAUSE_PLAY")
         is PlayerEvent.OnSeekTo,is PlayerEvent.OnSeekBy,PlayerEvent.OnCommitPreviewSeek -> incidents.invalidate("USER SEEK")
@@ -1818,6 +1823,7 @@ fun PlayerRuntimeController.onEvent(
         PlayerEvent.OnCancelPreviewSeek -> {
             if (pendingPreviewSeekPosition != null) {
                 pendingPreviewSeekPosition = null
+                maybeScheduleStallWatchdog()
                 updatePlaybackTimeline(currentPosition = currentPlaybackPositionMs() ?: 0L)
             }
         }

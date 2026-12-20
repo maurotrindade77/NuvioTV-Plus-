@@ -1,0 +1,5 @@
+<resources>
+    <string name="vod_still_loading">Still loading. Your position is preserved.</string>
+    <string name="vod_slow_choice">Playback is still buffering. Wait, retry this source or choose another one.</string>
+    <string name="vod_wait">Keep waiting</string>
+</resources>

@@ -849,54 +849,78 @@ internal fun PlayerRuntimeController.cancelFirstFrameWatchdog() {
 internal fun PlayerRuntimeController.cancelStallWatchdog() {
     stallWatchdogJob?.cancel()
     stallWatchdogJob = null
+    vodChoiceIntent = null
+    if (_uiState.value.playbackWait == PlaybackWait.SLOW || _uiState.value.playbackWait == PlaybackWait.CHOICE) {
+        _uiState.update { it.copy(playbackWait = null) }
+    }
 }
 
-/** Never turn the amount of buffered content into a forward seek. */
+/** One owner per attempt. Keeping a reserve must not terminate observation. */
 internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
     if (sourceRenewalJob?.isActive == true || playbackRecovery?.preparing == true) return
-    if (stallWatchdogJob?.isActive == true || liveWindowRecovery?.isRecovering == true) return
+    if (_uiState.value.playbackWait == PlaybackWait.CHOICE || stallWatchdogJob?.isActive == true || liveWindowRecovery?.isRecovering == true) return
     val player = _exoPlayer ?: return
     if (player.playbackState != Player.STATE_BUFFERING) return
     if (!hasRenderedFirstFrame && !playbackRecoverySession.continuity.continuousLive) return
     val generation = playbackHttpConsent.generation
-
     val intent = RecoveryIntent(this)
+    val policy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy
     stallWatchdogJob = scope.launch {
         var lastBufferedPosition = player.bufferedPosition
         var lastPosition = player.currentPosition
         var lastAdvanceAtMs = android.os.SystemClock.elapsedRealtime()
+        var watch = vodSample()?.let { VodSupervision(lastAdvanceAtMs, it) }
         while (isActive) {
             delay(PlayerRuntimeController.STALL_WATCHDOG_POLL_INTERVAL_MS)
             if (_exoPlayer !== player || generation != playbackHttpConsent.generation ||
-                player.playbackState != Player.STATE_BUFFERING
+                player.playbackState != Player.STATE_BUFFERING || player.playerError != null ||
+                !intent.current() || deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy !== policy ||
+                sourceRenewalJob?.isActive == true || liveWindowRecovery?.isRecovering == true
             ) return@launch
-            val nowMs = android.os.SystemClock.elapsedRealtime()
+            val now = android.os.SystemClock.elapsedRealtime()
             val buffered = player.bufferedPosition
             val position = player.currentPosition
-            if (userPausedManually || !player.playWhenReady || pendingPreviewSeekPosition != null ||
-                lastExoSeekAtMs?.let { nowMs - it < PlayerRuntimeController.STALL_WATCHDOG_THRESHOLD_MS } == true ||
-                player.playbackSuppressionReason != 0 || usefulProgress(position, buffered, lastPosition, lastBufferedPosition)
-            ) {
+            val live = player.isCurrentMediaItemLive || playbackRecoverySession.continuity.continuousLive
+            val suspended = userPausedManually || !player.playWhenReady || pendingPreviewSeekPosition != null ||
+                lastExoSeekAtMs?.let { now - it < PlayerRuntimeController.STALL_WATCHDOG_THRESHOLD_MS } == true ||
+                player.playbackSuppressionReason != 0
+            if (suspended || live && usefulProgress(position, buffered, lastPosition, lastBufferedPosition)) {
                 lastBufferedPosition = buffered
                 lastPosition = position
-                lastAdvanceAtMs = nowMs
+                lastAdvanceAtMs = now
+                watch = null
+                if (_uiState.value.playbackWait == PlaybackWait.SLOW) _uiState.update { it.copy(playbackWait = null) }
                 continue
             }
-
-            val decision = PlayerStallWatchdogPolicy.evaluate(
-                PlayerStallWatchdogPolicy.Input(buffered, position, player.duration, nowMs - lastAdvanceAtMs)
-            )
-            if (decision == PlayerStallWatchdogPolicy.Decision.KeepWaiting) continue
-            val live = player.isCurrentMediaItemLive || playbackRecoverySession.continuity.continuousLive
-            if (!intent.valid()) return@launch
-            if (!live && decision is PlayerStallWatchdogPolicy.Decision.SeekPastBufferedEdge) {
-                // No new automatic transport change for a suspicion with playable reserve.
-                incidents.signal("BUFFER RETAIN_POSITION", true)
-                showControlsTemporarily()
-            } else {
-                handleStalledPlayback(position, live)
+            if (live) {
+                if (now - lastAdvanceAtMs < PlayerRuntimeController.STALL_WATCHDOG_THRESHOLD_MS) continue
+                if (intent.valid()) handleStalledPlayback(position, true)
+                return@launch
             }
-            return@launch
+            val sample = vodSample() ?: return@launch
+            val current = watch ?: VodSupervision(lastAdvanceAtMs, sample).also { watch = it }
+            when (current.step(now, sample)) {
+                VodSupervision.Action.WAIT -> Unit
+                VodSupervision.Action.REASSESS -> {
+                    watch = VodSupervision(now, sample)
+                    _uiState.update { it.copy(playbackWait = null) }
+                }
+                VodSupervision.Action.NOTICE -> {
+                    incidents.signal("BUFFER RETAIN_POSITION pos=$position ahead=${sample.ahead} total=${sample.total}", true)
+                    _uiState.update { it.copy(playbackWait = PlaybackWait.SLOW) }
+                    showControlsTemporarily()
+                }
+                VodSupervision.Action.ASK -> {
+                    offerVodChoice("AMBIGUOUS")
+                    return@launch
+                }
+                VodSupervision.Action.REFER -> {
+                    if (!intent.valid()) return@launch
+                    if (player.isCurrentMediaItemDynamic || player.isPlayingAd ||
+                        !handleStalledPlayback(position, false)) offerVodChoice("DECLINED")
+                    return@launch
+                }
+            }
         }
     }
 }

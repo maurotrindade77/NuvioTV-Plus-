@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import androidx.media3.common.Player
+import kotlinx.coroutines.flow.update
 
 /** Opaque token held only for the lifetime of a pending operation. */
 internal class RecoveryIntent(private val controller: PlayerRuntimeController) {
@@ -38,6 +39,12 @@ internal fun PlayerRuntimeController.newPlaybackCommand(seek: Long? = null, repl
     val incident = playbackRecovery ?: return
     if (seek != null && incident.resumePosition != null) incident.resumePosition = seek
     if (incident.ready || incident.preparing) return
+    if (incident.failure.stalledAtPosition != null && incident.resumePosition != null &&
+        _exoPlayer?.playbackState == Player.STATE_BUFFERING) {
+        cancelPlaybackSourceRenewal()
+        _uiState.update { it.copy(showLoadingOverlay = false) }
+        return
+    }
     sourceRenewalJob?.cancel()
     sourceRenewalJob = null
     if (seek == null) return
