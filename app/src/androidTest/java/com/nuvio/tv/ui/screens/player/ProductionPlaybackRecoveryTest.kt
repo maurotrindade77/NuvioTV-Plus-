@@ -1183,7 +1183,12 @@ class ProductionPlaybackRecoveryTest {
 
     /** Same synthetic HLS, non-loopback server, clock and controller for both APKs. */
     @Test(timeout = 90_000)
-    fun c24PartialBody() = channelPlayer("movie", stimulus = "partial") { scenario, c, fixture ->
+    fun c24PartialBody() = slowVod("partial")
+
+    @Test(timeout = 90_000)
+    fun c24ResidualHold() = slowVod("residual")
+
+    private fun slowVod(stimulus: String) = channelPlayer("movie", stimulus = stimulus) { scenario, c, fixture ->
         val original = checkNotNull(c._exoPlayer)
         val attempt = c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id
         val start = SystemClock.elapsedRealtime()
@@ -1192,6 +1197,8 @@ class ProductionPlaybackRecoveryTest {
         var last = -1L
         var next = 0L
         var partial = false
+        var checked = 0
+        var watched = 0
         var beforeFrames = 0
         var beforeAudio = 0
         var advanced = false
@@ -1212,9 +1219,13 @@ class ProductionPlaybackRecoveryTest {
                         beforeAudio = audio
                     }
                     if (ahead > 0 || total > 0) partial = true
+                    if (time-blocked in 18000L..20500L && ahead>0 && total>0) {
+                        checked++
+                        if (c.stallWatchdogJob?.isActive==true) watched++
+                    }
                 }
                 if (time >= next) {
-                    android.util.Log.i("C18Lab", "partial t=$time pos=$pos ahead=$ahead total=$total state=${p.playbackState} frames=$frames audio=$audio watch=${c.stallWatchdogJob?.isActive == true} pending=${c.playbackRecovery != null} request=${fixture.injections.get()}")
+                    android.util.Log.i("C18Lab", "$stimulus t=$time pos=$pos ahead=$ahead total=$total state=${p.playbackState} frames=$frames audio=$audio watch=${c.stallWatchdogJob?.isActive == true} pending=${c.playbackRecovery != null} request=${fixture.injections.get()}")
                     next = time + 900
                 }
                 if (blocked >= 0 && p.isPlaying && frames > beforeFrames && audio > beforeAudio) {
@@ -1228,8 +1239,12 @@ class ProductionPlaybackRecoveryTest {
         scenario.onActivity {
             val same = c._exoPlayer === original && c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id == attempt
             val code = c.context.packageManager.getPackageInfo(c.context.packageName,0).longVersionCode
-            android.util.Log.i("C18Lab", "slow code=$code meter=${c.usageMeter.enabled.value} blocked=$blocked resumed=$resumed partial=$partial same=$same returned=$returned advanced=$advanced requests=${fixture.injections.get()} lookups=${fixture.lookups.get()}")
+            android.util.Log.i("C18Lab", "slow stimulus=$stimulus checked=$checked watched=$watched code=$code meter=${c.usageMeter.enabled.value} blocked=$blocked resumed=$resumed partial=$partial same=$same returned=$returned advanced=$advanced requests=${fixture.injections.get()} lookups=${fixture.lookups.get()}")
             check(fixture.injections.get() >= 1 && blocked >= 0 && advanced)
+            if (stimulus=="residual") {
+                check(checked > 0)
+                if (code >= 1109L) check(watched == checked)
+            }
             if (code >= 1109L) check(same && fixture.injections.get() == 1 && fixture.lookups.get() == 0)
         }
     }
@@ -1765,6 +1780,21 @@ class ProductionPlaybackRecoveryTest {
                                 return MockResponse().setResponseCode(503).setHeader("Retry-After", "1")
                             }
                             val number = path.substringAfterLast('/').substringBefore('.').toInt()
+                            if (stimulus == "residual" && number == 4 && injections.getAndIncrement() == 0) {
+                                // Valid MPEG-TS null packets keep the socket active without advancing
+                                // audio or video. The real segment follows at the original timestamp.
+                                val bytes = segments[number % segments.size]
+                                check(bytes.size % 188 == 0)
+                                val packet = ByteArray(188) { 0xff.toByte() }.apply {
+                                    this[0]=0x47; this[1]=0x1f; this[3]=0x10
+                                }
+                                val body = Buffer()
+                                repeat(2 * (bytes.size / 188)) { body.write(packet) }
+                                body.write(bytes)
+                                return MockResponse().setHeader("Content-Type","video/mp2t")
+                                    .setBody(body).setBodyDelay(10, TimeUnit.SECONDS)
+                                    .throttleBody(bytes.size.toLong(),10,TimeUnit.SECONDS)
+                            }
                             if (stimulus == "partial" && number == 4 && injections.getAndIncrement() == 0) {
                                 val bytes = segments[number % segments.size]
                                 return MockResponse().setHeader("Content-Type", "video/mp2t")

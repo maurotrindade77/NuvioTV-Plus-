@@ -179,7 +179,7 @@ PYCAP
         done
         exit "$failed" ;;
     calibration|supervision)
-        selected="$package.ProductionPlaybackRecoveryTest#c24PartialBody,$package.ProductionPlaybackRecoveryTest#c24TransientSegment404"
+        selected="$package.ProductionPlaybackRecoveryTest#c24PartialBody,$package.ProductionPlaybackRecoveryTest#c24ResidualHold,$package.ProductionPlaybackRecoveryTest#c24TransientSegment404"
         failed=0
         if [[ "$C17_LAB" == calibration ]]; then
             assemble_lab
