@@ -393,7 +393,7 @@ class PlaybackSourceRenewalControllerTest {
         }
     }
 
-    private inline fun withMocks(block: () -> Unit) {
+    internal inline fun withMocks(block: () -> Unit) {
         val targets = arrayOf(
             "com.nuvio.tv.ui.screens.player.PlayerRuntimeControllerStreamsKt",
             "com.nuvio.tv.ui.screens.player.PlayerLoadingDiagnosticsKt",
@@ -403,7 +403,7 @@ class PlaybackSourceRenewalControllerTest {
         try { block() } finally { io.mockk.unmockkStatic(*targets) }
     }
 
-    private class Harness(scope: CoroutineScope) {
+    internal class Harness(scope: CoroutineScope) {
         private val url = "https://fixtures.invalid/channel-a"
         val request = RejectedAddonSource(1, "series", "episode-3", 2, 3, "Addon", "installed", url)
         val next = Stream("Release", null, null, "https://fixtures.invalid/channel-b", null, null, null,
