@@ -184,6 +184,24 @@ class C25PlaybackRepairTest {
         Assert.assertFalse(HlsSourceHandoff.followsLive(18000,51051,3000000,false))
         Assert.assertFalse(HlsSourceHandoff.followsLive(51030,C.TIME_UNSET,3000000,false))
     }
+    @Test fun deliberateDelaySurvivesALongerWindowWithoutRawOffsetOrLiveEdgeSeek() {
+        fun list(count: Int, gap: Boolean=false): HlsMediaPlaylist {
+            val body=buildString {
+                append("#EXTM3U\n#EXT-X-TARGETDURATION:3\n")
+                repeat(count) {
+                    if (gap && it==10) append("#EXT-X-GAP\n")
+                    append("#EXTINF:3.003,\n$count-$it.ts\n")
+                }
+            }
+            return HlsPlaylistParser().parse(Uri.parse(entry),body.byteInputStream()) as HlsMediaPlaylist
+        }
+        val short=list(20)
+        val long=list(50)
+        Assert.assertEquals(105375L,HlsSourceHandoff.delayedPosition(short,long,15285))
+        Assert.assertNull(HlsSourceHandoff.delayedPosition(long,short,15285))
+        Assert.assertNull(HlsSourceHandoff.delayedPosition(short,long,60055))
+        Assert.assertNull(HlsSourceHandoff.delayedPosition(short,list(50,true),15285))
+    }
     @Test fun sharedWindowNeedsUniqueMatchingContentAndTime() {
         fun list(names:String, seq:Int, date:String=""):HlsMediaPlaylist {
             val body = "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:$seq\n"+date+

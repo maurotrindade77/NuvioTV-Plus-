@@ -12,6 +12,7 @@ internal class HlsSourceHandoff private constructor(
     private val position: Long,
     private val previous: HlsMediaPlaylist,
     private val followingLive: Boolean,
+    private val deliberate: Boolean,
 ) {
     fun destination(requested: Long, next: HlsMediaPlaylist?): Long? {
         if (requested != position || next == null || next.hasEndTag) return requested
@@ -19,7 +20,14 @@ internal class HlsSourceHandoff private constructor(
         if (mapped != null) return mapped
         // With a different window and no content match, a viewer following live should
         // stay at the destination's natural live point. Do not erase a deliberate delay.
-        return if (followingLive && previous.durationUs != next.durationUs) null else requested
+        if (previous.durationUs == next.durationUs) return requested
+        if (followingLive) return null
+        if (deliberate && next.durationUs > previous.durationUs) {
+            // With no shared object we can preserve a requested delay, not an
+            // editorial timestamp. Never copy the short window's raw offset.
+            return delayedPosition(previous, next, position)
+        }
+        return requested
     }
 
     companion object {
@@ -30,13 +38,27 @@ internal class HlsSourceHandoff private constructor(
             val index = player.currentMediaItemIndex
             if (p.hasEndTag || index !in 0 until timeline.windowCount) return null
             val default = timeline.getWindow(index,Timeline.Window()).defaultPositionMs
-            return HlsSourceHandoff(position,p,followsLive(position,default,p.targetDurationUs,deliberate))
+            return HlsSourceHandoff(position,p,followsLive(position,default,p.targetDurationUs,deliberate),deliberate)
         }
 
         // A refresh can move the recommended point by one segment while playing normally.
         internal fun followsLive(position: Long, default: Long, targetUs: Long, deliberate: Boolean): Boolean {
             if (deliberate || default < 0 || targetUs <= 0L) return false
             return position >= default - targetUs / 1000
+        }
+
+        // Preserve distance to the last published media, only on a representable,
+        // uninterrupted window. Do not target the last, potentially unstable segment.
+        internal fun delayedPosition(old: HlsMediaPlaylist, next: HlsMediaPlaylist, position: Long): Long? {
+            if (position !in 0 until old.durationUs / 1000 || next.durationUs <= old.durationUs ||
+                next.targetDurationUs <= 0 || old.hasEndTag || next.hasEndTag) return null
+            fun continuous(p: HlsMediaPlaylist): Boolean =
+                p.segments.size in 2..256 && p.trailingParts.isEmpty() &&
+                    p.segments.all { !it.hasGapTag && it.parts.isEmpty() && it.relativeDiscontinuitySequence == 0 }
+            if (!continuous(old) || !continuous(next)) return null
+            val delayUs = old.durationUs - position * 1000
+            if (delayUs < maxOf(next.targetDurationUs, next.segments.last().durationUs)) return null
+            return (next.durationUs - delayUs) / 1000
         }
 
         fun sharedPosition(old: HlsMediaPlaylist, next: HlsMediaPlaylist, position: Long): Long? {
