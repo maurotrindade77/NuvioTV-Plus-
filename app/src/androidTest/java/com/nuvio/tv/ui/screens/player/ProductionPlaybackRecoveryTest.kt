@@ -13,6 +13,8 @@ import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.platform.ComposeView
@@ -772,7 +774,19 @@ class ProductionPlaybackRecoveryTest {
         }
         fun count(label: String, count: Int) = context.getString(R.string.stream_filter_option_count, label, count)
         val dubbed = context.getString(R.string.stream_filter_dubbed)
-        if (context.packageManager.getPackageInfo(context.packageName,0).longVersionCode == 1105L) {
+        val legacy = context.packageManager.getPackageInfo(context.packageName,0).longVersionCode == 1105L
+        // C23 groups the file label and description into a multiline Text. Check the label
+        // inside the exact source card and send OK to that card, not to a child Text.
+        val sources = controller.uiState.value.episodeAllStreams
+        fun cardTag(name: String): String {
+            val index = sources.indices.single { sources[it].name == name }
+            return "manual-card-$index"
+        }
+        fun cardNamed(name: String) = compose.onNode(
+            hasTestTag(cardTag(name)) and hasAnyDescendant(hasText(name, substring = true)),
+            useUnmergedTree = true
+        )
+        if (legacy) {
             choose(count(dubbed, 2))
             choose(count("1080p", 1))
             compose.onNodeWithText("Episode dub 720p").assertDoesNotExist()
@@ -783,10 +797,12 @@ class ProductionPlaybackRecoveryTest {
             manual("option-1") // dubbed
             manual("QUALITY")
             manual("option-1") // 1080p
-            compose.onNodeWithText("Episode dub 720p").assertDoesNotExist()
+            compose.onNodeWithTag(cardTag("Episode dub 720p")).assertDoesNotExist()
+            cardNamed("Episode dub 1080p").assertExists()
             manual("clear")
         }
-        compose.onNodeWithText("Episode dub 720p").assertExists()
+        if (legacy) compose.onNodeWithText("Episode dub 720p").assertExists()
+        else cardNamed("Episode dub 720p").assertExists()
         scenario.onActivity {
             assertTrue(initialPlayer === controller._exoPlayer)
             assertEquals(generation, controller.playbackHttpConsent.generation)
@@ -797,7 +813,11 @@ class ProductionPlaybackRecoveryTest {
         assertEquals(openLookups, fixture.lookups.get())
         assertEquals(initialProbes, fixture.probes.get())
         android.util.Log.i("C12Fixture", "episode-filters openLookups=1 extraLookups=0 extraProbes=0 rebuilds=0 swaps=0")
-        choose("Episode dub 1080p")
+        if (legacy) choose("Episode dub 1080p")
+        else {
+            cardNamed("Episode dub 1080p").assertExists()
+            manual(cardTag("Episode dub 1080p").removePrefix("manual-"))
+        }
         scenario.awaitPlayback(controller, "target episode after source confirmation") {
             currentVideoId == episode.id && currentStreamUrl == fixture.episode && _exoPlayer?.isPlaying == true
         }
