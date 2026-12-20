@@ -17,36 +17,47 @@ verify_device() {
     echo "$1 $expected" >> "$out/installation.txt"
 }
 
-for enabled in true false; do
-    for phase in seed update reopen; do
-        out="$results/upgrade/$enabled-$phase"
-        mkdir -p "$out"
-        if [[ "$phase" == seed ]]; then cd "$control"; else cd "$root"; fi
-        git rev-parse HEAD > "$out/revision.txt"
-        if [[ "$phase" == seed ]]; then expected=$base; code=$control_code; else expected=$GITHUB_SHA; code=$candidate_code; fi
-        test "$(cat "$out/revision.txt")" = "$expected"
-        app=$(find app/build/outputs/apk/full/debug -name '*x86_64*.apk' -print -quit)
-        test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)
-        test_id=$("$aapt" dump badging "$test_apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
-        test -n "$test_id"
-        if [[ "$phase" == seed && "$enabled" == false ]]; then
-            "${adb[@]}" uninstall "$test_id"
-            "${adb[@]}" uninstall "$app_id"
-        fi
-        "${adb[@]}" shell am force-stop "$app_id"
-        if [[ "$phase" != reopen ]]; then
-            "${adb[@]}" install -t -r "$app"
-            "${adb[@]}" install -t -r "$test_apk"
-        fi
-        verify_device "$app_id" "$app"
-        verify_device "$test_id" "$test_apk"
-        "${adb[@]}" logcat -c
-        "${adb[@]}" shell am instrument -w -r -e class "$package.C20UpgradeFixture" \
-            -e phase "$phase" -e state "$enabled" "$test_id/androidx.test.runner.AndroidJUnitRunner" \
-            | tee "$out/instrument.txt"
-        "${adb[@]}" logcat -d -v brief -s C18Lab:I > "$out/observations.txt"
-        grep -F 'OK (1 test)' "$out/instrument.txt"
-        grep -F "upgrade=$phase schema=2 code=$code persisted=$enabled actual=$enabled count=10 bytes=11000" "$out/observations.txt"
-    done
+# One fresh AVD for each mode and state, never uninstall or clear data.
+IFS=- read -r kind mode enabled <<< "$C17_LAB"
+[[ $kind == upgrade && $mode =~ ^(BLOCK|ASK|ALLOW)$ && $enabled =~ ^(true|false)$ ]]
+for phase in seed update reopen restart; do
+    out="$results/upgrade/$enabled-$phase"
+    mkdir -p "$out"
+    if [[ "$phase" == seed ]]; then cd "$control"; else cd "$root"; fi
+    git rev-parse HEAD > "$out/revision.txt"
+    if [[ "$phase" == seed ]]; then expected=$base; code=$control_code; else expected=$GITHUB_SHA; code=$candidate_code; fi
+    test "$(cat "$out/revision.txt")" = "$expected"
+    app=$(find app/build/outputs/apk/full/debug -name '*x86_64*.apk' -print -quit)
+    test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)
+    test_id=$("$aapt" dump badging "$test_apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+    test -n "$test_id"
+    if [[ "$phase" == restart ]]; then
+        boot_id=$("${adb[@]}" shell cat /proc/sys/kernel/random/boot_id)
+        "${adb[@]}" reboot
+        timeout 150 "${adb[@]}" wait-for-device
+        for attempt in {1..90}; do
+            [[ $("${adb[@]}" shell getprop sys.boot_completed | tr -d '\r') == 1 ]] && break
+            sleep 2
+        done
+        [[ $("${adb[@]}" shell getprop sys.boot_completed | tr -d '\r') == 1 ]]
+        test "$boot_id" != "$("${adb[@]}" shell cat /proc/sys/kernel/random/boot_id)"
+        "${adb[@]}" shell input keyevent KEYCODE_WAKEUP
+        "${adb[@]}" shell wm dismiss-keyguard
+    fi
+    "${adb[@]}" shell am force-stop "$app_id"
+    if [[ "$phase" == seed || "$phase" == update ]]; then
+        "${adb[@]}" install -t -r "$app"
+        "${adb[@]}" install -t -r "$test_apk"
+    fi
+    verify_device "$app_id" "$app"
+    verify_device "$test_id" "$test_apk"
+    "${adb[@]}" logcat -c
+    "${adb[@]}" shell am instrument -w -r -e class "$package.C20UpgradeFixture" \
+        -e http "$mode" -e phase "$phase" -e state "$enabled" "$test_id/androidx.test.runner.AndroidJUnitRunner" \
+        | tee "$out/instrument.txt"
+    "${adb[@]}" logcat -d -v brief -s C18Lab:I > "$out/observations.txt"
+    grep -F 'OK (1 test)' "$out/instrument.txt"
+    grep -F "upgrade=$phase schema=2 code=$code persisted=$enabled actual=$enabled count=10 bytes=11000" "$out/observations.txt"
+    grep -F "http=$mode isolated=3 dns=$enabled permissions=ok buffer=3 controls=3 journal=3" "$out/observations.txt"
 done
-report 'Both installations preserved schema, settings and usage on upgrade and reopen.'
+report "Preserved $mode state=$enabled on update, reopen and reboot."

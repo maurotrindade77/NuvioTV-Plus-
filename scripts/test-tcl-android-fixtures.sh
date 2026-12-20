@@ -187,7 +187,7 @@ PYCAP
         done
         exit "$failed" ;;
     pairs|vod|vod2|vod3) source scripts/test-tcl-window-pairs.sh; exit 0 ;;
-    upgrade) source scripts/c17/upgrade.sh; exit 0 ;;
+    upgrade-*) source scripts/c17/upgrade.sh; exit 0 ;;
     block-*)
         assemble_both
         order=${C17_LAB#*-}
