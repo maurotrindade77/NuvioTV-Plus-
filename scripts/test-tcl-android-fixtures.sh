@@ -164,6 +164,20 @@ PYCAP
             done
         done
         exit "$failed" ;;
+    calibration|supervision)
+        selected="$package.ProductionPlaybackRecoveryTest#c24PartialBody,$package.ProductionPlaybackRecoveryTest#c24TransientSegment404"
+        failed=0
+        if [[ "$C17_LAB" == calibration ]]; then
+            assemble_lab
+            for edition in C D; do run_lab "control-$edition" "$selected" || failed=1; done
+        else
+            assemble_both
+            for edition in A C D B; do
+                select_mode "$edition"
+                run_lab "supervision-$edition" "$selected" || failed=1
+            done
+        fi
+        exit "$failed" ;;
     navigation)
         assemble_both
         failed=0

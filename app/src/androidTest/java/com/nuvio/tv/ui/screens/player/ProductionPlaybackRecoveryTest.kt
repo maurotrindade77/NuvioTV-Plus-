@@ -1181,11 +1181,100 @@ class ProductionPlaybackRecoveryTest {
             run(c) { action -> scenario.onActivity { action() } }
         }
 
+    /** Same synthetic HLS, non-loopback server, clock and controller for both APKs. */
+    @Test(timeout = 90_000)
+    fun c24PartialBody() = channelPlayer("movie", stimulus = "partial") { scenario, c, fixture ->
+        val original = checkNotNull(c._exoPlayer)
+        val attempt = c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id
+        val start = SystemClock.elapsedRealtime()
+        var blocked = -1L
+        var resumed = -1L
+        var last = -1L
+        var next = 0L
+        var partial = false
+        var beforeFrames = 0
+        var beforeAudio = 0
+        var advanced = false
+        var returned = false
+        while (SystemClock.elapsedRealtime() - start < 60_000L && !advanced) {
+            scenario.onActivity {
+                val time = SystemClock.elapsedRealtime() - start
+                val p = c._exoPlayer ?: return@onActivity
+                val pos = p.currentPosition
+                val ahead = p.bufferedPosition - pos
+                val total = p.totalBufferedDuration
+                val frames = p.videoDecoderCounters?.renderedOutputBufferCount ?: 0
+                val audio = p.audioDecoderCounters?.renderedOutputBufferCount ?: 0
+                if (p.playbackState == Player.STATE_BUFFERING && c.hasRenderedFirstFrame) {
+                    if (blocked < 0) {
+                        blocked = time
+                        beforeFrames = frames
+                        beforeAudio = audio
+                    }
+                    if (ahead > 0 || total > 0) partial = true
+                }
+                if (time >= next) {
+                    android.util.Log.i("C18Lab", "partial t=$time pos=$pos ahead=$ahead total=$total state=${p.playbackState} frames=$frames audio=$audio watch=${c.stallWatchdogJob?.isActive == true} pending=${c.playbackRecovery != null} request=${fixture.injections.get()}")
+                    next = time + 900
+                }
+                if (blocked >= 0 && p.isPlaying && frames > beforeFrames && audio > beforeAudio) {
+                    if (resumed < 0) { resumed = time; last = pos }
+                    returned = true
+                    advanced = pos - last >= 5000
+                }
+            }
+            Thread.sleep(125)
+        }
+        scenario.onActivity {
+            val same = c._exoPlayer === original && c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id == attempt
+            val code = c.context.packageManager.getPackageInfo(c.context.packageName,0).longVersionCode
+            android.util.Log.i("C18Lab", "slow code=$code meter=${c.usageMeter.enabled.value} blocked=$blocked resumed=$resumed partial=$partial same=$same returned=$returned advanced=$advanced requests=${fixture.injections.get()} lookups=${fixture.lookups.get()}")
+            check(fixture.injections.get() >= 1 && blocked >= 0 && advanced)
+            if (code >= 1109L) check(same && fixture.injections.get() == 1 && fixture.lookups.get() == 0)
+        }
+    }
+
+    @Test(timeout = 70_000)
+    fun c24TransientSegment404() = channelPlayer(stimulus = "missing") { scenario, c, fixture ->
+        val start = SystemClock.elapsedRealtime()
+        var after = -1L
+        var firstAudio = -1L
+        var last = -1L
+        var frames = 0
+        var audio = 0
+        var reopens = 0
+        var attempt = c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id
+        fixture.missing.set(true)
+        var returned = false
+        while (!returned && SystemClock.elapsedRealtime() - start < 45_000) {
+            scenario.onActivity {
+                val p = c._exoPlayer ?: return@onActivity
+                val time = SystemClock.elapsedRealtime() - start
+                val now = c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id
+                if (attempt != now && now != null) { reopens++; attempt = now; frames = 0; audio = 0 }
+                val v = p.videoDecoderCounters?.renderedOutputBufferCount ?: 0
+                val a = p.audioDecoderCounters?.renderedOutputBufferCount ?: 0
+                if (fixture.injections.get() > 0) {
+                    if (a > audio && firstAudio < 0) firstAudio = time
+                    if (v > frames && after < 0) after = time
+                    if (v > frames && a > audio && p.isPlaying) last = time
+                    returned = last >= 15_000 && after >= 0 && firstAudio >= 0
+                }
+                frames = v
+                audio = a
+            }
+            Thread.sleep(100)
+        }
+        android.util.Log.i("C18Lab", "segment404 injections=${fixture.injections.get()} returned=$returned firstFrames=$after firstAudio=$firstAudio last=$last reopens=$reopens lookups=${fixture.lookups.get()}")
+        check(fixture.injections.get() == 1 && returned)
+    }
+
     private fun channelPlayer(
         contentType: String = "channel",
         startSequence: Int = 0,
         lab: C17Live? = null,
         timeline: TestTimeline? = null,
+        stimulus: String = "",
         exercise: (ActivityScenario<TclPlaybackFixtureActivity>, PlayerRuntimeController, PlaybackFixture) -> Unit,
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -1198,7 +1287,7 @@ class ProductionPlaybackRecoveryTest {
         }
         MockWebServer().use { http ->
             http.start(address, 0)
-            val fixture = PlaybackFixture(http, segments, startSequence, lab, checkNotNull(address.hostAddress),timeline)
+            val fixture = PlaybackFixture(http, segments, startSequence, lab, checkNotNull(address.hostAddress),timeline,stimulus)
             val live = timeline?.live ?: (contentType == "channel")
             val initialUrl = if (live) fixture.sourceA else fixture.vod
             // This server binds to the emulator NIC (not necessarily loopback).
@@ -1561,7 +1650,10 @@ class ProductionPlaybackRecoveryTest {
     private class PlaybackFixture(http: MockWebServer, private val segments: List<ByteArray>, private val startSequence: Int = 0, private val lab: C17Live? = null,
         host: String = http.url("/").host,
         private val timeline: TestTimeline? = null,
+        private val stimulus: String = "",
     ) {
+        val injections = AtomicInteger()
+        val missing = AtomicBoolean()
         // Explicit numeric address keeps the no-DNS window scenario independent of emulator reverse DNS.
         private val base = http.url("/").newBuilder().host(host).build()
         private fun url(path: String) = checkNotNull(base.resolve(path))
@@ -1673,6 +1765,17 @@ class ProductionPlaybackRecoveryTest {
                                 return MockResponse().setResponseCode(503).setHeader("Retry-After", "1")
                             }
                             val number = path.substringAfterLast('/').substringBefore('.').toInt()
+                            if (stimulus == "partial" && number == 4 && injections.getAndIncrement() == 0) {
+                                val bytes = segments[number % segments.size]
+                                return MockResponse().setHeader("Content-Type", "video/mp2t")
+                                    .setBody(Buffer().write(bytes)).setBodyDelay(10, TimeUnit.SECONDS)
+                                    .throttleBody(bytes.size.toLong() / 3 + 1, 10, TimeUnit.SECONDS)
+                            }
+                            if (stimulus == "missing" && missing.compareAndSet(true, false)) {
+                                injections.incrementAndGet()
+                                android.util.Log.i("C18Lab", "resource=segment status=404 number=$number t=${SystemClock.elapsedRealtime()}")
+                                return MockResponse().setResponseCode(404).setHeader("Cache-Control", "no-store")
+                            }
                             if (loseNext.compareAndSet(true, false)) {
                                 // Keep updates overlapping until the next required sequence falls outside the window.
                                 held.set(number)
