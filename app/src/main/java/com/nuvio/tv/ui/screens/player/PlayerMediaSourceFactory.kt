@@ -219,6 +219,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         bluray: BlurayPlaylistResolver.RemoteLayout? = null,
         clearKeys: String? = null,
         httpAccess: MediaHttpAccess,
+        reads: VodReadProgress? = null,
     ): MediaSource {
         val sanitizedHeaders = sanitizeHeaders(headers)
         // A Blu-ray folder plays its feature playlist, clip by clip.
@@ -374,7 +375,12 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         // TsExtractor cannot read. Strip it above the cache, which keeps the source's offsets.
         val bdav = contentType == C.CONTENT_TYPE_OTHER &&
             (bluray == BlurayPlaylistResolver.RemoteLayout.BdavClip || BlurayPlaylistResolver.isLikelyBdavM2tsUrl(url))
-        val mediaDataFactory = if (bdav) BdavM2tsDataSourceFactory(progressiveFactory) else progressiveFactory
+        val mediaDataFactory = when {
+            bdav -> BdavM2tsDataSourceFactory(progressiveFactory)
+            reads != null && contentType == C.CONTENT_TYPE_OTHER && !directLoopback &&
+                mediaUri.scheme in setOf("http", "https") -> reads.wrap(progressiveFactory, mediaUri)
+            else -> progressiveFactory
+        }
         val extractorsFactory = if (bdav) {
             wrapBdavExtractors(createBdavExtractorsFactory(progressiveFactory), url)
         } else {

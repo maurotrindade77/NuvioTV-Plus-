@@ -18,6 +18,7 @@ internal class PlaybackHttpAttempt(
     val permit: MediaHttpPermit?,
     connectionTrace: (() -> MediaConnectionTrace?)? = null,
 ) {
+    val reads = VodReadProgress()
     private val transportOwner = permit ?: MediaHttpPermit()
     var access = MediaHttpAccess(
         permit, generation, policy.mode.name, transportOwner = transportOwner, connectionTrace = connectionTrace,

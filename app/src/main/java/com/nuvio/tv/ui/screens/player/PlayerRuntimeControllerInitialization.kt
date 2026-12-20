@@ -1207,6 +1207,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     bluray = currentStreamBluray,
                     clearKeys = currentClearKeys,
                     httpAccess = exoAttempt.access,
+                    reads = exoAttempt.reads,
                 )
 
                 if (initialResumePosition > 0L) {
