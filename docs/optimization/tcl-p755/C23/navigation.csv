@@ -1,0 +1,9 @@
+ensaio,revisao,classe,metodo,resultado,segundos,capturas_no_ensaio,avanco_ms,quadros,buffers_audio
+navigation-A,7b34494ab2b34dd9db773e0852f7e21b9226249b,com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest,c21NavigateWhilePlaying,PASS,24.172,0,10995,162,475
+navigation-A,7b34494ab2b34dd9db773e0852f7e21b9226249b,com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest,episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation,PASS,13.025,0,,,
+navigation-B,7b34494ab2b34dd9db773e0852f7e21b9226249b,com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest,c21NavigateWhilePlaying,PASS,21.425,0,10289,152,438
+navigation-B,7b34494ab2b34dd9db773e0852f7e21b9226249b,com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest,episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation,PASS,12.235,0,,,
+navigation-C,eee62ddb3323e566fbfa07cf31e7019b065aa60b,com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest,c21NavigateWhilePlaying,PASS,18.398,0,7474,110,313
+navigation-C,eee62ddb3323e566fbfa07cf31e7019b065aa60b,com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest,episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation,PASS,12.121,0,,,
+navigation-D,eee62ddb3323e566fbfa07cf31e7019b065aa60b,com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest,c21NavigateWhilePlaying,PASS,18.952,0,8229,121,348
+navigation-D,eee62ddb3323e566fbfa07cf31e7019b065aa60b,com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest,episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation,PASS,14.236,0,,,

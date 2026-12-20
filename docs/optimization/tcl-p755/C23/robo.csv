@@ -1,0 +1,13 @@
+teste,metodo,resultado
+com.nuvio.tv.ui.screens.stream.C23RemoteLab,episode,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLab,currentRTL,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLab,initialLarge,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLab,initialRTL,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLab,current,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLab,episodeRTL,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLab,initial,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLabCards,episode,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLabCards,current,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLabCards,initial,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLabPreview,badgesAndBorder,PASS
+com.nuvio.tv.ui.screens.stream.C23RemoteLabStill,reducedMotion,PASS
