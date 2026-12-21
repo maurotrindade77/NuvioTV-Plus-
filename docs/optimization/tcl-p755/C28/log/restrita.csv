@@ -1,0 +1,26 @@
+caso,sinal_programado_ms,inicial_ms,pedidos,intervalo_3_4_ms,http,retry_after_s,bytes,integro,reserva_final_ms,acoes
+anterior,0,14300,4,29,200,,1253020,true,12400,scheduled waiting retry_after new_publication received
+posterior,250,14300,4,255,200,,1253020,true,12278,scheduled waiting retry_after observation new_publication received
+posterior_lento,2250,14300,4,2254,200,,1253020,true,10283,scheduled waiting retry_after observation new_publication received
+indisponivel,250,14300,4,252,404,,0,false,12255,scheduled waiting retry_after observation new_publication unavailable
+sem_sinal,-1,14300,3,,404,,0,false,8537,scheduled waiting retry_after observation unavailable
+igual,250,14300,3,,404,,0,false,12259,scheduled waiting retry_after observation unavailable
+cancelado,250,14300,3,,404,,0,false,12281,scheduled waiting retry_after observation cancelled
+url_trocada,250,14300,3,,404,,0,false,12282,scheduled waiting retry_after observation cancelled
+descontinuidade,250,14300,3,,404,,0,false,12276,scheduled waiting retry_after observation unavailable
+mudou_instante,250,14300,3,,404,,0,false,12153,scheduled waiting retry_after observation unavailable
+queda,250,14300,3,,404,,0,false,12243,scheduled waiting retry_after observation unavailable
+pouca_reserva,250,5900,3,,404,,0,false,4064,scheduled waiting retry_after unavailable
+tarde,1600,7100,3,,404,,0,false,4499,scheduled waiting retry_after observation unavailable
+velocidade,250,14300,3,,404,,0,false,12284,scheduled waiting retry_after observation unavailable
+carga_lenta,250,14300,3,,404,,0,false,12269,scheduled waiting retry_after observation unavailable
+vod,-1,14300,3,,404,,0,false,12542,scheduled waiting retry_after unavailable
+cache,250,14300,3,,404,,0,false,12541,scheduled waiting retry_after unavailable
+aviso,-1,14300,4,1015,200,,1253020,true,11507,scheduled waiting retry_after server_wait server_retry received
+aviso_longo,250,14300,3,,404,30,0,false,12544,scheduled waiting retry_after unavailable
+limite,250,14300,4,255,429,30,0,false,12265,scheduled waiting retry_after observation new_publication unavailable
+midia_incorreta,250,14300,4,254,200,,1253020,false,12272,scheduled waiting retry_after observation new_publication received
+natural_sem_sinal,-1,14300,3,,404,,0,false,13540,scheduled waiting republished unavailable
+natural_depois,250,14300,3,,404,,0,false,13540,scheduled waiting republished unavailable
+natural_durante,0,14300,4,1,200,,1253020,true,13541,scheduled waiting republished new_publication received
+natural_aviso,-1,14300,4,1002,200,,1253020,true,12538,scheduled waiting republished server_wait server_retry received

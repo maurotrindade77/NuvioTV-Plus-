@@ -1,0 +1,75 @@
+--- HlsSegmentRepair.kt
++++ HlsSegmentRepair.kt
+@@ -115,4 +115,5 @@
+         private var baseline = window.live
+         private var thirdPublication: LivePublication? = null
++        private var thirdByDirective = false
+         private var fourthUsed = false
+         private var limit = horizon
+@@ -205,4 +206,5 @@
+                 if (!valid()) return false
+                 thirdPublication = fresh.live
++                thirdByDirective = waitMs != null && prior != null && fresh.live?.endSequence == prior.endSequence
+                 report(if (waitMs == null) "republished" else "retry_after", clock() - start)
+                 return true
+@@ -212,6 +214,6 @@
+         }
+
+-        // No timeout-driven fourth request. A further publication must already
+-        // have arrived during GET 3, or that GET itself must supply a short delay.
++        // LAB ONLY. A fresh, unsolicited publication may also arrive AFTER GET 3.
++        // A timeout can never trigger a request. No changes to explicit directives.
+         // A completed 200 on this exact route is still required to resume reading.
+         fun retryOnEvidence(failure: InvalidResponseCodeException): Boolean {
+@@ -230,8 +232,42 @@
+             val reserve = maxOf(3000L, 2 * before.transferMs)
+             if (horizon - now <= (delay ?: 0L) + reserve) return false
++            var confirmed = before
+             if (delay == null) {
+                 val previous = thirdPublication ?: return false
+-                val current = before.live ?: return false
+-                if (current.endSequence <= previous.endSequence) return false
++                // A callback with an unchanged list is neither evidence nor a terminal
++                // result. Register before each snapshot. The deadline never moves out.
++                val end = minOf(now + 4000L, horizon - reserve)
++                var announced = false
++                limit = horizon
++                while (true) {
++                    val signal = CountDownLatch(1)
++                    publication.set(signal)
++                    try {
++                        if (!valid()) return false
++                        val armed = sample(url) ?: return false
++                        if (!sameTimeline(armed) || !valid()) return false
++                        val seen = armed.live?.endSequence ?: return false
++                        val observedAt = clock()
++                        horizon = minOf(horizon, observedAt + armed.available())
++                        val spare = minOf(end, horizon - maxOf(reserve, 2 * armed.transferMs)) - observedAt
++                        if (spare <= 0 || seen < previous.endSequence) return false
++                        if (seen > previous.endSequence) {
++                            confirmed = sample(url) ?: return false
++                            if (!valid() || !sameTimeline(confirmed) ||
++                                (confirmed.live?.endSequence ?: return false) < seen) return false
++                            val checkedAt = clock()
++                            horizon = minOf(horizon, checkedAt + confirmed.available())
++                            if (checkedAt >= end || horizon - checkedAt <= maxOf(reserve, 2 * confirmed.transferMs)) return false
++                            break
++                        }
++                        if (!thirdByDirective) return false
++                        if (!announced) {
++                            report("observation", spare)
++                            announced = true
++                        }
++                        val left = minOf(end, observedAt + spare) - clock()
++                        if (left <= 0 || !signal.await(left, TimeUnit.MILLISECONDS)) return false
++                    } finally { publication.compareAndSet(signal, null) }
++                }
+             }
+             limit = horizon
+@@ -240,5 +276,5 @@
+                 if (stopped.await(delay, TimeUnit.MILLISECONDS) || !valid()) return false
+             }
+-            val fresh = if (delay == null) before else sample(url) ?: return false
++            val fresh = if (delay == null) confirmed else sample(url) ?: return false
+             if (fresh.available() <= reserve || horizon - clock() <= reserve || !transfer(fresh)) return false
+             request.set(null)

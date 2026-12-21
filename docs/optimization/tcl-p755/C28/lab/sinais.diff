@@ -1,0 +1,41 @@
+--- Publicacao.kt
++++ Publicacao.kt
+@@ -64,10 +64,11 @@
+             val repair=HlsSegmentRepair(HlsRepairBudget(), {
+                 val fresh=update.get()>0
++                if (fresh && name == "liberado") return@HlsSegmentRepair null
+                 val reserve=if(fresh && name=="queda") 1900L else duration-(now()-start.get())
+                 val seg=RepairSegment(list,14,if(fresh && name=="descontinuidade") 1 else 0,15015000,url)
+-                val pub=if(name=="vod") null else LivePublication(15L+firstAdvance.get()+(if(fresh && name!="igual") 1 else 0),
++                val pub=if(name=="vod") null else LivePublication(15L+firstAdvance.get()+(if(fresh && name=="voltou") -1 else if(fresh && name!="igual") 1 else 0),
+                     if(fresh && name=="mudou_instante") 225225000 else 210210000,15000000)
+                 RepairWindow(seg,reserve,reserve,if(fresh && name=="velocidade") 2f else 1f,
+-                    if(fresh && name=="carga_lenta") 7200L else 500L,20000L,pub)
++                    if(fresh && name=="carga_lenta") 7200L else 500L,if(fresh && name=="vencida") 0L else 20000L,pub)
+             },{ event,_ -> actions+=event },::now)
+             fun publish() {
+@@ -86,4 +87,9 @@
+                     if(n==3) {
+                         third.set(now())
++                        if(name.startsWith("duplicada")) {
++                            pool.schedule({ repair.playlistChanged(manifest) },100,TimeUnit.MILLISECONDS)
++                            pool.schedule({ repair.playlistChanged(manifest) },150,TimeUnit.MILLISECONDS)
++                            if(name=="duplicada_cancelar") pool.schedule({ repair.invalidate() },220,TimeUnit.MILLISECONDS)
++                        }
+                         if(name=="anterior" || name=="natural_durante") publish()
+                         else if(delayMs>0) pool.schedule({publish()},delayMs,TimeUnit.MILLISECONDS)
+@@ -94,4 +100,5 @@
+                     if(n==4) {
+                         fourth.set(now())
++                        if(name=="ocupado") return reply.setResponseCode(503).setHeader("Retry-After","20")
+                         if(name=="limite") return reply.setResponseCode(429).setHeader("Retry-After","30")
+                         if(name=="indisponivel") return reply.setResponseCode(404)
+@@ -138,5 +145,7 @@
+         try {
+             csv.writeText("caso,sinal_programado_ms,inicial_ms,pedidos,intervalo_3_4_ms,http,retry_after_s,bytes,integro,reserva_final_ms,acoes\n")
+-            for ((name,delay) in listOf("anterior" to 0L,"posterior" to 250L,"posterior_lento" to 2250L,
++            for ((name,delay) in listOf("duplicada" to 450L, "duplicada_cancelar" to 450L, "duplicada_tarde" to 4250L,
++                "voltou" to 250L, "vencida" to 250L, "liberado" to 250L,
++                "ocupado" to 250L, "anterior" to 0L,"posterior" to 250L,"posterior_lento" to 2250L,
+                 "indisponivel" to 250L,"sem_sinal" to -1L,"igual" to 250L,"cancelado" to 250L,
+                 "url_trocada" to 250L,"descontinuidade" to 250L,"mudou_instante" to 250L,
