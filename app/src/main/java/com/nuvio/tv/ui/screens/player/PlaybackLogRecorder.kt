@@ -63,6 +63,9 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     private var reopens = 0
     private var sourceChanges = 0
     private var sourceAttempt: Long? = null
+    private var timing: SourceTiming? = null
+    private var publications = PublicationClock()
+    private var pendingList: PublicationClock.Pending? = null
     private var firstProgressFrom: Long? = null
     private var marks = 0
     private var pendingSeek = false
@@ -112,6 +115,10 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
             }
             prior.addLast(previous)
         }
+        timing?.let {
+            if (!it.attach(record.id)) finishTiming()
+        }
+        publications = PublicationClock()
         attempt = record
         preparations++
         pendingSeek = false
@@ -147,10 +154,33 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     }
 
     fun sourceRequested() {
-        sourceAt = SystemClock.elapsedRealtime()
+        pendingList = null
+        finishTiming()
+        val now = SystemClock.elapsedRealtime()
+        sourceAt = now
         sourceAttempt = attempt?.id
+        timing = attempt?.let { SourceTiming(it.id, now) }
         sourceChanges++
         fact("SOURCE REQUEST", true)
+    }
+
+    fun phase(phase: SourceTiming.Phase) {
+        val active = timing ?: return
+        val id = if (phase == SourceTiming.Phase.RELEASE) active.from else attempt?.id ?: return
+        active.mark(id, phase, SystemClock.elapsedRealtime())
+    }
+
+    fun jointProgress(now: Long) {
+        val active = timing ?: return
+        val id = attempt?.id ?: return
+        if (!active.attach(id)) return
+        active.mark(id, SourceTiming.Phase.PAIR, now)
+        finishTiming()
+    }
+
+    private fun finishTiming() {
+        timing?.let { fact(it.summary(), true) }
+        timing = null
     }
 
     fun command(kind: AttemptEvent) {
@@ -184,7 +214,16 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         fact("HLS 404 ${logToken(action)} $unit=$value bufferMs=${buffer.timeLog()} seq=${sequence.timeLog()}", true)
     }
 
+    fun wait404(attempt: Int, now: Long, wait: Long, server: Long, liveSegment: Boolean) {
+        if (!liveSegment || attempt == 1) pendingList = null
+        val estimate = if (liveSegment) publications.estimate(now) else null
+        if (estimate != null) pendingList = publications.predict(now)
+        fact("HTTP 404 WAIT attempt=$attempt waitMs=$wait serverMs=$server" +
+            " nextListEstimateMs=${estimate.timeLog()} seq=${sequence.timeLog()}", true, now)
+    }
+
     fun recovery404(attempt: Int, resource: RejectedMediaResource?, action: String) {
+        if (action == "RENEW") pendingList = null
         fact("HTTP 404 ${resource?.name ?: UNKNOWN} attempt=$attempt $action", true)
     }
 
@@ -260,6 +299,12 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
                 protocol = "HLS"
                 val list = m.mediaPlaylist
                 val variant = list.baseUri.hashCode()
+                val now = SystemClock.elapsedRealtime()
+                pendingList?.result(list, now)?.let {
+                    fact("HLS LIST $it", true, now)
+                    pendingList = null
+                }
+                publications.applied(list, now)
                 sequence = list.mediaSequence
                 window = "seq=$sequence n=${list.segments.size} windowMs=${list.durationUs / 1000} disc=${list.discontinuitySequence}"
                 if (lastVariant != null && lastVariant != variant) fact("VARIANT $window", true)
@@ -274,8 +319,14 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
 
     fun completed(type: Int, duration: Long, bytes: Long) {
         when (type) {
-            C.DATA_TYPE_MANIFEST -> manifests++
-            C.DATA_TYPE_MEDIA -> media++
+            C.DATA_TYPE_MANIFEST -> {
+                manifests++
+                phase(SourceTiming.Phase.MANIFEST)
+            }
+            C.DATA_TYPE_MEDIA -> {
+                media++
+                phase(SourceTiming.Phase.MEDIA)
+            }
             C.DATA_TYPE_MEDIA_INITIALIZATION -> initializations++
             C.DATA_TYPE_DRM -> keys++
             else -> other++
@@ -285,6 +336,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
 
     fun decoder(video: Boolean, name: String, init: Long, software: Boolean? = null) {
         val value = "${logToken(name)} ($init ms)" + if (software == true) " SW" else ""
+        phase(if (video) SourceTiming.Phase.VIDEO else SourceTiming.Phase.AUDIO)
         if (video) videoDecoder = value else audioDecoder = value
         fact((if (video) "VIDEO " else "AUDIO ") + value)
     }
@@ -350,6 +402,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
 
     fun finish() {
         val now = SystemClock.elapsedRealtime()
+        finishTiming()
         closeBuffer(now, "EXIT", null)
         save(now, when {
             terminal -> "ERROR / EXIT"

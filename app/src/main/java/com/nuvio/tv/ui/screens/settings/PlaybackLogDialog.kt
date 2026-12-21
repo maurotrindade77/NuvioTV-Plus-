@@ -46,6 +46,10 @@ internal fun playbackLogLines(log: PlaybackLog, usage: UsageItem?, reveal: Boole
     if (log.sourceChanges > 0) add("Desvio desconhecido sem referência comum. Delta local mede posição ao iniciar, não a cena exibida.")
     for (event in important.asReversed()) {
         val text = when {
+            event.detail.startsWith("SOURCE ms ") -> "Etapas da troca · " + event.detail
+            event.detail.startsWith("SOURCE USER_DELAY ") -> "Atraso escolhido · " + event.detail
+            event.detail.startsWith("SOURCE WINDOW_DELAY ") -> "Atraso estimado · " + event.detail
+            event.detail.startsWith("HTTP 404 WAIT ") -> "Espera e previsão de playlist · " + event.detail
             event.detail == "USER MARK" -> "Marcação manual · USER MARK"
             event.detail.startsWith("BUFFER ") -> "Início da espera · " + event.detail
             event.detail.startsWith("READY ") -> "Pronto · " + event.detail

@@ -130,6 +130,7 @@ internal fun PlaybackRecoveryFailure.canRetryLiveSegment(
 /** A successful prepare can end an incident, but cannot refund that source's requests. */
 internal class PlaybackRecoverySession {
     val liveWindow = LiveWindowRecoveryBudget()
+    var userLiveDelay = false
     var hlsBudget = HlsRepairBudget()
         private set
     var continuity = PlaybackSourceContinuity()
@@ -168,6 +169,7 @@ internal class PlaybackRecoverySession {
         lastLookupMs = null
         serverDeadlineMs = 0L
         attemptedUrls.clear()
+        userLiveDelay = false
         continuity = PlaybackSourceContinuity()
         playbackNetwork = null
     }
@@ -382,6 +384,10 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         incident.attempts == 0 && _exoPlayer?.playbackState == Player.STATE_BUFFERING) vodSample() else null
     val now = SystemClock.elapsedRealtime()
     val wait = incident.delayMs(now)
+    if (failure.status == 404) {
+        currentLog()?.wait404(incident.attempts + 1, now, wait, incident.serverWaitMs(now),
+            failure.resource == RejectedMediaResource.SEGMENT && incident.session.continuity.continuousLive)
+    }
     errorRetryJob?.cancel()
     cancelStableProgressReset()
     cancelStallWatchdog()
@@ -534,6 +540,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                     if (!isCurrent(incident) || !isActive || !token.valid()) return@launch
                 }
                 if (resume.position == null && incident.session.continuity.continuousLive) {
+                    incident.session.userLiveDelay = false
                     player.seekToDefaultPosition()
                 }
                 player.playWhenReady = !resume.paused

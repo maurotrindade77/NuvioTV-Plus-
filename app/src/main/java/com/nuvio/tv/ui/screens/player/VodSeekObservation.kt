@@ -54,11 +54,21 @@ internal fun PlayerRuntimeController.observeVodSeek(player: Player) {
     attemptDiagnostics.current(playbackHttpConsent.generation)?.seekResult(player.currentPosition, outcome)
 }
 
+// Player discontinuities also cover automatic recovery and audio track refreshes.
+// Only a controller or media session seek expresses a new viewing preference.
+internal fun PlayerRuntimeController.recordLiveSeekIntent(player: Player, target: Long) {
+    if (player !== _exoPlayer || !player.isCurrentMediaItemLive || !player.isCurrentMediaItemDynamic) return
+    val start = HlsSourceHandoff.defaultPosition(player)
+    playbackRecoverySession.userLiveDelay = target >= 0 && (start < 0 || target < start)
+}
+
 internal fun PlayerRuntimeController.commandSeek(
     target: Long, sync: SeekParameters, origin: SeekOrigin, exact: Boolean = false
 ) {
     newPlaybackCommand(seek = target)
-    val exo = _exoPlayer?.takeUnless { isUsingMpvEngine() || _playbackTimeline.value.isLive }
+    val active = _exoPlayer?.takeUnless { isUsingMpvEngine() }
+    if (active != null) recordLiveSeekIntent(active, target)
+    val exo = active?.takeUnless { _playbackTimeline.value.isLive }
     if (exo != null) {
         observeVodSeek(exo)
         vodSeek.request(exo, exo.currentPosition, exo.playbackState == Player.STATE_READY)

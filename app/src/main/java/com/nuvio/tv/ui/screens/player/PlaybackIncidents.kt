@@ -206,7 +206,10 @@ internal class PlaybackIncidents(private val c: PlayerRuntimeController) {
         val output=if(tunnel) "TUNNEL?" else if(player==null) "MPV?" else "M3"
         val gen=c.playbackHttpConsent.generation
         target.add(now,"S $state $output g=$gen p=$pos b=${player?.totalBufferedDuration?:"?"} v=${video?:"?"} a=${audio?:"?"} bytes=${c.playbackAnalyticsDiagnostics.completedBytes} intent=${player?.playWhenReady?:playing}",id,heartbeat=true)
-        c.currentLog()?.sample(now,player,state,pos,video,audio,c.playbackAnalyticsDiagnostics.completedBytes)
+        c.currentLog()?.let { log ->
+            if (valid && v && a) log.jointProgress(now)
+            log.sample(now,player,state,pos,video,audio,c.playbackAnalyticsDiagnostics.completedBytes)
+        }
         val observation=probe.sample(now,pos,valid,video,audio,c.playbackAnalyticsDiagnostics.readyStall)
         if (observation != null) {
             c.currentLog()?.observation(observation)

@@ -23,19 +23,39 @@ internal class HlsSourceHandoff private constructor(
         return target?.takeIf { HlsLiveOverlap.safeTail(next, it * 1000) }
     }
 
-    fun destination(requested: Long, next: HlsMediaPlaylist?): Long? {
-        if (requested != position || next == null || next.hasEndTag) return requested
-        val mapped = sharedPosition(previous,next,position) ?: proof?.destination(next, previous, position)
-        if (mapped != null) return mapped
-        // Equal durations don't establish a common timeline. Leave a live
-        // viewer at the destination's own start. Only carry a deliberate delay
-        // when the new DVR window can represent it, in either direction.
-        if (followingLive) return null
-        if (deliberate) return delayedPosition(previous, next, position)
-        return requested.takeIf { it in 0 until next.durationUs / 1000 }
+    enum class Basis { VERIFIED, USER_DELAY, WINDOW_DELAY, DEFAULT, OVERRIDE }
+    data class Decision(val basis: Basis, val target: Long?)
+
+    val intentionalDelay get() = deliberate
+
+    fun destination(requested: Long, next: HlsMediaPlaylist?): Long? =
+        decide(requested, next).target
+
+    fun decide(requested: Long, next: HlsMediaPlaylist?, defaultMs: Long? = null): Decision {
+        if (requested != position || next == null || next.hasEndTag) return Decision(Basis.OVERRIDE, requested)
+        val mapped = sharedPosition(previous, next, position) ?: proof?.destination(next, previous, position)
+        if (mapped != null) return Decision(Basis.VERIFIED, mapped)
+        val fallback = Decision(Basis.DEFAULT, null)
+        if (followingLive) return fallback
+        val delayed = delayedPosition(previous, next, position) ?: return fallback
+        if (deliberate) return Decision(Basis.USER_DELAY, delayed)
+
+        // A stall can put an otherwise live viewer just outside followsLive.
+        // Never transplant a window-relative clock. Only retain an observable
+        // lag behind B's normal start, with enough published media in reserve.
+        if (!HlsLiveOverlap.safeTail(next, delayed * 1000) ||
+            (defaultMs != null && delayed >= defaultMs)) return fallback
+        return Decision(Basis.WINDOW_DELAY, delayed)
     }
 
     companion object {
+        fun defaultPosition(player: Player): Long {
+            val timeline = player.currentTimeline
+            val index = player.currentMediaItemIndex
+            return if (index in 0 until timeline.windowCount)
+                timeline.getWindow(index, Timeline.Window()).defaultPositionMs else androidx.media3.common.C.TIME_UNSET
+        }
+
         fun capture(player: Player, position: Long, deliberate: Boolean, overlap: HlsLiveOverlap? = null): HlsSourceHandoff? {
             if (!player.isCurrentMediaItemLive || !player.isCurrentMediaItemDynamic || position <= 0) return null
             val manifest = player.currentManifest as? HlsManifest ?: return null

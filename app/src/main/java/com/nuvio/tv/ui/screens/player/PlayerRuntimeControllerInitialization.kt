@@ -1226,6 +1226,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     consumeHandoff()
                     _uiState.update { it.copy(pendingSeekPosition = null) }
                     currentLog()?.handoff("VERIFIED", requested, verified)
+                    playbackRecoverySession.userLiveDelay = transfer.intentionalDelay
                     if (currentPosition != verified) seekTo(verified)
                     recordLoadingDiagnosticEvent("hls_handoff", "verified")
                 }
@@ -1558,12 +1559,16 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                             consumeHandoff()
                             _uiState.value.pendingSeekPosition?.let { requested ->
-                                val position = if (transfer != null && isCurrentMediaItemLive && isCurrentMediaItemDynamic)
-                                    transfer.destination(requested, (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist)
-                                else requested
+                                val position = if (transfer != null && isCurrentMediaItemLive && isCurrentMediaItemDynamic) {
+                                    val list = (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist
+                                    val decision = transfer.decide(requested, list, HlsSourceHandoff.defaultPosition(this@apply))
+                                    if (decision.basis != HlsSourceHandoff.Basis.OVERRIDE) {
+                                        playbackRecoverySession.userLiveDelay = transfer.intentionalDelay && decision.target != null
+                                    }
+                                    currentLog()?.handoff(decision.basis.name, requested, decision.target)
+                                    decision.target
+                                } else requested
                                 _uiState.update { it.copy(pendingSeekPosition = null) }
-                                if (transfer != null) currentLog()?.handoff(
-                                    if (position == null) "DEFAULT" else "MAPPED_OR_DELAY", requested, position)
                                 if (position == null) return@let
                                 seekTo(position)
                                 if (NuvioExoPlayerPerformanceHelper.enabled) {
@@ -1783,6 +1788,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                         deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy === effectivePolicy
                                 },
                                 onStart = {
+                                    playbackRecoverySession.userLiveDelay = false
                                     recordPlaybackRecoveryAction(TraceRecoveryAction.WINDOW_FAST)
                                     errorRetryJob?.cancel()
                                     cancelStableProgressReset()
@@ -2126,6 +2132,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     ) {
                         playbackAnalyticsDiagnostics.onRenderedFirstFrame(eventTime)
                         event(AttemptEvent.FIRST_FRAME, eventTime)
+                        if (currentRecord() != null) currentLog()?.phase(SourceTiming.Phase.FRAME)
                         liveTrace()?.firstFrame(SystemClock.elapsedRealtime())
                     }
 
@@ -2259,6 +2266,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         }
                         liveTrace()?.audioClockAdvanced(SystemClock.elapsedRealtime())
                         event(AttemptEvent.AUDIO_CLOCK, eventTime)
+                        if (currentRecord() != null) currentLog()?.phase(SourceTiming.Phase.CLOCK)
                     }
 
                     override fun onBandwidthEstimate(

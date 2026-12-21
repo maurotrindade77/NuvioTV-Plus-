@@ -1735,6 +1735,10 @@ fun PlayerRuntimeController.onEvent(
                 if (paused == activeIntent) toggleOwnPlayback()
                 return
             }
+            if (paused && !usingMpv && player?.isCurrentMediaItemLive == true && player.isCurrentMediaItemDynamic) {
+                playbackRecoverySession.userLiveDelay = true
+                exoHttpAttempt?.hls?.repair?.overlap?.timeShifted()
+            }
             if (paused != userPausedManually) newPlaybackCommand()
             if (incident != null) {
                 incident.paused = paused
