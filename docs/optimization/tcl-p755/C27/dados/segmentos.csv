@@ -1,0 +1,10 @@
+ensaio,caso,rodada,clip,gets,respostas404,fatais,primeiro_ok_ms,fim_carga_404_ms,reserva_no_fim_ms,fatal_ms,ate_fatal_ms,proximo_avanco_ms,intervalo_ms,avisos_gap,quadro_inicial,ultimo_quadro,amostras_no_trecho,quadro_pre,quadro_pos,primeiro_quadro_no_trecho,ultrapassou
+C26-96,persistent,1,70,5,5,3,,38608,8026,46485,7877,70546,24061,0,5040,5399,0,5036,5404,,True
+C26-96,persistent,1,95,1,0,0,,,,,,,,0,6840,7199,0,6045,,,False
+C26-179,persistent,1,70,5,5,3,,38481,7755,46138,7657,70042,23904,0,5040,5399,0,5037,5406,,True
+C26-179,persistent,1,95,4,4,2,,114221,15901,130018,15797,138229,8211,0,6840,7199,0,6837,7208,,True
+c27study-G,hole-absent,1,75,6,6,3,,51644,13875,66188,14544,90980,24792,0,5400,5759,0,5398,5770,,True
+c27study-G,hole-third,1,75,3,2,0,49808,,,,,,,0,5400,5759,85,5398,5765,5402,True
+c27study-G,hole-fourth,1,75,4,3,1,66298,49589,14052,64219,14630,67039,2820,0,5400,5759,86,5394,5762,5404,True
+c27study-G,hole-gap,1,75,3,3,1,,49131,15474,65264,16133,68066,2802,5,5400,5759,0,5393,5760,,True
+c27study-G,hole-falsegap,1,75,3,3,1,,49985,14295,64758,14773,67646,2888,5,5400,5759,0,5398,5765,,True

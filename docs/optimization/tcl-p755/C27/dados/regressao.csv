@@ -1,0 +1,109 @@
+suite,teste,tempo_s
+C22RecoveryIntentTest,lateResolutionAfterCommandsOrOriginalFrameIsRejected,0.002
+C22RecoveryIntentTest,compareWithCheckpointInsteadOfLastPoll,0.0
+C22RecoveryIntentTest,singleOutputAndInvalidSamplesRemainObservations,0.004
+C22RecoveryIntentTest,interruptedTx3IntervalDoesNotAccumulateAsOneStall,0.001
+C24RecoveryTest,invalidationsBeforeAndAfterHandoff,20.757
+C24RecoveryTest,spontaneousReturnDuringOfflineWaitUnregistersAndClearsNotice,0.91
+C24RecoveryTest,exhaustionWithoutStateCallbackIsHandledOnce,0.801
+C24RecoveryTest,healthyReturnBeforeThreshold,0.654
+C24RecoveryTest,partialRefillBeforeStopIsPreserved,0.64
+C24RecoveryTest,progressDuringPreparationVetoesSecondRebuild,0.789
+C24RecoveryTest,offlineWaitIsVisibleAndFree,0.673
+C24RecoveryTest,declinedSourceDoesNotGetAnInvisibleRetry,0.661
+C24RecoveryTest,exhaustedVodCanShowSourcesWithoutSwitchAndOnlyManualRetryResumes,0.712
+C24RecoveryTest,refillAfterReferralVetoesStop,0.702
+C24RecoveryTest,spontaneousReturnAcrossBoundaries,3.776
+C24RecoveryTest,residualDoesNotEndSupervision,0.707
+C25PlaybackRepairTest,cancellationDuringBodyDoesNotBecomeRetryableIo,1.328
+C25PlaybackRepairTest,normalRefreshAllowsOnlyOneCadenceAndRespectsIntent,0.131
+C25PlaybackRepairTest,repairedLoadDoesNotPoisonTheNextTransferEstimate,0.898
+C25PlaybackRepairTest,clearPublishedSegmentsOnly,0.151
+C25PlaybackRepairTest,noExtraRequestForShortOrUnknownReserveOrServerWait,0.144
+C25PlaybackRepairTest,checkCurrentPlaylistAgainBeforeDispatch,0.885
+C25PlaybackRepairTest,deliberateDelaySurvivesALongerWindowWithoutRawOffsetOrLiveEdgeSeek,0.101
+C25PlaybackRepairTest,unavailableAndFreshTaskCannotReplenishBudget,0.875
+C25PlaybackRepairTest,sharedWindowNeedsUniqueMatchingContentAndTime,0.12
+C25PlaybackRepairTest,secondExchangeCannotRedirectOrHideServerWait,0.87
+C25PlaybackRepairTest,invalidationSurvivesImmediateResume,0.125
+C25PlaybackRepairTest,recoversOnceAndReusesTheExactRequest,0.884
+C25PlaybackRepairTest,redirectedMissKeepsTheExistingRoutePolicy,0.623
+C25PlaybackRepairTest,secondResponseKeepsRetryAfter,1.025
+C26ContinuityTest,firstTransportCanOpenBeforeTheInitialTimeline,0.223
+C26ContinuityTest,thirdLoadCanStillBeCancelledBeforeDelivery,1.003
+C26ContinuityTest,refreshedAndStillPublishedRestoresTheSameBytesInOneLoad,0.942
+C26ContinuityTest,vodOnlyRetriesWithExplicitShortServerDelay,1.933
+C26ContinuityTest,noInitialTimelineFallsBackWithoutProvingACut,0.264
+C26ContinuityTest,reserveIsCheckedAgainAtDispatch,0.886
+C26ContinuityTest,sameUrlOnAnotherTimelineIsNotTheSamePublication,0.9
+C26ContinuityTest,evenOneChangedByteInTheLastPartInvalidatesTheCut,0.156
+C26ContinuityTest,missingContextAtStartIsInsufficient,0.174
+C26ContinuityTest,noAdvanceCannotTriggerThirdRequest,0.933
+C26ContinuityTest,sameBytesAcrossGroupBoundariesMapTheExactOffset,0.132
+C26ContinuityTest,excessiveServerDelayIsRespectedWithoutRetry,0.887
+C26ContinuityTest,partialBodyHasNoVote,0.151
+C26ContinuityTest,windowSlidesPastSegmentDuringWait,1.064
+C26ContinuityTest,refuseGapsAndRepeatedScenes,0.112
+C26ContinuityTest,seekOrPauseAbortsAnOutstandingRefreshWait,0.885
+C26ContinuityTest,staleSecondMissNeverWaits,1.182
+C26ContinuityTest,suffixWithCompleteContextIsAnchoredFromTheEndOfTheBlock,0.14
+C26ContinuityTest,explicitPauseCancelsASlowSecondResponse,0.972
+C26ContinuityTest,refreshDuringSlowSecondResponseCanRecoverBeforeExhaustion,4.624
+C26ContinuityTest,publishedTailMustSurviveTheNextLoad,0.133
+C26ContinuityTest,persistentFailureEndsAndTheNextTaskCannotReplenishItsBudget,0.886
+C26ContinuityTest,withdrawnHandoffCannotClaimALateTimeline,0.103
+HlsParameterSetInitTest,only finished clear media playlists without their own init segment qualify,0.01
+HlsParameterSetInitTest,segment head is settled once the first slice or a non H264 stream shows,0.002
+HlsParameterSetInitTest,segment opening on an IDR frame has no parameter sets,0.0
+HlsParameterSetInitTest,init segment carries the tables and parameter sets in at least five packets,0.001
+HlsParameterSetInitTest,parameter sets ahead of the first slice are read without start code bytes,0.0
+HlsParameterSetInitTest,stream without H264 video is not scanned,0.001
+HlsParameterSetInitTest,segment check gives up at its time limit,0.104
+HlsParameterSetInitTest,playlist gets an init segment only when the second segment lacks parameter sets,0.004
+LiveWindowPlaybackRecoveryTest,a stuck prepare times out once while stale timers leave replacement untouched,0.05
+LiveWindowPlaybackRecoveryTest,recreating the player cannot refund fast reopens after READY alone,0.004
+LiveWindowPlaybackRecoveryTest,delayed reopens stay bounded and a fresh incident may seek and prepare again,0.003
+LiveWindowPlaybackRecoveryTest,a paused live player seeks and prepares in place and READY cancels the deadline,0.01
+LiveWindowPlaybackRecoveryTest,only a typed reset on confirmed live media can start the live recovery,0.004
+LiveWindowPlaybackRecoveryTest,repeat failures exhaust the budget and late READY cannot restart the stopped player,0.003
+PlaybackNetworkRecoveryTest,unvalidatedWifiGetsABoundedOpportunityAndCancellationUnregisters,0.014
+PlaybackNetworkRecoveryTest,reconnectWaitsForValidationAndIgnoresCallbacksForThePreviousNetwork,0.01
+PlaybackRedirectTest,every playback mode retires late media bodies while the next source can load,1.825
+PlaybackRedirectTest,a remembered link never gives its entry credentials to a redirected origin,0.133
+PlaybackRedirectTest,consent does not authorize userinfo non HTTP locations or a cross origin POST,0.303
+PlaybackRedirectTest,missing invalid and cyclic redirects stop without a load retry,0.142
+PlaybackRedirectTest,production data source reads byte range after a 307 upgrade,0.231
+PlaybackRedirectTest,cancelling recovery cancels the HTTP call while its prefix is still being read,0.237
+PlaybackRedirectTest,opaque recovery trusts MP4 HEAD while a bounded prefix separates HLS DASH and IPTV,0.311
+PlaybackRedirectTest,addonLookupUsesOnlyPersistentConsentAcrossUpgradeAndDowngrade,0.43
+PlaybackRedirectTest,one permit follows GET and HEAD while keeping private headers at the TLS origin,0.324
+PlaybackRedirectTest,an opaque signed HLS redirect is probed and then parsed using the final manifest base,0.432
+PlaybackRedirectTest,a rejected source or episode selection leaves the current live transport authorized,0.5
+PlaybackRedirectTest,c17RefusedRangeAndTimeoutDoNotPoisonNextOpen,1.03
+PlaybackRedirectTest,redirected bad certificate and bad hostname are both refused,0.255
+PlaybackRedirectTest,opaque binary and plain IPTV M3U do not get classified as HLS,0.232
+PlaybackRedirectTest,lost context diagnostics identify the factory and grant one recovery on the current source,0.283
+PlaybackRedirectTest,live HLS playlist uses its redirected URI and its segment follows HTTPS 308,0.328
+PlaybackRedirectTest,DASH manifest and ranged resource use the same per playback grant,0.296
+PlaybackRedirectTest,saved ALLOW covers live HLS refreshes with late moves between three origins,1.566
+PlaybackRedirectTest,redirect limit is independent of the server choosing a new URL at each step,0.148
+PlaybackRedirectTest,a saved revocation stops a pending load and old factories stay revoked on subsequent saves,0.605
+PlaybackRedirectTest,format recovery recognizes a fragmented UTF-8 HLS playlist served as text,0.535
+PlaybackRedirectTest,HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media,0.48
+PlaybackRedirectTest,cancel interrupts a request waiting at the redirected destination,0.284
+PlaybackRedirectTest,format recovery rejects non manifests and preserves DASH inference,0.383
+PlaybackRedirectTest,upgrade then TLS hop never sends a final downgrade request,0.288
+PlaybackRedirectTest,308 retains method and private headers at the same TLS origin,0.303
+PlaybackRedirectTest,revoking a playback permit interrupts a stalled load and blocks reuse by the old factory,0.352
+PlaybackRedirectTest,persisted modes govern the first production data source and direct cleartext resources,0.558
+PlaybackRedirectTest,transient network errors are still retryable,0.118
+PlaybackSourceRenewalControllerTest,silent buffering waits through intentional inactivity and cancels when media advances,1.001
+PlaybackSourceRenewalControllerTest,429 and 503 keep Retry After while validated Wi-Fi returns and retry is pressed,0.679
+PlaybackSourceRenewalControllerTest,unexpected channel ends reuse one directed lookup budget across incidents,0.848
+PlaybackSourceRenewalControllerTest,VOD warning end renews at the most recent legitimate position and suppresses completion,0.496
+PlaybackSourceRenewalControllerTest,three HTTP segment failures reopen media after confirmed progress without source lookups,0.716
+PlaybackSourceRenewalControllerTest,segment rejection first retries the media item without a lookup after user pauses,0.501
+PlaybackSourceRenewalControllerTest,c22OwnerAndCommandGuardLateRenewal,0.822
+PlaybackSourceRenewalControllerTest,manifest renewal keeps the selected episode and position after the reconnect delay,0.737
+PlaybackSourceRenewalControllerTest,a signed segment can renew after the same media item fails again,0.445
+PlaybackSourceRenewalControllerTest,duplicate errors and retries share one lookup and cancellation closes it,0.45

@@ -1,0 +1,22 @@
+--- HlsRepairDataSource.kt
++++ HlsRepairDataSource.kt
+@@ -64,7 +64,7 @@
+                     if (second.responseCode != 404 || second.dataSpec !== dataSpec ||
+                         binding.exchange?.direct != true) throw second
+                     source.close()
+-                    if (!ticket.lastChance(second)) throw failure
++                    if (!ticket.lastChance(second)) throw second
+                     source.open(dataSpec)
+                 }
+                 if (!ticket.valid() || length == 0L || source.responseCode != 200) throw failure
+@@ -74,6 +74,10 @@
+                 Thread.currentThread().interrupt()
+                 throw failure
+             } catch (e: IOException) {
++                // Laboratory only. Keep an explicit delay on the failed object.
++                if (e is InvalidResponseCodeException && e.responseCode == 404 &&
++                    e.dataSpec === dataSpec && binding.exchange?.direct == true &&
++                    e.headerFields.keys.any { it.equals("Retry-After",true) }) throw e
+                 // Keep explicit server backoff intact, including its status and headers.
+                 if (e is InvalidResponseCodeException && e.responseCode in setOf(429,503) &&
+                     e.headerFields.keys.any { it.equals("Retry-After",true) }) throw e

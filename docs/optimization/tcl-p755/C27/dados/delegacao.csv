@@ -1,0 +1,11 @@
+versao,metodo,efeito
+2679b00fe,getBackBufferDurationUs,getBackBufferDurationUs not implemented
+2679b00fe,retainBackBufferFromKeyframe,retainBackBufferFromKeyframe not implemented
+2679b00fe,onPrepared,onPrepared not implemented
+2679b00fe,onStopped,onStopped not implemented
+2679b00fe,onReleased,onReleased not implemented
+3ab9ca9c5,getBackBufferDurationUs,ok
+3ab9ca9c5,retainBackBufferFromKeyframe,ok
+3ab9ca9c5,onPrepared,ok
+3ab9ca9c5,onStopped,ok
+3ab9ca9c5,onReleased,ok

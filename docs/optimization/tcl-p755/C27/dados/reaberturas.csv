@@ -1,0 +1,15 @@
+ensaio,caso,rodada,clip,ordem,fatal_ms,code,reserva_ms,proximo_get_ms,clip_seguinte,repetiu,falhou,atraso_get_ms,gap_declarado_ms
+C26-96,persistent,1,70,1,46485,2004,0,48541,70,True,true,2056,
+C26-96,persistent,1,70,2,48906,2004,0,54132,70,True,true,5226,
+C26-96,persistent,1,70,3,54494,2004,0,69704,75,False,false,15210,
+C26-179,persistent,1,70,1,46138,2004,0,48173,70,True,true,2035,
+C26-179,persistent,1,70,2,48539,2004,0,53758,70,True,true,5219,
+C26-179,persistent,1,70,3,54122,2004,0,69313,75,False,false,15191,
+C26-179,persistent,1,95,1,130018,2004,0,132049,95,True,true,2031,
+C26-179,persistent,1,95,2,132413,2004,0,137657,100,False,false,5244,
+c27study-G,hole-absent,1,75,1,66188,2004,0,68266,75,True,true,2078,
+c27study-G,hole-absent,1,75,2,68638,2004,0,74051,75,True,true,5413,
+c27study-G,hole-absent,1,75,3,74443,2004,0,89697,80,False,false,15254,
+c27study-G,hole-fourth,1,75,1,64219,2004,0,66298,75,True,false,2079,
+c27study-G,hole-gap,1,75,1,65264,2004,0,67335,80,False,false,2071,67310
+c27study-G,hole-falsegap,1,75,1,64758,2004,0,66832,80,False,false,2074,66814

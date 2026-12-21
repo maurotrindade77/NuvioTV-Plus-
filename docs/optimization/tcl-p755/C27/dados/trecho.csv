@@ -1,0 +1,9 @@
+caso,bytes_lidos,referencia_ms,sem_prova_ms,correspondencia_ms,notificacoes
+uma_remessa,510000,112151,106145,,0
+duas_remessas,1020000,112151,106145,,0
+ultimo_byte_pendente,1257907,112151,106145,,0
+completo,1257908,112151,106145,112151,1
+ultima_parte_diverge,1257908,112151,106145,,0
+parte_atual_diverge,1257908,112151,106145,,0
+prefixo_fora_da_prova,1257908,112151,106145,112151,1
+observador_removido,1257908,112151,106145,112151,0
