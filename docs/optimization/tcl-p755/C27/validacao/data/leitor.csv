@@ -1,0 +1,11 @@
+caso,tipo,reserva_ms,pedidos,tempo_ms,codigo,prazo_servidor_s,prazo_exposto_s,acoes
+primeiro,ao_vivo,16000,1,142,404,30,30,
+segundo,ao_vivo,16000,2,774,404,30,30,scheduled unavailable
+segundo_vod,vod,16000,2,772,404,30,30,scheduled unavailable
+pouca_reserva,ao_vivo,6000,2,757,404,8,8,scheduled unavailable
+prazo_superado,ao_vivo,16000,3,1770,404,,,scheduled waiting retry_after unavailable
+terceiro,ao_vivo,16000,3,1773,404,30,30,scheduled waiting retry_after unavailable
+terceiro_vod,vod,16000,3,1764,404,30,30,scheduled waiting retry_after unavailable
+terceiro_429,ao_vivo,16000,3,1771,429,30,30,scheduled waiting retry_after unavailable
+terceiro_503,ao_vivo,16000,3,1786,503,30,30,scheduled waiting retry_after unavailable
+sucesso,ao_vivo,16000,3,1782,200,,,scheduled waiting retry_after received

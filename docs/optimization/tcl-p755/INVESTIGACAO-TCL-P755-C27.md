@@ -1,5 +1,7 @@
 # NuvioTV Plus para TCL P755 • Investigação para a C27
 
+> Este estudo foi feito antes da implementação. Consulte o [relatório da C27 publicada](RELATORIO-TCL-P755-C27.md) para ver os resultados finais e baixar o APK verificado.
+
 **Resultado de engenharia.** A C26 continua sendo a versão de distribuição. O estudo separou três mecanismos distintos e avaliou as mudanças em cópias de teste. Não houve publicação, assinatura nem alteração no aplicativo de produção ou no projeto Mobile.
 
 | Sintoma | O que se conseguiu medir | Decisão |

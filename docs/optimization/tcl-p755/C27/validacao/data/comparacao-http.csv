@@ -1,0 +1,11 @@
+caso,tipo,reserva_ms,pedidos,codigo,prazo_servidor_s,c26_s,c27_s
+primeiro,ao_vivo,16000,1,404,30,30,30
+segundo,ao_vivo,16000,2,404,30,,30
+segundo_vod,vod,16000,2,404,30,,30
+pouca_reserva,ao_vivo,6000,2,404,8,,8
+prazo_superado,ao_vivo,16000,3,404,,,
+terceiro,ao_vivo,16000,3,404,30,,30
+terceiro_vod,vod,16000,3,404,30,,30
+terceiro_429,ao_vivo,16000,3,429,30,30,30
+terceiro_503,ao_vivo,16000,3,503,30,30,30
+sucesso,ao_vivo,16000,3,200,,,
