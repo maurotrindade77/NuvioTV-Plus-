@@ -214,7 +214,7 @@ class C26ContinuityTest {
         destination.expect(proof)
         val grouped = (55..59).map { part(it) }.reduce { a,b -> a+b }
         if (corrupt) grouped[grouped.lastIndex-2]++
-        if (gap) assertNull(destination.begin(uri(nextId), grouped.size.toLong()))
+        if (gap || at == 15000L) assertNull(destination.begin(uri(nextId), grouped.size.toLong()))
         else record(destination,nextId,grouped,partial)
         return proof.destination(to.mediaPlaylist,from.mediaPlaylist,at)
     }
