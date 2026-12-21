@@ -51,3 +51,33 @@ python3 -B "$lab/continuidade.py"
 ```
 
 O controle visual conservador e a comparação do corpo são independentes. O evento de Y2 com 5765 → 5756 em torno da saída do bloco continua inconclusivo. A troca sem tempo comum permanece com desvio desconhecido, sem avanço artificial de 42 s. Não há mudança de protocolo, ampliação do orçamento do player, envio de diagnósticos ou coleta de imagens no app. As capturas da interface pertencem exclusivamente ao teste Android com dados sintéticos.
+
+## Evidências de desenvolvimento
+
+Produção e testes JVM em `4da6fa9df`. Os commits seguintes até `622b9219d` alteram a instrumentação, as verificações e o laboratório. A tag da C27 continua em `b0943a8edb836b53f328e9374063fb41e36d2734`.
+
+| Ambiente | Verificação | Resultado |
+|---|---|---|
+| Cloud, SDK 36, Java 17 | `:app:testFullDebugUnitTest` | 4.106 aprovados em 561 classes, zero falhas. Um teste de AFR ignorado na origem exige credenciais de debrid |
+| Cloud | `:app:testFullReleaseUnitTest` com a seleção do workflow | 580 aprovados em 94 classes, zero falhas ou omissões |
+| Cloud | Auditoria dos XML pelo código do workflow e compilação da instrumentação FullDebug | Sete testes C28 executados em cada variante. Compilação concluída |
+| [Actions 50862683705](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/50862683705) | Android TV API 36, FullDebug 1113 em `8520491a8`, laboratório `log` | Quatro execuções em 1080p e uma em 720p. Todas aprovadas |
+| [Actions 50861966170](https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/50861966170) | Primeira preparação do laboratório | Cancelada antes dos testes para corrigir a referência de versão do laboratório em `a5afc15e8` |
+
+No ensaio com servidor controlado e atraso HLS, `C28PlaybackLogTest` detectou uma espera de 928 ms e nove amostras. Conferiu sessão e tentativa, reserva, janela e transferências após sair do player. Manteve a instância e a fonte, sem nova consulta ao add-on. Os 928 ms são uma observação do emulador. Não descrevem o incidente da TV. O teste de armazenamento verificou marca persistida, sessão parcial e encerrada, rejeição de gravação antiga, perfil distinto, coleta desligada e limpeza independente.
+
+### Leitura por câmera
+
+Imagens reais da interface com registros fictícios de teste. Não há gravações do proprietário. O ensaio acionou Seguinte pelo direcional e botão central, retornou da ajuda, alternou os nomes e a sessão e confirmou ou cancelou a limpeza. O tempo de 5,232 s foi fornecido à tela sintética para testar a apresentação do resumo. A amostra fictícia sem tentativas detalhadas deve indicar indisponibilidade.
+
+| Tela | 1920 × 1080 | 1280 × 720 |
+|---|---|---|
+| Resumo | [Ver captura](log/c28-1080-summary.png) | [Ver captura](log/c28-720-summary.png) |
+| Marca manual | [Ver captura](log/c28-1080-marks.png) | [Ver captura](log/c28-720-marks.png) |
+
+### Pendências antes de uma distribuição
+
+1. Comparar custo de CPU, memória, escritas, inicialização e descartes com coleta ligada e desligada. Validar atualização por cima, classes de falha e restauração após interrupção.
+2. Medir os tempos de apresentação e os marcadores de áudio em paralelo às amostras visuais. Verificar o caso Y2, a disponibilidade real do mesmo trecho e a margem necessária para troca de fonte sem perda.
+3. Medir na P755 com a mesma saída de vídeo e áudio, sem inferir resultados de HDR, sincronismo ou estabilidade prolongada a partir do Android TV emulado. Na próxima sessão real, registrar o momento da pausa, marcar o incidente, aguardar a recuperação e fotografar o resumo e as páginas de incidentes, rede e contexto com nomes ocultos.
+4. O trabalho atual inicia a C28. Não foram acionadas a assinatura e a distribuição. Não há APK C28 para instalação.
