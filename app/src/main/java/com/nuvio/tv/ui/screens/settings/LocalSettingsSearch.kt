@@ -23,6 +23,7 @@ internal enum class SearchSetting(val title: Int, val terms: String, val section
     BUFFER(R.string.playback_buffer_custom,"buffer reserva",PlaybackSection.BUFFER_NETWORK),
     DNS(R.string.dns_cloudflare,"dns cloudflare rede network"),
     TOOLS(R.string.plus_tools,"atalhos shortcuts botoes estatisticas incidente add-ons assistidos"),
+    LOG(R.string.playback_log_title,"log avançado avancado advanced playback reproducao buffer incidentes"),
     LIVE(R.string.live_trace_title,"diagnostico ao vivo live"),
     ATTEMPTS(R.string.attempt_trace_title,"diagnostico tentativas attempts");
 
@@ -31,6 +32,7 @@ internal enum class SearchSetting(val title: Int, val terms: String, val section
     fun available(settings: PlayerSettings, categories: Set<SettingsCategory>): Boolean =
         category in categories && (section == null || section in visiblePlaybackSections(settings)) &&
             when (this) {
+                LOG -> com.nuvio.tv.BuildConfig.FLAVOR == "full"
                 AUDIO -> settings.playerPreference != PlayerPreference.EXTERNAL
                 SUBTITLES -> settings.playerPreference != PlayerPreference.EXTERNAL || settings.externalPlayerForwardSubtitles
                 else -> true

@@ -59,7 +59,7 @@ internal val discoverLocationMigration = object : DataMigration<Preferences> {
 class ProfileDataStoreFactory @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    internal val tvTools by lazy { TvTools(this) }
+    internal val tvTools by lazy { TvTools(this, context) }
     internal val liveSessions = LiveSessions()
     internal val usageMeter by lazy { PlaybackUsageMeter(context,liveSessions) }
     private val liveWrites = kotlinx.coroutines.sync.Mutex()

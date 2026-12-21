@@ -1201,9 +1201,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                             !userPausedManually && !isInBackground && playbackRecovery == null &&
                             playerSettingsDataStore.currentUsageOwner(usageScope)
                     }) { action, elapsed ->
+                        currentLog()?.repair(action, elapsed)
                         recordLoadingDiagnosticEvent("hls_segment_404", action, detail = "ms=$elapsed")
                     }
                 }
+                if (liveHandoff != null) currentLog()?.handoff("BEGIN", _uiState.value.pendingSeekPosition, null)
                 var handoff = liveHandoff
                 var provisionalFrame = false
                 val switchCommand = commandSerial
@@ -1223,6 +1225,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     val verified = transfer.verified(requested, list) ?: return
                     consumeHandoff()
                     _uiState.update { it.copy(pendingSeekPosition = null) }
+                    currentLog()?.handoff("VERIFIED", requested, verified)
                     if (currentPosition != verified) seekTo(verified)
                     recordLoadingDiagnosticEvent("hls_handoff", "verified")
                 }
@@ -1311,6 +1314,7 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                         if (isCurrentAttempt()) {
+                            currentLog()?.manifest(this@apply)
                             exoAttempt.hls?.applied(currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)
                             alignBeforeReady()
                             observeWindow()
@@ -1558,6 +1562,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     transfer.destination(requested, (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist)
                                 else requested
                                 _uiState.update { it.copy(pendingSeekPosition = null) }
+                                if (transfer != null) currentLog()?.handoff(
+                                    if (position == null) "DEFAULT" else "MAPPED_OR_DELAY", requested, position)
                                 if (position == null) return@let
                                 seekTo(position)
                                 if (NuvioExoPlayerPerformanceHelper.enabled) {
@@ -1739,7 +1745,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val trace = observeLiveAttempt(this@apply, httpAttempt)
                         val point = trace?.point(currentPosition, totalBufferedDuration, currentLiveOffset.takeUnless { it == C.TIME_UNSET }, errorTime)
                         val evidence = attemptDiagnostics.current(httpAttempt)?.playerFault(errorTime, error.errorCode, error, point)
-                        evidence?.let { incidents.error(it) }
+                        evidence?.let {
+                            currentLog()?.error(it, true, totalBufferedDuration)
+                            incidents.error(it)
+                        }
                         if (trace != null && point != null && evidence != null) {
                             trace.playerError(errorTime, error.errorCode, evidence, point)
                         }
@@ -2060,6 +2069,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+                        if (currentRecord() != null) currentLog()?.state(state, this@apply,
+                            eventTime.currentPlaybackPositionMs, eventTime.totalBufferedDurationMs)
                         playbackAnalyticsDiagnostics.onPlaybackStateChanged(eventTime, state)
                         when (state) {
                             Player.STATE_READY -> event(AttemptEvent.READY, eventTime)
@@ -2087,7 +2098,10 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
                         playbackAnalyticsDiagnostics.onIsPlayingChanged(eventTime, isPlaying)
-                        if (isPlaying) event(AttemptEvent.PLAYING, eventTime)
+                        if (isPlaying && currentRecord() != null) {
+                            currentLog()?.playing(this@apply)
+                            event(AttemptEvent.PLAYING, eventTime)
+                        }
                     }
 
                     override fun onIsLoadingChanged(eventTime: AnalyticsListener.EventTime, isLoading: Boolean) {
@@ -2126,6 +2140,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                         initializationDurationMs: Long
                     ) {
                         currentDiagnostics = currentDiagnostics.copy(dv81DecoderName = decoderName)
+                        if (currentRecord() != null) currentLog()?.decoder(true, decoderName, initializationDurationMs,
+                            isSoftwareVideoDecoderName(decoderName, softwareOnlyDecoderNames))
                         playbackAnalyticsDiagnostics.onVideoDecoderInitialized(
                             eventTime = eventTime,
                             decoderName = decoderName,
@@ -2165,6 +2181,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         droppedFrames: Int,
                         elapsedMs: Long
                     ) {
+                        if (currentRecord() != null) currentLog()?.drop(droppedFrames)
                         playbackAnalyticsDiagnostics.onDroppedVideoFrames(eventTime, droppedFrames, elapsedMs)
                     }
 
@@ -2190,6 +2207,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         initializedTimestampMs: Long,
                         initializationDurationMs: Long
                     ) {
+                        if (currentRecord() != null) currentLog()?.decoder(false, decoderName, initializationDurationMs)
                         playbackAnalyticsDiagnostics.onAudioDecoderInitialized(
                             eventTime = eventTime,
                             decoderName = decoderName,
@@ -2225,6 +2243,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             bufferSizeMs = bufferSizeMs,
                             elapsedSinceLastFeedMs = elapsedSinceLastFeedMs
                         )
+                        if (currentRecord() != null) currentLog()?.underrun()
                         liveTrace()?.audioUnderrun(SystemClock.elapsedRealtime())
                         event(AttemptEvent.AUDIO_UNDERRUN, eventTime)
                     }
@@ -2280,6 +2299,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             exoAttempt.hls?.loaded(loadEventInfo.dataSpec, loadEventInfo.loadDurationMs)
                         }
                         if (loadRecord(loadEventInfo, finished = true) != null) {
+                            currentLog()?.completed(mediaLoadData.dataType, loadEventInfo.loadDurationMs, loadEventInfo.bytesLoaded)
                             if (loadEventInfo.bytesLoaded>0) incidents.mediaResult(com.nuvio.tv.data.local.ToolOutcome.OK)
                             liveTrace()?.apply {
                                 finished(loadEventInfo.loadTaskId, eventTime.realtimeMs,
@@ -2335,7 +2355,13 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val evidence = record.loadFault(eventTime.realtimeMs,
                             TraceResource.fromLoad(data.dataType, adaptive), load.loadTaskId, error, point, load.bytesLoaded, load.loadDurationMs)
                         if (evidence != null && error != null && _exoPlayer === this@apply &&
-                            playbackHttpConsent.isCurrent(exoAttempt)) incidents.error(evidence)
+                            playbackHttpConsent.isCurrent(exoAttempt)) {
+                            currentLog()?.let { log ->
+                                log.error(evidence, false, eventTime.totalBufferedDurationMs)
+                                if (data.trackType == C.TRACK_TYPE_TEXT) log.observation("SUBTITLE LOAD ERROR")
+                            }
+                            incidents.error(evidence)
+                        }
                         if (trace != null && point != null && evidence != null) {
                             trace.loadFault(eventTime.realtimeMs, evidence, load.loadDurationMs, error == null, point)
                         }

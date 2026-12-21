@@ -1,0 +1,10 @@
+<resources>
+    <string name="playback_log_title">Advanced playback log</string>
+    <string name="playback_log_summary">Up to 5 sessions per profile for 7 days. Uses local incident and usage recording.</string>
+    <string name="playback_log_empty">No recent sessions. Enable incident recording and usage measurement before playing.</string>
+    <string name="playback_log_show">Show names</string>
+    <string name="playback_log_hide">Hide names</string>
+    <string name="playback_log_help">Names are hidden when opening this log. Keep them hidden when filming. The first screen summarizes one visit. The following pages show events, network, output and context. A dash means unavailable. A question mark indicates an estimate. HTTP counts include observed responses only. A successful load does not prove display. Clocks may have different origins. Never add overlapping wait times. CPU is cumulative process time. Heap and native are separate snapshots. Missing audio or frame counters do not establish failure. Clear removes the log for this profile.</string>
+    <string name="playback_log_saved">Mark saved in the playback log</string>
+    <string name="playback_log_partial">Mark received. Saving to the playback log was not confirmed.</string>
+</resources>

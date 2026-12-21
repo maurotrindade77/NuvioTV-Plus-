@@ -1,0 +1,10 @@
+<resources>
+    <string name="playback_log_title">Log avançado de reprodução</string>
+    <string name="playback_log_summary">Até 5 sessões por perfil em 7 dias. Usa a coleta de incidentes e de consumo.</string>
+    <string name="playback_log_empty">Sem sessões recentes. Ative o registro de incidentes e a medição de consumo antes de reproduzir.</string>
+    <string name="playback_log_show">Mostrar nomes</string>
+    <string name="playback_log_hide">Ocultar nomes</string>
+    <string name="playback_log_help">Os nomes começam ocultos. Mantenha-os assim para filmar. Fotografe o resumo e avance para eventos, rede, saída e contexto. O traço indica dado indisponível. A interrogação indica estimativa. HTTP inclui apenas respostas observadas. Uma carga recebida não comprova exibição. Os relógios podem ter origens diferentes. Não some esperas sobrepostas. B1 indica o início do corpo. CPU é tempo acumulado do processo. Heap e memória nativa são amostras separadas. Ausência de contadores não comprova falha. Limpar remove o log deste perfil.</string>
+    <string name="playback_log_saved">Marcação salva no log de reprodução</string>
+    <string name="playback_log_partial">Marca recebida. Gravação no log não confirmada.</string>
+</resources>

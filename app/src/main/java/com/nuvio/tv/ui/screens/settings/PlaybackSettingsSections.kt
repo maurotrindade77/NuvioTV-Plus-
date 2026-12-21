@@ -41,6 +41,7 @@ internal fun PlaybackSettingsSections(
     onOpenAttemptTrace: (() -> Unit)? = null,
     onOpenUsage: (() -> Unit)? = null,
     onOpenTools: (() -> Unit)? = null,
+    onOpenLog: (() -> Unit)? = null,
 ) {
     val sections = visiblePlaybackSections(playerSettings)
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -62,6 +63,7 @@ internal fun PlaybackSettingsSections(
         } else sections.size + when (target) {
             SearchSetting.TOOLS -> 1
             SearchSetting.LIVE -> 2
+            SearchSetting.LOG -> 4
             else -> 3
         }
         if (index >= 0) listState.scrollToItem(index)
@@ -132,6 +134,13 @@ internal fun PlaybackSettingsSections(
                         modifier = searchFocus(SearchSetting.ATTEMPTS),
                         onClick = onOpenAttemptTrace,
                     )
+                }
+            }
+            if (onOpenLog != null && com.nuvio.tv.BuildConfig.FLAVOR == "full") {
+                item(key = "advanced-playback-log") {
+                    SettingsActionRow(stringResource(com.nuvio.tv.R.string.playback_log_title),
+                        stringResource(com.nuvio.tv.R.string.playback_log_summary),
+                        onClick = onOpenLog, modifier = searchFocus(SearchSetting.LOG))
                 }
             }
         }

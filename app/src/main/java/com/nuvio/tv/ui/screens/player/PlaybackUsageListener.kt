@@ -100,6 +100,7 @@ internal fun PlayerRuntimeController.usageAttempt(url: String, media3: Boolean):
     attemptDiagnostics.current(playbackHttpConsent.generation)?.bindVisit(visit.id)
     val route = if (com.nuvio.tv.BuildConfig.DEBUG) usageMeter.fixtureHost ?: ::remoteMedia else ::remoteMedia
     val eligible = media3 && url.toHttpUrlOrNull()?.host?.let(route) == true
+    currentLog()
     visit.attempt(currentAddonName, eligible, if (media3) UsageReason.LOCAL else UsageReason.ENGINE)
     return if (media3) PlaybackUsageListener(visit, route) else null
 }
@@ -122,6 +123,8 @@ internal fun PlayerRuntimeController.usagePlaying(playing: Boolean, live: Boolea
 }
 
 internal fun PlayerRuntimeController.endUsage() {
+    sessionLog?.finish()
+    sessionLog = null
     incidents.close("EXIT")
     usageVisit?.let { usageMeter.checkpoint(it, finish = true) }
     usageVisit = null

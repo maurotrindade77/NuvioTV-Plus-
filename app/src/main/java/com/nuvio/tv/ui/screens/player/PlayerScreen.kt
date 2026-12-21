@@ -5,6 +5,7 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import kotlinx.coroutines.launch
 import com.nuvio.tv.ui.util.towardEnd
 import com.nuvio.tv.ui.util.isRtlLayout
 import androidx.compose.runtime.mutableStateMapOf
@@ -266,12 +267,22 @@ fun PlayerScreen(
     val toolOptions by remember(controller) { tools.options(controller.usageScope) }
         .collectAsState(initial=PlayerToolsOptions())
     val shortcuts = remember(controller,toolOptions) { ToolButtons() }
+    val markScope = androidx.compose.runtime.rememberCoroutineScope()
     fun activateTool(tool: PlayerTool) {
         when (tool) {
             PlayerTool.MARK -> {
                 val marked = controller.incidents.signal("USER MARK",true)
-                android.widget.Toast.makeText(context,if (marked) R.string.plus_marked else R.string.plus_paused,
-                    android.widget.Toast.LENGTH_SHORT).show()
+                val receipt = if (marked) controller.currentLog()?.mark() else null
+                markScope.launch {
+                    val message = when {
+                        !marked -> R.string.plus_paused
+                        com.nuvio.tv.BuildConfig.FLAVOR != "full" -> R.string.plus_marked
+                        receipt?.await() == true -> R.string.playback_log_saved
+                        else -> R.string.playback_log_partial
+                    }
+                    if (controller.playerSettingsDataStore.currentUsageOwner(controller.usageScope))
+                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
             PlayerTool.STATS -> showStats = !showStats
             else -> Unit

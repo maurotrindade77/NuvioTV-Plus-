@@ -11,6 +11,7 @@ internal data class AttemptSummary(
     val clocks: Map<AttemptPhase,Long>, val firstFailure: AttemptTimelineEvent?,
     val lastFailure: AttemptTimelineEvent?, val seeks: List<SeekSummary>,
     val firstResponse: Long?, val finalHeaders: Long?, val firstByte: Long?,
+    val responses: Int, val misses: Int, val redirects: Int, val recentStatuses: List<Int>,
     val preparation: Int
 )
 
@@ -24,6 +25,10 @@ internal class AttemptAccumulator {
     private var firstFault: AttemptTimelineEvent? = null
     private var lastFault: AttemptTimelineEvent? = null
     private val seeks = ArrayDeque<SeekSummary>()
+    private var responses = 0
+    private var misses = 0
+    private var redirects = 0
+    private val statuses = ArrayDeque<Int>()
     private var first: Long? = null
     private var final: Long? = null
     private var byte: Long? = null
@@ -44,6 +49,13 @@ internal class AttemptAccumulator {
     }
 
     fun headers(at: Long, code: Int) {
+        responses++
+        if (code == 404) misses++
+        when (code) { 301, 302, 303, 307, 308 -> redirects++ }
+        if (statuses.lastOrNull() != code) {
+            if (statuses.size == 12) statuses.removeFirst()
+            statuses.addLast(code)
+        }
         if (first == null) first = at
         if (final == null && code >= 200 && code !in 300..399) final = at
     }
@@ -82,6 +94,6 @@ internal class AttemptAccumulator {
         emitted, emitted-kept,
         AttemptEvent.entries.filter { counts[it.ordinal] != 0 }.associateWith { counts[it.ordinal] },
         AttemptPhase.entries.associateWith { totals[it.ordinal] + if (phase==it) (elapsed-last).coerceAtLeast(0) else 0L },
-        firstFault,lastFault,seeks.toList(),first,final,byte,ordinal
+        firstFault,lastFault,seeks.toList(),first,final,byte,responses,misses,redirects,statuses.toList(),ordinal
     )
 }

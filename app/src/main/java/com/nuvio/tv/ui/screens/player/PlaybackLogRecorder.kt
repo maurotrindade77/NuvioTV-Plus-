@@ -1,0 +1,381 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.os.Build
+import android.os.SystemClock
+import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.dash.manifest.DashManifest
+import androidx.media3.exoplayer.hls.HlsManifest
+import kotlinx.coroutines.Deferred
+import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.data.local.*
+
+
+private const val UNKNOWN = "—"
+private val safeCodec = Regex("[A-Za-z0-9._+-]{1,64}")
+internal fun logToken(value: String?) = usageLabel(value).takeIf { it.matches(safeCodec) } ?: UNKNOWN
+private fun Int?.positiveLog() = this?.takeIf { it > 0 }?.toString() ?: UNKNOWN
+private fun Long?.timeLog() = this?.takeIf { it >= 0 }?.toString() ?: UNKNOWN
+
+internal fun AttemptTimeline.logAttempt(start: Long): LogAttempt {
+    val d = dnsSummary
+    val s = summary
+    fun count(e: AttemptEvent) = s?.counts?.get(e) ?: 0
+    fun first(e: AttemptEvent) = events.firstOrNull { it.kind == e }?.atMs
+    return LogAttempt(id, engine.name, startedAtElapsedMs - start, elapsedMs, dns.name,
+        d?.observed?.takeUnless { it == AttemptDns.UNOBSERVED }?.name, d?.durationMs,
+        d?.issue?.let { "$it / ${d.resource} +${d.failureAtMs.timeLog()} ms" },
+        "TLS ${first(AttemptEvent.TLS_END).timeLog()} · HTTP ${s?.firstResponse.timeLog()} / ${s?.finalHeaders.timeLog()} · B1 ${s?.firstByte.timeLog()} ms",
+        first(AttemptEvent.FIRST_FRAME), s?.responses ?: 0, s?.misses ?: 0, s?.redirects ?: 0,
+        s?.recentStatuses.orEmpty(), count(AttemptEvent.LOAD_ERROR), count(AttemptEvent.LOAD_CANCELED),
+        count(AttemptEvent.PLAYER_ERROR), count(AttemptEvent.SEEK), s?.clocks?.get(AttemptPhase.WAITING) ?: 0,
+        count(AttemptEvent.RECOVERY))
+}
+
+/** Accessed on the player's application thread. No additional timer or request.
+ * Keep the previous record until we can fold it into the next preparation. */
+internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val visit: String) {
+    private val tools = c.playerSettingsDataStore.tvTools
+    private val revision = tools.revision
+    private val epoch = tools.logRevision
+    private val id = c.attemptDiagnostics.sessionId
+    private var attempt = c.attemptDiagnostics.current(c.playbackHttpConsent.generation)
+    private val start = attempt?.snapshot(SystemClock.elapsedRealtime())?.startedAtElapsedMs ?: SystemClock.elapsedRealtime()
+    private val started = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - start)
+    private val cpuStart = android.os.Process.getElapsedCpuTime()
+    private val history = PlaybackContext()
+    private val prior = ArrayDeque<LogAttempt>()
+    private var oldResponses = 0
+    private var oldMisses = 0
+    private var oldErrors = 0
+    private var oldFailures = 0
+    private var oldRedirects = 0
+    private var preparations = if (attempt == null) 0 else 1
+    private var lastSave = -1L
+    private var serial = 0L
+    private var firstPlay = false
+    private var bufferStart: Long? = null
+    private var previousState: Int? = null
+    private var buffers = 0
+    private var waited = 0L
+    private var reopens = 0
+    private var sourceChanges = 0
+    private var sourceAttempt: Long? = null
+    private var firstProgressFrom: Long? = null
+    private var marks = 0
+    private var pendingSeek = false
+    private var lastSample: Long? = null
+    private var recovered = 0
+    private var live = false
+    private var protocol = UNKNOWN
+    private var format = UNKNOWN
+    private var audio = UNKNOWN
+    private var videoDecoder = UNKNOWN
+    private var audioDecoder = UNKNOWN
+    private var subtitle = UNKNOWN
+    private var dropped: Int? = null
+    private var underruns: Int? = null
+    private var manifests = 0
+    private var media = 0
+    private var keys = 0
+    private var initializations = 0
+    private var other = 0
+    private var lastLoad = UNKNOWN
+    private var sequence: Long? = null
+    private var window = UNKNOWN
+    private var nextFormatAt = 0L
+    private var sourceAt: Long? = null
+    private var terminal = false
+    private var handoffTarget: Long? = null
+    private var appliedTarget: Long? = null
+    private var targetSequence: Long? = null
+    private var lastVariant: Int? = null
+
+    fun allowed() = revision == tools.revision && epoch == tools.logRevision &&
+        c.usageVisit?.let { it.id == visit && it.collecting } == true &&
+        c.playerSettingsDataStore.currentUsageOwner(c.usageScope) && tools.allowed(c.usageScope)
+
+    fun sync(record: PlaybackAttemptRecord) {
+        if (attempt === record) return
+        val now = SystemClock.elapsedRealtime()
+        closeBuffer(now, "TRANSITION", null)
+        attempt?.snapshot(now)?.logAttempt(start)?.let { previous ->
+            if (prior.size == 7) {
+                val old = prior.removeFirst()
+                oldResponses += old.responses
+                oldMisses += old.misses
+                oldErrors += old.playerErrors
+                oldFailures += old.failures
+                oldRedirects += old.redirects
+            }
+            prior.addLast(previous)
+        }
+        attempt = record
+        preparations++
+        pendingSeek = false
+        previousState = null
+        firstPlay = false
+        sequence = null
+        window = UNKNOWN
+        lastVariant = null
+        lastLoad = UNKNOWN
+        handoffTarget = null
+        firstProgressFrom = null
+        appliedTarget = null
+        terminal = false
+        protocol = UNKNOWN
+        format = UNKNOWN
+        audio = UNKNOWN
+        subtitle = UNKNOWN
+        videoDecoder = UNKNOWN
+        audioDecoder = UNKNOWN
+        nextFormatAt = 0
+        fact("PREPARE #$preparations")
+    }
+
+    private fun fact(label: String, incident: Boolean = false, now: Long = SystemClock.elapsedRealtime()) {
+        history.event(LogFact(now - start, attempt?.id ?: 0, label.take(200)), incident)
+    }
+
+    fun mark(): Deferred<Boolean>? {
+        val now = SystemClock.elapsedRealtime()
+        marks++
+        fact("USER MARK", true, now)
+        return save(now)
+    }
+
+    fun sourceRequested() {
+        sourceAt = SystemClock.elapsedRealtime()
+        sourceAttempt = attempt?.id
+        sourceChanges++
+        fact("SOURCE REQUEST", true)
+    }
+
+    fun command(kind: AttemptEvent) {
+        if (kind == AttemptEvent.REOPEN) reopens++
+        if (kind == AttemptEvent.REOPEN || kind == AttemptEvent.CONFIRM_SOURCE || kind == AttemptEvent.RELOAD_SOURCES)
+            fact(kind.name, true)
+    }
+
+    fun action(action: TraceRecoveryAction, wait: Long?) =
+        fact("AUTO ${action.name} waitMs=${wait.timeLog()}", action != TraceRecoveryAction.STABLE_PROGRESS)
+
+    fun observation(value: String) {
+        if (value.startsWith("SEEK ")) pendingSeek = true
+        fact(value, value == "CLOCK_5" || value.endsWith("_UNCERTAIN"))
+    }
+
+    fun error(e: PlaybackTraceFailure, playerError: Boolean, ahead: Long?) {
+        if (playerError) terminal = true
+        fact((if (playerError) "PLAYER " else "LOAD ") + e.describe() +
+            " bufferMs=${ahead.timeLog()} $window", true)
+    }
+
+    fun repair(action: String, value: Long) {
+        if (action == "received") recovered++
+        val unit = when (action) {
+            "scheduled", "waiting", "observation" -> "budgetMs"
+            "server_wait" -> "waitMs"
+            else -> "elapsedMs"
+        }
+        val buffer = c._exoPlayer?.totalBufferedDuration
+        fact("HLS 404 ${logToken(action)} $unit=$value bufferMs=${buffer.timeLog()} seq=${sequence.timeLog()}", true)
+    }
+
+    fun handoff(status: String, requested: Long?, target: Long?) {
+        targetSequence = sequence
+        appliedTarget = target.takeIf { status == "VERIFIED" }
+        handoffTarget = target
+        fact("SOURCE $status requestedMs=${requested.timeLog()} targetMs=${target.timeLog()} $window", true)
+    }
+
+    fun playing(player: Player) {
+        sourceAt?.takeIf { attempt?.id != sourceAttempt }?.let {
+            firstProgressFrom = player.currentPosition
+            val delta = appliedTarget?.takeIf { sequence != null && sequence == targetSequence }
+                ?.let { target -> player.currentPosition - target }
+            fact("SOURCE PLAY elapsedMs=" + (SystemClock.elapsedRealtime()-it) + " posMs=" + player.currentPosition +
+                " deltaLocalMs=" + (delta ?: "—"), true)
+            sourceAt = null
+        }
+        if (!firstPlay || handoffTarget != null) {
+            fact("PLAY posMs=${player.currentPosition} bufferMs=${player.totalBufferedDuration} speed=${player.playbackParameters.speed}")
+            handoffTarget = null
+        }
+        pendingSeek = false
+        firstPlay = true
+        terminal = false
+    }
+
+    fun state(state: Int, player: Player, position: Long, ahead: Long) {
+        if (state == previousState) return
+        previousState = state
+        val now = SystemClock.elapsedRealtime()
+        if (state == Player.STATE_BUFFERING && firstPlay && player.playWhenReady) {
+            if (pendingSeek) {
+                fact("SEEK BUFFER posMs=$position bufferMs=$ahead", true, now)
+                return
+            }
+            buffers++
+            bufferStart = now
+            val offset = player.currentLiveOffset.takeUnless { it == C.TIME_UNSET }
+            fact("BUFFER posMs=$position bufferMs=$ahead offsetMs=${offset.timeLog()} $window $lastLoad", true, now)
+            if (player.isCurrentMediaItemLive) {
+                c.livePlaybackTrace.point(position, ahead, offset, now).transfer?.let { fact(it) }
+            }
+        } else if (state != Player.STATE_BUFFERING) {
+            closeBuffer(now, state.playbackStateName(), ahead)
+        }
+        if (state == Player.STATE_ENDED) fact("ENDED posMs=$position")
+    }
+
+    private fun closeBuffer(now: Long, outcome: String, ahead: Long?) {
+        val elapsed = now - (bufferStart ?: return)
+        bufferStart = null
+        waited += elapsed
+        fact("$outcome waitMs=$elapsed bufferMs=${ahead.timeLog()} $window", true, now)
+    }
+
+    fun manifest(player: Player) {
+        live = live || player.isCurrentMediaItemLive
+        when (val m = player.currentManifest) {
+            is HlsManifest -> {
+                protocol = "HLS"
+                val list = m.mediaPlaylist
+                val variant = list.baseUri.hashCode()
+                sequence = list.mediaSequence
+                window = "seq=$sequence n=${list.segments.size} windowMs=${list.durationUs / 1000} disc=${list.discontinuitySequence}"
+                if (lastVariant != null && lastVariant != variant) fact("VARIANT $window", true)
+                lastVariant = variant
+            }
+            is DashManifest -> {
+                protocol = "DASH"
+                window = "periods=${m.periodCount} dynamic=${m.dynamic} windowMs=${m.timeShiftBufferDepthMs.timeLog()}"
+            }
+        }
+    }
+
+    fun completed(type: Int, duration: Long, bytes: Long) {
+        when (type) {
+            C.DATA_TYPE_MANIFEST -> manifests++
+            C.DATA_TYPE_MEDIA -> media++
+            C.DATA_TYPE_MEDIA_INITIALIZATION -> initializations++
+            C.DATA_TYPE_DRM -> keys++
+            else -> other++
+        }
+        lastLoad = "${type.dataTypeName()} loadMs=$duration bytes=$bytes"
+    }
+
+    fun decoder(video: Boolean, name: String, init: Long, software: Boolean? = null) {
+        val value = "${logToken(name)} ($init ms)" + if (software == true) " SW" else ""
+        if (video) videoDecoder = value else audioDecoder = value
+        fact((if (video) "VIDEO " else "AUDIO ") + value)
+    }
+
+    fun drop(count: Int) { dropped = (dropped ?: 0) + count }
+    fun underrun() {
+        underruns = (underruns ?: 0) + 1
+        fact("AUDIO UNDERRUN", true)
+    }
+
+    fun sample(now: Long, player: ExoPlayer?, state: String, position: Long, video: Int?, sound: Int?, bytes: Long) {
+        lastSample?.let { if (now - it > 2500) fact("GAP ${now-it} ms", now = now) }
+        lastSample = now
+        if (now >= nextFormatAt && player != null) {
+            nextFormatAt = now + 5_000
+            refreshFormat(player)
+        }
+        firstProgressFrom?.let {
+            if (player?.isPlaying == true && position > it) {
+                fact("SOURCE PROGRESS posMs=$position bufferMs=${player.totalBufferedDuration}", true, now)
+                firstProgressFrom = null
+            }
+        }
+        history.sample(LogSample(now-start, attempt?.id ?: 0, state, position, player?.totalBufferedDuration,
+            video, sound, bytes, sequence, player?.isLoading), duringWait = bufferStart != null)
+        val contextEnded = history.until >= 0 && lastSave-start < history.until && now-start >= history.until
+        if (lastSave < 0 || now-lastSave >= 30_000 || contextEnded ||
+            (history.until >= now-start && now-lastSave >= 5_000)) save(now)
+    }
+
+    fun refreshFormat(player: ExoPlayer) {
+        manifest(player)
+        if (protocol == UNKNOWN) protocol = when (c.currentStreamMimeType) {
+            MimeTypes.APPLICATION_M3U8 -> "HLS?"
+            MimeTypes.APPLICATION_MPD -> "DASH?"
+            else -> logToken(c.currentStreamMimeType?.substringAfter('/'))
+        }
+        val v = player.videoFormat
+        val a = player.audioFormat
+        val transfer = when (v?.colorInfo?.colorTransfer) {
+            C.COLOR_TRANSFER_HLG -> "HLG"
+            C.COLOR_TRANSFER_ST2084 -> "PQ"
+            C.COLOR_TRANSFER_SDR -> "SDR"
+            else -> UNKNOWN
+        }
+        if (v != null) {
+            val fps = v.frameRate.takeIf { it > 0 }?.toString() ?: UNKNOWN
+            val info = "${v.width.positiveLog()}×${v.height.positiveLog()} · $fps fps · ${logToken(v.sampleMimeType?.substringAfter('/'))} · $transfer · ${v.bitrate.positiveLog()} b/s"
+            if (format.removeSuffix(" · TUNNEL?") != info) fact("FORMAT $info")
+            format = info
+        }
+        if (a != null) audio = "${logToken(a.language)} · ${logToken(a.sampleMimeType?.substringAfter('/'))} · ${a.channelCount.positiveLog()} ch"
+        val ui = c.uiState.value
+        val track = ui.subtitleTracks.firstOrNull { it.isSelected || it.index == ui.selectedSubtitleTrackIndex }
+        subtitle = if (track == null) UNKNOWN else "${logToken(track.language)} · ${logToken(track.codec)} · ${ui.subtitleDelayMs} ms"
+        if (player.isTunnelingEnabled || c.tunneledFirstFrameAssumed) {
+            if (!format.endsWith("TUNNEL?")) format += " · TUNNEL?"
+        } else {
+            if (dropped == null && v != null) dropped = 0
+            if (underruns == null && a != null) underruns = 0
+        }
+    }
+
+    fun finish() {
+        val now = SystemClock.elapsedRealtime()
+        closeBuffer(now, "EXIT", null)
+        save(now, when {
+            terminal -> "ERROR / EXIT"
+            previousState == Player.STATE_ENDED -> "END"
+            else -> "EXIT"
+        })
+    }
+
+    private fun save(now: Long, end: String? = null): Deferred<Boolean>? {
+        if (!allowed()) return null
+        val rows = prior.toMutableList()
+        attempt?.snapshot(now)?.logAttempt(start)?.let(rows::add)
+        val model = usageLabel(Build.MODEL).take(32)
+        val device = "$model · API ${Build.VERSION.SDK_INT} · ${if (android.os.Process.is64Bit()) 64 else 32} bit"
+        val duration = now - start
+        val log = PlaybackLog(id, visit, BuildConfig.VERSION_NAME, device, started, duration,
+            if (live || c.livePlaybackLatched) "LIVE" else if (c.currentEpisode != null) "EP" else "VOD",
+            protocol, end, rows, preparations, history.events(), history.samples(), history.omitted,
+            buffers, waited, marks, recovered, format, "$videoDecoder · $audioDecoder", audio, subtitle,
+            dropped, underruns, "manifest=$manifests media=$media init=$initializations drm=$keys other=$other $window",
+            "CPU " + (android.os.Process.getElapsedCpuTime() - cpuStart) + " ms", duration < history.until || bufferStart != null, ++serial,
+            oldResponses, oldMisses, oldErrors, oldRedirects, oldFailures, reopens, sourceChanges)
+        val accepted = tools.saveLog(c.usageScope, log, revision, epoch)
+        lastSave = now
+        return accepted
+    }
+}
+
+// A cold profile read may legitimately finish after open. A subsequent callback
+// can attach to the same visit, never to a new owner or a cleared visit.
+internal fun PlayerRuntimeController.currentLog(): PlaybackLogRecorder? {
+    if (BuildConfig.FLAVOR != "full") return null
+    val visit = usageVisit ?: return null
+    val record = attemptDiagnostics.current(playbackHttpConsent.generation) ?: return null
+    val old = sessionLog
+    if (old != null) {
+        if (!old.allowed()) return null
+        old.sync(record)
+        return old
+    }
+    if (!visit.collecting || !playerSettingsDataStore.currentUsageOwner(usageScope) ||
+        !playerSettingsDataStore.tvTools.allowed(usageScope)) return null
+    return PlaybackLogRecorder(this, visit.id).also { sessionLog = it }
+}

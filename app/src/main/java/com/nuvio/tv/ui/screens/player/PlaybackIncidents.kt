@@ -158,9 +158,11 @@ internal class PlaybackIncidents(private val c: PlayerRuntimeController) {
         advancing=-1
         lastVideo=null
         lastAudio=null
+        c.currentLog()?.observation(why)
         signal(why)
     }
     fun action(value: TraceRecoveryAction, wait: Long?) {
+        c.currentLog()?.action(value,wait)
         lastAction=value
         signal("AUTO ${value.name} ${wait?:0}",value!=TraceRecoveryAction.STABLE_PROGRESS)
     }
@@ -204,8 +206,12 @@ internal class PlaybackIncidents(private val c: PlayerRuntimeController) {
         val output=if(tunnel) "TUNNEL?" else if(player==null) "MPV?" else "M3"
         val gen=c.playbackHttpConsent.generation
         target.add(now,"S $state $output g=$gen p=$pos b=${player?.totalBufferedDuration?:"?"} v=${video?:"?"} a=${audio?:"?"} bytes=${c.playbackAnalyticsDiagnostics.completedBytes} intent=${player?.playWhenReady?:playing}",id,heartbeat=true)
+        c.currentLog()?.sample(now,player,state,pos,video,audio,c.playbackAnalyticsDiagnostics.completedBytes)
         val observation=probe.sample(now,pos,valid,video,audio,c.playbackAnalyticsDiagnostics.readyStall)
-        if (observation!=null) signal(observation,observation=="CLOCK_5")
+        if (observation != null) {
+            c.currentLog()?.observation(observation)
+            signal(observation,observation=="CLOCK_5")
+        }
         if (!target.active || reported) return
         if (v && !firstVideo) { firstVideo=true; target.add(now,"VIDEO",id) }
         if (a && !firstAudio) { firstAudio=true; target.add(now,"AUDIO",id) }
@@ -213,6 +219,7 @@ internal class PlaybackIncidents(private val c: PlayerRuntimeController) {
         else if (advancing<0) advancing=now
         else if (now-advancing>=3000) {
             reported=true
+            c.currentLog()?.observation("OUTPUT ${now-lastIssue} ms CONTINUITY_UNKNOWN")
             target.add(now,"OUTPUT ${now-lastIssue} CONTINUITY_UNKNOWN",id)
         }
     }

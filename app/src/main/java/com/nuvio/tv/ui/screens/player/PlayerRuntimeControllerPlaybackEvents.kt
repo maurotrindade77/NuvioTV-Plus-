@@ -1702,7 +1702,10 @@ fun PlayerRuntimeController.onEvent(
         is PlayerEvent.OnSeekTo,is PlayerEvent.OnSeekBy,PlayerEvent.OnCommitPreviewSeek -> incidents.invalidate("USER SEEK")
         is PlayerEvent.OnSelectAudioTrack,is PlayerEvent.OnSelectSubtitleTrack -> incidents.invalidate("USER TRACK")
         is PlayerEvent.OnSetPlaybackSpeed -> incidents.invalidate("USER SPEED")
-        is PlayerEvent.OnSourceStreamSelected,is PlayerEvent.OnEpisodeStreamSelected -> incidents.invalidate("USER SOURCE")
+        is PlayerEvent.OnSourceStreamSelected,is PlayerEvent.OnEpisodeStreamSelected -> {
+            currentLog()?.sourceRequested()
+            incidents.invalidate("USER SOURCE")
+        }
         PlayerEvent.OnRetry -> incidents.invalidate("USER RETRY")
         else -> Unit
     }

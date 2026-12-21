@@ -318,6 +318,7 @@ internal fun PlayerRuntimeController.openExoRecoveryAttempt() {
     markPlaybackAttempt(AttemptEvent.REOPEN)
     val generation = playbackHttpConsent.generation
     attemptDiagnostics.open(generation, AttemptEngine.MEDIA3, mediaAttemptDns(currentStreamUrl))
+    currentLog()
     incidents.opening(true)
     usageVisit?.let { attemptDiagnostics.current(generation)?.bindVisit(it.id) }
     livePlaybackTrace.endAttempt(SystemClock.elapsedRealtime())
@@ -325,6 +326,7 @@ internal fun PlayerRuntimeController.openExoRecoveryAttempt() {
 }
 
 internal fun PlayerRuntimeController.markPlaybackAttempt(kind: AttemptEvent) {
+    sessionLog?.command(kind)
     incidents.signal(kind.name)
     attemptDiagnostics.event(kind)
     livePlaybackTrace.mark(SystemClock.elapsedRealtime(), kind)

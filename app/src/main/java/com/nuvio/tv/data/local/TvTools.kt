@@ -34,7 +34,7 @@ import kotlinx.serialization.json.Json
 }
 
 /** Only scoped, typed observations. No request/response objects, file names or playback titles. */
-internal class TvTools(private val factory: ProfileDataStoreFactory) {
+internal class TvTools(private val factory: ProfileDataStoreFactory, private val context: android.content.Context) {
     private val io=CoroutineScope(Dispatchers.IO+SupervisorJob())
     private val json=Json { ignoreUnknownKeys=true }
     private val queue=Channel<suspend () -> Unit>(256)
@@ -146,7 +146,17 @@ internal class TvTools(private val factory: ProfileDataStoreFactory) {
             }
         }
     }
-    suspend fun purge(owner: LiveScope) { change(owner) { it } }
+    suspend fun purge(owner: LiveScope) {
+        change(owner) { it }
+        if (!current(owner)) return
+        store(owner).edit { prefs ->
+            if (!current(owner)) return@edit
+            val k = logKey(owner)
+            val raw = prefs[k] ?: return@edit
+            val kept = PlaybackLogHistory.read(raw, System.currentTimeMillis())
+            if (kept.isEmpty()) prefs.remove(k) else prefs[k] = json.encodeToString(kept)
+        }
+    }
 
     fun clear(owner: LiveScope, incidents: Boolean): Deferred<Boolean> {
         if (!current(owner)) return CompletableDeferred(false)
@@ -166,6 +176,86 @@ internal class TvTools(private val factory: ProfileDataStoreFactory) {
             }
         }
     }
+    // Separate budget and schema from incidents and add-on observations.
+    private fun logKey(owner: LiveScope) = stringPreferencesKey("log_v1_" + owner.binding)
+    private val logEpoch = java.util.concurrent.atomic.AtomicLong()
+    val logRevision get() = logEpoch.get()
+    private class PendingLog(var latest: PlaybackLog) {
+        val receipt = CompletableDeferred<Boolean>()
+    }
+    private val pendingLogs = mutableMapOf<String, PendingLog>()
+
+    suspend fun readLogs(owner: LiveScope): List<PlaybackLog> = withContext(Dispatchers.IO) {
+        if (!current(owner)) return@withContext emptyList()
+        val raw = store(owner).data.first()[logKey(owner)]
+        if (current(owner)) PlaybackLogHistory.read(raw, System.currentTimeMillis()) else emptyList()
+    }
+
+    fun clearLogs(owner: LiveScope): Deferred<Boolean> {
+        if (!current(owner)) return CompletableDeferred(false)
+        logEpoch.incrementAndGet()
+        return io.async {
+            try {
+                val saved = store(owner).edit { if (current(owner)) it.remove(logKey(owner)) }
+                current(owner) && saved[logKey(owner)] == null
+            } catch (_: java.io.IOException) { false }
+        }
+    }
+
+    private fun resourceSnapshot(): String {
+        val rt = Runtime.getRuntime()
+        val heap = (rt.totalMemory() - rt.freeMemory()) shr 20
+        val native = android.os.Debug.getNativeHeapAllocatedSize() shr 20
+        val am = context.getSystemService(android.app.ActivityManager::class.java)
+        val mem = android.app.ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(mem)
+        val pressure = if (am == null) "?" else if (mem.lowMemory) "LOW" else "OK"
+        val thermal = if (android.os.Build.VERSION.SDK_INT >= 29)
+            context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus else null
+        return "heap $heap MiB · native $native MiB · RAM $pressure · thermal " + (thermal ?: "—")
+    }
+
+    // Only the newest cumulative snapshot needs writing. A bounded queue and a single
+    // pending snapshot per active session keep a slow disk off the player thread.
+    fun saveLog(owner: LiveScope, log: PlaybackLog, version: Long, generation: Long): Deferred<Boolean>? {
+        fun valid() = revision == version && logRevision == generation && allowed(owner)
+        if (!valid()) return null
+        val token = "$generation-$version-" + log.id
+        synchronized(pendingLogs) {
+            pendingLogs[token]?.let {
+                it.latest = log
+                return it.receipt
+            }
+            val pending = PendingLog(log)
+            pendingLogs[token] = pending
+            val sent = queue.trySend {
+                var committed = false
+                try {
+                    val record = synchronized(pendingLogs) {
+                        pendingLogs.remove(token)
+                        pending.latest
+                    }
+                    if (valid()) {
+                        val usage = runCatching { resourceSnapshot() }.getOrDefault("—")
+                        val enriched = record.copy(resources = record.resources + " · " + usage)
+                        val key = logKey(owner)
+                        var written: String? = null
+                        val saved = store(owner).edit { prefs ->
+                            if (valid()) PlaybackLogHistory.updated(prefs[key], enriched, System.currentTimeMillis())
+                                ?.let { if (valid()) { prefs[key] = it; written = it } }
+                        }
+                        committed = written != null && saved[key] == written && valid()
+                    }
+                } finally {
+                    pending.receipt.complete(committed)
+                }
+            }
+            if (sent.isSuccess) return pending.receipt
+            pendingLogs.remove(token)
+            return null
+        }
+    }
+
     fun save(owner: LiveScope, incident: TvIncident, version: Long) {
         if (version!=revision || !allowed(owner)) return
         queue.trySend {

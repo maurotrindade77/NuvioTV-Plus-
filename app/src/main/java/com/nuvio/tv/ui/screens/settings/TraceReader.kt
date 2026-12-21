@@ -45,10 +45,35 @@ internal fun tracePages(text: String, fit: (String) -> Int): List<TracePage> = b
     }
 }
 
+/** A form feed starts a new photographed section. Existing readers use plain text. */
+internal fun traceSections(text: String, fit: (String) -> Int): List<TracePage> {
+    if ('\u000c' !in text) return tracePages(text, fit)
+    return buildList {
+        var offset = 0
+        for (section in text.split('\u000c')) {
+            // Measure a bounded chunk once per page instead of repeatedly laying out
+            // every prefix of a potentially long sequence of context samples.
+            var from = 0
+            while (from < section.length) {
+                val limit = (from + 2048).coerceAtMost(section.length)
+                val count = fit(section.substring(from, limit)).coerceIn(1, limit - from)
+                val to = from + count
+                val boundary = if (to == section.length || section[to] == '\n') to
+                    else section.lastIndexOf('\n', to - 1).takeIf { it > from } ?: to
+                val end = if (section.getOrNull(boundary) == '\n') boundary + 1 else boundary
+                add(TracePage(offset + from, offset + end))
+                from = end
+            }
+            offset += section.length + 1
+        }
+    }
+}
+
 @Composable
 internal fun TraceReader(
     title: String, identity: String, header: String, lines: List<String>, help: String,
     nextRecord: String?, advance: () -> Unit, close: () -> Unit,
+    extra: String? = null, onExtra: () -> Unit = {}, clear: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("trace_reading", 0) }
@@ -66,7 +91,7 @@ internal fun TraceReader(
         fontSize = font.sp, lineHeight = (font + 5).sp, color = Color.White,
         fontFamily = if (mono) FontFamily.Monospace else base.fontFamily
     )
-    val body = if (helping) help else lines.joinToString("\n")
+    val body = if (helping) help else remember(lines) { lines.joinToString("\n") }
     var anchor by remember(identity) { mutableIntStateOf(0) }
     var helpAnchor by remember(helping) { mutableIntStateOf(0) }
     val navigation = remember { mutableStateOf(TraceNavigation(0, listOf(TracePage(0, 0)))) }
@@ -86,7 +111,7 @@ internal fun TraceReader(
             val width = constraints.maxWidth
             val height = (constraints.maxHeight - with(density) { 4.dp.roundToPx() }).coerceAtLeast(1)
             val pages = remember(body, style, width, height, measurer) {
-                tracePages(body) { candidate ->
+                traceSections(body) { candidate ->
                     val result = measurer.measure(candidate, style, constraints = Constraints(maxWidth = width))
                     if (result.size.height <= height) candidate.length else {
                         val last = result.getLineForVerticalPosition(height.toFloat())
@@ -98,7 +123,7 @@ internal fun TraceReader(
             val offset = if (helping) helpAnchor else anchor
             val page = pages.indexOfLast { it.start <= offset }.coerceAtLeast(0)
             val range = pages[page]
-            BasicText(body.substring(range.start, range.end).removeSuffix("\n"), Modifier.fillMaxWidth(), style)
+            BasicText(body.substring(range.start, range.end).removePrefix("\u000c").removeSuffix("\n"), Modifier.fillMaxWidth(), style)
             SideEffect {
                 navigation.value = TraceNavigation(page, pages)
             }
@@ -139,6 +164,8 @@ internal fun TraceReader(
                 ReaderButton(stringResource(R.string.trace_text), Modifier.focusRequester(textFocus)) { menu = true }
                 ReaderButton(stringResource(if (helping) R.string.trace_back else R.string.trace_help),
                     Modifier.focusRequester(helpFocus)) { helping = !helping }
+                if (!helping && extra != null) ReaderButton(extra, Modifier, onExtra)
+                if (!helping && clear != null) ReaderButton(stringResource(R.string.plus_erase), Modifier, clear)
             }
         }
     }

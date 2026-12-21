@@ -82,11 +82,31 @@ class C22LocalToolsTest {
                 check(tools.options(other).first()==PlayerToolsOptions())
                 check(tools.observe(other).first().second==ToolHistory())
             }
+            val log = com.nuvio.tv.ui.screens.settings.syntheticLog()
+            val version = tools.revision
+            val epoch = tools.logRevision
+            phase("C28 log") {
+                check(tools.saveLog(stale, log, version, epoch) == null)
+                check(tools.saveLog(first, log, version, epoch)?.await() == true)
+                check(tools.readLogs(first).single().end == null)
+                check(tools.readLogs(owners.last()).isEmpty())
+                check(tools.readLogs(stale).isEmpty())
+                val end = log.copy(sequence = 2, end = "EXIT")
+                check(tools.saveLog(first, end, version, epoch)?.await() == true)
+                check(tools.saveLog(first, log, version, epoch)?.await() == false)
+                check(tools.readLogs(first).single().end == "EXIT")
+                check(!tools.clearLogs(stale).await())
+                check(tools.clearLogs(first).await())
+                check(tools.saveLog(first, end, version, epoch) == null)
+                check(tools.readLogs(first).isEmpty())
+                check(tools.observe(first).first().second.incidents.size == 1)
+            }
             phase("pause") {
                 val saved = tools.recording(first, false)
                 check(!tools.allowed(first))
                 check(saved.await())
                 check(store.data.first()[recordingKey] == false)
+                check(tools.saveLog(first, log, tools.revision, tools.logRevision) == null)
                 tools.observe(first).first { !it.first }
                 check(factory.liveSessions.state.value.scope(first.profile) == first)
             }

@@ -285,6 +285,7 @@ esac
 
 tests=(
     com.nuvio.tv.ui.screens.player.C22LocalToolsTest
+    com.nuvio.tv.ui.screens.settings.C28LogReaderTest
     com.nuvio.tv.ui.screens.player.C20PlaybackUsageAndroidTest
     com.nuvio.tv.ui.screens.player.C20SecureMediaTest
     com.nuvio.tv.ui.screens.player.C19PlaybackUsageAndroidTest
