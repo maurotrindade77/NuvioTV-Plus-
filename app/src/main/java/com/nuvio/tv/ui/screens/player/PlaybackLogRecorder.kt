@@ -31,7 +31,7 @@ internal fun AttemptTimeline.logAttempt(start: Long): LogAttempt {
         first(AttemptEvent.FIRST_FRAME), s?.responses ?: 0, s?.misses ?: 0, s?.redirects ?: 0,
         s?.recentStatuses.orEmpty(), count(AttemptEvent.LOAD_ERROR), count(AttemptEvent.LOAD_CANCELED),
         count(AttemptEvent.PLAYER_ERROR), count(AttemptEvent.SEEK), s?.clocks?.get(AttemptPhase.WAITING) ?: 0,
-        count(AttemptEvent.RECOVERY))
+        count(AttemptEvent.RECOVERY), lastHlsMiss)
 }
 
 /** Accessed on the player's application thread. No additional timer or request.
@@ -184,11 +184,26 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         fact("HLS 404 ${logToken(action)} $unit=$value bufferMs=${buffer.timeLog()} seq=${sequence.timeLog()}", true)
     }
 
+    fun recovery404(attempt: Int, resource: RejectedMediaResource?, action: String) {
+        fact("HTTP 404 ${resource?.name ?: UNKNOWN} attempt=$attempt $action", true)
+    }
+
     fun handoff(status: String, requested: Long?, target: Long?) {
         targetSequence = sequence
         appliedTarget = target.takeIf { status == "VERIFIED" }
         handoffTarget = target
-        fact("SOURCE $status requestedMs=${requested.timeLog()} targetMs=${target.timeLog()} $window", true)
+        val timeline = playerTimelineDefault(status)
+        fact("SOURCE $status requestedMs=${requested.timeLog()} targetMs=${target.timeLog()}$timeline $window", true)
+    }
+
+    private fun playerTimelineDefault(status: String): String {
+        if (status != "DEFAULT") return ""
+        val player = c._exoPlayer ?: return ""
+        val timeline = player.currentTimeline
+        val index = player.currentMediaItemIndex
+        if (index !in 0 until timeline.windowCount) return ""
+        val start = timeline.getWindow(index, androidx.media3.common.Timeline.Window()).defaultPositionMs
+        return " defaultMs=${start.timeLog()}"
     }
 
     fun playing(player: Player) {

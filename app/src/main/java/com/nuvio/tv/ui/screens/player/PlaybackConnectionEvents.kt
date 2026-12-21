@@ -2,6 +2,8 @@ package com.nuvio.tv.ui.screens.player
 
 import android.os.SystemClock
 import okhttp3.Call
+import okhttp3.HttpUrl
+import com.nuvio.tv.core.network.sameOrigin
 import com.nuvio.tv.core.network.MediaConnectionPhase
 import com.nuvio.tv.core.network.MediaConnectionTrace
 import com.nuvio.tv.core.network.MediaHttpAccess
@@ -27,6 +29,8 @@ internal class PlaybackConnectionEventListener(
     private val httpPermit: MediaHttpPermit? = null,
     private val trace: MediaConnectionTrace? = null,
     private val mode: AttemptDns = AttemptDns.UNOBSERVED,
+    private val hlsOrigin: HttpUrl? = null,
+    private val suppliedReferer: Boolean = false,
 ) : EventListener() {
 
     private val emitted = AtomicBoolean(false)
@@ -54,6 +58,7 @@ internal class PlaybackConnectionEventListener(
     private var inflightAtStart = -1
     private var hostInflightAtStart = -1
     private var code = -1
+    private var hops = 0
 
     private fun now() = SystemClock.elapsedRealtime()
 
@@ -138,6 +143,11 @@ internal class PlaybackConnectionEventListener(
         headersMs = if (callT0 > 0L) (headersT - callT0).coerceAtLeast(0L) else -1L
         code = response.code
         trace?.network(MediaConnectionPhase.HEADERS, code)
+        if (code == 404 && hlsOrigin != null && trace is PlaybackAttemptRecord && !call.isCanceled()) {
+            trace.hlsMiss(!hlsOrigin.sameOrigin(response.request.url), hops,
+                suppliedReferer, response.request.header("Referer") != null)
+        }
+        if (response.isRedirect) hops++
         (trace as? PlaybackAttemptRecord)?.range(response.code, response.request.header("Range"), response.header("Content-Range"))
         if (!response.isRedirect) {
             PlaybackConnectionEvents.setResolvedHost(response.request.url.host)
@@ -239,11 +249,14 @@ internal object PlaybackConnectionEvents : EventListener.Factory {
 
     fun bindingOf(call: Call): TraceBinding? = synchronized(bindings) { bindings[call] }
 
-    fun scopedTo(access: MediaHttpAccess, mode: AttemptDns = AttemptDns.UNOBSERVED): EventListener.Factory = EventListener.Factory { call ->
+    fun scopedTo(
+        access: MediaHttpAccess, mode: AttemptDns = AttemptDns.UNOBSERVED,
+        hlsOrigin: HttpUrl? = null, suppliedReferer: Boolean = false,
+    ): EventListener.Factory = EventListener.Factory { call ->
         // An HTTP/2 fallback inherits the parent Call's record even if the player reopened meanwhile.
         val binding = call.request().tag(TraceBinding::class.java)
             ?: access.connectionTrace?.let { TraceBinding(it()) }
         if (binding != null) synchronized(bindings) { bindings[call] = binding }
-        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace, mode)
+        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace, mode, hlsOrigin, suppliedReferer)
     }
 }

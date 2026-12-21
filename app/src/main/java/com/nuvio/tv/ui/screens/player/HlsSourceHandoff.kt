@@ -27,16 +27,12 @@ internal class HlsSourceHandoff private constructor(
         if (requested != position || next == null || next.hasEndTag) return requested
         val mapped = sharedPosition(previous,next,position) ?: proof?.destination(next, previous, position)
         if (mapped != null) return mapped
-        // With a different window and no content match, a viewer following live should
-        // stay at the destination's natural live point. Do not erase a deliberate delay.
-        if (previous.durationUs == next.durationUs) return requested
+        // Equal durations don't establish a common timeline. Leave a live
+        // viewer at the destination's own start. Only carry a deliberate delay
+        // when the new DVR window can represent it, in either direction.
         if (followingLive) return null
-        if (deliberate && next.durationUs > previous.durationUs) {
-            // With no shared object we can preserve a requested delay, not an
-            // editorial timestamp. Never copy the short window's raw offset.
-            return delayedPosition(previous, next, position)
-        }
-        return requested
+        if (deliberate) return delayedPosition(previous, next, position)
+        return requested.takeIf { it in 0 until next.durationUs / 1000 }
     }
 
     companion object {
@@ -61,14 +57,14 @@ internal class HlsSourceHandoff private constructor(
         // Preserve distance to the last published media, only on a representable,
         // uninterrupted window. Do not target the last, potentially unstable segment.
         internal fun delayedPosition(old: HlsMediaPlaylist, next: HlsMediaPlaylist, position: Long): Long? {
-            if (position !in 0 until old.durationUs / 1000 || next.durationUs <= old.durationUs ||
+            if (position !in 0 until old.durationUs / 1000 || next.durationUs <= 0L ||
                 next.targetDurationUs <= 0 || old.hasEndTag || next.hasEndTag) return null
             fun continuous(p: HlsMediaPlaylist): Boolean =
                 p.segments.size in 2..256 && p.trailingParts.isEmpty() &&
                     p.segments.all { !it.hasGapTag && it.parts.isEmpty() && it.relativeDiscontinuitySequence == 0 }
             if (!continuous(old) || !continuous(next)) return null
             val delayUs = old.durationUs - position * 1000
-            if (delayUs < maxOf(next.targetDurationUs, next.segments.last().durationUs)) return null
+            if (delayUs > next.durationUs || delayUs < maxOf(next.targetDurationUs, next.segments.last().durationUs)) return null
             return (next.durationUs - delayUs) / 1000
         }
 

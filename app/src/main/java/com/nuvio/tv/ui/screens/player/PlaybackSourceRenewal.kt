@@ -119,6 +119,14 @@ internal data class PlaybackRecoveryFailure(
     val liveWindow: Boolean = false,
 )
 
+// Media3 can prepare a failed, idle player with its existing item. Keep the
+// full reset available for the last two attempts, without changing the budget.
+internal fun PlaybackRecoveryFailure.canRetryLiveSegment(
+    attempt: Int, sameTransport: Boolean, liveHls: Boolean, resumeMs: Long?,
+): Boolean = attempt in 2..3 && sameTransport && liveHls && resumeMs == null &&
+    status == 404 && resource == RejectedMediaResource.SEGMENT && canReopen &&
+    !liveWindow && stalledAtPosition == null && !renewBeforeReopening
+
 /** A successful prepare can end an incident, but cannot refund that source's requests. */
 internal class PlaybackRecoverySession {
     val liveWindow = LiveWindowRecoveryBudget()
@@ -498,16 +506,28 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         val resume = RenewalResume(incident.resumePosition, incident.paused)
         recordLoadingDiagnosticEvent("network_recovery", if (replacement == null) "reopen" else "renewed",
             detail = "incident=${incident.id} attempt=$attempt resource=${failure.resource} status=${failure.status}")
+        fun logRecovery(action: String) {
+            if (failure.status == 404) currentLog()?.recovery404(attempt, failure.resource, action)
+        }
         if (replacement != null) {
+            logRecovery("RENEW")
             val autoSelected = autoSelectedSourceUrl == failedUrl
             linkCacheSourceUrl = null
             switchToSourceStream(replacement, renewalResume = resume)
             if (autoSelected) autoSelectedSourceUrl = currentStreamUrl
         } else {
             val player = _exoPlayer
-            if (attempt == 1 && player != null && exoHttpAttempt?.transportCancelled != true &&
+            val retrySegment = player != null && failure.canRetryLiveSegment(
+                attempt, sameTransport = lookup == null && !changedNetwork && exoHttpAttempt?.transportCancelled == false,
+                liveHls = incident.session.continuity.continuousLive &&
+                    player.currentManifest is androidx.media3.exoplayer.hls.HlsManifest,
+                resumeMs = resume.position,
+            ) && player.playbackState == Player.STATE_IDLE &&
+                player.playerError?.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+            if ((attempt == 1 || retrySegment) && player != null && exoHttpAttempt?.transportCancelled != true &&
                 liveWindowRecovery?.failed != true
             ) {
+                logRecovery("PREPARE")
                 // Keep the existing item and track overrides. Live uses its own window.
                 if (stalledAt != null && lookup == null) {
                     player.stop()
@@ -521,6 +541,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                 openExoRecoveryAttempt()
                 player.prepare()
             } else {
+                logRecovery("REBUILD")
                 releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)
                 pendingResumeProgress = null
                 _uiState.update { it.copy(pendingSeekPosition = resume.position) }

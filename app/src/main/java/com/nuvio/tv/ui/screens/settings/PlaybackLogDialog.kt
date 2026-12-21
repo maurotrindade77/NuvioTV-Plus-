@@ -61,6 +61,7 @@ internal fun playbackLogLines(log: PlaybackLog, usage: UsageItem?, reveal: Boole
         add("DNS configurado ${a.dns} · observado ${a.observed ?: "—"} · ${a.lookupMs ?: "—"} ms")
         a.issue?.let { add("DNS $it") }
         add(a.network)
+        a.lastHlsMiss?.let { add(it) }
         add("HTTP ${a.responses} · 404 ${a.misses} · mudanças ${a.statuses.joinToString(" → ").ifEmpty { "—" }}")
         add("Primeiro quadro ${a.firstFrame ?: "—"} ms · Espera ${a.waits} ms")
         add("Cargas com erro ${a.failures} · Canceladas ${a.cancelled} · Buscas ${a.seeks} · Ações ${a.actions}")

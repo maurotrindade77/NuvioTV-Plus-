@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.network
 
+import com.google.common.net.InternetDomainName
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -39,6 +40,20 @@ private val redirectOriginGuard = Interceptor { chain ->
 
 internal fun OkHttpClient.Builder.validatedMediaRedirects(): OkHttpClient.Builder =
     followSslRedirects(false).addNetworkInterceptor(redirectOriginGuard)
+
+// Only an explicitly supplied HTTPS site root is eligible. Never derive a Referer
+// from a media URL or normalize a path, userinfo, port, query or fragment away.
+private val siteRoot = Regex("https://(?:[a-zA-Z0-9-]+[.])+[a-zA-Z]{2,24}/?")
+internal fun publicHlsSite(value: String): Boolean {
+    if (value.length > 264 || !siteRoot.matches(value)) return false
+    val host = value.removePrefix("https://").removeSuffix("/").lowercase()
+    val site = try {
+        InternetDomainName.from(host)
+    } catch (_: IllegalArgumentException) {
+        return false
+    }
+    return site.isTopPrivateDomain || (host.startsWith("www.") && site.parent().isTopPrivateDomain)
+}
 
 /** Bind manifest, segment, audio and range calls from one factory to its source origin. */
 internal fun OkHttpClient.Builder.bindMediaOrigin(
@@ -84,12 +99,21 @@ internal fun OkHttpClient.Builder.bindMediaOrigin(
         }
     }
     if (supplied.isNotEmpty()) {
+        val referer = if (origin != null && httpAccess.resource == "HLS") {
+            supplied.entries.singleOrNull { it.key.equals("Referer", true) }?.value
+        } else null
+        // Keep public suffix lookups off the player thread. Evaluate on the network
+        // thread, once per factory, and only for a cross-origin read.
+        val siteAllowed by lazy { referer != null && publicHlsSite(referer) }
         addNetworkInterceptor { chain ->
             val request = chain.request()
             val source = origin ?: chain.call().request().url
             val scoped = request.newBuilder()
             for ((key, value) in supplied) {
-                if (source.sameOrigin(request.url) || key.lowercase() in publicMediaHeaders) {
+                val sendSite = referer != null && key.equals("Referer", true) && !source.sameOrigin(request.url) &&
+                    (request.method == "GET" || request.method == "HEAD") &&
+                    siteAllowed && (request.url.isHttps || (!source.isHttps && httpPermit?.active == true))
+                if (source.sameOrigin(request.url) || key.lowercase() in publicMediaHeaders || sendSite) {
                     scoped.header(key, value)
                 } else {
                     scoped.removeHeader(key)

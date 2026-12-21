@@ -120,10 +120,16 @@ internal object PlayerPlaybackNetworking {
         val proxyHeaders = defaultHeaders.filterKeys { key ->
             !key.equals("Range", ignoreCase = true)
         }
+        val origin = sourceUrl?.toHttpUrlOrNull()
         builder.checkProgressiveMedia(sourceUrl)
-            .bindMediaOrigin(sourceUrl?.toHttpUrlOrNull(), proxyHeaders, httpAccess = httpAccess)
+            .bindMediaOrigin(origin, proxyHeaders, httpAccess = httpAccess)
             .followPlaybackRedirects(httpAccess)
-        if (httpAccess.transportOwner != null) builder.eventListenerFactory(PlaybackConnectionEvents.scopedTo(httpAccess, resolverMode(baseClient.dns)))
+        if (httpAccess.transportOwner != null) {
+            builder.eventListenerFactory(PlaybackConnectionEvents.scopedTo(
+                httpAccess, resolverMode(baseClient.dns), origin.takeIf { httpAccess.resource == "HLS" },
+                proxyHeaders.keys.any { it.equals("Referer", true) },
+            ))
+        }
         val http1Client = builder
             .let { NuvioExoPlayerPerformanceHelper.applyNetworkOptimizations(it) }
             .build()

@@ -41,6 +41,7 @@ internal data class AttemptTimeline(
     val lastAppliedPlaylist: TraceHlsPlaylist?,
     val dnsSummary: PlaybackDnsSummary? = null,
     val summary: AttemptSummary? = null,
+    val lastHlsMiss: String? = null,
 )
 
 /** Process-local. Inputs contain only typed events, monotonic time and numeric codes/positions. */
@@ -213,6 +214,21 @@ internal class PlaybackAttemptRecord(
         if (closedAt == null) playlist = value
     }
 
+    private var lastHlsMiss: String? = null
+
+    // Called for the actual 404 response, on the record bound when this call began.
+    @Synchronized
+    fun hlsMiss(changed: Boolean, hops: Int, supplied: Boolean, sent: Boolean) {
+        if (closedAt != null) return
+        val origin = if (changed) "outra origem" else "mesma origem"
+        val status = when {
+            sent -> "enviado"
+            supplied -> "retido"
+            else -> "ausente"
+        }
+        lastHlsMiss = "Último 404 HLS +${clock()-start} ms · $origin · saltos $hops · Referer $status"
+    }
+
     @Synchronized
     override fun network(phase: MediaConnectionPhase, status: Int?) {
         val kind = when (phase) {
@@ -257,7 +273,7 @@ internal class PlaybackAttemptRecord(
         id, engine, dns, (closedAt ?: now) - start, closedAt?.plus(PlaybackAttemptHistory.TTL_MS),
         events.sortedBy(AttemptTimelineEvent::atMs),
         sessionId, start, playlist, dnsEvidence.snapshot(),
-        aggregate.snapshot((closedAt ?: now)-start, events.size, preparation),
+        aggregate.snapshot((closedAt ?: now)-start, events.size, preparation), lastHlsMiss,
     )
 
     private fun append(event: AttemptTimelineEvent) {
