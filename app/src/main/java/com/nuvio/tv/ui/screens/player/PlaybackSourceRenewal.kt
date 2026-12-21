@@ -272,7 +272,9 @@ internal fun PlayerRuntimeController.handleNetworkPlaybackFailure(
         if (playbackRecovery != null) cancelPlaybackSourceRenewal()
         return false
     }
-    val retryAfter = response?.headerFields?.entries
+    val segmentWait = if (response?.responseCode == 404 && resource == RejectedMediaResource.SEGMENT)
+        playbackRecoverySession.hlsBudget.remaining(response, SystemClock.elapsedRealtime()) else null
+    val retryAfter = segmentWait ?: response?.headerFields?.entries
         ?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value?.firstOrNull()
         ?.let { com.nuvio.tv.core.network.sourceRetryAfterMs(it) }
     val failure = PlaybackRecoveryFailure(message, resource, status, renewable, renewFirst, canReopen, retryAfter,

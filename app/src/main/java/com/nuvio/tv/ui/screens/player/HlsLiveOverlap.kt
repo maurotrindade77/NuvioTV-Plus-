@@ -26,8 +26,10 @@ internal class HlsLiveOverlap {
         if (manifest != null) firstManifest.countDown()
     }
 
+    fun cancelStart() { incoming?.startup?.release() }
     fun timeShifted() { enabled = true }
     fun expect(proof: Proof?) {
+        if (incoming !== proof) incoming?.startup?.release()
         incoming = proof
         if (proof == null) firstManifest.countDown()
     }
@@ -97,23 +99,28 @@ internal class HlsLiveOverlap {
     }
 
     class Proof internal constructor(private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
+        val startup = HlsProofStart()
         @Volatile var onMatch: (() -> Unit)? = null
         @Volatile private var match: Match? = null
         @Volatile private var ambiguous = false
 
-        internal fun begin(id: RepairSegment, length: Long): Reader? {
+        internal fun begin(id: RepairSegment, length: Long, window: HlsMediaPlaylist? = null): Reader? {
             val (group, offsetUs) = select(id, length) ?: return null
             if (id.durationUs - offsetUs < 3_000_000) return null
             val sizes = group.map { it.length }
-            return Reader(sizes, length - sizes.sum()) { hashes ->
+            val segment = window?.segments?.getOrNull((id.sequence - window.mediaSequence).toInt())
+            val watch = if (window != null && segment != null && onMatch != null &&
+                safeTail(window, segment.relativeStartTimeUs + offsetUs)) startup.watch() else null
+            return Reader(sizes, length - sizes.sum(), watch) { hashes ->
                 if (group.indices.all { hashes[it].contentEquals(group[it].hash) }) {
                     synchronized(this) {
                         val result = Match(id, offsetUs)
                         if (match != null && match != result) ambiguous = true
                         match = result
                     }
-                    onMatch?.invoke()
-                }
+                    val notify = onMatch
+                    if (notify != null) notify() else watch?.finished = true
+                } else watch?.finished = true
             }
         }
 
@@ -145,8 +152,9 @@ internal class HlsLiveOverlap {
             }
             if (incoming !== proof) return null
         }
-        val id = playlist?.repairSegment(url) ?: return null
-        return if (proof != null) proof.begin(id, length)
+        val current = playlist ?: return null
+        val id = current.repairSegment(url) ?: return null
+        return if (proof != null) proof.begin(id, length, current.mediaPlaylist)
         else if (length <= MAX_PART_BYTES) Reader(listOf(length)) { store(Part(id, length, it.single())) }
         else null
     }
@@ -154,12 +162,18 @@ internal class HlsLiveOverlap {
     /** Hash exactly the declared partition as the normal loader reads. A short read, range,
      * redirect, encrypted stream or an aborted load cannot create a completed match. */
     class Reader internal constructor(private val sizes: List<Long>, private var skip: Long = 0,
+                                      private val watch: HlsProofStart.Transfer? = null,
                                       private val accept: (List<ByteArray>) -> Unit) {
         private val digest = MessageDigest.getInstance("SHA-256")
         private val hashes = mutableListOf<ByteArray>()
         private var remaining = sizes.first()
         private var invalid = false
+        fun closed() {
+            if (hashes.size != sizes.size) watch?.finished = true
+        }
+
         fun read(bytes: ByteArray, offset: Int, count: Int) {
+            if (watch != null) watch.bytes += count
             val ignored = minOf(skip, count.toLong())
             skip -= ignored
             var at = offset + ignored.toInt()
@@ -167,6 +181,7 @@ internal class HlsLiveOverlap {
             while (!invalid && at < end && hashes.size < sizes.size) {
                 if (remaining == sizes[hashes.size] && bytes[at] != 0x47.toByte()) {
                     invalid = true
+                    watch?.finished = true
                     return
                 }
                 val take = minOf(remaining, (end - at).toLong()).toInt()
@@ -176,7 +191,7 @@ internal class HlsLiveOverlap {
                 if (remaining == 0L) {
                     hashes.add(digest.digest())
                     if (hashes.size == sizes.size) {
-                        if (at == end) accept(hashes)
+                        if (at == end) accept(hashes) else watch?.finished = true
                         return
                     }
                     remaining = sizes[hashes.size]

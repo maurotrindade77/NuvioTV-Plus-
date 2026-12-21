@@ -36,6 +36,7 @@ internal class PlaybackHttpAttempt(
 
     fun cancelTransport() {
         transportCancelled = true
+        hls?.repair?.overlap?.cancelStart()
         hls?.repair?.invalidate()
         transportOwner.revoke()
     }

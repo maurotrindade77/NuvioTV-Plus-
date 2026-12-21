@@ -2,6 +2,7 @@
 # Run one installation per runner. Gradle UTP has a shorter timeout than the feature film.
 set -euo pipefail
 edition=${C17_LAB#*-}
+if [[ "$TCL_LAB_STAGE" == c27verify && ( "$edition" == H || "$edition" == J ) ]]; then edition=A; fi
 if [[ "$edition" == A ]]; then
     control_tree
     cd "$control"
@@ -58,7 +59,7 @@ select_mode "$edition"
 digest=$(sha256sum "$app" | cut -d' ' -f1)
 testsha=$(sha256sum "$tests" | cut -d' ' -f1)
 for trial in check full; do
-    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock || "$TCL_LAB_STAGE" == vodclock || "$TCL_LAB_STAGE" == joint || "$TCL_LAB_STAGE" == display || "$TCL_LAB_STAGE" == repair || "$TCL_LAB_STAGE" == continuity || "$TCL_LAB_STAGE" == overlap || "$TCL_LAB_STAGE" == c27study || "$TCL_LAB_STAGE" == c27cover || "$TCL_LAB_STAGE" == c27gate ]] || break
+    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock || "$TCL_LAB_STAGE" == vodclock || "$TCL_LAB_STAGE" == joint || "$TCL_LAB_STAGE" == display || "$TCL_LAB_STAGE" == repair || "$TCL_LAB_STAGE" == continuity || "$TCL_LAB_STAGE" == overlap || "$TCL_LAB_STAGE" == c27study || "$TCL_LAB_STAGE" == c27cover || "$TCL_LAB_STAGE" == c27gate || "$TCL_LAB_STAGE" == c27verify ]] || break
     mkdir -p "$out/$trial"
     obs="$out/$trial/observations.txt"
     "${adb[@]}" shell am force-stop com.nuviodebug.com
@@ -70,7 +71,7 @@ for trial in check full; do
     if [[ "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == joint ]]; then method=sportCases; fi
     if [[ "$C17_LAB" == stuck-* || "$C17_LAB" == loss-* || "$C17_LAB" == lag-* ]]; then method=stagnation; fi
     fixture_class=C21DurationTest
-    if [[ "$TCL_LAB_STAGE" == repair || "$TCL_LAB_STAGE" == continuity || "$TCL_LAB_STAGE" == overlap || "$TCL_LAB_STAGE" == c27study || "$TCL_LAB_STAGE" == c27cover || "$TCL_LAB_STAGE" == c27gate ]]; then fixture_class=C24DisplayTest; method=sportCases; fi
+    if [[ "$TCL_LAB_STAGE" == repair || "$TCL_LAB_STAGE" == continuity || "$TCL_LAB_STAGE" == overlap || "$TCL_LAB_STAGE" == c27study || "$TCL_LAB_STAGE" == c27cover || "$TCL_LAB_STAGE" == c27gate || "$TCL_LAB_STAGE" == c27verify ]]; then fixture_class=C24DisplayTest; method=sportCases; fi
     if [[ "$TCL_LAB_STAGE" == display ]]; then
         fixture_class=C24DisplayTest
         if [[ "$trial" == check ]]; then method=surfaceBinding; else method=sportCases; fi

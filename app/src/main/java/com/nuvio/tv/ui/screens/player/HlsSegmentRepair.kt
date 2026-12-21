@@ -18,6 +18,21 @@ import java.util.concurrent.atomic.AtomicReference
 internal class HlsRepairBudget {
     private val used = LinkedHashSet<Pair<Int, Long>>()
     private var next = 0L
+    // Associate the instruction with the actual terminal exception, never a
+    // hostname or the next segment. A completed wait is not restarted at fatal.
+    private var pending: java.lang.ref.WeakReference<InvalidResponseCodeException>? = null
+    private var until = 0L
+
+    @Synchronized fun remember(error: InvalidResponseCodeException, now: Long) {
+        val header = error.headerFields.filterKeys { it.equals("Retry-After", true) }.values.flatten()
+            .singleOrNull() ?: return
+        val delay = com.nuvio.tv.core.network.sourceRetryAfterMs(header) ?: return
+        pending = java.lang.ref.WeakReference(error)
+        until = now + delay.coerceAtMost(Long.MAX_VALUE - now)
+    }
+
+    @Synchronized fun remaining(error: InvalidResponseCodeException, now: Long): Long? =
+        if (pending?.get() === error) (until - now).coerceAtLeast(0L) else null
 
     @Synchronized fun claim(segment: RepairSegment, now: Long): Boolean {
         if (now < next || !used.add(segment.playlist.hashCode() to segment.sequence)) return false
@@ -98,6 +113,8 @@ internal class HlsSegmentRepair(
         private val publication = AtomicReference<CountDownLatch?>()
         private var horizon = start + window.available()
         private var baseline = window.live
+        private var thirdPublication: LivePublication? = null
+        private var fourthUsed = false
         private var limit = horizon
 
         fun changed() { publication.get()?.countDown() }
@@ -186,12 +203,57 @@ internal class HlsSegmentRepair(
                 if (!transfer(fresh)) return false
                 request.set(null) // The preceding call has already closed.
                 if (!valid()) return false
+                thirdPublication = fresh.live
                 report(if (waitMs == null) "republished" else "retry_after", clock() - start)
                 return true
             } finally {
                 publication.set(null)
             }
         }
+
+        // No timeout-driven fourth request. A further publication must already
+        // have arrived during GET 3, or that GET itself must supply a short delay.
+        // A completed 200 on this exact route is still required to resume reading.
+        fun retryOnEvidence(failure: InvalidResponseCodeException): Boolean {
+            if (fourthUsed || !valid() || !failure.directMiss()) return false
+            fourthUsed = true
+            val directives = failure.headerFields.filterKeys { it.equals("Retry-After", true) }.values.flatten()
+            val delay = if (directives.isEmpty()) null else {
+                val seconds = directives.singleOrNull()?.trim()?.singleOrNull()?.takeIf { it in '1'..'8' }
+                    ?: return false
+                seconds.digitToInt() * 1000L
+            }
+            val before = sample(url) ?: return false
+            if (!sameTimeline(before) || !valid()) return false
+            val now = clock()
+            horizon = minOf(horizon, now + before.available())
+            val reserve = maxOf(3000L, 2 * before.transferMs)
+            if (horizon - now <= (delay ?: 0L) + reserve) return false
+            if (delay == null) {
+                val previous = thirdPublication ?: return false
+                val current = before.live ?: return false
+                if (current.endSequence <= previous.endSequence) return false
+            }
+            limit = horizon
+            if (delay != null) {
+                report("server_wait", delay)
+                if (stopped.await(delay, TimeUnit.MILLISECONDS) || !valid()) return false
+            }
+            val fresh = if (delay == null) before else sample(url) ?: return false
+            if (fresh.available() <= reserve || horizon - clock() <= reserve || !transfer(fresh)) return false
+            request.set(null)
+            if (!valid()) return false
+            report(if (delay == null) "new_publication" else "server_retry", clock() - start)
+            return true
+        }
+
+    }
+
+    fun hasDirective(error: InvalidResponseCodeException) = budget.remaining(error, clock()) != null
+
+    fun recordDirective(error: InvalidResponseCodeException) {
+        if (error.responseCode == 404 && error.directMiss() &&
+            error.headerFields.keys.any { it.equals("Retry-After", true) }) budget.remember(error, clock())
     }
 
     fun invalidate() {

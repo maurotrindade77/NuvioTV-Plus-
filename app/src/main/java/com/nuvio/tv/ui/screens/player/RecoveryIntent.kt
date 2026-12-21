@@ -28,6 +28,7 @@ internal class RecoveryIntent(private val controller: PlayerRuntimeController) {
 
 internal fun PlayerRuntimeController.newPlaybackCommand(seek: Long? = null, replace: Boolean = false) {
     exoHttpAttempt?.hls?.repair?.invalidate()
+    exoHttpAttempt?.hls?.repair?.overlap?.cancelStart()
     commandSerial++
     sourceFallbackJob?.cancel()
     sourceStartupTimeoutJob?.cancel()

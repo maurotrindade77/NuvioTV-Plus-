@@ -32,7 +32,7 @@ private fun record(line: String) { Log.i("C21Clock",line) }
 
 /** The same encoded TS packets in 3.003 and 15.015 second groups. The source clock
  * is known to this server only. The player gets no artificial live position. */
-internal class SportServer(val case: String, val direct: Boolean, val retryAfter: Boolean = false) {
+internal class SportServer(val case: String, val direct: Boolean, val retryAfter: Boolean = false, val fourth: Boolean = false) {
     private val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"timeline")
     val study=C27Study(case)
     private val shift = if (study.extended) -10 else if (case.contains("skew")) 10 else 0
@@ -100,7 +100,7 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
             if (retryAfter) { rejected[clip] = route; vodMisses++ }
             return true
         }
-        if (retryAfter && rejected[clip] == route && vodMisses == 1) {
+        if (retryAfter && rejected[clip] == route && vodMisses in 1..(if (fourth) 2 else 1)) {
             vodMisses++
             return true
         }
@@ -194,14 +194,16 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
         val failed=step==5 && reject(clip,route)
         record("sportGet=$t clip=$clip step=$step route=$route ageMs=$offset first=$oldest reserve=$reserve fail=$failed")
         if(failed) {
-            val wait=if(case.startsWith("joint-") || finite) 355L else (reserve-15000).coerceIn(0,9500)+355
+            val wait=if(case.startsWith("joint-") || finite || (study.signalled && study.countForSignal>=2)) 355L else (reserve-15000).coerceIn(0,9500)+355
             pendingMisses.incrementAndGet()
             try {
                 Thread.sleep(wait)
                 if (firstError<0) firstError=age
                 record("sport404=$age clip=$clip route=$route reserve=$reserve inWindow=${eligible(clip)} wait=$wait")
                 return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store").apply {
-                    if (retryAfter && vodMisses == 2) setHeader("Retry-After", "1")
+                    if ((retryAfter && vodMisses in 2..3) || (study.signalled && study.countForSignal in 2..3)) {
+                        setHeader("Retry-After", "1")
+                    }
                 }
             } finally {
                 pendingMisses.decrementAndGet()
@@ -288,7 +290,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
             val method=item.substringAfter(':',"production")
             val exerciseSwap=series=="swap" && !short
             val direct=!case.startsWith("ab") && !case.startsWith("joint-") && case!="joined"
-            val server=SportServer(case,direct,method=="retryAfter")
+            val server=SportServer(case,direct,method=="retryAfter" || method=="fourth",method=="fourth")
             // Retain the shared catalog ID across VOD and the following live switch
             // to exercise an unrelated resume entry in the progress database.
             val timeline=TestTimeline(trial,route=if (server.finite) case else "channel",sport=server)

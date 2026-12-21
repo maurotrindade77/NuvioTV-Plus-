@@ -9,6 +9,8 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Synthetic provider controls, never compiled into the TV application. */
 internal class C27Study(private val case: String) {
     val hole = case.startsWith("hole-")
+    val signalled = case=="hole-return" || case=="hole-exhausted"
+    val countForSignal get()=count.get()
     val edge = case.startsWith("ab-edge-")
     val screen = case.startsWith("ab-delayed-trim-")
     val extended = edge && case.contains("-rich")
@@ -26,7 +28,7 @@ internal class C27Study(private val case: String) {
         val request = count.incrementAndGet()
         val fail = when (case) {
             "hole-third" -> request < 3
-            "hole-fourth", "hole-falsegap" -> request < 4
+            "hole-fourth", "hole-falsegap", "hole-return" -> request < 4
             else -> true
         }
         log("holeAt=$time clip=$clip ordinal=$request fail=$fail")
@@ -77,6 +79,13 @@ internal class C27Study(private val case: String) {
 
     companion object {
         fun cases(trial: String): List<String>? = when (trial) {
+            "repair-H-full","repair-K-full" -> listOf(
+                "ab-delayed-trim-plain","ab-delayed-trim-paced","ab-delayed-trim-paced-timeout",
+                "ab-delayed-trim-paced-hint","ab-delayed-trim-paced","ab-delayed-trim-plain",
+                "ab-delayed-trim-paced-timeout","ab-delayed-trim-paced","ab-shared","ab-delayed-full",
+                "joint-healthy","ab-explicit")
+            "repair-J-full","repair-L-full" -> listOf(
+                "hole-return","movie:fourth","series:fourth","hole-exhausted","hole-third","hole-fourth")
             "repair-U-full","repair-R-full","repair-T-full" -> listOf(
                 "ab-delayed-trim-plain","ab-delayed-trim-paced","ab-delayed-trim-paced-timeout",
                 "ab-delayed-trim-paced-hint","ab-delayed-trim-paced","ab-delayed-trim-plain")

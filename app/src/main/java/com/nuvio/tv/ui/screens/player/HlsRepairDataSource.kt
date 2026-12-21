@@ -58,22 +58,35 @@ internal class HlsRepairDataSource private constructor(
                 binding.lease = ticket
                 original = failure
                 if (!ticket.ready()) throw failure
-                val length = try {
-                    source.open(dataSpec)
-                } catch (second: InvalidResponseCodeException) {
-                    if (second.responseCode != 404 || second.dataSpec !== dataSpec ||
-                        binding.exchange?.direct != true) throw second
-                    source.close()
-                    if (!ticket.lastChance(second)) throw failure
-                    source.open(dataSpec)
+                // One loader and one lease. Only a new instruction or a new
+                // publication during attempt 3 can admit the final exchange.
+                for (attempt in 2..4) {
+                    val length = try {
+                        source.open(dataSpec)
+                    } catch (miss: InvalidResponseCodeException) {
+                        if (miss.responseCode != 404 || miss.dataSpec !== dataSpec ||
+                            binding.exchange?.direct != true) throw miss
+                        source.close()
+                        repair.recordDirective(miss)
+                        val again = when (attempt) {
+                            2 -> ticket.lastChance(miss)
+                            3 -> ticket.retryOnEvidence(miss)
+                            else -> false
+                        }
+                        if (!again) throw miss
+                        continue
+                    }
+                    if (!ticket.valid() || length == 0L || source.responseCode != 200) throw failure
+                    remaining = length
+                    return length
                 }
-                if (!ticket.valid() || length == 0L || source.responseCode != 200) throw failure
-                remaining = length
-                return length
+                throw failure
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
                 throw failure
             } catch (e: IOException) {
+                if (e is InvalidResponseCodeException && e.dataSpec === dataSpec &&
+                    binding.exchange?.direct == true && repair.hasDirective(e)) throw e
                 // Keep explicit server backoff intact, including its status and headers.
                 if (e is InvalidResponseCodeException && e.responseCode in setOf(429,503) &&
                     e.headerFields.keys.any { it.equals("Retry-After",true) }) throw e
@@ -106,6 +119,7 @@ internal class HlsRepairDataSource private constructor(
                 !ticket.valid() -> "cancelled"
                 else -> "unavailable"
             })
+            overlap?.closed()
             overlap = null
             binding.lease = null
             binding.exchange = null

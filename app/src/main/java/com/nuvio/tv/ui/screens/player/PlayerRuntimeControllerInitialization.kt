@@ -1079,7 +1079,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     .setTrackSelector(trackSelector!!)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(playerDataSourceFactory, effectiveExtractorsFactory))
                     .setRenderersFactory(renderersFactory)
-                    .setLoadControl(loadControl)
+                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null) loadControl
+                        else HlsStartControl(loadControl, liveHandoff.proof.startup))
                     .setReleaseTimeoutMs(PLAYER_RELEASE_TIMEOUT_MS)
                     .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
                     .build()
@@ -1106,7 +1107,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     httpAccess = exoAttempt.access)
                 ExoPlayer.Builder(context)
                     .setBandwidthMeter(bandwidthMeter)
-                    .setLoadControl(loadControl)
+                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null) loadControl
+                        else HlsStartControl(loadControl, liveHandoff.proof.startup))
                     .setTrackSelector(trackSelector!!)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(playerDataSourceFactory, effectiveExtractorsFactory))
                     .setReleaseTimeoutMs(PLAYER_RELEASE_TIMEOUT_MS)
@@ -1203,6 +1205,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
                 }
                 var handoff = liveHandoff
+                var provisionalFrame = false
                 val switchCommand = commandSerial
                 fun consumeHandoff() {
                     handoff?.proof?.onMatch = null
@@ -1225,7 +1228,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                 }
                 liveHandoff?.proof?.let { proof ->
                     val application = android.os.Handler(applicationLooper)
-                    proof.onMatch = { application.post { alignBeforeReady() } }
+                    proof.onMatch = {
+                        if (!application.post {
+                                try { alignBeforeReady() } finally { proof.startup.release() }
+                            }) proof.startup.release()
+                    }
                     exoAttempt.hls?.repair?.overlap?.expect(proof)
                 }
                 val initialMediaSource = mediaSourceFactory.createMediaSource(
@@ -1606,10 +1613,22 @@ internal fun PlayerRuntimeController.initializePlayer(
                         exoAttempt.hls?.repair?.invalidate()
                     }
 
+                    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        if (!playWhenReady && provisionalFrame && isCurrentAttempt()) {
+                            liveHandoff?.proof?.startup?.release()
+                            provisionalFrame = false
+                            finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
+                        }
+                    }
+
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         if (!isPlaying) exoAttempt.hls?.repair?.invalidate()
                         if (!isCurrentAttempt()) return
                         usagePlaying(isPlaying, isCurrentMediaItemLive)
+                        if (isPlaying && provisionalFrame && handoff == null) {
+                            provisionalFrame = false
+                            finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
+                        }
                         if (isPlaying && userPausedManually) {
                             pause()
                             return
@@ -1695,7 +1714,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                         }
                         refreshStableProgressResetGate()
                         cancelFirstFrameWatchdog()
-                        finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
+                        // A rendered frame during initial buffering can belong to
+                        // the provisional live point. Keep only an existing cover.
+                        provisionalFrame = liveHandoff?.proof != null && !isTunneledPlayback &&
+                            !isPlaying && playWhenReady && !userPausedManually &&
+                            _uiState.value.showLoadingOverlay && commandSerial == switchCommand
+                        if (!provisionalFrame) finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
 
                         if (isFirstFrame) {
                             currentDiagnostics = recordFirstFrameDiagnostics(this@apply, currentDiagnostics, playerSettings)
