@@ -356,12 +356,13 @@ jobs:
       - name: Run the TCL JVM tests
         if: env.TCL_UNSIGNED_RELEASE == 'true'
         run: |
+          python3 -B docs/optimization/tcl-p755/C28/lab/continuidade.py
           # Keep the two large Kotlin compilations out of each other's memory budget.
           ./gradlew --max-workers=2 -PtclUnsignedRelease=true :app:testFullDebugUnitTest --stacktrace
           ./gradlew --max-workers=2 -PtclUnsignedRelease=true :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
             --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
-            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*C26*' --tests '*C27*' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
+            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*C26*' --tests '*C27*' --tests '*C28*' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
             --tests '*EpisodeRatingsRepositoryTest' --tests '*PlayerStartupPlaybackPolicyTest' \
             --tests '*ManifestPrefixDashTest' --tests '*MemoryBudget*' --stacktrace
           mkdir -p "$RUNNER_TEMP/tcl-android-fixtures"
@@ -391,9 +392,9 @@ jobs:
               names = ["C19PlaybackUsageTest", "C20PlaybackUsageTest", "CurrentStreamIndexTest",
                        "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
                        "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest", "C22PassiveTest", "ParallelRangeChunkLeaseTest"]
-              cases = sorted(file.stem for file in Path("app/src/test").rglob("C2[4567]*Test.kt"))
-              if not {"C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
-                  raise SystemExit(f"{task}: missing C24–C27 test classes")
+              cases = sorted(file.stem for file in Path("app/src/test").rglob("C2[45678]*Test.kt"))
+              if not {"C28IncidentTest","C28LogTest","C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
+                  raise SystemExit(f"{task}: missing C24–C28 test classes")
               for name in names + cases:
                   source, = Path("app/src/test").rglob(name + ".kt")
                   expected = {method.strip(chr(96)) for method in
