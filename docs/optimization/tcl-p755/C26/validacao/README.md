@@ -1,6 +1,6 @@
 # Validação das correções da C26
 
-Os testes exercitam o leitor HLS da revisão [996350387](https://github.com/maurotrindade77/NuvioTV-Plus-/commit/99635038792264bd36172acdc0e35d8827df0571). O código nesta pasta não é empacotado no aplicativo.
+Os testes exercitam o leitor HLS da revisão [afc8795d1](https://github.com/maurotrindade77/NuvioTV-Plus-/commit/afc8795d194c8cdeaa3dc31ee0284237a2ab85f2). O código nesta pasta não é empacotado no aplicativo.
 
 ## Reprodução local
 
@@ -19,3 +19,15 @@ As contraprovas incluem a ausência de um bloco em todas as tentativas, a respos
 ## Android TV
 
 A suíte `repair` testa a C25 e a C26 com o mesmo servidor e também verifica a atualização de perfis sintéticos. A suíte `display` mede tempo e imagens na tela, inclusive com um alvo temporal forçado pelo teste. Esse alvo só existe na instrumentação. O sucesso da coleta ainda requer inspeção dos erros, das transições e da progressão do áudio e do vídeo.
+
+A prova local também inicia o GET do destino antes da notificação da primeira playlist. No primeiro caso a notificação chega 25 ms após o servidor receber o pedido. No segundo, só depois da leitura completa. A prova exige que os bytes cheguem intactos nos dois casos e que apenas o primeiro autorize a busca.
+
+### Reprocessamento dos artefatos
+
+Com o arquivo `data/acoes.json` do relatório de entrega, Python 3.11+ e acesso aos artefatos via GitHub CLI, execute na raiz do repositório
+
+```sh
+python3 docs/optimization/tcl-p755/C26/validacao/lab/artefatos.py /tmp/c26-android
+```
+
+Isso baixa apenas os artefatos de teste, confere os identificadores, as revisões e os resumos SHA-256 e recalcula as tabelas. Os ZIPs do Actions têm retenção limitada. Os CSVs de eventos sintéticos permanecem no repositório. A suíte de diagnóstico `overlap` usa uma cópia temporária com registros adicionais e não participa da assinatura.

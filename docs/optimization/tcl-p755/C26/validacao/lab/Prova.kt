@@ -144,6 +144,33 @@ class Prova {
                 if (kind=="atraso") File("destino.ts").writeBytes(bytes)
                 output.appendText("$kind,1,${bytes.size},${now()-t},${if(got!=null)"coincide" else "veto"},$at,$expected,${got?:""}\n")
             }
+            // Recreate a loader that reaches the first destination object before the UI
+            // publishes the initial timeline. Missing evidence must not damage the body.
+            for (arrives in listOf(true, false)) {
+                val proof = checkNotNull(a.overlap.capture(old,15298))
+                val b = HlsSegmentRepair(HlsRepairBudget(), {null})
+                b.overlap.expect(proof)
+                val bytes = group(55)
+                val before = server.requestCount
+                send(bytes)
+                val pool = Executors.newSingleThreadExecutor()
+                try {
+                    val t = now()
+                    val load = pool.submit<ByteArray> { pull(b,5,55) }
+                    while (server.requestCount == before && now()-t < 2000L) Thread.sleep(1)
+                    check(server.requestCount == before+1)
+                    if (arrives) {
+                        Thread.sleep(25)
+                        b.overlap.applied(next)
+                    }
+                    check(load.get(2, TimeUnit.SECONDS).contentEquals(bytes))
+                    if (!arrives) b.overlap.applied(next)
+                    val got = proof.destination(next.mediaPlaylist,old.mediaPlaylist,15298)
+                    check(got == if (arrives) 111394L else null)
+                    val kind = if (arrives) "lista_depois_do_get" else "lista_depois_da_leitura"
+                    output.appendText("$kind,1,${bytes.size},${now()-t},${if(got!=null)"coincide" else "veto"},15298,111394,${got?:""}\n")
+                } finally { pool.shutdownNow() }
+            }
             val delayed = HlsSegmentRepair(HlsRepairBudget(),{null})
             delayed.overlap.applied(manifest(51,1))
             delayed.overlap.timeShifted()
