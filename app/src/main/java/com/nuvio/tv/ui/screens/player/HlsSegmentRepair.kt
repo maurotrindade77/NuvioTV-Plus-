@@ -125,13 +125,20 @@ internal class HlsSegmentRepair(
                 fresh.live?.presentationUs == window.live?.presentationUs &&
                 fresh.live?.targetUs == window.live?.targetUs
 
-        private fun transfer(fresh: RepairWindow): Boolean {
+        private fun transfer(fresh: RepairWindow, firstRetry: Boolean = false): Boolean {
             if (!sameTimeline(fresh)) return false
             val now = clock()
             horizon = minOf(horizon, now + fresh.available())
             // The exchange timeout is shorter than the playback deadline. An HTTP miss
             // can release that call early. Never extend the original playback deadline.
-            limit = minOf(horizon, now + (fresh.transferMs * 3).coerceIn(3000, 10000))
+            val normal = (fresh.transferMs * 3).coerceIn(3000, 10000)
+            // A server can take much longer to report a missing block than to serve a
+            // normal body. On long live segments reserve time for that response, still
+            // leaving two estimated transfers or 3 s for a possible final request.
+            val allowance = if (firstRetry && fresh.live != null) {
+                minOf(fresh.live.targetUs / 1000, 11_000L, horizon - now - maxOf(3000L, 2 * fresh.transferMs))
+            } else 0L
+            limit = minOf(horizon, now + maxOf(normal, allowance))
             return valid() && limit - now > fresh.transferMs
         }
 
@@ -139,7 +146,7 @@ internal class HlsSegmentRepair(
             if (!valid() || stopped.await(DELAY, TimeUnit.MILLISECONDS) || !valid()) return false
             val fresh = sample(url) ?: return false
             baseline = fresh.live
-            return transfer(fresh)
+            return transfer(fresh, firstRetry = true)
         }
 
         // Called exactly once, after closing the second, direct 404 and before any media

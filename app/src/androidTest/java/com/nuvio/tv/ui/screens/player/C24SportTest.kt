@@ -59,7 +59,7 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
     private var unavailableUntil = -1
     @Volatile private var vodMisses = 0
     private val failMedia = late || case in setOf("single","persistent","timeout-single","alt","alt-both","joined")
-    fun origin(b: Boolean): Int = if (b) 20-shift+(age/15015).toInt()*5 else 50+(age/3003).toInt()
+    fun origin(b: Boolean): Int = if (b && case=="ab-shared") origin(false)-8 else if (b) 20-shift+(age/15015).toInt()*5 else 50+(age/3003).toInt()
     fun eligible(id: Int) = id in latest until latest+50
 
     @Synchronized private fun sequence(t: Long): Int {
@@ -141,6 +141,14 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
                 timeouts.compareAndSet(0,1)) {
                 record("sportTimeout=$t resource=manifest reserve=$reserve")
                 response.setHeadersDelay(17500,TimeUnit.MILLISECONDS)
+            }
+            if (b && case=="ab-shared") {
+                // Same published media, different window. B is two clips further ahead.
+                val first=origin(true)
+                return response.setBody(buildString {
+                    append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:$first\n")
+                    repeat(30) { append("#EXTINF:3.003,\n/s/1/0/${first+it}.ts\n") }
+                })
             }
             val first=if(b) sequence(t) else origin(false)
             val step=if(b) 5 else 1
@@ -233,7 +241,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val series=trial.substringBefore('-')
         val cases=when {
             short -> listOf("direct")
-            series=="repair" -> listOf("ab-delayed","late","ab-delayed-late","late:hold","movie:retryAfter",
+            series=="repair" -> listOf("ab-delayed","ab-shared","ab-delayed-full","ab-delayed-trim",
+                "late","ab-delayed-late","late:hold","movie:retryAfter",
                 "single","single:pause","persistent","movie","series","joint-healthy")
             series=="display" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned","single","persistent")
             series=="joint" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned")
@@ -296,8 +305,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 val budget=when {
                     short -> 5500L
                     exerciseSwap -> if(case.startsWith("aba")) 34000L else 22000L
-                    case=="joint-healthy" || (series=="repair" && case=="ab-delayed") -> 26000L
-                    series=="repair" && case in setOf("persistent","late","ab-delayed-late") -> 66000L
+                    case=="joint-healthy" || (series=="repair" && case.startsWith("ab-") && !case.endsWith("-late")) -> 26000L
+                    series=="repair" && case in setOf("persistent","late","ab-delayed-late") -> 96000L
                     series=="repair" && server.finite -> 87000L
                     series=="repair" -> 150000L
                     series=="joint" || series=="display" -> 179000L
@@ -364,8 +373,14 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                         if(server.armedAt<0 && p.isPlaying && elapsed>=1500) server.armedAt=t
                         if(case.contains("delayed") && !selected && elapsed>=1800 && p.isPlaying) {
                             selected=true
-                            p.seekTo(18000)
-                            record("sportManual=$t target=18000")
+                            // Two controlled initial delays, then an unmodified user source switch.
+                            val manual=when (case) {
+                                "ab-delayed-full" -> (55L-seq)*3003+300
+                                "ab-delayed-trim" -> (56L-seq)*3003+300
+                                else -> 18000L
+                            }
+                            p.seekTo(manual)
+                            record("sportManual=$t target=$manual")
                         }
                         val back=case.startsWith("aba") && did && !second && elapsed>17500
                         val go=(!direct || case=="ba") && !did && elapsed>6000
@@ -373,7 +388,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             val b=!back && case!="ba"
                             val absolute=seq*step*3003L+position
                             val target=absolute-server.origin(b)*3003L
-                            val extent=if(b) 150150L else 60060L
+                            val extent=if (b && case=="ab-shared") 90090L else if(b) 150150L else 60060L
                             switch(b)
                             val proposed=c.uiState.value.pendingSeekPosition
                             val applied=when {
@@ -408,6 +423,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 }
                 main {
                     val t=server.age
+                    c.loadingDiagnosticEvents.filter { it.phase=="hls_handoff" || it.phase=="hls_segment_404" }
+                        .forEach { record("sportAction=${it.elapsedMs} phase=${it.phase} event=${it.message} detail=${it.detail}") }
                     record("sportResult=$case policy=$method t=$t elapsed=${t-start} last=$lastPair worstGap=$gap bothMs=$timePlaying measured=$monitored errors=${events.errors} fatals=${events.fatal} injections=${server.failures.get()} first404=${server.firstError} manifestsDelayed=${server.timeouts.get()} requests=${server.requests.get()} routes=${server.changes.get()} attemptsChanged=$changes observedRetries=${server.attempts.get()} terminal=$endState did=$did second=$second explicit=$explicit command=$clicked ${probe.result()}")
                     if (method!="exit" || !clicked) c.stopAndRelease()
                 }

@@ -62,6 +62,29 @@ internal class HlsLiveOverlap {
                     }
                 }
             }
+            if (candidates.isEmpty()) {
+                // A seek in A can start one part into the larger block from B. Anchor
+                // backwards from its end. The unseen prefix must be exactly one whole
+                // published interval. No scene inside that prefix can be selected.
+                val first = span.firstOrNull { known[it] != null }
+                if (first != null && first > span.first && first < index) {
+                    val interval = p.segments[first - 1].durationUs
+                    val group = mutableListOf<Part>()
+                    var duration = interval
+                    for (end in first..minOf(first + 6, span.last)) {
+                        val part = known[end] ?: break
+                        if (part.id.durationUs != interval) break
+                        group.add(part)
+                        duration += interval
+                        if (duration == id.durationUs && end > index && group.size >= 3) {
+                            val prefix = length - group.sumOf { it.length }
+                            if (prefix in 188L..MAX_PART_BYTES && prefix % 188L == 0L)
+                                candidates.add(group to (timeUs - p.segments[first - 1].relativeStartTimeUs))
+                            break
+                        }
+                    }
+                }
+            }
             candidates.singleOrNull()
         }
     }
@@ -74,7 +97,8 @@ internal class HlsLiveOverlap {
         internal fun begin(id: RepairSegment, length: Long): Reader? {
             val (group, offsetUs) = select(id, length) ?: return null
             if (id.durationUs - offsetUs < 3_000_000) return null
-            return Reader(group.map { it.length }) { hashes ->
+            val sizes = group.map { it.length }
+            return Reader(sizes, length - sizes.sum()) { hashes ->
                 if (group.indices.all { hashes[it].contentEquals(group[it].hash) }) {
                     synchronized(this) {
                         val result = Match(id, offsetUs)
@@ -108,13 +132,16 @@ internal class HlsLiveOverlap {
 
     /** Hash exactly the declared partition as the normal loader reads. A short read, range,
      * redirect, encrypted stream or an aborted load cannot create a completed match. */
-    class Reader internal constructor(private val sizes: List<Long>, private val accept: (List<ByteArray>) -> Unit) {
+    class Reader internal constructor(private val sizes: List<Long>, private var skip: Long = 0,
+                                      private val accept: (List<ByteArray>) -> Unit) {
         private val digest = MessageDigest.getInstance("SHA-256")
         private val hashes = mutableListOf<ByteArray>()
         private var remaining = sizes.first()
         private var invalid = false
         fun read(bytes: ByteArray, offset: Int, count: Int) {
-            var at = offset
+            val ignored = minOf(skip, count.toLong())
+            skip -= ignored
+            var at = offset + ignored.toInt()
             val end = offset + count
             while (!invalid && at < end && hashes.size < sizes.size) {
                 if (remaining == sizes[hashes.size] && bytes[at] != 0x47.toByte()) {

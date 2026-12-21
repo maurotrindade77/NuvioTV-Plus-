@@ -199,14 +199,14 @@ class C26ContinuityTest {
     }
     private fun match(
         nextId: Int = 107, corrupt: Boolean = false, partial: Boolean = false, gap: Boolean = false,
-        duplicate: Boolean = false, at: Long = 21_416,
+        duplicate: Boolean = false, at: Long = 21_416, first: Int = 55,
     ): Long? {
         val source = HlsLiveOverlap()
         val from = list()
         source.applied(from)
         assertNull(source.begin(uri(55),part(55).size.toLong()))
         source.timeShifted()
-        for (i in 55..69) record(source,i,part(if (duplicate && i == 58) 57 else i))
+        for (i in first..69) record(source,i,part(if (duplicate && i == 58) 57 else i))
         val proof = source.capture(from,at) ?: return null
         val destination = HlsLiveOverlap()
         val to = list(100,10,5,if (gap) "#EXT-X-GAP\n" else "")
@@ -228,5 +228,34 @@ class C26ContinuityTest {
         assertNull(match(gap=true))
         assertNull(match(duplicate=true))
     }
+    @Test fun suffixWithCompleteContextIsAnchoredFromTheEndOfTheBlock() {
+        assertEquals(114_416L,match(at=24_416,first=56))
+        assertNull(match(at=24_416,first=56,corrupt=true))
+        assertNull(match(at=24_416,first=56,partial=true))
+    }
+
+    @Test fun refreshDuringSlowSecondResponseCanRecoverBeforeExhaustion() {
+        window = window!!.copy(live=window!!.live!!.copy(targetUs=15000000))
+        server.enqueue(miss())
+        server.enqueue(miss().setHeadersDelay(3700,TimeUnit.MILLISECONDS))
+        server.enqueue(MockResponse().setBody("original"))
+        val result = worker.submit<String> { load() }
+        repeat(2) { assertNotNull(server.takeRequest(4,TimeUnit.SECONDS)) }
+        advance()
+        assertEquals("original",result.get(7,TimeUnit.SECONDS))
+        assertEquals(3,server.requestCount)
+    }
+
+    @Test fun explicitPauseCancelsASlowSecondResponse() {
+        window = window!!.copy(live=window!!.live!!.copy(targetUs=15000000))
+        server.enqueue(miss())
+        server.enqueue(miss().setHeadersDelay(4,TimeUnit.SECONDS))
+        val result = worker.submit<String> { load() }
+        repeat(2) { assertNotNull(server.takeRequest(4,TimeUnit.SECONDS)) }
+        repair.invalidate()
+        assertEquals("404",result.get(2,TimeUnit.SECONDS))
+        assertEquals(2,server.requestCount)
+    }
+
     @Test fun missingContextAtStartIsInsufficient() { assertNull(match(at=15000)) }
 }
