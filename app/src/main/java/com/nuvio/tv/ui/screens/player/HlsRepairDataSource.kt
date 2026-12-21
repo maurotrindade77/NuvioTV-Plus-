@@ -20,6 +20,7 @@ internal class HlsRepairDataSource private constructor(
     private var original: InvalidResponseCodeException? = null
     private var remaining = -1L
     private var complete = false
+    private var overlap: HlsLiveOverlap.Reader? = null
 
     private class Exchange(val url: okhttp3.HttpUrl, val lease: HlsSegmentRepair.Lease?) {
         val sends = AtomicInteger()
@@ -43,7 +44,12 @@ internal class HlsRepairDataSource private constructor(
     override fun open(dataSpec: DataSpec): Long {
         val version = repair.epoch
         try {
-            return source.open(dataSpec)
+            val length = source.open(dataSpec)
+            if (binding.exchange?.direct == true && source.responseCode == 200 &&
+                dataSpec.position == 0L && dataSpec.length == -1L && dataSpec.flags == 0) {
+                overlap = repair.overlap.begin(dataSpec.uri.toString(), length)
+            }
+            return length
         } catch (failure: InvalidResponseCodeException) {
             if (failure.responseCode != 404 || binding.exchange?.direct != true) throw failure
             source.close()
@@ -52,7 +58,15 @@ internal class HlsRepairDataSource private constructor(
                 binding.lease = ticket
                 original = failure
                 if (!ticket.ready()) throw failure
-                val length = source.open(dataSpec)
+                val length = try {
+                    source.open(dataSpec)
+                } catch (second: InvalidResponseCodeException) {
+                    if (second.responseCode != 404 || second.dataSpec !== dataSpec ||
+                        binding.exchange?.direct != true) throw second
+                    source.close()
+                    if (!ticket.lastChance(second)) throw failure
+                    source.open(dataSpec)
+                }
                 if (!ticket.valid() || length == 0L || source.responseCode != 200) throw failure
                 remaining = length
                 return length
@@ -69,7 +83,9 @@ internal class HlsRepairDataSource private constructor(
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        val ticket = binding.lease ?: return source.read(buffer,offset,length)
+        val ticket = binding.lease ?: return source.read(buffer,offset,length).also {
+            if (it > 0) overlap?.read(buffer,offset,it)
+        }
         val failure = checkNotNull(original)
         if (complete) return if (length == 0) 0 else -1
         if (!ticket.valid()) throw failure
@@ -90,6 +106,7 @@ internal class HlsRepairDataSource private constructor(
                 !ticket.valid() -> "cancelled"
                 else -> "unavailable"
             })
+            overlap = null
             binding.lease = null
             binding.exchange = null
             original = null

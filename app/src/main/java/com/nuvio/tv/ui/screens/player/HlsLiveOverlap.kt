@@ -1,0 +1,154 @@
+package com.nuvio.tv.ui.screens.player
+
+import androidx.media3.common.util.UriUtil
+import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+import java.security.MessageDigest
+
+/**
+ * A switch can regroup the SAME transport stream into longer segments. During deliberate
+ * time shifting remember only digests of completed clear TS loads. No parallel requests,
+ * retained media, decoder, cross-session cache or guessing from filenames / MEDIA-SEQUENCE.
+ */
+internal class HlsLiveOverlap {
+    internal data class Part(val id: RepairSegment, val length: Long, val hash: ByteArray)
+    private data class Match(val id: RepairSegment, val offsetUs: Long)
+    private val parts = ArrayDeque<Part>()
+    @Volatile private var playlist: HlsManifest? = null
+    @Volatile private var enabled = false
+    @Volatile private var incoming: Proof? = null
+
+    fun applied(manifest: HlsManifest?) {
+        playlist = manifest?.takeIf { continuous(it.mediaPlaylist) }
+    }
+
+    fun timeShifted() { enabled = true }
+    fun expect(proof: Proof?) { incoming = proof }
+
+    @Synchronized private fun store(part: Part) {
+        parts.removeAll { it.id == part.id }
+        if (parts.size == MAX_PARTS) parts.removeFirst()
+        parts.addLast(part)
+    }
+
+    @Synchronized fun capture(manifest: HlsManifest, positionMs: Long): Proof? {
+        val p = manifest.mediaPlaylist
+        if (!enabled || !continuous(p) || positionMs !in 0 until p.durationUs / 1000) return null
+        val timeUs = positionMs * 1000
+        val index = p.segments.indexOfLast { it.relativeStartTimeUs <= timeUs }
+        val span = maxOf(0, index - 7)..minOf(p.segments.lastIndex, index + 7)
+        val known = span.associateWith { i ->
+            val key = identity(p, i)
+            parts.singleOrNull { it.id == key }
+        }
+        val current = known[index] ?: return null
+        if (known.values.count { it?.hash?.contentEquals(current.hash) == true } != 1) return null
+        return Proof { id, length ->
+            // Require a unique byte partition, the current scene, and context on both sides.
+            val candidates = mutableListOf<Pair<List<Part>, Long>>()
+            for (start in span.first until index) {
+                val group = mutableListOf<Part>()
+                var duration = 0L
+                var size = 0L
+                for (end in start..minOf(start + 7, span.last)) {
+                    val part = known[end] ?: break
+                    group.add(part)
+                    duration += part.id.durationUs
+                    size += part.length
+                    if (duration >= id.durationUs || size >= length) {
+                        if (duration == id.durationUs && size == length && end > index)
+                            candidates.add(group to (timeUs - p.segments[start].relativeStartTimeUs))
+                        break
+                    }
+                }
+            }
+            candidates.singleOrNull()
+        }
+    }
+
+    class Proof internal constructor(private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
+        @Volatile var onMatch: (() -> Unit)? = null
+        @Volatile private var match: Match? = null
+        @Volatile private var ambiguous = false
+
+        internal fun begin(id: RepairSegment, length: Long): Reader? {
+            val (group, offsetUs) = select(id, length) ?: return null
+            if (id.durationUs - offsetUs < 3_000_000) return null
+            return Reader(group.map { it.length }) { hashes ->
+                if (group.indices.all { hashes[it].contentEquals(group[it].hash) }) {
+                    synchronized(this) {
+                        val result = Match(id, offsetUs)
+                        if (match != null && match != result) ambiguous = true
+                        match = result
+                    }
+                    onMatch?.invoke()
+                }
+            }
+        }
+
+        fun destination(p: HlsMediaPlaylist, old: HlsMediaPlaylist, position: Long): Long? {
+            val evidence = match ?: return null
+            if (ambiguous || !continuous(p) || p.durationUs <= old.durationUs) return null
+            val index = p.segments.indices.singleOrNull { identity(p, it) == evidence.id } ?: return null
+            val t = p.segments[index].relativeStartTimeUs + evidence.offsetUs
+            if (!safeTail(p, t) || old.hasProgramDateTime && p.hasProgramDateTime &&
+                kotlin.math.abs(old.startTimeUs + position * 1000 - (p.startTimeUs + t)) > 1000) return null
+            return t / 1000
+        }
+    }
+
+    fun begin(url: String, length: Long): Reader? {
+        val proof = incoming
+        if (!enabled && proof == null || length !in 188L..MAX_BYTES || length % 188 != 0L) return null
+        val id = playlist?.repairSegment(url) ?: return null
+        return if (proof != null) proof.begin(id, length)
+        else if (length <= MAX_PART_BYTES) Reader(listOf(length)) { store(Part(id, length, it.single())) }
+        else null
+    }
+
+    /** Hash exactly the declared partition as the normal loader reads. A short read, range,
+     * redirect, encrypted stream or an aborted load cannot create a completed match. */
+    class Reader internal constructor(private val sizes: List<Long>, private val accept: (List<ByteArray>) -> Unit) {
+        private val digest = MessageDigest.getInstance("SHA-256")
+        private val hashes = mutableListOf<ByteArray>()
+        private var remaining = sizes.first()
+        private var invalid = false
+        fun read(bytes: ByteArray, offset: Int, count: Int) {
+            var at = offset
+            val end = offset + count
+            while (!invalid && at < end && hashes.size < sizes.size) {
+                if (remaining == sizes[hashes.size] && bytes[at] != 0x47.toByte()) {
+                    invalid = true
+                    return
+                }
+                val take = minOf(remaining, (end - at).toLong()).toInt()
+                digest.update(bytes, at, take)
+                at += take
+                remaining -= take
+                if (remaining == 0L) {
+                    hashes.add(digest.digest())
+                    if (hashes.size == sizes.size) {
+                        if (at == end) accept(hashes)
+                        return
+                    }
+                    remaining = sizes[hashes.size]
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val MAX_PARTS = 24
+        private const val MAX_PART_BYTES = 2L * 1024 * 1024
+        private const val MAX_BYTES = 8 * MAX_PART_BYTES
+        private fun continuous(p: HlsMediaPlaylist) = !p.hasEndTag && p.targetDurationUs in 1..60_000_000L &&
+            p.segments.size in 3..256 && p.trailingParts.isEmpty() && p.segments.all {
+                !it.hasGapTag && it.relativeDiscontinuitySequence == 0 && it.durationUs in 1..60_000_000L
+            }
+        private fun identity(p: HlsMediaPlaylist, i: Int) = RepairSegment(
+            p.baseUri, p.mediaSequence + i, p.discontinuitySequence, p.segments[i].durationUs,
+            UriUtil.resolve(p.baseUri, p.segments[i].url))
+        fun safeTail(p: HlsMediaPlaylist, t: Long) = p.targetDurationUs in 1..60_000_000L &&
+            t >= 0 && p.durationUs - t >= 2 * p.targetDurationUs + 1_500_000L
+    }
+}

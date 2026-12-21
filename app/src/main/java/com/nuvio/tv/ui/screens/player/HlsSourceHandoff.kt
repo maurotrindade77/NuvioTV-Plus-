@@ -13,10 +13,19 @@ internal class HlsSourceHandoff private constructor(
     private val previous: HlsMediaPlaylist,
     private val followingLive: Boolean,
     private val deliberate: Boolean,
+    val proof: HlsLiveOverlap.Proof?,
 ) {
+    fun original(requested: Long?) = position == requested
+
+    fun verified(requested: Long, next: HlsMediaPlaylist): Long? {
+        if (requested != position || next.hasEndTag) return null
+        val target = sharedPosition(previous, next, position) ?: proof?.destination(next, previous, position)
+        return target?.takeIf { HlsLiveOverlap.safeTail(next, it * 1000) }
+    }
+
     fun destination(requested: Long, next: HlsMediaPlaylist?): Long? {
         if (requested != position || next == null || next.hasEndTag) return requested
-        val mapped = sharedPosition(previous,next,position)
+        val mapped = sharedPosition(previous,next,position) ?: proof?.destination(next, previous, position)
         if (mapped != null) return mapped
         // With a different window and no content match, a viewer following live should
         // stay at the destination's natural live point. Do not erase a deliberate delay.
@@ -31,14 +40,16 @@ internal class HlsSourceHandoff private constructor(
     }
 
     companion object {
-        fun capture(player: Player, position: Long, deliberate: Boolean): HlsSourceHandoff? {
+        fun capture(player: Player, position: Long, deliberate: Boolean, overlap: HlsLiveOverlap? = null): HlsSourceHandoff? {
             if (!player.isCurrentMediaItemLive || !player.isCurrentMediaItemDynamic || position <= 0) return null
-            val p = (player.currentManifest as? HlsManifest)?.mediaPlaylist ?: return null
+            val manifest = player.currentManifest as? HlsManifest ?: return null
+            val p = manifest.mediaPlaylist
             val timeline = player.currentTimeline
             val index = player.currentMediaItemIndex
             if (p.hasEndTag || index !in 0 until timeline.windowCount) return null
             val default = timeline.getWindow(index,Timeline.Window()).defaultPositionMs
-            return HlsSourceHandoff(position,p,followsLive(position,default,p.targetDurationUs,deliberate),deliberate)
+            return HlsSourceHandoff(position,p,followsLive(position,default,p.targetDurationUs,deliberate),deliberate,
+                if (deliberate) overlap?.capture(manifest, position) else null)
         }
 
         // A refresh can move the recommended point by one segment while playing normally.

@@ -32,7 +32,7 @@ private fun record(line: String) { Log.i("C21Clock",line) }
 
 /** The same encoded TS packets in 3.003 and 15.015 second groups. The source clock
  * is known to this server only. The player gets no artificial live position. */
-internal class SportServer(val case: String, val direct: Boolean) {
+internal class SportServer(val case: String, val direct: Boolean, val retryAfter: Boolean = false) {
     private val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"timeline")
     private val shift = if (case.contains("skew")) 10 else 0
     val start = now()
@@ -53,7 +53,12 @@ internal class SportServer(val case: String, val direct: Boolean) {
     private val rejected=mutableMapOf<Int,Int>()
     private var previousRoute=-1
     private var issueAt = -1L
-    private val failMedia = case in setOf("single","persistent","timeout-single","alt","alt-both","joined")
+    // Keep the same URL unavailable through the retry. Only a later playlist
+    // publication makes its original, unmodified bytes available.
+    private val late = case == "late" || case == "ab-delayed-late"
+    private var unavailableUntil = -1
+    @Volatile private var vodMisses = 0
+    private val failMedia = late || case in setOf("single","persistent","timeout-single","alt","alt-both","joined")
     fun origin(b: Boolean): Int = if (b) 20-shift+(age/15015).toInt()*5 else 50+(age/3003).toInt()
     fun eligible(id: Int) = id in latest until latest+50
 
@@ -81,6 +86,11 @@ internal class SportServer(val case: String, val direct: Boolean) {
     @Synchronized private fun reject(clip: Int, route: Int): Boolean {
         if (finite && armedAt>=0 && failures.get()==0 && reserve>8000 && age>armedAt+2000) {
             failures.incrementAndGet()
+            if (retryAfter) { rejected[clip] = route; vodMisses++ }
+            return true
+        }
+        if (retryAfter && rejected[clip] == route && vodMisses == 1) {
+            vodMisses++
             return true
         }
         if (previousRoute>=0 && previousRoute!=route) changes.incrementAndGet()
@@ -100,8 +110,10 @@ internal class SportServer(val case: String, val direct: Boolean) {
             nextFault=-1
             failures.incrementAndGet()
             rejected[clip]=route
+            if (late) unavailableUntil = latest
             return true
         }
+        if (late) return rejected.containsKey(clip) && latest == unavailableUntil
         return when(case) {
             "persistent","alt-both" -> rejected.containsKey(clip)
             "alt" -> rejected[clip]==route
@@ -154,7 +166,9 @@ internal class SportServer(val case: String, val direct: Boolean) {
             Thread.sleep(wait)
             if (firstError<0) firstError=age
             record("sport404=$age clip=$clip route=$route reserve=$reserve inWindow=${eligible(clip)} wait=$wait")
-            return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store")
+            return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store").apply {
+                if (retryAfter && vodMisses == 2) setHeader("Retry-After", "1")
+            }
         }
         val bytes=Buffer()
         repeat(step) { part ->
@@ -219,7 +233,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val series=trial.substringBefore('-')
         val cases=when {
             short -> listOf("direct")
-            series=="repair" -> listOf("single","single:pause","persistent","movie","series","joint-healthy","ab-delayed")
+            series=="repair" -> listOf("ab-delayed","late","ab-delayed-late","late:hold","movie:retryAfter",
+                "single","single:pause","persistent","movie","series","joint-healthy")
             series=="display" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned","single","persistent")
             series=="joint" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned")
             series=="swap" -> listOf("direct","ab","ba","aba","ab-skew","aba-skew","ab-delayed",
@@ -234,7 +249,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
             val method=item.substringAfter(':',"production")
             val exerciseSwap=series=="swap" && !short
             val direct=!case.startsWith("ab") && !case.startsWith("joint-") && case!="joined"
-            val server=SportServer(case,direct)
+            val server=SportServer(case,direct,method=="retryAfter")
             // Retain the shared catalog ID across VOD and the following live switch
             // to exercise an unrelated resume entry in the progress database.
             val timeline=TestTimeline(trial,route=if (server.finite) case else "channel",sport=server)
@@ -282,7 +297,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     short -> 5500L
                     exerciseSwap -> if(case.startsWith("aba")) 34000L else 22000L
                     case=="joint-healthy" || (series=="repair" && case=="ab-delayed") -> 26000L
-                    series=="repair" && case=="persistent" -> 66000L
+                    series=="repair" && case in setOf("persistent","late","ab-delayed-late") -> 66000L
                     series=="repair" && server.finite -> 87000L
                     series=="repair" -> 150000L
                     series=="joint" || series=="display" -> 179000L
@@ -375,13 +390,13 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             p.seekTo(65000)
                             record("sportManual=$t target=65000")
                         }
-                        if(method in setOf("pause","switch","exit") && !clicked && server.firstError>=0 &&
-                            t-server.firstError in 100..2000) {
+                        if(method in setOf("pause","switch","exit","hold") && !clicked && server.firstError>=0 &&
+                            t-server.firstError in (if (method == "hold") 1800L..3600L else 100L..2000L)) {
                             clicked=true; event=t
                             record("sportCommand=$t action=$method")
                             when(method) {
                                 "switch" -> switch(false)
-                                "pause" -> c.onEvent(PlayerEvent.OnSetPaused(true),showPlaybackControls=false)
+                                "pause","hold" -> c.onEvent(PlayerEvent.OnSetPaused(true),showPlaybackControls=false)
                                 "exit" -> { c.stopAndRelease(); stop=true }
                             }
                         }
@@ -399,9 +414,10 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 Thread.sleep(800)
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
-                if (series=="repair" && !short && case in setOf("single","persistent","movie","series")) {
+                if (series=="repair" && !short && case in setOf("single","persistent","movie","series","late","ab-delayed-late")) {
                     check(server.failures.get()>=1)
-                    if (method=="pause") check(clicked)
+                    if (method=="pause" || method=="hold") check(clicked)
+                    if (case=="ab-delayed-late") check(did && selected)
                 }
                 if ((series=="joint" || series=="display") && case.startsWith("joint-") && !short && case!="joint-healthy") {
                     check(did && server.failures.get()==2)

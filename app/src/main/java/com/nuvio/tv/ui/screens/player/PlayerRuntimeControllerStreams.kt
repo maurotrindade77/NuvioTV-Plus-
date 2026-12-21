@@ -1042,7 +1042,8 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         else renewalResume.position ?: 0L
     val liveHandoff = if (com.nuvio.tv.BuildConfig.FLAVOR == "full" && renewalResume == null &&
         streamFallbackResumePosition == null && LivePlaybackUiPolicy.isLiveContentType(contentType)) {
-        _exoPlayer?.let { HlsSourceHandoff.capture(it,resumePositionMs,lastExoSeekAtMs != null || userPausedManually) }
+        _exoPlayer?.let { HlsSourceHandoff.capture(it, resumePositionMs, lastExoSeekAtMs != null || userPausedManually,
+            exoHttpAttempt?.hls?.repair?.overlap) }
     } else null
     flushPlaybackSnapshotForSwitchOrExit()
 

@@ -28,16 +28,28 @@ internal class HlsRepairBudget {
 }
 
 internal data class RepairSegment(
-    val playlist: String, val sequence: Long, val discontinuity: Int, val durationUs: Long
+    val playlist: String, val sequence: Long, val discontinuity: Int, val durationUs: Long,
+    val resource: String = ""
 )
 
 internal data class RepairWindow(val segment: RepairSegment, val aheadMs: Long, val totalMs: Long,
-    val speed: Float, val transferMs: Long, val validityMs: Long) {
+    val speed: Float, val transferMs: Long, val validityMs: Long,
+    val live: LivePublication? = null) {
     fun available(): Long {
         if (speed !in 0.25f..4f || aheadMs <= 0 || totalMs <= 0 || transferMs <= 0 || validityMs <= 0) return 0
         return minOf((minOf(aheadMs, totalMs) / speed.toDouble()).toLong() - 1500, validityMs)
     }
 }
+
+// The tracker normalizes startTimeUs against the preceding window. A larger end sequence
+// alone is not evidence that the requested object still represents the same instant.
+internal data class LivePublication(val endSequence: Long, val presentationUs: Long, val targetUs: Long)
+
+private fun InvalidResponseCodeException.directMiss(): Boolean =
+    responseCode == 404 && headerFields.keys.none { it.equals("Age", true) } &&
+        headerFields.any { (k, v) -> k.equals("Cache-Control", true) && v.any { value ->
+            value.split(',').any { it.trim().equals("no-store", true) }
+        } }
 
 // Match only complete, clear, published segments on a single rendition. A key, an init
 // request, an LL-HLS part or an optional segment-head probe must never enter this path.
@@ -55,7 +67,7 @@ internal fun HlsManifest.repairSegment(url: String): RepairSegment? {
         if (UriUtil.resolve(p.baseUri, s.url) != url) continue
         if (result != null || s.hasGapTag || s.durationUs <= 0L) return null
         result = RepairSegment(p.baseUri, p.mediaSequence + index,
-            p.discontinuitySequence + s.relativeDiscontinuitySequence, s.durationUs)
+            p.discontinuitySequence + s.relativeDiscontinuitySequence, s.durationUs, url)
     }
     return result
 }
@@ -66,10 +78,11 @@ internal class HlsSegmentRepair(
     private val report: (String, Long) -> Unit = { _, _ -> },
     private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
+    val overlap = HlsLiveOverlap()
     private val generation = AtomicLong()
     private val active = AtomicReference<Lease?>()
     val epoch get() = generation.get()
-    // Analytics includes the first error, our wait and both transfers in one duration.
+    // Analytics includes the first error, our waits and transfers in one duration.
     // Never estimate the next successful transfer from that combined load.
     private class Completed(val fingerprint: Int)
     private val recovered = AtomicReference<Completed?>()
@@ -82,10 +95,16 @@ internal class HlsSegmentRepair(
     inner class Lease(val version: Long, val url: String, val window: RepairWindow, val start: Long) {
         private val stopped = CountDownLatch(1)
         private val request = AtomicReference<Call?>()
-        private var limit = start + window.available()
+        private val publication = AtomicReference<CountDownLatch?>()
+        private var horizon = start + window.available()
+        private var baseline = window.live
+        private var limit = horizon
+
+        fun changed() { publication.get()?.countDown() }
         fun valid() = version == epoch && active.get() === this && clock() < limit
         fun abort() {
             stopped.countDown()
+            changed()
             request.get()?.cancel()
         }
         fun bind(call: Call): Boolean {
@@ -101,15 +120,70 @@ internal class HlsSegmentRepair(
                 report(reason,clock()-start)
             }
         }
+        private fun sameTimeline(fresh: RepairWindow): Boolean =
+            window.segment == fresh.segment && fresh.speed == window.speed &&
+                fresh.live?.presentationUs == window.live?.presentationUs &&
+                fresh.live?.targetUs == window.live?.targetUs
+
+        private fun transfer(fresh: RepairWindow): Boolean {
+            if (!sameTimeline(fresh)) return false
+            val now = clock()
+            horizon = minOf(horizon, now + fresh.available())
+            // The exchange timeout is shorter than the playback deadline. An HTTP miss
+            // can release that call early. Never extend the original playback deadline.
+            limit = minOf(horizon, now + (fresh.transferMs * 3).coerceIn(3000, 10000))
+            return valid() && limit - now > fresh.transferMs
+        }
+
         fun ready(): Boolean {
             if (!valid() || stopped.await(DELAY, TimeUnit.MILLISECONDS) || !valid()) return false
             val fresh = sample(url) ?: return false
-            if (window.segment != fresh.segment || fresh.speed != window.speed) return false
-            val now = clock()
-            // Never extend the deadline. Bound a slow body using the recent complete load
-            // times, while leaving a margin for variable sizes, demux and decoding.
-            limit = minOf(limit, now + fresh.available(), now + (fresh.transferMs * 3).coerceIn(3000, 10000))
-            return valid() && limit - now > fresh.transferMs
+            baseline = fresh.live
+            return transfer(fresh)
+        }
+
+        // Called exactly once, after closing the second, direct 404 and before any media
+        // bytes reached the extractor. Only the existing playlist tracker may wake us.
+        fun lastChance(failure: InvalidResponseCodeException): Boolean {
+            if (!valid() || !failure.directMiss()) return false
+            val directives = failure.headerFields.filterKeys { it.equals("Retry-After", true) }.values.flatten()
+            val prior = baseline
+            val waitMs = if (directives.isEmpty()) {
+                if (prior == null) return false // A closed VOD playlist will not refresh.
+                null
+            } else {
+                // Never guess when an absolute date or an ambiguous directive expires.
+                val seconds = directives.singleOrNull()?.trim()?.takeIf { it.matches(Regex("[1-8]")) }
+                    ?.toLongOrNull() ?: return false
+                seconds * 1000
+            }
+            val signal = CountDownLatch(1)
+            publication.set(signal)
+            try {
+                if (!valid()) return false
+                val before = sample(url) ?: return false
+                if (!sameTimeline(before)) return false
+                val now = clock()
+                horizon = minOf(horizon, now + before.available())
+                val spare = horizon - now - maxOf(1500L, 2 * before.transferMs)
+                if (spare <= 0 || (waitMs != null && waitMs > spare)) return false
+                limit = horizon
+                report("waiting", spare)
+                if (waitMs != null) {
+                    if (stopped.await(waitMs, TimeUnit.MILLISECONDS)) return false
+                } else if (before.live!!.endSequence <= prior!!.endSequence &&
+                    !signal.await(minOf(spare, 8000), TimeUnit.MILLISECONDS)) return false
+                if (!valid()) return false
+                val fresh = sample(url) ?: return false
+                if (waitMs == null && (fresh.live == null || fresh.live.endSequence <= prior!!.endSequence)) return false
+                if (!transfer(fresh)) return false
+                request.set(null) // The preceding call has already closed.
+                if (!valid()) return false
+                report(if (waitMs == null) "republished" else "retry_after", clock() - start)
+                return true
+            } finally {
+                publication.set(null)
+            }
         }
     }
 
@@ -121,6 +195,7 @@ internal class HlsSegmentRepair(
     fun playlistChanged(manifest: HlsManifest?) {
         val lease = active.get() ?: return
         if (manifest?.repairSegment(lease.url) != lease.window.segment) invalidate()
+        else lease.changed()
     }
 
     fun reserve(version: Long, spec: DataSpec, failure: InvalidResponseCodeException): Lease? {
@@ -128,11 +203,7 @@ internal class HlsSegmentRepair(
             spec.httpMethod != DataSpec.HTTP_METHOD_GET || spec.position != 0L || spec.length != -1L ||
             spec.httpBody != null || spec.flags != 0 || failure.dataSpec !== spec ||
             spec.httpRequestHeaders.keys.any { it.equals("Range",true) }) return null
-        val headers = failure.headerFields
-        if (headers.keys.any { it.equals("Age",true) || it.equals("Retry-After",true) } ||
-            headers.none { (k,v) -> k.equals("Cache-Control",true) && v.any { value ->
-                value.split(',').any { it.trim().equals("no-store",true) }
-            } }) return null
+        if (!failure.directMiss() || failure.headerFields.keys.any { it.equals("Retry-After",true) }) return null
         val url = spec.uri.toString()
         val window = sample(url) ?: return null
         val now = clock()
@@ -166,6 +237,7 @@ internal class HlsRepairObserver(
 
     fun applied(manifest: HlsManifest?) {
         appliedAt = SystemClock.elapsedRealtime()
+        repair.overlap.applied(manifest)
         repair.playlistChanged(manifest)
     }
 
@@ -190,8 +262,13 @@ internal class HlsRepairObserver(
                     if (segment.sequence <= p.mediaSequence || p.targetDurationUs <= 0) return@post
                     p.targetDurationUs / 1000 * 2 - (SystemClock.elapsedRealtime() - appliedAt)
                 }
+                val live = if (p.hasEndTag) null else {
+                    val index = (segment.sequence - p.mediaSequence).toInt()
+                    LivePublication(p.mediaSequence + p.segments.size,
+                        p.startTimeUs + p.segments[index].relativeStartTimeUs, p.targetDurationUs)
+                }
                 result.set(RepairWindow(segment, player.bufferedPosition - player.currentPosition,
-                    player.totalBufferedDuration,player.playbackParameters.speed,estimate,validity))
+                    player.totalBufferedDuration,player.playbackParameters.speed,estimate,validity,live))
             } finally { done.countDown() }
         }) return null
         return if (done.await(250,TimeUnit.MILLISECONDS)) result.get() else null

@@ -1202,6 +1202,32 @@ internal fun PlayerRuntimeController.initializePlayer(
                         recordLoadingDiagnosticEvent("hls_segment_404", action, detail = "ms=$elapsed")
                     }
                 }
+                var handoff = liveHandoff
+                val switchCommand = commandSerial
+                fun consumeHandoff() {
+                    handoff?.proof?.onMatch = null
+                    exoAttempt.hls?.repair?.overlap?.expect(null)
+                    handoff = null
+                }
+                fun alignBeforeReady() {
+                    val transfer = handoff ?: return
+                    if (commandSerial != switchCommand || _exoPlayer !== this || isReleasingPlayer ||
+                        !playbackHttpConsent.isCurrent(exoAttempt) || isInBackground ||
+                        playbackState != Player.STATE_BUFFERING || !isCurrentMediaItemLive ||
+                        !isCurrentMediaItemDynamic || playerError != null) return
+                    val requested = _uiState.value.pendingSeekPosition ?: return
+                    val list = (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist ?: return
+                    val verified = transfer.verified(requested, list) ?: return
+                    consumeHandoff()
+                    _uiState.update { it.copy(pendingSeekPosition = null) }
+                    if (currentPosition != verified) seekTo(verified)
+                    recordLoadingDiagnosticEvent("hls_handoff", "verified")
+                }
+                liveHandoff?.proof?.let { proof ->
+                    val application = android.os.Handler(applicationLooper)
+                    proof.onMatch = { application.post { alignBeforeReady() } }
+                    exoAttempt.hls?.repair?.overlap?.expect(proof)
+                }
                 val initialMediaSource = mediaSourceFactory.createMediaSource(
                     context = context,
                     url = url,
@@ -1254,7 +1280,6 @@ internal fun PlayerRuntimeController.initializePlayer(
                     beforePrepare = { openExoRecoveryAttempt() },
                 )
                 liveWindowRecovery = windowRecovery
-                var handoff = liveHandoff
                 addListener(object : Player.Listener {
                     private fun isCurrentAttempt() = _exoPlayer === this@apply && !isReleasingPlayer &&
                         playbackHttpConsent.isCurrent(exoAttempt)
@@ -1280,6 +1305,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                         if (isCurrentAttempt()) {
                             exoAttempt.hls?.applied(currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)
+                            alignBeforeReady()
                             observeWindow()
                         }
                     }
@@ -1301,6 +1327,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                             httpAttempt != playbackHttpConsent.generation || reason != Player.DISCONTINUITY_REASON_SEEK
                         ) return
                         exoAttempt.hls?.repair?.invalidate()
+                        if (isCurrentMediaItemLive && isCurrentMediaItemDynamic) {
+                            exoAttempt.hls?.repair?.overlap?.timeShifted()
+                        }
                         sourceRenewalBudget.seek()
                         incidents.invalidate("SEEK ${oldPosition.positionMs} ${newPosition.positionMs}")
                         attemptDiagnostics.current(httpAttempt)?.event(AttemptEvent.SEEK, newPosition.positionMs)
@@ -1512,8 +1541,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 PlayerStartupPlaybackPolicy.ReadyAction.None -> Unit
                             }
                             tryApplyPendingResumeProgress(this@apply)
-                            val transfer = handoff
-                            handoff = null
+                            val transfer = handoff?.takeIf { commandSerial == switchCommand }
+                            if (transfer == null && handoff?.original(_uiState.value.pendingSeekPosition) == true) {
+                                _uiState.update { it.copy(pendingSeekPosition = null) }
+                            }
+                            consumeHandoff()
                             _uiState.value.pendingSeekPosition?.let { requested ->
                                 val position = if (transfer != null && isCurrentMediaItemLive && isCurrentMediaItemDynamic)
                                     transfer.destination(requested, (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist)
