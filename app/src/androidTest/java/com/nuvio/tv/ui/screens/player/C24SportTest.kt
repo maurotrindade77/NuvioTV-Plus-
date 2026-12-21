@@ -126,7 +126,7 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
                 failures.incrementAndGet()
             }
             if (armed) variant.remember(clip,route,latest)
-            if (variant.canServe(clip,route)) return false
+            if (variant.canServe(clip,route,latest)) return false
             return study.miss(clip,armed,age)
         }
         if(clip==nextFault && failures.get()<2) {
@@ -200,13 +200,19 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
         val failed=step==5 && reject(clip,route)
         record("sportGet=$t clip=$clip step=$step route=$route ageMs=$offset first=$oldest reserve=$reserve fail=$failed")
         if(failed) {
-            val wait=if(case.startsWith("joint-") || finite || (study.signalled && study.countForSignal>=2)) 355L else (reserve-15000).coerceIn(0,9500)+355
+            val wait=if(variant.lateWindow) {
+                // First miss 9.0 s after admission, then direct 404s. Only request 2
+                // carries Retry-After, leaving the next publication AFTER request 3.
+                if (study.countForSignal==1) 9000L else 355L
+            } else if(case.startsWith("joint-") || finite || (study.signalled && study.countForSignal>=2)) 355L else (reserve-15000).coerceIn(0,9500)+355
             pendingMisses.incrementAndGet()
             try {
                 Thread.sleep(wait)
                 if (firstError<0) firstError=age
+                if (variant.lateWindow && study.countForSignal==3) variant.thirdError=age
                 record("sport404=$age clip=$clip route=$route reserve=$reserve inWindow=${eligible(clip)} wait=$wait")
                 return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store").apply {
+                    if (variant.lateWindow && study.countForSignal==2) setHeader("Retry-After","2")
                     if ((retryAfter && vodMisses in 2..3) || (study.signalled && study.countForSignal in 2..3)) {
                         setHeader("Retry-After", "1")
                     }
@@ -454,8 +460,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             p.seekTo(65000)
                             record("sportManual=$t target=65000")
                         }
-                        if(method in setOf("pause","switch","exit","hold") && !clicked && server.firstError>=0 &&
-                            t-server.firstError in (if (method == "hold") 1800L..3600L else 100L..2000L)) {
+                        val commandBase=if(server.variant.lateWindow) server.variant.thirdError else server.firstError
+                        if(method in setOf("pause","switch","exit","hold") && !clicked && commandBase>=0 &&
+                            t-commandBase in (if (server.variant.lateWindow) 300L..1500L else if (method == "hold") 1800L..3600L else 100L..2000L)) {
                             clicked=true; event=t
                             record("sportCommand=$t action=$method")
                             when(method) {
@@ -486,6 +493,10 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
                 if (server.study.hole) check(server.failures.get()==1)
+                if (server.variant.lateWindow) {
+                    check(!endState && server.variant.thirdError>0)
+                    if (method=="hold") check(clicked) else check(firstBoth && lastPair>server.variant.thirdError)
+                }
                 if (trial in setOf("repair-D-full","repair-E-full","repair-F-full","repair-N-full")) {
                     check(!endState && firstBoth && lastPair > maxOf(server.firstError,switchTime))
                 }

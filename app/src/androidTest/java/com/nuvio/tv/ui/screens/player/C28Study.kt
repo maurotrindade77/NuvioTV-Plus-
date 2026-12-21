@@ -8,6 +8,9 @@ import android.util.Log
  * returning EXT-X-START. This isolates timing from the separate matching study.
  */
 internal class C28Study(private val case: String) {
+    val lateWindow = case == "hole-next" || case == "hole-still"
+
+    @Volatile var thirdError = -1L
     val repair = case.startsWith("hole-replace")
     val alternate = case == "hole-backup" || case == "hole-unavailable"
     private var blocked = -1
@@ -23,8 +26,9 @@ internal class C28Study(private val case: String) {
             window = first
         }
     }
-    @Synchronized fun canServe(clip: Int, route: Int): Boolean =
-        clip == blocked && (case == "hole-backup" && route != primary ||
+    @Synchronized fun canServe(clip: Int, route: Int, current: Int): Boolean =
+        clip == blocked && (case == "hole-next" && current > window ||
+            case == "hole-backup" && route != primary ||
             repair && route == 3 && case != "hole-replace-absent")
 
     @Synchronized fun route(clip: Int, first: Int, normal: Int, ordinal: Int, time: Long): Int {
@@ -55,6 +59,8 @@ internal class C28Study(private val case: String) {
 
     companion object {
         fun cases(trial: String): List<String>? = when (trial) {
+            "repair-Q-full","repair-S-full" -> listOf(
+                "hole-next","hole-still","hole-next","hole-next:hold")
             "repair-D-full" -> listOf("joint-healthy","ab-edge-single","ab-edge-hint","ab-edge-roll-hint",
                 "ab-edge-roll-wrong-hint","ab-edge-roll-short-hint","ab-edge-roll-alt-hint","ab-shared")
             "repair-E-full" -> listOf("ab-edge-single","joint-healthy","ab-edge-roll-hint","ab-edge-hint",

@@ -1,0 +1,43 @@
+--- HlsSegmentRepair.kt
++++ HlsSegmentRepair.kt
+@@ -213,4 +213,4 @@
+
+-        // No timeout-driven fourth request. A further publication must already
+-        // have arrived during GET 3, or that GET itself must supply a short delay.
++        // LAB ONLY. A fresh, unsolicited publication may also arrive AFTER GET 3.
++        // A timeout can never trigger a request. No changes to explicit directives.
+         // A completed 200 on this exact route is still required to resume reading.
+@@ -231,6 +231,26 @@
+             if (horizon - now <= (delay ?: 0L) + reserve) return false
++            var confirmed = before
+             if (delay == null) {
+                 val previous = thirdPublication ?: return false
+-                val current = before.live ?: return false
+-                if (current.endSequence <= previous.endSequence) return false
++                val signal = CountDownLatch(1)
++                publication.set(signal)
++                try {
++                    limit = horizon
++                    if (!valid()) return false
++                    // Re-sample after arming to avoid missing a publication between
++                    // the first observation and installing the waiter.
++                    val armed = sample(url) ?: return false
++                    if (!sameTimeline(armed) || !valid()) return false
++                    horizon = minOf(horizon, clock() + armed.available())
++                    val spare = horizon - clock() - maxOf(reserve, 2 * armed.transferMs)
++                    if (spare <= 0) return false
++                    if ((armed.live?.endSequence ?: return false) <= previous.endSequence) {
++                        report("observation",spare)
++                        if (!signal.await(minOf(4000L, spare),TimeUnit.MILLISECONDS)) return false
++                    }
++                    if (!valid()) return false
++                    confirmed = sample(url) ?: return false
++                    if (!sameTimeline(confirmed) || (confirmed.live?.endSequence ?: return false) <= previous.endSequence ||
++                        horizon-clock() <= maxOf(reserve,2 * confirmed.transferMs)) return false
++                } finally { publication.set(null) }
+             }
+@@ -241,3 +261,3 @@
+             }
+-            val fresh = if (delay == null) before else sample(url) ?: return false
++            val fresh = if (delay == null) confirmed else sample(url) ?: return false
+             if (fresh.available() <= reserve || horizon - clock() <= reserve || !transfer(fresh)) return false
