@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
 import android.os.SystemClock
+import android.os.ParcelFileDescriptor
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -37,6 +38,23 @@ class C28LogReaderTest {
         compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        SystemClock.sleep(500)
+        instrumentation.waitForIdleSync()
+        val automation = instrumentation.uiAutomation
+        val bitmap = checkNotNull(automation.takeScreenshot())
+        val (out, input) = automation.executeShellCommandRw("dd of=/data/local/tmp/c28-$name.png bs=65536")
+        ParcelFileDescriptor.AutoCloseInputStream(out).use { output ->
+            ParcelFileDescriptor.AutoCloseOutputStream(input).use { stream ->
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream))
+            }
+            output.readBytes()
+        }
+        bitmap.recycle()
+    }
+
     @Test fun photoPagesAndNamesAreScopedToSelectedSession() {
         val first = syntheticLog()
         val second = first.copy(id="89abcdef", visit="b", version="C27", end="EXIT")
@@ -47,11 +65,13 @@ class C28LogReaderTest {
         }
         waitFor("5,232 s")
         compose.onNodeWithText("Título local",substring=true).assertDoesNotExist()
+        capture("summary")
         compose.onNodeWithText("Fechar").assertIsFocused()
         repeat(3) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
         compose.onNodeWithText("Seguinte").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("USER MARK")
+        capture("marks")
         click("Ajuda")
         press(KeyEvent.KEYCODE_BACK)
         waitFor("USER MARK")

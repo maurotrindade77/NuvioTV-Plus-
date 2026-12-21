@@ -14,7 +14,7 @@ for selected in sys.argv[2].split(','):
     if not sep and simple in {'C19PlaybackUsageAndroidTest','C20PlaybackUsageAndroidTest',
                               'C19UsagePanelTest','C20UsagePanelTest','C20SecureMediaTest',
                               'StreamFilterRemoteTest','EpisodeSourcesRemoteTest','StreamSourcesPanelRemoteTest',
-                              'ProductionPlaybackRecoveryTest','C21RangeTest','C22LocalToolsTest','C23SourceCardTest'}:
+                              'ProductionPlaybackRecoveryTest','C21RangeTest','C22LocalToolsTest','C23SourceCardTest','C28LogReaderTest','C28PlaybackLogTest'}:
         source, = Path('app/src/androidTest').rglob(simple+'.kt')
         expected = set(re.findall(r'@Test(?:\([^)]*\))?\s+fun (\w+)\(',source.read_text().split('class WindowBoundaryTest')[0]))
         assert expected and expected == methods, (simple, expected ^ methods)

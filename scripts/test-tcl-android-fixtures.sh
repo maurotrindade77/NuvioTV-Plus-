@@ -283,6 +283,24 @@ PYCAP
     *) exit 1 ;;
 esac
 
+if [[ "$TCL_LAB_STAGE" == log ]]; then
+    selection="$package.C22LocalToolsTest,$package.C28PlaybackLogTest,com.nuvio.tv.ui.screens.settings.C28LogReaderTest"
+    run_lab log1080 "$selection"
+    for size in 1080 720; do
+        if [[ "$size" == 720 ]]; then
+            "${adb[@]}" shell wm size 1280x720
+            "${adb[@]}" shell wm density 213
+            run_lab log720 "com.nuvio.tv.ui.screens.settings.C28LogReaderTest"
+        fi
+        for page in summary marks; do
+            "${adb[@]}" pull "/data/local/tmp/c28-$page.png" "$results/c28-$size-$page.png"
+            "${adb[@]}" shell rm "/data/local/tmp/c28-$page.png"
+        done
+    done
+    report "Playback log in Android TV with controlled HLS delay and two display sizes."
+    exit 0
+fi
+
 tests=(
     com.nuvio.tv.ui.screens.player.C22LocalToolsTest
     com.nuvio.tv.ui.screens.settings.C28LogReaderTest

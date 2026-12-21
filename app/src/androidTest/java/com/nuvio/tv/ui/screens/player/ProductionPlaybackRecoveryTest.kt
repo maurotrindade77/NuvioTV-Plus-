@@ -831,7 +831,9 @@ class ProductionPlaybackRecoveryTest {
     }
 
     @Test(timeout = 65_000)
-    fun controlledMediaDelayIsSavedWithItsLiveAttemptAfterExit() = channelPlayer { scenario, controller, fixture ->
+    fun controlledMediaDelayIsSavedWithItsLiveAttemptAfterExit() = checkMediaDelay { }
+
+    internal fun checkMediaDelay(afterExit: (PlayerRuntimeController) -> Unit) = channelPlayer { scenario, controller, fixture ->
         var initial: Player? = null
         scenario.onActivity { initial = controller._exoPlayer }
         fixture.delayNextMediaSegment.set(true)
@@ -871,6 +873,7 @@ class ProductionPlaybackRecoveryTest {
         assertEquals(expectedSession, history.sessionId)
         assertTrue(recorded.contains("session=${history.sessionId}"))
         assertTrue(recorded.contains("attempt-start id=${history.id}"))
+        afterExit(controller)
         android.util.Log.i("C12Fixture", "live-delay savedAfterExit=true samePlayer=true renewals=0")
     }
 
