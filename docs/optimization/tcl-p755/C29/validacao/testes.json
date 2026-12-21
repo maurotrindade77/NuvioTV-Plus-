@@ -1,0 +1,150 @@
+{
+  "revision": "c542a142f0452bb269e8dba6a07e9bc5408b68ba",
+  "control": "d974cacde72e384437e1ef0e931bf76bc150441a",
+  "build_run": 50909985562,
+  "migration_revision": "c542a142f0452bb269e8dba6a07e9bc5408b68ba",
+  "migration_run": 50909970307,
+  "github_jvm": {
+    "testFullDebugUnitTest": {
+      "tests": 4115,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 4114,
+      "ignored": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "C29": [
+        "extraPreparesOnlyCoverTwoLiveSegmentRetriesOnUnchangedTransport",
+        "logRecordsOnlyTheDecisionAndBindsItToTheOriginalAttempt",
+        "privateAndAmbiguousValuesStayOnOriginalServer",
+        "publicSiteSurvivesDirectAndRedirectedHlsRequests",
+        "reverseSwitchKeepsRepresentableDelayAndNeverSeeksBeyondWindow",
+        "serverRequiresPublicSiteAndRejectsUnqualifiedRequestsWithoutExtraGets",
+        "tlsOriginMayShareOnlyTheSiteWithTlsAndNeverOnADowngrade",
+        "unrelatedEqualWindowsDoNotForceAnUnverifiedSeekAtLiveEdge"
+      ],
+      "xml_sha256": "8a116f16e34006c82873817c2ecc5a65cca01be12ecbb39b000d1a1b7aae19a9"
+    },
+    "testFullReleaseUnitTest": {
+      "tests": 591,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 591,
+      "ignored": [],
+      "C29": [
+        "extraPreparesOnlyCoverTwoLiveSegmentRetriesOnUnchangedTransport",
+        "logRecordsOnlyTheDecisionAndBindsItToTheOriginalAttempt",
+        "privateAndAmbiguousValuesStayOnOriginalServer",
+        "publicSiteSurvivesDirectAndRedirectedHlsRequests",
+        "reverseSwitchKeepsRepresentableDelayAndNeverSeeksBeyondWindow",
+        "serverRequiresPublicSiteAndRejectsUnqualifiedRequestsWithoutExtraGets",
+        "tlsOriginMayShareOnlyTheSiteWithTlsAndNeverOnADowngrade",
+        "unrelatedEqualWindowsDoNotForceAnUnverifiedSeekAtLiveEdge"
+      ],
+      "xml_sha256": "226b1c908049541ed976ff98592abd842886a379011d1de4c5f696661a559420"
+    }
+  },
+  "migration_full_debug_x86_64": [
+    {
+      "policy": "BLOCK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "37b7684d7ae11909c9d1e024e2978686f5b5d4ba40e3d39043ec40fe32c1026d",
+      "candidate_debug": "fa8bdc436ab8d73213e140920d0625aca89d95722b37698de0398bbb686d2133"
+    },
+    {
+      "policy": "BLOCK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "245013c96388474513672761723512d2e3ea8cb61b2af63e02eadb364f36d941",
+      "candidate_debug": "9ee0a700eb6da915d7165d2909b62f0a1a56259ad002c3ffa34e0e0ff0a3bf9b"
+    },
+    {
+      "policy": "ASK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "6b29f2224f1392c7cd82abc2aa9fb4c6be8b914b40f19508bd6273baf7e17aea",
+      "candidate_debug": "e975d162bcf3244706210c9b61acc0f82827f6ef0b7a87c2091a43f3d560a9dc"
+    },
+    {
+      "policy": "ASK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "80dc02b37979a42118d0b591d5cdce3f9488a1e1d3f18388be753997231eedc2",
+      "candidate_debug": "75c6d81864c0af02bbb4f969d694e2469a2841466fe464072113339a6bf73bbe"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "dfca208edbbbd2cf27ba46c5092615cf0f755005a87e883c7912507aec67992f",
+      "candidate_debug": "64a9dcabcefde19b291ca771698ae88e3f03484ed01086655e5b0ba7d5968d25"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "6052eb6d382bdabdbc5518992d11f988ebd4eb2a9e6075616b38d14a38fbb095",
+      "candidate_debug": "4403c51a74b3b1234cc1063cfbc7b5a7fe00c5bf60c960225f841abe3f05ed5b"
+    }
+  ],
+  "physical_c29": false,
+  "android_tv": {
+    "panel-large-1080": {
+      "passed": 1,
+      "xml_sha256": "856e678d7074e24f7a2532612767b9b6a8bfedceb61c9aa29091d24213cae4af"
+    },
+    "panel-large-720": {
+      "passed": 1,
+      "xml_sha256": "1a277ced5ae680e9c914656b4bcbc1228c50f6de229db86fd3c2e3fc87093ace"
+    },
+    "panel1080": {
+      "passed": 4,
+      "xml_sha256": "7cabed829319a326eff782ca98a2fb6acc336ce9afeefd6db91e2bd587e635af"
+    },
+    "panel720": {
+      "passed": 1,
+      "xml_sha256": "183a6aadd4d51c0fabbacd9fe90c5354535eb2ef3bdfcd38d6060bc0d4b26640"
+    },
+    "suite": {
+      "passed": 76,
+      "xml_sha256": "9f4fbdbbafd9097622c374a5580cef78d4a91e0fe3cd00ca0613b91be11b71c6"
+    },
+    "toggle-C": {
+      "passed": 1,
+      "xml_sha256": "badb22b2b049561d014ead93fe413b173540045c9395a0261be4d0e87a7ec768"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "C26ContinuityTest": {
+    "tests": 23,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "MediaOriginPolicyTest": {
+    "tests": 3,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "PlaybackRedirectTest": {
+    "tests": 29,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "C29PlaybackTest": {
+    "tests": 8,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "C27PlaybackTest": {
+    "tests": 13,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "C28LogTest": {
+    "tests": 6,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "C25PlaybackRepairTest": {
+    "tests": 14,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "C28IncidentTest": {
+    "tests": 1,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  }
+}

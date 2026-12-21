@@ -1,0 +1,89 @@
+"""Confere os artefatos extraídos do build e das migrações C28 → C29."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+from xml.etree import ElementTree as ET
+
+CONTROL = "d974cacde72e384437e1ef0e931bf76bc150441a"
+RELEASE = "c542a142f0452bb269e8dba6a07e9bc5408b68ba"
+MIGRATION = RELEASE
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read_suite(file):
+    root = ET.parse(file).getroot()
+    counts = {field: sum(int(s.get(field, 0)) for s in root.findall("testsuite"))
+              for field in ("tests", "failures", "errors", "skipped")}
+    cases = root.findall(".//testcase")
+    skipped = [c.get("classname") + "." + c.get("name") for c in cases if c.find("skipped") is not None]
+    require(counts["tests"] == len(cases) and len(cases) > 0, file.name)
+    require(not counts["failures"] and not counts["errors"] and len(skipped) == counts["skipped"], file.name)
+    names = sorted(c.get("name") for c in cases if c.get("classname").endswith(".C29PlaybackTest")
+                   and c.find("skipped") is None)
+    require(len(set(names)) == len(names) == 8, "C29 " + file.name)
+    return dict(**counts, passed=len(cases)-len(skipped), ignored=skipped, C29=names,
+                xml_sha256=sha256(file.read_bytes()).hexdigest())
+
+
+def migration(folder, policy, enabled):
+    lab = folder / f"tcl-upgrade-{policy}-{enabled}"
+    phases = {}
+    require((lab / "android-sdk.txt").read_text().strip() == "36", lab)
+    require((lab / "abis.txt").read_text().split(",")[0].strip() == "x86_64", lab)
+    for step in ("seed", "update", "reopen", "restart"):
+        path = lab / "upgrade" / f"{enabled}-{step}"
+        revision, code = (CONTROL, 1113) if step == "seed" else (MIGRATION, 1114)
+        require((path / "revision.txt").read_text().strip() == revision, path)
+        observation = (path / "observations.txt").read_text()
+        require("OK (1 test)" in (path / "instrument.txt").read_text(), path)
+        require(f"upgrade={step} schema=2 code={code} persisted={enabled} actual={enabled} count=10 bytes=11000" in observation, path)
+        require(f"migration profiles=3 shared=1 recent=3 favorites=3 resume=3 http={policy} isolated=3 dns={enabled} permissions=ok buffer=3 controls=3 journal=3" in observation, path)
+        app, = re.findall(r"^com\.nuviodebug\.com ([a-f0-9]{64})$", (path / "installation.txt").read_text(), re.M)
+        phases[step] = app
+    require(len(set(phases.values())) == 2 and phases["update"] == phases["reopen"] == phases["restart"], lab)
+    return dict(policy=policy, enabled=enabled=="true", phases=list(phases), control_debug=phases["seed"],
+                candidate_debug=phases["update"])
+
+
+def android_tv(folder):
+    require((folder/"tree.txt").read_text().strip()=="ed7e429e3397ca3e3e500837e52c8e07d0db9fbc", "Árvore")
+    require((folder/"android-sdk.txt").read_text().strip()=="36", "API")
+    require((folder/"abis.txt").read_text().split(",")[0].strip()=="x86_64", "ABI")
+    results={}
+    for path in sorted(folder.rglob("TEST-*.xml")):
+        suite=ET.parse(path).getroot()
+        tests=suite.findall(".//testcase")
+        require(len(tests)==int(suite.get("tests")) and len(tests)>0, path.name)
+        require(all(int(suite.get(k))==0 for k in ("errors", "failures", "skipped")), path.name)
+        require(not any(t.find("skipped") is not None or t.find("failure") is not None or
+                        t.find("error") is not None for t in tests), path.name)
+        results[path.parent.name]=dict(passed=len(tests),xml_sha256=sha256(path.read_bytes()).hexdigest())
+    require(len(results)==6 and results["suite"]["passed"]==76, "Android TV")
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("artifacts", type=Path)
+    args = parser.parse_args()
+    suites = {task: read_suite(args.artifacts / "jvm" / f"{task}.xml")
+              for task in ("testFullDebugUnitTest", "testFullReleaseUnitTest")}
+    require(suites["testFullReleaseUnitTest"]["C29"] == suites["testFullDebugUnitTest"]["C29"], "C29")
+    require(suites["testFullReleaseUnitTest"]["skipped"] == 0 and suites["testFullDebugUnitTest"]["skipped"] == 1, "Omissões")
+    scenarios = [migration(args.artifacts / "migrations", policy, enabled)
+                 for policy in ("BLOCK", "ASK", "ALLOW") for enabled in ("false", "true")]
+    result = dict(revision=RELEASE, control=CONTROL, build_run=50909985562, migration_revision=MIGRATION,
+                  migration_run=50909970307,
+                  github_jvm=suites, migration_full_debug_x86_64=scenarios, physical_c29=False,
+                  android_tv=android_tv(args.artifacts / "migrations" / "tcl-android-fixtures"))
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()
