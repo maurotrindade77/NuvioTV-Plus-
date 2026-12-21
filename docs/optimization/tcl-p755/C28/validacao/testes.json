@@ -1,0 +1,123 @@
+{
+  "revision": "d974cacde72e384437e1ef0e931bf76bc150441a",
+  "control": "b0943a8edb836b53f328e9374063fb41e36d2734",
+  "build_run": 50885395788,
+  "migration_revision": "5941791afb32dc7407564cf517efc271b2f4b39a",
+  "migration_run": 50887620763,
+  "migration_fixture_compilation_failure": 50885438602,
+  "github_jvm": {
+    "testFullDebugUnitTest": {
+      "tests": 4107,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 4106,
+      "ignored": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "C28": [
+        "cameraPagesNeverResolveAnotherTitleAndDoNotLeakNetworkStrings",
+        "firstSignalAfterExpiryCanAlsoStartAnIncident",
+        "historyRejectsOldOrOverwrittenSessions",
+        "longWaitStaysCoveredAndTruncationIsVisible",
+        "partialVisitRetainsOriginalVersionAndNumericSessionTotals",
+        "repeatedHttpStatusesAreNotEquivalentToPlayerErrors",
+        "separateWindowsRetainPrebufferAndThirtySecondsAfterRecovery"
+      ],
+      "xml_sha256": "5222fe6d3eb126528d79033b665030f1a6a85f277974ce594b1f4d99574d1914"
+    },
+    "testFullReleaseUnitTest": {
+      "tests": 580,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 580,
+      "ignored": [],
+      "C28": [
+        "cameraPagesNeverResolveAnotherTitleAndDoNotLeakNetworkStrings",
+        "firstSignalAfterExpiryCanAlsoStartAnIncident",
+        "historyRejectsOldOrOverwrittenSessions",
+        "longWaitStaysCoveredAndTruncationIsVisible",
+        "partialVisitRetainsOriginalVersionAndNumericSessionTotals",
+        "repeatedHttpStatusesAreNotEquivalentToPlayerErrors",
+        "separateWindowsRetainPrebufferAndThirtySecondsAfterRecovery"
+      ],
+      "xml_sha256": "eea6b3efc1bd2c57b1b3f52b99b1ce811ec6faab851f7b0fa7e86189c2d6d5cc"
+    }
+  },
+  "migration_full_debug_x86_64": [
+    {
+      "policy": "BLOCK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "d464d037002e5baedee3e3a58e306721eda5f1867b245316e56ba4581baa55ae",
+      "candidate_debug": "cbadccd58e9be01112a17dbb30b89cc41f6887ec24ff920699575d74a581e786"
+    },
+    {
+      "policy": "BLOCK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "0c231cd2a499044a4a2efbb239c898041f4a325a2d8aaf73f615d3d396dbd4aa",
+      "candidate_debug": "a4029e87ecd3918c51484a1a47506fce342198bd7f8c2ce3dc41783036955de8"
+    },
+    {
+      "policy": "ASK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "f23ea356c3df8bec9fddb7784a34e60c9c08f8a13a20406b9994a474fd1b41c5",
+      "candidate_debug": "11fc8fcd4d24779e4add7eaf7c20882cf871a1442f8266bf787491971b58a3e3"
+    },
+    {
+      "policy": "ASK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "2013601097dd5869d9fc7a3825a026b83f5277b1349235e0169127f98b1d22ad",
+      "candidate_debug": "5a5978054f98e4f5a837c023505bce588070cec9ea8f92b0113710dc5a80d8a8"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "55bfd01fd51277c50df8d72ed7f9b2058e13467b1cf982973726417413974102",
+      "candidate_debug": "3c08b6b7e00adeab67947b36153e0650ede23ac84af0cc10acad9ad0ff5fa347"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "46a88dc70b1866ff4045230ebd806d818971c1994a2fcbdd68fd6314f6489bab",
+      "candidate_debug": "2ea9191096ef088964ac0f00c4a47db5be46a1d8d20538f23984bb2b32152570"
+    }
+  ],
+  "physical_c28": false
+}

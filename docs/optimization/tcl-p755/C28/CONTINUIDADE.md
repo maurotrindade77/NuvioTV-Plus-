@@ -1,4 +1,6 @@
-# C28 em desenvolvimento • TCL P755
+# C28 • Histórico de desenvolvimento na TCL P755
+
+**Atualização de 21/12/2026.** A [pré-release ARM32](https://github.com/maurotrindade77/NuvioTV-Plus-/releases/tag/tcl-p755-candidato-28) foi publicada após esta etapa. Consulte o [relatório de distribuição](../RELATORIO-TCL-P755-C28.md) para as verificações de assinatura, atualização, testes e pendências físicas. O restante deste arquivo e o recibo em `log/` descrevem o estado anterior à assinatura.
 
 Base de produção `b0943a8ed` (C27), estudo concluído em `210edce6b`. A ponta da branch continha o estudo e o mesmo app da C27. Matrizes e gravações históricas não foram substituídas. O caderno privado e os identificadores de sessões físicas ficam fora do repositório.
 
