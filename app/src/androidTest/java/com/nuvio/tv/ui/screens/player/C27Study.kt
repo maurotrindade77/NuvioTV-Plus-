@@ -79,7 +79,7 @@ internal class C27Study(private val case: String) {
             "repair-G-full" -> listOf("hole-absent","hole-third","hole-fourth","hole-gap","hole-falsegap")
             "repair-P-full" -> listOf("joint-healthy","ab-edge-hint","ab-edge-rich","ab-edge-rich-hint",
                 "ab-edge-rich-wrong-hint","ab-edge-skew-hint","ab-shared")
-            "repair-V-full" -> listOf("ab-delayed-trim-plain","ab-delayed-trim-hint",
+            "repair-V-full", "repair-W-full" -> listOf("ab-delayed-trim-plain","ab-delayed-trim-hint",
                 "ab-delayed-trim-paced","ab-delayed-trim-paced-hint","ab-delayed-trim-plain","ab-delayed-trim-paced")
             else -> null
         }
