@@ -1,0 +1,122 @@
+suite,teste,tempo_s
+com.nuvio.tv.ui.screens.player.C22RecoveryIntentTest,lateResolutionAfterCommandsOrOriginalFrameIsRejected,0.002
+com.nuvio.tv.ui.screens.player.C22RecoveryIntentTest,compareWithCheckpointInsteadOfLastPoll,0.0
+com.nuvio.tv.ui.screens.player.C22RecoveryIntentTest,singleOutputAndInvalidSamplesRemainObservations,0.003
+com.nuvio.tv.ui.screens.player.C22RecoveryIntentTest,interruptedTx3IntervalDoesNotAccumulateAsOneStall,0.002
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,invalidationsBeforeAndAfterHandoff,20.671
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,spontaneousReturnDuringOfflineWaitUnregistersAndClearsNotice,0.974
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,exhaustionWithoutStateCallbackIsHandledOnce,0.932
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,healthyReturnBeforeThreshold,0.629
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,partialRefillBeforeStopIsPreserved,0.668
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,progressDuringPreparationVetoesSecondRebuild,0.895
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,offlineWaitIsVisibleAndFree,1.057
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,declinedSourceDoesNotGetAnInvisibleRetry,0.721
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,exhaustedVodCanShowSourcesWithoutSwitchAndOnlyManualRetryResumes,0.776
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,refillAfterReferralVetoesStop,0.737
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,spontaneousReturnAcrossBoundaries,4.281
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,residualDoesNotEndSupervision,0.731
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,cancellationDuringBodyDoesNotBecomeRetryableIo,1.543
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,normalRefreshAllowsOnlyOneCadenceAndRespectsIntent,0.107
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,repairedLoadDoesNotPoisonTheNextTransferEstimate,0.904
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,clearPublishedSegmentsOnly,0.181
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,noExtraRequestForShortOrUnknownReserveOrServerWait,0.163
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,checkCurrentPlaylistAgainBeforeDispatch,0.868
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,deliberateDelaySurvivesALongerWindowWithoutRawOffsetOrLiveEdgeSeek,0.103
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,unavailableAndFreshTaskCannotReplenishBudget,0.875
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,sharedWindowNeedsUniqueMatchingContentAndTime,0.115
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,secondExchangeCannotRedirectOrHideServerWait,0.881
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,invalidationSurvivesImmediateResume,0.119
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,recoversOnceAndReusesTheExactRequest,0.985
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,redirectedMissKeepsTheExistingRoutePolicy,0.218
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,secondResponseKeepsRetryAfter,0.858
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,firstTransportCanOpenBeforeTheInitialTimeline,0.141
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,thirdLoadCanStillBeCancelledBeforeDelivery,0.976
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,refreshedAndStillPublishedRestoresTheSameBytesInOneLoad,0.911
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,vodOnlyRetriesWithExplicitShortServerDelay,1.875
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,noInitialTimelineFallsBackWithoutProvingACut,0.273
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,reserveIsCheckedAgainAtDispatch,0.923
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,sameUrlOnAnotherTimelineIsNotTheSamePublication,0.963
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,evenOneChangedByteInTheLastPartInvalidatesTheCut,0.149
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,missingContextAtStartIsInsufficient,0.161
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,noAdvanceCannotTriggerThirdRequest,0.959
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,sameBytesAcrossGroupBoundariesMapTheExactOffset,0.191
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,excessiveServerDelayIsRespectedWithoutRetry,0.991
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,partialBodyHasNoVote,0.292
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,windowSlidesPastSegmentDuringWait,0.968
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,refuseGapsAndRepeatedScenes,0.159
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,seekOrPauseAbortsAnOutstandingRefreshWait,0.949
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,staleSecondMissNeverWaits,0.957
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,suffixWithCompleteContextIsAnchoredFromTheEndOfTheBlock,0.228
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,explicitPauseCancelsASlowSecondResponse,1.053
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,refreshDuringSlowSecondResponseCanRecoverBeforeExhaustion,4.785
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,publishedTailMustSurviveTheNextLoad,0.272
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,persistentFailureEndsAndTheNextTaskCannotReplenishItsBudget,1.135
+com.nuvio.tv.ui.screens.player.C26ContinuityTest,withdrawnHandoffCannotClaimALateTimeline,0.324
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,sameLiveWindowCannotJustifyAnotherRequest,2.142
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,changedSegmentEvenWithNewPublicationIsRejected,1.995
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,noProgressOrContinuousTrickleCannotHoldAPlayer,0.18
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,fourthMissEndsEvenWithNewInstruction,3.026
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,stale404IsNeverEvidence,2.063
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,liveRequiresAnotherPublication,1.966
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,aSlowActiveReaderCanFinishBeforeAdmission,0.138
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,lateLongInstructionKeepsOriginalDeadline,1.995
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,conflictingServerDelaysCannotSelectAFourthAttempt,1.992
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,noReaderOrAbandonedReadDoesNotDelayStart,0.128
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,insufficientRemainingReserveCannotAuthorizeFourth,1.945
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,cancelledWaitCannotOpenAgain,1.975
+com.nuvio.tv.ui.screens.player.C27PlaybackTest,vodWaitsForExplicitFourthThenReadsOriginalBytes,3.067
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,only finished clear media playlists without their own init segment qualify,0.004
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,segment head is settled once the first slice or a non H264 stream shows,0.002
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,segment opening on an IDR frame has no parameter sets,0.0
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,init segment carries the tables and parameter sets in at least five packets,0.002
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,parameter sets ahead of the first slice are read without start code bytes,0.001
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,stream without H264 video is not scanned,0.0
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,segment check gives up at its time limit,0.108
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,playlist gets an init segment only when the second segment lacks parameter sets,0.006
+com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest,a stuck prepare times out once while stale timers leave replacement untouched,0.048
+com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest,recreating the player cannot refund fast reopens after READY alone,0.011
+com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest,delayed reopens stay bounded and a fresh incident may seek and prepare again,0.004
+com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest,a paused live player seeks and prepares in place and READY cancels the deadline,0.014
+com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest,only a typed reset on confirmed live media can start the live recovery,0.006
+com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest,repeat failures exhaust the budget and late READY cannot restart the stopped player,0.005
+com.nuvio.tv.ui.screens.player.PlaybackNetworkRecoveryTest,unvalidatedWifiGetsABoundedOpportunityAndCancellationUnregisters,0.014
+com.nuvio.tv.ui.screens.player.PlaybackNetworkRecoveryTest,reconnectWaitsForValidationAndIgnoresCallbacksForThePreviousNetwork,0.026
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,every playback mode retires late media bodies while the next source can load,2.174
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,a remembered link never gives its entry credentials to a redirected origin,0.128
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,consent does not authorize userinfo non HTTP locations or a cross origin POST,0.293
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,missing invalid and cyclic redirects stop without a load retry,0.162
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,production data source reads byte range after a 307 upgrade,0.391
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,cancelling recovery cancels the HTTP call while its prefix is still being read,0.288
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,opaque recovery trusts MP4 HEAD while a bounded prefix separates HLS DASH and IPTV,0.345
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,addonLookupUsesOnlyPersistentConsentAcrossUpgradeAndDowngrade,0.638
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,one permit follows GET and HEAD while keeping private headers at the TLS origin,0.398
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,an opaque signed HLS redirect is probed and then parsed using the final manifest base,0.489
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,a rejected source or episode selection leaves the current live transport authorized,0.525
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,c17RefusedRangeAndTimeoutDoNotPoisonNextOpen,1.057
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,redirected bad certificate and bad hostname are both refused,0.301
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,opaque binary and plain IPTV M3U do not get classified as HLS,0.237
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,lost context diagnostics identify the factory and grant one recovery on the current source,0.362
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,live HLS playlist uses its redirected URI and its segment follows HTTPS 308,0.392
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,DASH manifest and ranged resource use the same per playback grant,0.296
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,saved ALLOW covers live HLS refreshes with late moves between three origins,1.513
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,redirect limit is independent of the server choosing a new URL at each step,0.169
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,a saved revocation stops a pending load and old factories stay revoked on subsequent saves,0.421
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,format recovery recognizes a fragmented UTF-8 HLS playlist served as text,0.552
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,HLS authorization covers refreshed playlist and relative alternate audio plus explicit HTTP media,0.619
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,cancel interrupts a request waiting at the redirected destination,0.3
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,format recovery rejects non manifests and preserves DASH inference,0.4
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,upgrade then TLS hop never sends a final downgrade request,0.262
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,308 retains method and private headers at the same TLS origin,0.226
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,revoking a playback permit interrupts a stalled load and blocks reuse by the old factory,0.312
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,persisted modes govern the first production data source and direct cleartext resources,0.684
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,transient network errors are still retryable,0.148
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,silent buffering waits through intentional inactivity and cancels when media advances,1.38
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,429 and 503 keep Retry After while validated Wi-Fi returns and retry is pressed,0.925
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,unexpected channel ends reuse one directed lookup budget across incidents,1.18
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,VOD warning end renews at the most recent legitimate position and suppresses completion,0.556
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,three HTTP segment failures reopen media after confirmed progress without source lookups,0.724
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,segment rejection first retries the media item without a lookup after user pauses,0.541
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,c22OwnerAndCommandGuardLateRenewal,0.783
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,manifest renewal keeps the selected episode and position after the reconnect delay,0.596
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,a signed segment can renew after the same media item fails again,0.928
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,duplicate errors and retries share one lookup and cancellation closes it,0.604

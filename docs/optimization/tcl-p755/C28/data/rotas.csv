@@ -1,0 +1,7 @@
+caso,alternativas_iniciais,acao_404,acao_final,pedidos,bytes_recebidos,igual_referencia
+unica,0,fatal_carga,fatal_carga,1,0,false
+copia,1,excluir,dados,2,1253020,true
+ausente,1,excluir,fatal_carga,2,0,false
+outro_bloco,1,excluir,dados,2,1256780,false
+muda_audio,1,excluir,dados,2,1253020,false
+truncada,1,excluir,dados,2,1252832,false

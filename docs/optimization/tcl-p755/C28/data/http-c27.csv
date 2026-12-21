@@ -1,0 +1,26 @@
+caso,sinal_programado_ms,inicial_ms,pedidos,intervalo_3_4_ms,http,retry_after_s,bytes,integro,reserva_final_ms,acoes
+anterior,0,14300,4,6,200,,1253020,true,12352,scheduled waiting retry_after new_publication received
+posterior,250,14300,3,,404,,0,false,12477,scheduled waiting retry_after unavailable
+posterior_lento,2250,14300,3,,404,,0,false,12533,scheduled waiting retry_after unavailable
+indisponivel,250,14300,3,,404,,0,false,12514,scheduled waiting retry_after unavailable
+sem_sinal,-1,14300,3,,404,,0,false,12510,scheduled waiting retry_after unavailable
+igual,250,14300,3,,404,,0,false,12473,scheduled waiting retry_after unavailable
+cancelado,250,14300,3,,404,,0,false,12523,scheduled waiting retry_after unavailable
+url_trocada,250,14300,3,,404,,0,false,12527,scheduled waiting retry_after unavailable
+descontinuidade,250,14300,3,,404,,0,false,12536,scheduled waiting retry_after unavailable
+mudou_instante,250,14300,3,,404,,0,false,12537,scheduled waiting retry_after unavailable
+queda,250,14300,3,,404,,0,false,12542,scheduled waiting retry_after unavailable
+pouca_reserva,250,5900,3,,404,,0,false,4140,scheduled waiting retry_after unavailable
+tarde,1600,7100,3,,404,,0,false,5268,scheduled waiting retry_after unavailable
+velocidade,250,14300,3,,404,,0,false,12431,scheduled waiting retry_after unavailable
+carga_lenta,250,14300,3,,404,,0,false,12483,scheduled waiting retry_after unavailable
+vod,-1,14300,3,,404,,0,false,12541,scheduled waiting retry_after unavailable
+cache,250,14300,3,,404,,0,false,12530,scheduled waiting retry_after unavailable
+aviso,-1,14300,4,1045,200,,1253020,true,11478,scheduled waiting retry_after server_wait server_retry received
+aviso_longo,250,14300,3,,404,30,0,false,12518,scheduled waiting retry_after unavailable
+limite,250,14300,3,,404,,0,false,12533,scheduled waiting retry_after unavailable
+midia_incorreta,250,14300,3,,404,,0,false,12525,scheduled waiting retry_after unavailable
+natural_sem_sinal,-1,14300,3,,404,,0,false,13527,scheduled waiting republished unavailable
+natural_depois,250,14300,3,,404,,0,false,13544,scheduled waiting republished unavailable
+natural_durante,0,14300,4,2,200,,1253020,true,13537,scheduled waiting republished new_publication received
+natural_aviso,-1,14300,4,1007,200,,1253020,true,12511,scheduled waiting republished server_wait server_retry received

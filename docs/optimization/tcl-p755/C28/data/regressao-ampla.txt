@@ -1,0 +1,11 @@
+JUnit version 4.13.2
+....................................................E.....................................................................
+Time: 128.603
+There was 1 failure:
+1) persistentFailureEndsAndTheNextTaskCannotReplenishItsBudget(com.nuvio.tv.ui.screens.player.C26ContinuityTest)
+java.util.concurrent.TimeoutException
+	at java.base/java.util.concurrent.FutureTask.get(FutureTask.java:204)
+	at com.nuvio.tv.ui.screens.player.C26ContinuityTest.persistentFailureEndsAndTheNextTaskCannotReplenishItsBudget(C26ContinuityTest.kt:108)
+
+FAILURES!!!
+Tests run: 121,  Failures: 1

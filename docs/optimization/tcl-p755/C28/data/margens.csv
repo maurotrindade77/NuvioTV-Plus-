@@ -1,0 +1,8 @@
+serie,ensaio,caso,parte_ms,ordem_ms,reserva_publicada_ms,ate_publicacao_ms,deficit_antes_da_proxima_ms,pico_com_A_ativo_ms,pico_com_A_ativo_segunda_lista_ms,margem_alvo_congelado_primeira_ms,margem_alvo_congelado_segunda_ms
+C27,C27-K,joint-healthy,15015,7535,2889,7480,4591,10424,10424,17904,32919
+C27,C27-K,ab-explicit,15015,7542,2970,7473,4503,10512,10512,17985,33000
+C27,C27-C,joint-healthy,15015,7617,2621,7398,4777,10238,10238,17636,32651
+C28,C27-D,joint-healthy,15015,9166,2301,5849,3548,11467,11467,17316,32331
+C28,C27-D,ab-edge-single,15015,7731,2734,7284,4550,10465,10465,17749,32764
+C28,C27-E,ab-edge-single,15015,8696,2471,6319,3848,11167,11167,17486,32501
+C28,C27-E,joint-healthy,15015,7584,2615,7431,4816,10199,10199,17630,32645

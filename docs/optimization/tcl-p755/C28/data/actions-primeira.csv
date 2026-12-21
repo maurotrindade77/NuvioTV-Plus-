@@ -1,0 +1,6 @@
+id,name,sha,result,attempt,start,end,step
+156828039861,timeline,ff991c98b27d5b4a2adf55ef41aceecdde409a0c,success,1,2026-12-21T13:58:26Z,2026-12-21T13:59:22Z,
+156828040118,tcl-lab-media,ff991c98b27d5b4a2adf55ef41aceecdde409a0c,success,1,2026-12-21T13:58:41Z,2026-12-21T13:59:29Z,
+156828750801,repair-O,ff991c98b27d5b4a2adf55ef41aceecdde409a0c,success,1,2026-12-21T13:59:36Z,2026-12-21T14:20:13Z,
+156828750908,repair-I,ff991c98b27d5b4a2adf55ef41aceecdde409a0c,failure,1,2026-12-21T13:59:35Z,2026-12-21T14:13:06Z,Run the TCL Android TV fixtures
+156828750965,repair-Y,ff991c98b27d5b4a2adf55ef41aceecdde409a0c,success,1,2026-12-21T13:59:35Z,2026-12-21T14:15:51Z,

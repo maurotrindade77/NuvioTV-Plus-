@@ -1,0 +1,17 @@
+ensaio,caso,rodada,rotas,espera_publicacao_ms,margem_publicada_ms,indicacao_ms,desvio_ms,ativacao_ms,ate_avanco_conjunto_ms,reserva_inicial_ms,reserva_minima_ms,leituras_espera_apos_ativar,entradas_em_espera,espera_amostrada_ms,menor_reserva_em_espera_ms,observacao_apos_ativar_ms
+C27-D,joint-healthy,1,1,,2301,,-41743,2500,2500,36973,36973,0,0,0,,16975
+C27-D,ab-edge-single,1,0,,2749,,-41962,1675,1675,33102,33102,0,0,0,,27304
+C27-D,ab-edge-hint,1,0,,3084,147066,665,4307,4307,2495,193,10,1,1319,126,24533
+C27-D,ab-edge-roll-hint,1,0,6877,18025,132125,508,10424,10424,17591,13253,0,0,0,,18483
+C27-D,ab-edge-roll-wrong-hint,1,0,6840,17889,117246,-14602,10388,10388,32541,27951,0,0,0,,18418
+C27-D,ab-edge-roll-short-hint,1,0,1228,2761,,-42117,2309,2309,44937,38066,0,0,0,,26572
+C27-D,ab-edge-roll-alt-hint,1,1,6749,17775,132375,341,10510,10510,17399,12978,0,0,0,,18408
+C27-D,ab-shared,1,,,15069,,638,2686,2686,14349,14349,0,0,0,,17276
+C27-E,ab-edge-single,1,0,,2497,,-41839,2036,2036,25181,25181,0,0,0,,26887
+C27-E,joint-healthy,1,1,,2671,,-42165,1380,1380,30011,30011,0,0,0,,18501
+C27-E,ab-edge-roll-hint,1,0,7332,17888,132262,454,10400,10400,17504,12959,0,0,0,,18508
+C27-E,ab-edge-hint,1,0,,3136,147014,300,3321,3321,2897,220,74,1,9349,135,25616
+C27-E,ab-edge-roll-alt-hint,1,1,7249,18024,132126,173,10347,10347,17808,13270,0,0,0,,18508
+C27-E,ab-edge-roll,1,0,6958,18074,,-26971,7642,7642,45043,37983,0,0,0,,21284
+C27-E,ab-edge-rich-hint,1,0,,32726,117424,277,3274,3274,32567,27945,0,0,0,,25651
+C27-E,ab-edge-skew-hint,1,0,,-27016,177166,-72061,1069,1069,45033,38375,0,0,0,,27864

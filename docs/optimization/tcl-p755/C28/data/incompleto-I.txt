@@ -1,0 +1,200 @@
+run=50816576410 attempt=1 group=I artifact=17445418893 sha256:08f5e99fe38656c140a22e4064d608399249d93952a67fb218fce743e35657ba
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Timed out at initial fixture playback (state=3 live=true position=90090 phase=first_frame_rendered started=true engine=EXOPLAYER preparing=false duration=150150 video=1920 audioSelected=true videoSelected=true errorPresent=false)
+sportCase=hole-backup policy=production trial=repair-I-full direct=true
+sportList=1548 prior=-1 first=20 last=65 reserve=-1
+sportGet=1619 clip=55 step=5 route=1 ageMs=45045 first=20 reserve=-1 fail=false
+sportGet=2261 clip=60 step=5 route=1 ageMs=30030 first=20 reserve=-1 fail=false
+sportIndependence=2730 advertised=false parsed=false
+sportGet=2977 clip=65 step=5 route=1 ageMs=15015 first=20 reserve=26706 fail=false
+sportList=24164 prior=20 first=25 last=70 reserve=23855
+sportGet=24185 clip=70 step=5 route=1 ageMs=15015 first=25 reserve=23855 fail=true
+sport404=33397 clip=70 route=1 reserve=14608 inWindow=true wait=9210
+sportTask=33417 type=1 status=404 error=InvalidResponseCodeException id=9 duration=9238 reserve=14572 cancelled=true
+sportList=33428 prior=25 first=30 last=75 reserve=14608
+sportGet=33489 clip=70 step=5 route=1 ageMs=30030 first=30 reserve=14608 fail=true
+sport404=33858 clip=70 route=1 reserve=14197 inWindow=true wait=355
+sportTask=33891 type=1 status=404 error=InvalidResponseCodeException id=11 duration=405 reserve=14093 cancelled=true
+visual=5012 gen=1 id=1 t=46780
+visual=5015 gen=1 id=1 t=46924
+visual=5019 gen=1 id=1 t=47066
+visual=5022 gen=1 id=1 t=47202
+visual=5025 gen=1 id=1 t=47329
+visual=5029 gen=1 id=1 t=47457
+visual=5032 gen=1 id=1 t=47588
+visual=5035 gen=1 id=1 t=47717
+visual=5038 gen=1 id=1 t=47850
+sportFatal=47901 code=2004 reserve=0
+sportIndependence=47981 advertised=false parsed=false
+sportList=49940 prior=30 first=35 last=80 reserve=0
+sportGet=49999 clip=70 step=5 route=1 ageMs=45045 first=35 reserve=0 fail=true
+sportIndependence=50032 advertised=false parsed=false
+sport404=50355 clip=70 route=1 reserve=0 inWindow=true wait=355
+sportTask=50359 type=1 status=404 error=InvalidResponseCodeException id=16 duration=367 reserve=0 cancelled=true
+sportGet=50370 clip=70 step=5 route=2 ageMs=45045 first=35 reserve=0 fail=false
+sportGet=50388 clip=70 step=5 route=1 ageMs=45045 first=35 reserve=0 fail=true
+sport404=50744 clip=70 route=1 reserve=0 inWindow=true wait=355
+sportTask=50749 type=1 status=404 error=InvalidResponseCodeException id=19 duration=366 reserve=0 cancelled=true
+sportGet=50755 clip=70 step=5 route=2 ageMs=45045 first=35 reserve=0 fail=false
+sportGet=50841 clip=75 step=5 route=2 ageMs=30030 first=35 reserve=1960 fail=false
+sportGet=51049 clip=80 step=5 route=2 ageMs=15015 first=35 reserve=1960 fail=false
+sportIndependence=51254 advertised=false parsed=false
+visual=5047 gen=1 id=2 t=51254
+visual=5050 gen=1 id=2 t=51494
+visual=5053 gen=1 id=2 t=51621
+visual=5056 gen=1 id=2 t=51777
+visual=5063 gen=1 id=2 t=52034
+visual=5066 gen=1 id=2 t=52160
+visual=5070 gen=1 id=2 t=52327
+visual=5074 gen=1 id=2 t=52468
+visual=5077 gen=1 id=2 t=52648
+visual=5081 gen=1 id=2 t=52782
+visual=5085 gen=1 id=2 t=52942
+visual=5088 gen=1 id=2 t=53121
+visual=5093 gen=1 id=2 t=53287
+visual=5097 gen=1 id=2 t=53434
+visual=5100 gen=1 id=2 t=53572
+visual=5103 gen=1 id=2 t=53710
+visual=5106 gen=1 id=2 t=53837
+visual=5110 gen=1 id=2 t=53963
+visual=5112 gen=1 id=2 t=54092
+visual=5116 gen=1 id=2 t=54218
+visual=5118 gen=1 id=2 t=54352
+visual=5122 gen=1 id=2 t=54480
+visual=5125 gen=1 id=2 t=54612
+visual=5128 gen=1 id=2 t=54739
+visual=5131 gen=1 id=2 t=54889
+visual=5134 gen=1 id=2 t=55025
+visual=5138 gen=1 id=2 t=55166
+visual=5142 gen=1 id=2 t=55306
+visual=5145 gen=1 id=2 t=55447
+visual=5148 gen=1 id=2 t=55578
+visual=5152 gen=1 id=2 t=55727
+visual=5155 gen=1 id=2 t=55876
+visual=5158 gen=1 id=2 t=56010
+visual=5162 gen=1 id=2 t=56143
+visual=5166 gen=1 id=2 t=56299
+visual=5168 gen=1 id=2 t=56434
+visual=5171 gen=1 id=2 t=56563
+visual=5175 gen=1 id=2 t=56695
+visual=5178 gen=1 id=2 t=56829
+visual=5182 gen=1 id=2 t=56965
+visual=5185 gen=1 id=2 t=57102
+visual=5188 gen=1 id=2 t=57246
+visual=5191 gen=1 id=2 t=57374
+visual=5195 gen=1 id=2 t=57504
+visual=5197 gen=1 id=2 t=57632
+visual=5200 gen=1 id=2 t=57761
+visual=5204 gen=1 id=2 t=57892
+visual=5206 gen=1 id=2 t=58018
+visual=5210 gen=1 id=2 t=58145
+visual=5213 gen=1 id=2 t=58291
+visual=5217 gen=1 id=2 t=58437
+visual=5220 gen=1 id=2 t=58578
+visual=5223 gen=1 id=2 t=58708
+visual=5226 gen=1 id=2 t=58838
+visual=5230 gen=1 id=2 t=58973
+visual=5233 gen=1 id=2 t=59103
+visual=5236 gen=1 id=2 t=59237
+visual=5240 gen=1 id=2 t=59385
+visual=5243 gen=1 id=2 t=59536
+visual=5248 gen=1 id=2 t=59713
+visual=5255 gen=1 id=2 t=60024
+visual=5258 gen=1 id=2 t=60179
+visual=5262 gen=1 id=2 t=60329
+visual=5266 gen=1 id=2 t=60471
+visual=5268 gen=1 id=2 t=60605
+visual=5272 gen=1 id=2 t=60757
+visual=5275 gen=1 id=2 t=60882
+visual=5279 gen=1 id=2 t=61054
+visual=5286 gen=1 id=2 t=61307
+visual=5288 gen=1 id=2 t=61437
+visual=5291 gen=1 id=2 t=61566
+visual=5294 gen=1 id=2 t=61693
+visual=5296 gen=1 id=2 t=61828
+visual=5300 gen=1 id=2 t=61977
+visual=5303 gen=1 id=2 t=62119
+visual=5305 gen=1 id=2 t=62247
+visual=5309 gen=1 id=2 t=62386
+visual=5312 gen=1 id=2 t=62542
+visual=5315 gen=1 id=2 t=62676
+visual=5318 gen=1 id=2 t=62809
+visual=5321 gen=1 id=2 t=62936
+visual=5326 gen=1 id=2 t=63178
+visual=5329 gen=1 id=2 t=63345
+visual=5334 gen=1 id=2 t=63570
+visual=5339 gen=1 id=2 t=63767
+visual=5342 gen=1 id=2 t=63895
+visual=5346 gen=1 id=2 t=64060
+visual=5351 gen=1 id=2 t=64205
+visual=5353 gen=1 id=2 t=64345
+visual=5356 gen=1 id=2 t=64476
+visual=5359 gen=1 id=2 t=64604
+visual=5363 gen=1 id=2 t=64765
+visual=5366 gen=1 id=2 t=64906
+sportList=65093 prior=35 first=40 last=85 reserve=31300
+visual=5371 gen=1 id=2 t=65083
+visual=5375 gen=1 id=2 t=65234
+visual=5378 gen=1 id=2 t=65377
+sportGet=65426 clip=85 step=5 route=2 ageMs=15015 first=40 reserve=31010 fail=false
+visual=5380 gen=1 id=2 t=65509
+visual=5386 gen=1 id=2 t=65686
+visual=5388 gen=1 id=2 t=65813
+visual=5392 gen=1 id=2 t=65946
+visual=5395 gen=1 id=2 t=66074
+visual=5398 gen=1 id=2 t=66207
+visual=5402 gen=1 id=2 t=66351
+visual=5404 gen=1 id=2 t=66478
+visual=5408 gen=1 id=2 t=66612
+visual=5411 gen=1 id=2 t=66754
+visual=5414 gen=1 id=2 t=66890
+visual=5418 gen=1 id=2 t=67017
+visual=5421 gen=1 id=2 t=67166
+visual=5424 gen=1 id=2 t=67296
+visual=5427 gen=1 id=2 t=67439
+sportList=80013 prior=40 first=45 last=90 reserve=31579
+sportGet=80408 clip=90 step=5 route=2 ageMs=15015 first=45 reserve=31172 fail=false
+sportResult=hole-backup policy=production t=89833 elapsed=87118 last=89702 worstGap=3537 bothMs=83421 measured=89702 errors=4 fatals=1 injections=1 first404=33397 manifestsDelayed=0 requests=13 routes=3 attemptsChanged=1 observedRetries=0 terminal=false did=false second=false explicit=false command=false pictures=587 faults=23 lastPicture=5959 crossedPicture=5047
+sportCase=hole-flag policy=production trial=repair-I-full direct=true
+sportList=651 prior=-1 first=20 last=65 reserve=-1
+sportGet=722 clip=55 step=5 route=1 ageMs=45045 first=20 reserve=-1 fail=false
+sportGet=993 clip=60 step=5 route=1 ageMs=30030 first=20 reserve=-1 fail=false
+sportGet=1234 clip=65 step=5 route=1 ageMs=15015 first=20 reserve=-1 fail=false
+sportIndependence=1754 advertised=true parsed=true
+sportList=23239 prior=20 first=25 last=70 reserve=23735
+sportGet=23253 clip=70 step=5 route=1 ageMs=15015 first=25 reserve=23735 fail=true
+sport404=32343 clip=70 route=1 reserve=14629 inWindow=true wait=9090
+sportTask=32411 type=1 status=404 error=InvalidResponseCodeException id=39 duration=9163 reserve=14503 cancelled=true
+sportList=32432 prior=25 first=30 last=75 reserve=14629
+sportGet=32751 clip=75 step=5 route=2 ageMs=15015 first=30 reserve=14344 fail=false
+visual=5011 gen=1 id=3 t=46005
+visual=5014 gen=1 id=3 t=46138
+visual=5017 gen=1 id=3 t=46283
+visual=5021 gen=1 id=3 t=46411
+visual=5024 gen=1 id=3 t=46540
+visual=5027 gen=1 id=3 t=46665
+visual=5031 gen=1 id=3 t=46802
+visual=5033 gen=1 id=3 t=46930
+visual=5037 gen=1 id=3 t=47063
+visual=5038 gen=1 id=3 t=47191
+visual=5403 gen=1 id=3 t=47324
+sportList=47420 prior=30 first=35 last=80 reserve=14931
+sportGet=47474 clip=80 step=5 route=2 ageMs=15015 first=35 reserve=14796 fail=false
+visual=5406 gen=1 id=3 t=47459
+visual=5410 gen=1 id=3 t=47618
+visual=5413 gen=1 id=3 t=47756
+visual=5417 gen=1 id=3 t=47905
+visual=5420 gen=1 id=3 t=48032
+visual=5423 gen=1 id=3 t=48158
+visual=5427 gen=1 id=3 t=48331
+sportList=62422 prior=35 first=40 last=85 reserve=14891
+sportGet=62472 clip=85 step=5 route=2 ageMs=15015 first=40 reserve=14891 fail=false
+sportList=77431 prior=40 first=45 last=90 reserve=14971
+sportGet=77503 clip=90 step=5 route=2 ageMs=15015 first=45 reserve=14971 fail=false
+sportResult=hole-flag policy=production t=88909 elapsed=87155 last=88674 worstGap=268 bothMs=86902 measured=88674 errors=1 fatals=0 injections=1 first404=32343 manifestsDelayed=0 requests=8 routes=1 attemptsChanged=0 observedRetries=0 terminal=false did=false second=false explicit=false command=false pictures=624 faults=0 lastPicture=6391 crossedPicture=-1
+sportCase=hole-early policy=production trial=repair-I-full direct=true
+sportList=1353 prior=-1 first=20 last=65 reserve=-1
+sportGet=1448 clip=55 step=5 route=1 ageMs=45045 first=20 reserve=-1 fail=false
+sportGet=2294 clip=60 step=5 route=1 ageMs=30030 first=20 reserve=-1 fail=false
+sportGet=2631 clip=65 step=5 route=1 ageMs=15015 first=20 reserve=-1 fail=false
+sportList=16461 prior=20 first=25 last=70 reserve=-1
+sportGet=16501 clip=70 step=5 route=1 ageMs=15015 first=25 reserve=-1 fail=false

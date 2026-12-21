@@ -1,0 +1,13 @@
+ensaio,caso,rodada,bloco,anunciado,lido,atraso_servidor_ms,primeiro_404_ms,reserva_ms,leitura_visual_anterior_ms,relativo_inicio_bloco_precedente_ms,leitura_visual_seguinte_ms,relativo_inicio_bloco_precedente_pos_ms,inicio_no_erro,inicio_alternativa,copia_antes_do_erro_fatal,tempo_ate_copia_ms,primeira_alternativa,apos_404_ms,antes_de_fatal,alternativa_servida,fatais,amostras_no_trecho
+C27-F,hole-backup,1,70,,,8892,32229,14636,-14,417,116,542,25,35,False,16996,70,16996,False,True,1,111
+C27-F,hole-unavailable,1,70,,,8585,31866,14640,-83,417,72,542,25,35,False,,70,16957,False,False,3,0
+C27-I,hole-backup,1,70,false,false,9038,33047,14575,-31,459,94,626,25,35,False,16941,70,16941,False,True,1,117
+C27-I,hole-flag,1,70,true,true,8756,31956,14568,-54,500,76,626,25,30,False,,75,73,True,True,0,0
+C27-I,hole-early,1,70,false,false,355,23478,22950,-7,-7883,123,-7758,25,25,True,86,65,67,True,True,0,116
+C27-I,hole-flag-fast,1,70,true,true,355,23544,22839,-61,-7758,70,-7633,25,25,True,82,70,82,True,True,0,117
+C27-I,hole-flag-both,1,70,true,true,8664,31827,14611,-30,459,97,584,25,30,False,,75,71,True,True,0,0
+C27-O,hole-flag-both,1,75,true,true,9855,44503,21580,-148,-6506,122,-6298,30,30,False,,75,877,True,False,2,0
+C27-O,hole-flag-fast,1,75,true,true,355,32734,30622,-169,-15724,94,-15474,30,30,True,338,75,338,True,True,0,87
+C27-O,hole-early,1,75,false,false,355,31794,32777,-89,-17726,69,-17726,30,30,True,549,70,379,True,True,0,88
+C27-O,hole-flag,1,75,true,true,9855,41536,22067,-11,-7007,315,-6715,30,30,True,654,75,654,True,True,0,86
+C27-O,hole-backup,1,75,false,false,3704,35202,29420,-89,-14348,41,-14223,30,30,True,640,70,157,True,True,0,89

@@ -1,0 +1,4 @@
+ensaio,caso,rodada,bloco,preparacoes,aberturas_sem_midia,se_esperar_resposta,sucesso_perdido_se_bloquear,ganho_tempo_modelado_ms,bloco_original_irrecuperavel
+C27-L,hole-exhausted,1,70,3,2,1,0,0,True
+C27-L,hole-fourth,1,70,1,0,1,1,0,False
+C27-C,persistent,1,70,3,2,1,0,0,True

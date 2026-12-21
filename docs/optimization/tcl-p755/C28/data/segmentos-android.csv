@@ -1,0 +1,31 @@
+ensaio,caso,rodada,politica,bloco,rota_e_resultado,substituicao_ms,terceiro_404_ms,ate_lista_seguinte_ms,ate_pedido4_ms,reserva4_ms,fatais,trocas,maior_intervalo_ms,amostras_no_trecho,acao,pedidos_apos_comando,eventos
+C27-F,hole-absent,1,production,70,0x 0x 0x 0x 0x 0x,,39824,10298,10307,0,3,3,24999,0,,,
+C27-F,hole-backup,1,production,70,1x 1x 1x 2+ 1x 2+,,49217,14634,8,0,1,1,3700,111,,,
+C27-F,hole-unavailable,1,production,70,1x 1x 1x 2x 1x 2x,,48810,21634,13,0,3,3,25264,0,,,
+C27-F,hole-fourth,1,production,70,0x 0x 0x 0+,,38633,9769,9773,0,1,1,2784,108,,,scheduled waiting republished unavailable
+C27-N,hole-replace,1,production,70,0x 0x 3+,39157,,,,,1,1,3073,114,,,scheduled waiting cancelled
+C27-N,hole-replace-absent,1,production,70,0x 0x 3x 3x 3x,38126,48725,20848,5251,0,3,3,24540,0,,,
+C27-N,hole-return,1,production,70,0x 0x 0x 0+,,34405,3680,1029,11032,0,0,226,114,,,scheduled waiting retry_after server_wait server_retry received
+C27-N,hole-exhausted,1,production,70,0x 0x 0x 0x 0x 0x,,34336,3712,1016,11141,3,3,24378,0,,,
+C27-Q,hole-next,1,production,75,0x 0x 0x 0+,,46129,1288,22598,0,1,1,3313,85,,,scheduled waiting retry_after unavailable
+C27-Q,hole-still,1,production,75,0x 0x 0x 0x 0x,,44672,1568,21603,0,3,3,24715,0,,,
+C27-Q,hole-next,2,production,75,0x 0x 0x 0+,,44169,1774,24707,0,1,1,3176,90,,,scheduled waiting retry_after unavailable
+C27-Q,hole-next,3,hold,75,0x 0x 0x,,43938,1947,,,0,0,400,0,hold,0,scheduled waiting retry_after unavailable
+OBS-S,hole-next,1,production,75,0x 0x 0x 0+,,45204,1608,1672,17517,0,0,352,98,,,scheduled waiting retry_after observation new_publication received
+OBS-S,hole-still,1,production,70,0x 0x 0x 0x 0x 0x 0x,,36799,1620,1646,9049,3,3,24429,0,,,
+OBS-S,hole-next,2,production,75,0x 0x 0x 0+,,43934,1862,2397,16948,0,0,333,107,,,scheduled waiting retry_after observation new_publication received
+OBS-S,hole-next,3,hold,75,0x 0x 0x,,43896,1835,,,0,0,478,0,hold,0,scheduled waiting retry_after observation
+C27-I,hole-backup,1,production,70,1x 1x 1x 2+ 1x 2+,,49935,14644,53,0,1,1,4236,117,,,
+C27-I,hole-flag,1,production,70,1x,,,,,,0,0,169,0,,,
+C27-I,hole-early,1,production,70,1x 2+,,,,,,0,0,189,116,,,
+C27-I,hole-flag-fast,1,production,70,1x 2+,,,,,,0,0,221,117,,,
+C27-I,hole-flag-both,1,production,70,1x,,,,,,0,0,252,0,,,
+C27-O,hole-flag-both,1,production,75,1x 2x 1x 2x,,69859,5737,63,0,2,2,9845,0,,,
+C27-O,hole-flag-fast,1,production,75,1x 2+,,,,,,0,0,549,87,,,
+C27-O,hole-early,1,production,75,1x 2+,,,,,,0,0,478,88,,,
+C27-O,hole-flag,1,production,75,1x 2+,,,,,,0,0,474,86,,,
+C27-O,hole-backup,1,production,75,1x 2+,,,,,,0,0,603,89,,,
+RESTR-Y,hole-next,1,production,70,0x 0x 0x 0+,,37619,1842,1936,9484,0,0,472,96,,,scheduled waiting retry_after observation new_publication received
+RESTR-Y,hole-still,1,production,75,0x 0x 0x 0x 0x 0x 0x,,43694,2105,2211,17203,3,3,24471,0,,,
+RESTR-Y,hole-next,2,production,75,0x 0x 0x 0+,,43672,2061,2096,18015,0,0,410,97,,,scheduled waiting retry_after observation new_publication received
+RESTR-Y,hole-next,3,hold,70,0x 0x 0x,,36151,2312,,,0,0,348,0,hold,0,scheduled waiting retry_after observation

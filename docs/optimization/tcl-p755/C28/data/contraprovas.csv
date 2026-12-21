@@ -1,0 +1,16 @@
+caso,alvo_obtido_ms,referencia_ms,decisao
+completo,147261,147261,coincide
+atual_na_penultima_parte,146136,146136,coincide
+nova_janela,132246,132246,coincide
+audio_divergente,,,rejeitar
+video_divergente,,,rejeitar
+sem_ultimo_pacote,,,rejeitar
+um_byte_pendente,,,rejeitar
+sem_vizinho,,,rejeitar
+lacuna_em_A,,,rejeitar
+bloco_duplicado_em_B,,,rejeitar
+parte_duplicada_em_A,,,rejeitar
+duracao_divergente,,,rejeitar
+cena_fora_da_prova,,,rejeitar
+outra_cena,,,rejeitar
+prefixo_nao_verificado,147261,147261,coincide
