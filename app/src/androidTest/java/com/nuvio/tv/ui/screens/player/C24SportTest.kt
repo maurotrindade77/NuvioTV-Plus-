@@ -290,7 +290,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
             short -> listOf("direct")
             series=="repair" -> listOf("ab-delayed","ab-shared","ab-delayed-full","ab-delayed-trim",
                 "late","ab-delayed-late","late:hold","movie:retryAfter",
-                "single","single:pause","persistent","movie","series","joint-healthy")
+                "single","single:pause","persistent","movie","series","joint-healthy",
+                "hole-absent","hole-return","hole-fourth","ab-delayed-trim-paced")
             series=="display" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned","single","persistent")
             series=="joint" -> listOf("joint-healthy","joint-auto","joint-default","joint-aligned")
             series=="swap" -> listOf("direct","ab","ba","aba","ab-skew","aba-skew","ab-delayed",
@@ -499,6 +500,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
                 if (server.study.hole) check(server.failures.get()==1)
+                if (trial in setOf("repair-A-full","repair-C-full") && server.study.hole) {
+                    check(!endState && firstBoth && lastPair > server.firstError)
+                }
                 if (server.variant.lateWindow) {
                     check(!endState && server.variant.thirdError>0)
                     if (method=="hold") check(clicked) else check(firstBoth && lastPair>server.variant.thirdError)
