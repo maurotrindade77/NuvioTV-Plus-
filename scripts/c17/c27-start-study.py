@@ -42,6 +42,30 @@ private fun c27Control(
 ): androidx.media3.exoplayer.LoadControl {
     if (proof == null) return original
     return object : androidx.media3.exoplayer.LoadControl by original {
+        // Kotlin "by" does not forward Java default methods. Keep the C26
+        // allocator, player registration, tracks, preloading and buffer policy.
+        override fun onPrepared(playerId: androidx.media3.exoplayer.analytics.PlayerId) =
+            original.onPrepared(playerId)
+        override fun onStopped(playerId: androidx.media3.exoplayer.analytics.PlayerId) =
+            original.onStopped(playerId)
+        override fun onReleased(playerId: androidx.media3.exoplayer.analytics.PlayerId) =
+            original.onReleased(playerId)
+        override fun onTracksSelected(
+            parameters: androidx.media3.exoplayer.LoadControl.Parameters,
+            trackGroups: androidx.media3.exoplayer.source.TrackGroupArray,
+            trackSelections: Array<out androidx.media3.exoplayer.trackselection.ExoTrackSelection?>
+        ) = original.onTracksSelected(parameters, trackGroups, trackSelections)
+        override fun getBackBufferDurationUs(playerId: androidx.media3.exoplayer.analytics.PlayerId) =
+            original.getBackBufferDurationUs(playerId)
+        override fun retainBackBufferFromKeyframe(playerId: androidx.media3.exoplayer.analytics.PlayerId) =
+            original.retainBackBufferFromKeyframe(playerId)
+        override fun shouldContinueLoading(parameters: androidx.media3.exoplayer.LoadControl.Parameters) =
+            original.shouldContinueLoading(parameters)
+        override fun shouldContinuePreloading(
+            timeline: androidx.media3.common.Timeline,
+            mediaPeriodId: androidx.media3.exoplayer.source.MediaSource.MediaPeriodId,
+            bufferedPositionUs: Long
+        ) = original.shouldContinuePreloading(timeline, mediaPeriodId, bufferedPositionUs)
         private var allowed = false
         private var since = -1L
         override fun shouldStartPlayback(parameters: androidx.media3.exoplayer.LoadControl.Parameters): Boolean {

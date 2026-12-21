@@ -478,7 +478,11 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
                 if (server.study.hole) check(server.failures.get()==1)
-                if (server.study.edge || server.study.screen) check(did)
+                if (server.study.edge || server.study.screen) {
+                    check(did && !endState && changes>0 && firstBoth && lastPair>switchTime) {
+                        "The target source must demonstrate joint playback after the switch"
+                    }
+                }
                 if (series=="repair" && !short && case in setOf("single","persistent","movie","series","late","ab-delayed-late")) {
                     check(server.failures.get()>=1)
                     if (method=="pause" || method=="hold") check(clicked)
