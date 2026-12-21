@@ -156,7 +156,10 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
                 append("#EXT-X-ENDLIST\n")
             })
             if (alt && path=="/b.m3u8") {
-                return response.setBody("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2900000,RESOLUTION=1920x1080\n/v1.m3u8\n"+
+                // The numbered synthetic segments start at independent GOPs.
+                // Only the test publisher may advertise this property.
+                val independent=if (variant.independent) "#EXT-X-INDEPENDENT-SEGMENTS\n" else ""
+                return response.setBody("#EXTM3U\n${independent}#EXT-X-STREAM-INF:BANDWIDTH=2900000,RESOLUTION=1920x1080\n/v1.m3u8\n"+
                     "#EXT-X-STREAM-INF:BANDWIDTH=1900000,RESOLUTION=1920x1080\n/v2.m3u8\n")
             }
             val route=when(path){ "/v1.m3u8"->1; "/v2.m3u8"->2; else->0 }
@@ -200,7 +203,7 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
         val failed=step==5 && reject(clip,route)
         record("sportGet=$t clip=$clip step=$step route=$route ageMs=$offset first=$oldest reserve=$reserve fail=$failed")
         if(failed) {
-            val wait=if(variant.lateWindow) {
+            val wait=if(variant.fastFailure) 355L else if(variant.lateWindow) {
                 // First miss 9.0 s after admission, then direct 404s. Only request 2
                 // carries Retry-After, leaving the next publication AFTER request 3.
                 if (study.countForSignal==1) 9000L else 355L
@@ -390,6 +393,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                         val default=if(p.currentMediaItemIndex in 0 until window.windowCount)
                             window.getWindow(p.currentMediaItemIndex,Timeline.Window()).defaultPositionMs else -1L
                         val playlist=(p.currentManifest as? HlsManifest)?.mediaPlaylist
+                        if (server.variant.alternate && playlist!=null && lastState!=p.playbackState) {
+                            record("sportIndependence=$t advertised=${server.variant.independent} parsed=${playlist.hasIndependentSegments}")
+                        }
                         val seq=playlist?.mediaSequence ?: -1L
                         val step=if (playlist?.segments?.size==10) 5 else 1
                         val v=p.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
@@ -497,7 +503,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     check(!endState && server.variant.thirdError>0)
                     if (method=="hold") check(clicked) else check(firstBoth && lastPair>server.variant.thirdError)
                 }
-                if (trial in setOf("repair-D-full","repair-E-full","repair-F-full","repair-N-full")) {
+                if (trial in setOf("repair-D-full","repair-E-full","repair-F-full","repair-N-full","repair-I-full","repair-O-full")) {
                     check(!endState && firstBoth && lastPair > maxOf(server.firstError,switchTime))
                 }
                 if (server.study.edge || server.study.screen) {

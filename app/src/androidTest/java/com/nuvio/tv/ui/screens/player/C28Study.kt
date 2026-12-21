@@ -12,7 +12,10 @@ internal class C28Study(private val case: String) {
 
     @Volatile var thirdError = -1L
     val repair = case.startsWith("hole-replace")
-    val alternate = case == "hole-backup" || case == "hole-unavailable"
+    val independent = case.startsWith("hole-flag")
+    val fastFailure = case == "hole-early" || case == "hole-flag-fast"
+    private val copy = case == "hole-backup" || fastFailure || case == "hole-flag"
+    val alternate = copy || case == "hole-unavailable" || case == "hole-flag-both"
     private var blocked = -1
     private var primary = -1
     private var window = -1
@@ -28,7 +31,7 @@ internal class C28Study(private val case: String) {
     }
     @Synchronized fun canServe(clip: Int, route: Int, current: Int): Boolean =
         clip == blocked && (case == "hole-next" && current > window ||
-            case == "hole-backup" && route != primary ||
+            copy && route != primary ||
             repair && route == 3 && case != "hole-replace-absent")
 
     @Synchronized fun route(clip: Int, first: Int, normal: Int, ordinal: Int, time: Long): Int {
@@ -59,7 +62,9 @@ internal class C28Study(private val case: String) {
 
     companion object {
         fun cases(trial: String): List<String>? = when (trial) {
-            "repair-Q-full","repair-S-full" -> listOf(
+            "repair-I-full" -> listOf("hole-backup","hole-flag","hole-early","hole-flag-fast","hole-flag-both")
+            "repair-O-full" -> listOf("hole-flag-both","hole-flag-fast","hole-early","hole-flag","hole-backup")
+            "repair-Q-full","repair-S-full","repair-Y-full" -> listOf(
                 "hole-next","hole-still","hole-next","hole-next:hold")
             "repair-D-full" -> listOf("joint-healthy","ab-edge-single","ab-edge-hint","ab-edge-roll-hint",
                 "ab-edge-roll-wrong-hint","ab-edge-roll-short-hint","ab-edge-roll-alt-hint","ab-shared")

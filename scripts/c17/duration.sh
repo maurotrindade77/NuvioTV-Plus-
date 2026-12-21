@@ -37,6 +37,12 @@ if [[ "$TCL_LAB_STAGE" == c28late && "$C17_LAB" == repair-S ]]; then
     git diff -- app/src/main > "$results/espera.diff"
     test -s "$results/espera.diff"
 fi
+if [[ "$TCL_LAB_STAGE" == c28routes && "$C17_LAB" == repair-Y ]]; then
+    [[ "$TCL_ANDROID_FIXTURES_ONLY" == true && "$GITHUB_ACTIONS" == true ]]
+    patch -d app/src/main/java/com/nuvio/tv/ui/screens/player -p0 --fuzz=0 < docs/optimization/tcl-p755/C28/lab/restrita.diff
+    git diff -- app/src/main > "$results/restrita.diff"
+    test -s "$results/restrita.diff"
+fi
 if [[ "$TCL_LAB_STAGE" == overlap ]]; then
     python3 scripts/c17/overlap-trace.py
     git diff -- app/src/main app/src/androidTest/java > "$results/overlap.diff"
@@ -66,7 +72,7 @@ select_mode "$edition"
 digest=$(sha256sum "$app" | cut -d' ' -f1)
 testsha=$(sha256sum "$tests" | cut -d' ' -f1)
 for trial in check full; do
-    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock || "$TCL_LAB_STAGE" == vodclock || "$TCL_LAB_STAGE" == joint || "$TCL_LAB_STAGE" == display || "$TCL_LAB_STAGE" == repair || "$TCL_LAB_STAGE" == continuity || "$TCL_LAB_STAGE" == overlap || "$TCL_LAB_STAGE" == c27study || "$TCL_LAB_STAGE" == c27cover || "$TCL_LAB_STAGE" == c27gate || "$TCL_LAB_STAGE" == c27verify || "$TCL_LAB_STAGE" == c28study || "$TCL_LAB_STAGE" == c28late ]] || break
+    [[ "$trial" != full || "$TCL_LAB_STAGE" == integrated || "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == lag || "$TCL_LAB_STAGE" == clock || "$TCL_LAB_STAGE" == vodclock || "$TCL_LAB_STAGE" == joint || "$TCL_LAB_STAGE" == display || "$TCL_LAB_STAGE" == repair || "$TCL_LAB_STAGE" == continuity || "$TCL_LAB_STAGE" == overlap || "$TCL_LAB_STAGE" == c27study || "$TCL_LAB_STAGE" == c27cover || "$TCL_LAB_STAGE" == c27gate || "$TCL_LAB_STAGE" == c27verify || "$TCL_LAB_STAGE" == c28study || "$TCL_LAB_STAGE" == c28late || "$TCL_LAB_STAGE" == c28routes ]] || break
     mkdir -p "$out/$trial"
     obs="$out/$trial/observations.txt"
     "${adb[@]}" shell am force-stop com.nuviodebug.com
@@ -78,7 +84,7 @@ for trial in check full; do
     if [[ "$TCL_LAB_STAGE" == sport || "$TCL_LAB_STAGE" == joint ]]; then method=sportCases; fi
     if [[ "$C17_LAB" == stuck-* || "$C17_LAB" == loss-* || "$C17_LAB" == lag-* ]]; then method=stagnation; fi
     fixture_class=C21DurationTest
-    if [[ "$TCL_LAB_STAGE" == repair || "$TCL_LAB_STAGE" == continuity || "$TCL_LAB_STAGE" == overlap || "$TCL_LAB_STAGE" == c27study || "$TCL_LAB_STAGE" == c27cover || "$TCL_LAB_STAGE" == c27gate || "$TCL_LAB_STAGE" == c27verify || "$TCL_LAB_STAGE" == c28study || "$TCL_LAB_STAGE" == c28late ]]; then fixture_class=C24DisplayTest; method=sportCases; fi
+    if [[ "$TCL_LAB_STAGE" == repair || "$TCL_LAB_STAGE" == continuity || "$TCL_LAB_STAGE" == overlap || "$TCL_LAB_STAGE" == c27study || "$TCL_LAB_STAGE" == c27cover || "$TCL_LAB_STAGE" == c27gate || "$TCL_LAB_STAGE" == c27verify || "$TCL_LAB_STAGE" == c28study || "$TCL_LAB_STAGE" == c28late || "$TCL_LAB_STAGE" == c28routes ]]; then fixture_class=C24DisplayTest; method=sportCases; fi
     if [[ "$TCL_LAB_STAGE" == display ]]; then
         fixture_class=C24DisplayTest
         if [[ "$trial" == check ]]; then method=surfaceBinding; else method=sportCases; fi
