@@ -838,9 +838,30 @@ class ProductionPlaybackRecoveryTest {
 
     internal fun checkMediaDelay(afterExit: (PlayerRuntimeController) -> Unit) = channelPlayer { scenario, controller, fixture ->
         var initial: Player? = null
-        scenario.onActivity { initial = controller._exoPlayer }
-        fixture.delayNextMediaSegment.set(true)
-        scenario.awaitPlayback(controller, "brief rebuffer and live resume", 33_000L) {
+        // A fixed six-second delay can be entirely absorbed by this eight-second
+        // window. Require the real player to enter buffering while the GET is held.
+        val waiting = java.util.concurrent.CountDownLatch(1)
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (fixture.segmentHeld.get() && playbackState == Player.STATE_BUFFERING) waiting.countDown()
+            }
+        }
+        val deadline = SystemClock.elapsedRealtime() + 33_000L
+        scenario.onActivity {
+            initial = checkNotNull(controller._exoPlayer)
+            initial?.addListener(listener)
+            fixture.holdForBuffer.set(true)
+        }
+        try {
+            check(waiting.await(15, TimeUnit.SECONDS)) { "No buffering observed during held segment" }
+            // Keep the wait observable beyond a single playback callback.
+            Thread.sleep(350)
+        } finally {
+            fixture.releaseSegment.countDown()
+            scenario.onActivity { initial?.removeListener(listener) }
+        }
+        check(!fixture.expiredHold.get())
+        scenario.awaitPlayback(controller, "brief rebuffer and live resume", deadline - SystemClock.elapsedRealtime()) {
             _exoPlayer?.isPlaying == true && livePlaybackTrace.snapshot(SystemClock.elapsedRealtime())
                 ?.contains("rebuffer-end durationMs=") == true
         }
@@ -1839,6 +1860,10 @@ class ProductionPlaybackRecoveryTest {
         val warningUrl = AtomicReference<String?>()
         val browseSources = AtomicBoolean()
         val delayNextMediaSegment = AtomicBoolean()
+        val holdForBuffer = AtomicBoolean()
+        val segmentHeld = AtomicBoolean()
+        val expiredHold = AtomicBoolean()
+        val releaseSegment = java.util.concurrent.CountDownLatch(1)
         val includeNext = AtomicBoolean()
         val loseNext = AtomicBoolean()
         val held = AtomicInteger(-1)
@@ -1920,6 +1945,16 @@ class ProductionPlaybackRecoveryTest {
                         }
                         path.startsWith("/segment/") -> {
                             media.incrementAndGet()
+                            if (holdForBuffer.compareAndSet(true, false)) {
+                                val heldAt = SystemClock.elapsedRealtime()
+                                segmentHeld.set(true)
+                                try {
+                                    if (!releaseSegment.await(12, TimeUnit.SECONDS)) expiredHold.set(true)
+                                } finally {
+                                    segmentHeld.set(false)
+                                }
+                                android.util.Log.i("C18Lab", "log heldMs=${SystemClock.elapsedRealtime()-heldAt} expired=${expiredHold.get()}")
+                            }
                             if (failNextMediaSegment.compareAndSet(true, false)) {
                                 return MockResponse().setResponseCode(503).setHeader("Retry-After", "1")
                             }
