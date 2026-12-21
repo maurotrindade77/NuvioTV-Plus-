@@ -391,7 +391,7 @@ jobs:
               names = ["C19PlaybackUsageTest", "C20PlaybackUsageTest", "CurrentStreamIndexTest",
                        "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
                        "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest", "C22PassiveTest", "ParallelRangeChunkLeaseTest"]
-              cases = sorted(file.stem for file in Path("app/src/test").rglob("C2[456]*Test.kt"))
+              cases = sorted(file.stem for file in Path("app/src/test").rglob("C2[4567]*Test.kt"))
               if not {"C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
                   raise SystemExit(f"{task}: missing C24–C27 test classes")
               for name in names + cases:
