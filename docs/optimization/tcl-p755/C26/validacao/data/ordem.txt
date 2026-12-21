@@ -1,0 +1,445 @@
+sportCase=ab-delayed-full policy=production trial=repair-X-full direct=false
+overlap=prepare handoff=false proof=false
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=251732 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=251732 manifest=false
+overlap=applied first=50
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=251920 manifest=true
+overlap=ready current=false
+overlap=open length=255116 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=255116 manifest=true
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=applied first=51
+overlap=open length=249664 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=249664 manifest=true
+sportSeek=5311 from=49922 to=12312 reason=1
+sportManual=5293 target=12312
+overlap=open length=255680 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=255680 manifest=true
+overlap=block=55 duration=3003000
+overlap=store seq=55 bytes=255680
+overlap=open length=252672 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252672 manifest=true
+overlap=block=56 duration=3003000
+overlap=store seq=56 bytes=252672
+overlap=open length=246844 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=246844 manifest=true
+overlap=block=57 duration=3003000
+overlap=ready current=false
+overlap=store seq=57 bytes=246844
+overlap=open length=249288 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249288 manifest=true
+overlap=block=58 duration=3003000
+overlap=store seq=58 bytes=249288
+overlap=open length=253424 direct=true code=200 pos=0 flags=0
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=begin enabled=true incoming=false length=253424 manifest=true
+overlap=block=59 duration=3003000
+overlap=applied first=52
+overlap=store seq=59 bytes=253424
+overlap=open length=251168 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251168 manifest=true
+overlap=block=60 duration=3003000
+overlap=store seq=60 bytes=251168
+overlap=open length=251168 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251168 manifest=true
+overlap=block=61 duration=3003000
+overlap=store seq=61 bytes=251168
+overlap=open length=252672 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252672 manifest=true
+overlap=block=62 duration=3003000
+overlap=store seq=62 bytes=252672
+overlap=open length=252484 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252484 manifest=true
+overlap=block=63 duration=3003000
+overlap=store seq=63 bytes=252484
+overlap=open length=249288 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249288 manifest=true
+overlap=block=64 duration=3003000
+overlap=store seq=64 bytes=249288
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251920 manifest=true
+overlap=block=65 duration=3003000
+overlap=store seq=65 bytes=251920
+overlap=open length=253988 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=253988 manifest=true
+overlap=block=66 duration=3003000
+overlap=store seq=66 bytes=253988
+overlap=open length=251732 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251732 manifest=true
+overlap=block=67 duration=3003000
+overlap=store seq=67 bytes=251732
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251920 manifest=true
+overlap=block=68 duration=3003000
+overlap=store seq=68 bytes=251920
+overlap=open length=255116 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=255116 manifest=true
+overlap=block=69 duration=3003000
+overlap=store seq=69 bytes=255116
+overlap=open length=249664 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249664 manifest=true
+overlap=block=70 duration=3003000
+overlap=store seq=70 bytes=249664
+overlap=open length=248912 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=248912 manifest=true
+overlap=block=71 duration=3003000
+overlap=store seq=71 bytes=248912
+overlap=capture enabled=true position=12876 n=17
+overlap=current index=4 n=9
+sportSeek=9717 from=13014 to=0 reason=4
+sportSwitch=9535 toB=true old=12843 absolute=168999 newOrigin=20 target=108939 inside=true proposed=12876 applied=12876
+overlap=prepare handoff=true proof=true
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=open length=1257908 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=true length=1257908 manifest=false
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=applied first=4
+overlap=block=11 duration=15015000
+overlap=partition parts=5 offset=3867000
+overlap=match offset=3867000
+overlap=destination amb=false
+overlap=verified value=108972
+sportSeek=11218 from=105105 to=108972 reason=1
+overlap=open length=1256780 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=1256780 manifest=true
+overlap=block=12 duration=15015000
+overlap=store seq=12 bytes=1256780
+overlap=open length=1264676 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=1264676 manifest=true
+overlap=block=13 duration=15015000
+overlap=store seq=13 bytes=1264676
+overlap=ready current=false
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=applied first=5
+overlap=open length=1253020 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=1253020 manifest=true
+overlap=block=14 duration=15015000
+overlap=store seq=14 bytes=1253020
+sportAction=1361 phase=hls_handoff event=verified detail=null
+sportResult=ab-delayed-full policy=production t=29423 elapsed=26014 last=29297 worstGap=2971 bothMs=21925 measured=29297 errors=1 fatals=0 injections=0 first404=-1 manifestsDelayed=0 requests=26 routes=0 attemptsChanged=1 observedRetries=0 terminal=false did=true second=false explicit=false command=false pictures=132 faults=2 lastPicture=4454 crossedPicture=4067
+sportSeek=29484 from=110805 to=0 reason=4
+sportCase=ab-delayed-trim policy=production trial=repair-X-full direct=false
+overlap=prepare handoff=false proof=false
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=251732 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=251732 manifest=false
+overlap=applied first=50
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=251920 manifest=true
+overlap=open length=255116 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=255116 manifest=true
+overlap=ready current=false
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=249664 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=249664 manifest=true
+overlap=applied first=51
+sportSeek=4338 from=50578 to=15315 reason=1
+sportManual=4317 target=15315
+overlap=open length=252672 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252672 manifest=true
+overlap=block=56 duration=3003000
+overlap=store seq=56 bytes=252672
+overlap=open length=246844 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=246844 manifest=true
+overlap=block=57 duration=3003000
+overlap=ready current=false
+overlap=store seq=57 bytes=246844
+overlap=open length=249288 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249288 manifest=true
+overlap=block=58 duration=3003000
+overlap=store seq=58 bytes=249288
+overlap=open length=253424 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=253424 manifest=true
+overlap=block=59 duration=3003000
+overlap=store seq=59 bytes=253424
+overlap=open length=251168 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251168 manifest=true
+overlap=block=60 duration=3003000
+overlap=store seq=60 bytes=251168
+overlap=open length=251168 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251168 manifest=true
+overlap=block=61 duration=3003000
+overlap=store seq=61 bytes=251168
+overlap=open length=252672 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252672 manifest=true
+overlap=block=62 duration=3003000
+overlap=store seq=62 bytes=252672
+overlap=open length=252484 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252484 manifest=true
+overlap=block=63 duration=3003000
+overlap=store seq=63 bytes=252484
+overlap=open length=249288 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249288 manifest=true
+overlap=block=64 duration=3003000
+overlap=store seq=64 bytes=249288
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251920 manifest=true
+overlap=block=65 duration=3003000
+overlap=store seq=65 bytes=251920
+overlap=open length=253988 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=253988 manifest=true
+overlap=block=66 duration=3003000
+overlap=store seq=66 bytes=253988
+overlap=open length=251732 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251732 manifest=true
+overlap=block=67 duration=3003000
+overlap=store seq=67 bytes=251732
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251920 manifest=true
+overlap=block=68 duration=3003000
+overlap=store seq=68 bytes=251920
+overlap=open length=255116 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=255116 manifest=true
+overlap=block=69 duration=3003000
+overlap=store seq=69 bytes=255116
+overlap=open length=249664 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249664 manifest=true
+overlap=block=70 duration=3003000
+overlap=store seq=70 bytes=249664
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=applied first=52
+overlap=open length=248912 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=248912 manifest=true
+overlap=block=71 duration=3003000
+overlap=store seq=71 bytes=248912
+overlap=capture enabled=true position=15938 n=16
+overlap=current index=5 n=9
+sportSeek=8619 from=16045 to=0 reason=4
+sportSwitch=8456 toB=true old=15905 absolute=172061 newOrigin=20 target=112001 inside=true proposed=15938 applied=15938
+overlap=prepare handoff=true proof=true
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=applied first=4
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=open length=1257908 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=true length=1257908 manifest=true
+overlap=block=11 duration=15015000
+overlap=partition parts=4 offset=6929000
+overlap=match offset=6929000
+overlap=destination amb=false
+overlap=verified value=112034
+overlap=open length=1256780 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=1256780 manifest=true
+overlap=block=12 duration=15015000
+overlap=store seq=12 bytes=1256780
+overlap=open length=1264676 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=1264676 manifest=true
+overlap=block=13 duration=15015000
+overlap=ready current=false
+overlap=store seq=13 bytes=1264676
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=applied first=5
+overlap=open length=1253020 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=1253020 manifest=true
+overlap=block=14 duration=15015000
+overlap=store seq=14 bytes=1253020
+sportAction=976 phase=hls_handoff event=verified detail=null
+sportResult=ab-delayed-trim policy=production t=28668 elapsed=26239 last=28286 worstGap=2211 bothMs=23460 measured=28286 errors=0 fatals=0 injections=0 first404=-1 manifestsDelayed=0 requests=26 routes=0 attemptsChanged=1 observedRetries=0 terminal=false did=true second=false explicit=false command=false pictures=154 faults=0 lastPicture=4541 crossedPicture=4135
+sportSeek=28833 from=114640 to=0 reason=4
+sportCase=ab-delayed policy=production trial=repair-X-full direct=false
+overlap=prepare handoff=false proof=false
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=251732 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=251732 manifest=false
+overlap=applied first=50
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=251920 manifest=true
+overlap=open length=255116 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=255116 manifest=true
+overlap=ready current=false
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=applied first=51
+overlap=open length=249664 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=249664 manifest=true
+sportSeek=4190 from=50486 to=18000 reason=1
+sportManual=4144 target=18000
+overlap=open length=252672 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252672 manifest=true
+overlap=block=56 duration=3003000
+overlap=store seq=56 bytes=252672
+overlap=open length=246844 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=246844 manifest=true
+overlap=block=57 duration=3003000
+overlap=store seq=57 bytes=246844
+overlap=open length=249288 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249288 manifest=true
+overlap=block=58 duration=3003000
+overlap=store seq=58 bytes=249288
+overlap=open length=253424 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=253424 manifest=true
+overlap=block=59 duration=3003000
+overlap=store seq=59 bytes=253424
+overlap=open length=251168 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251168 manifest=true
+overlap=block=60 duration=3003000
+overlap=store seq=60 bytes=251168
+overlap=open length=251168 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251168 manifest=true
+overlap=block=61 duration=3003000
+overlap=store seq=61 bytes=251168
+overlap=open length=252672 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252672 manifest=true
+overlap=block=62 duration=3003000
+overlap=store seq=62 bytes=252672
+overlap=open length=252484 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252484 manifest=true
+overlap=block=63 duration=3003000
+overlap=store seq=63 bytes=252484
+overlap=open length=249288 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249288 manifest=true
+overlap=block=64 duration=3003000
+overlap=store seq=64 bytes=249288
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251920 manifest=true
+overlap=block=65 duration=3003000
+overlap=store seq=65 bytes=251920
+overlap=open length=253988 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=253988 manifest=true
+overlap=block=66 duration=3003000
+overlap=store seq=66 bytes=253988
+overlap=open length=251732 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251732 manifest=true
+overlap=block=67 duration=3003000
+overlap=store seq=67 bytes=251732
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251920 manifest=true
+overlap=block=68 duration=3003000
+overlap=store seq=68 bytes=251920
+overlap=open length=255116 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=255116 manifest=true
+overlap=block=69 duration=3003000
+overlap=store seq=69 bytes=255116
+overlap=open length=249664 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249664 manifest=true
+overlap=block=70 duration=3003000
+overlap=store seq=70 bytes=249664
+overlap=ready current=false
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=248912 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=248912 manifest=true
+overlap=applied first=52
+overlap=capture enabled=true position=18133 n=15
+overlap=current index=6 n=10
+sportSeek=8620 from=18133 to=0 reason=4
+sportSwitch=8487 toB=true old=18133 absolute=174289 newOrigin=20 target=114229 inside=true proposed=18133 applied=18133
+overlap=prepare handoff=true proof=true
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=applied first=4
+overlap=open length=1257908 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=true length=1257908 manifest=true
+overlap=block=11 duration=15015000
+overlap=partition parts=4 offset=9124000
+overlap=match offset=9124000
+overlap=open length=1256780 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=true length=1256780 manifest=true
+overlap=block=12 duration=15015000
+overlap=partition parts=4 offset=9124000
+overlap=open length=1264676 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=true length=1264676 manifest=true
+overlap=block=13 duration=15015000
+overlap=partition parts=4 offset=9124000
+overlap=ready current=true
+overlap=destination amb=false
+sportSeek=10162 from=105352 to=114229 reason=1
+overlap=ready current=false
+overlap=open length=364 direct=true code=200 pos=0 flags=1
+overlap=open length=1253020 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=1253020 manifest=true
+overlap=applied first=5
+sportResult=ab-delayed policy=production t=28289 elapsed=26051 last=28153 worstGap=2563 bothMs=21889 measured=28153 errors=0 fatals=0 injections=0 first404=-1 manifestsDelayed=0 requests=25 routes=0 attemptsChanged=1 observedRetries=0 terminal=false did=true second=false explicit=false command=false pictures=146 faults=0 lastPicture=4586 crossedPicture=4179
+sportSeek=28419 from=116370 to=0 reason=4
+sportCase=ab-shared policy=production trial=repair-X-full direct=false
+overlap=prepare handoff=false proof=false
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=applied first=50
+overlap=open length=251732 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=251732 manifest=true
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=251920 manifest=true
+overlap=open length=255116 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=255116 manifest=true
+overlap=ready current=false
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=open length=249664 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=249664 manifest=true
+overlap=applied first=51
+overlap=open length=634 direct=true code=200 pos=0 flags=1
+overlap=applied first=52
+overlap=open length=248912 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=248912 manifest=true
+sportSeek=7984 from=51067 to=0 reason=4
+sportSwitch=7918 toB=true old=51044 absolute=207200 newOrigin=44 target=75068 inside=true proposed=51044 applied=51044
+overlap=prepare handoff=true proof=false
+overlap=open length=914 direct=true code=200 pos=0 flags=1
+overlap=open length=914 direct=true code=200 pos=0 flags=1
+overlap=open length=248912 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=false incoming=false length=248912 manifest=false
+overlap=applied first=44
+overlap=verified value=75068
+overlap=open length=251920 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251920 manifest=true
+overlap=block=68 duration=3003000
+overlap=store seq=68 bytes=251920
+overlap=open length=255116 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=255116 manifest=true
+overlap=block=69 duration=3003000
+overlap=store seq=69 bytes=255116
+overlap=open length=249664 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=249664 manifest=true
+overlap=block=70 duration=3003000
+overlap=store seq=70 bytes=249664
+overlap=open length=248912 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=248912 manifest=true
+overlap=block=71 duration=3003000
+overlap=store seq=71 bytes=248912
+overlap=open length=251356 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251356 manifest=true
+overlap=block=72 duration=3003000
+overlap=store seq=72 bytes=251356
+overlap=open length=252108 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=252108 manifest=true
+overlap=block=73 duration=3003000
+overlap=store seq=73 bytes=252108
+overlap=ready current=false
+overlap=open length=914 direct=true code=200 pos=0 flags=1
+overlap=open length=250980 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=250980 manifest=true
+overlap=applied first=45
+overlap=open length=914 direct=true code=200 pos=0 flags=1
+overlap=open length=250040 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=250040 manifest=true
+overlap=applied first=46
+overlap=open length=914 direct=true code=200 pos=0 flags=1
+overlap=applied first=47
+overlap=open length=251732 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=251732 manifest=true
+overlap=block=76 duration=3003000
+overlap=store seq=76 bytes=251732
+overlap=open length=914 direct=true code=200 pos=0 flags=1
+overlap=open length=250228 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=250228 manifest=true
+overlap=applied first=48
+overlap=open length=914 direct=true code=200 pos=0 flags=1
+overlap=applied first=49
+overlap=open length=250792 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=250792 manifest=true
+overlap=block=78 duration=3003000
+overlap=store seq=78 bytes=250792
+overlap=open length=914 direct=true code=200 pos=0 flags=1
+overlap=applied first=50
+overlap=open length=253988 direct=true code=200 pos=0 flags=0
+overlap=begin enabled=true incoming=false length=253988 manifest=true
+overlap=block=79 duration=3003000
+overlap=store seq=79 bytes=253988
+sportAction=354 phase=hls_handoff event=verified detail=null
+sportResult=ab-shared policy=production t=28077 elapsed=26183 last=27883 worstGap=2181 bothMs=23723 measured=27883 errors=0 fatals=0 injections=0 first404=-1 manifestsDelayed=0 requests=19 routes=0 attemptsChanged=1 observedRetries=0 terminal=false did=true second=false explicit=false command=false pictures=152 faults=6 lastPicture=5386 crossedPicture=4978
+sportSeek=28164 from=74828 to=0 reason=4

@@ -1,0 +1,27 @@
+versao,caso,player,amostras,primeira_ms,ultima_ms,resolucao,velocidades,video_inicio,video_fim,audio_inicio,audio_fim,descartes_inicio,descartes_fim,acoes_caso
+C25,joint-healthy,1,12,2417,8265,1920x1080,1.0,12,151,39,309,0,1,
+C25,joint-healthy,2,36,9850,27953,1920x1080,1.0,12,442,35,881,1,1,
+C25,joint-auto,3,12,1498,7283,1920x1080,1.0,7,148,30,306,1,1,scheduled received scheduled received
+C25,joint-auto,4,336,8418,180283,1920x1080,1.0,1,4117,17,8067,0,1,scheduled received scheduled received
+C25,joint-default,5,12,1358,7157,1920x1080,1.0,8,147,27,297,0,0,scheduled received scheduled received
+C25,joint-default,6,335,8432,179838,1920x1080,1.0,1,4103,17,8039,0,1,scheduled received scheduled received
+C25,joint-aligned,7,12,1177,6967,1920x1080,1.0,2,136,4,279,0,0,scheduled received
+C25,joint-aligned,8,65,9386,45098,1920x1080,1.0,9,795,53,1584,1,1,scheduled received
+C25,joint-aligned,9,259,47942,180150,1920x1080,1.0,1,3166,10,6206,0,0,scheduled received
+C25,single,10,350,1184,180014,1920x1080,1.0,4,4287,23,8399,0,1,scheduled received scheduled received
+C25,persistent,11,88,1329,46136,1920x1080,1.0,3,1071,12,2109,0,0,
+C25,persistent,14,118,70134,130273,1920x1080,1.0,4,1434,4,2813,0,0,
+C25,persistent,16,81,138909,180129,1920x1080,1.0,1,989,17,1949,0,0,
+C26,joint-healthy,1,11,2740,8437,1920x1080,1.0,14,149,48,312,2,5,
+C26,joint-healthy,2,34,10690,28347,1920x1080,1.0,21,443,56,888,3,3,
+C26,joint-auto,3,12,1523,7470,1920x1080,1.0,5,148,24,299,0,0,scheduled received scheduled received
+C26,joint-auto,4,327,8589,180053,1920x1080,1.0,1,4108,12,8047,0,0,scheduled received scheduled received
+C26,joint-default,5,12,1293,7415,1920x1080,1.0,1,149,20,301,0,1,scheduled received scheduled received
+C26,joint-default,6,325,8552,180258,1920x1080,1.0,1,4116,18,8064,0,1,scheduled received scheduled received
+C26,joint-aligned,7,12,1322,7305,1920x1080,1.0,1,143,14,294,0,1,scheduled received
+C26,joint-aligned,8,64,8788,45361,1920x1080,1.0,2,786,27,1560,0,0,scheduled received
+C26,joint-aligned,9,251,48217,180279,1920x1080,1.0,4,3168,23,6210,0,0,scheduled received
+C26,single,10,339,1212,180052,1920x1080,1.0,3,4289,20,8404,1,2,scheduled received scheduled received
+C26,persistent,11,85,1283,46089,1920x1080,1.0,7,1078,26,2109,0,0,
+C26,persistent,14,114,70042,129588,1920x1080,1.0,6,1427,26,2810,1,2,
+C26,persistent,16,80,138229,180055,1920x1080,1.0,6,1005,28,1985,2,2,

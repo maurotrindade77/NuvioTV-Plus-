@@ -1,0 +1,9 @@
+fase,caso,lista_ao_abrir,alvo,reconhecido,preparacao,busca,antes,depois,erro_imagem_ms,primeira_ms,progresso_5s_ms,fatais,primeira_ativa_ms,imagem_ativa,erro_ativo_ms
+antes,ab-delayed-full,false,109207,False,,,4052,3960,-4102,1473,-4978,0,4110,3917,-5895
+antes,ab-delayed-trim,false,112161,False,,106155,4127,3960,-7056,1452,-2635,0,2005,3994,-5638
+antes,ab-delayed,true,111442,True,111442,111442,4110,4123,461,1532,4048,0,1532,4123,461
+antes,ab-shared,-,75530,False,75530,,4973,4987,337,1507,3966,0,1507,4987,337
+depois,ab-delayed-full,false,108972,True,108972,108972,4045,4067,596,2971,2931,0,2971,4067,596
+depois,ab-delayed-trim,true,112034,True,112034,,4123,3960,-6929,1617,3081,0,2211,4135,370
+depois,ab-delayed,true,114229,True,,114229,4173,3960,-9124,844,2679,0,2014,4179,10
+depois,ab-shared,-,75068,False,75068,,4964,4978,424,2181,3177,0,2181,4978,424

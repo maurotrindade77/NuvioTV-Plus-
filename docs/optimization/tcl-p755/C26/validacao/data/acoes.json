@@ -1,0 +1,1119 @@
+{
+  "inicial": {
+    "id": 50703987547,
+    "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+    "jobs": [
+      {
+        "id": 156459129271,
+        "name": "timeline",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:55:14Z",
+        "end": "2026-12-21T00:55:53Z",
+        "step": null
+      },
+      {
+        "id": 156459129443,
+        "name": "tcl-lab-media",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:55:16Z",
+        "end": "2026-12-21T00:55:52Z",
+        "step": null
+      },
+      {
+        "id": 156459389684,
+        "name": "repair-C",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:56:00Z",
+        "end": "2026-12-21T01:23:25Z",
+        "step": null
+      },
+      {
+        "id": 156459389699,
+        "name": "upgrade-ALLOW-true",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:55:59Z",
+        "end": "2026-12-21T01:12:37Z",
+        "step": null
+      },
+      {
+        "id": 156459389714,
+        "name": "repair-A",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:56:00Z",
+        "end": "2026-12-21T01:23:07Z",
+        "step": null
+      },
+      {
+        "id": 156459389724,
+        "name": "upgrade-ASK-true",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:55:59Z",
+        "end": "2026-12-21T01:16:10Z",
+        "step": null
+      },
+      {
+        "id": 156459389738,
+        "name": "upgrade-ASK-false",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:56:00Z",
+        "end": "2026-12-21T01:16:19Z",
+        "step": null
+      },
+      {
+        "id": 156459389750,
+        "name": "upgrade-BLOCK-true",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:56:00Z",
+        "end": "2026-12-21T01:20:56Z",
+        "step": null
+      },
+      {
+        "id": 156459389775,
+        "name": "upgrade-BLOCK-false",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:56:00Z",
+        "end": "2026-12-21T01:21:07Z",
+        "step": null
+      },
+      {
+        "id": 156459389800,
+        "name": "upgrade-ALLOW-false",
+        "sha": "f92043b92b9b25bf536988c6292f0bd6019725be",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:55:58Z",
+        "end": "2026-12-21T01:11:15Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-repair-A",
+        "id": 17399235185,
+        "size_in_bytes": 95999,
+        "digest": "sha256:3b966ba52b009cc105f0903e618b9f0c8272ff1d49e00879a5dc4242e8c02871"
+      },
+      {
+        "name": "tcl-repair-C",
+        "id": 17398543869,
+        "size_in_bytes": 96470,
+        "digest": "sha256:bbc6bfa72a7aedfcc1fbf3fd4cd9497e746a92ee4f70304a214c32d2c92d850a"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-false",
+        "id": 17398126640,
+        "size_in_bytes": 12990,
+        "digest": "sha256:93efde051324c1ffe1b24c4dadd8ac34ff48f9f3d11b40972e0c3c1392d30850"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-true",
+        "id": 17398541591,
+        "size_in_bytes": 13049,
+        "digest": "sha256:57d60b032e5565185f674444a5c10c06df131c26cb69b5f041690393dd0741ed"
+      },
+      {
+        "name": "tcl-upgrade-ASK-false",
+        "id": 17398348035,
+        "size_in_bytes": 12985,
+        "digest": "sha256:2f8ad31a3a1660e1ca4f102042b03557a4434584e72c524edb4bc4e944e6890c"
+      },
+      {
+        "name": "tcl-upgrade-ASK-true",
+        "id": 17398805433,
+        "size_in_bytes": 12941,
+        "digest": "sha256:a20554edc5d47639a5862c39bfc7f1769a82fff30ec927b7c8f675dc82ecbcb2"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-false",
+        "id": 17398227868,
+        "size_in_bytes": 12998,
+        "digest": "sha256:da65ce0fedbe2f0cc2ef72fb3ce4f0a6116e436ccc9460172c807ab5f09eaf44"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-true",
+        "id": 17398970635,
+        "size_in_bytes": 12968,
+        "digest": "sha256:cceaf03ffa73aab04847779d9eed90b6a8e6195c51c1addd09c69e6b70cad684"
+      }
+    ]
+  },
+  "longo_inicial": {
+    "id": 50704269114,
+    "sha": "ba58e0f2519a23132d1c2b15d6340db29ecb0636",
+    "jobs": [
+      {
+        "id": 156460073119,
+        "name": "tcl-lab-media",
+        "sha": "ba58e0f2519a23132d1c2b15d6340db29ecb0636",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:57:56Z",
+        "end": "2026-12-21T00:58:29Z",
+        "step": null
+      },
+      {
+        "id": 156460073370,
+        "name": "timeline",
+        "sha": "ba58e0f2519a23132d1c2b15d6340db29ecb0636",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:57:56Z",
+        "end": "2026-12-21T00:59:04Z",
+        "step": null
+      },
+      {
+        "id": 156460478081,
+        "name": "display-C",
+        "sha": "ba58e0f2519a23132d1c2b15d6340db29ecb0636",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:59:11Z",
+        "end": "2026-12-21T01:35:42Z",
+        "step": null
+      },
+      {
+        "id": 156460478183,
+        "name": "display-A",
+        "sha": "ba58e0f2519a23132d1c2b15d6340db29ecb0636",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T00:59:11Z",
+        "end": "2026-12-21T01:35:51Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-display-A",
+        "id": 17398519177,
+        "size_in_bytes": 127027,
+        "digest": "sha256:fc7a0717d41453c6c34b5eab4c429a55627469f8b3cbec232c5fec5ae9221630"
+      },
+      {
+        "name": "tcl-display-C",
+        "id": 17399820064,
+        "size_in_bytes": 132231,
+        "digest": "sha256:11dd4e31f80f0a70090bf6d8eeb16f24082ab6249ae80e32730c7305bc7fc6e4"
+      }
+    ]
+  },
+  "intermediaria": {
+    "id": 50707556316,
+    "sha": "99635038792264bd36172acdc0e35d8827df0571",
+    "jobs": [
+      {
+        "id": 156470452432,
+        "name": "tcl-lab-media",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:27:10Z",
+        "end": "2026-12-21T01:27:39Z",
+        "step": null
+      },
+      {
+        "id": 156470452874,
+        "name": "timeline",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:27:12Z",
+        "end": "2026-12-21T01:28:06Z",
+        "step": null
+      },
+      {
+        "id": 156470809452,
+        "name": "repair-C",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:13Z",
+        "end": "2026-12-21T01:55:05Z",
+        "step": null
+      },
+      {
+        "id": 156470809458,
+        "name": "upgrade-BLOCK-true",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "failure",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:13Z",
+        "end": "2026-12-21T01:48:09Z",
+        "step": "Run the TCL Android TV fixtures"
+      },
+      {
+        "id": 156470809473,
+        "name": "upgrade-ALLOW-true",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:13Z",
+        "end": "2026-12-21T01:45:20Z",
+        "step": null
+      },
+      {
+        "id": 156470809476,
+        "name": "repair-A",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "failure",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:13Z",
+        "end": "2026-12-21T01:44:17Z",
+        "step": "Run the TCL Android TV fixtures"
+      },
+      {
+        "id": 156470809508,
+        "name": "upgrade-ASK-true",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:13Z",
+        "end": "2026-12-21T01:47:43Z",
+        "step": null
+      },
+      {
+        "id": 156470809515,
+        "name": "upgrade-BLOCK-false",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:28Z",
+        "end": "2026-12-21T01:43:00Z",
+        "step": null
+      },
+      {
+        "id": 156470809585,
+        "name": "upgrade-ASK-false",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:24Z",
+        "end": "2026-12-21T01:43:12Z",
+        "step": null
+      },
+      {
+        "id": 156470809597,
+        "name": "upgrade-ALLOW-false",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:13Z",
+        "end": "2026-12-21T01:45:52Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-repair-A",
+        "id": 17399438715,
+        "size_in_bytes": 38947,
+        "digest": "sha256:515e2d20efd9a20ff9b959c49b4399a9be8d79554a1565d9f4cf889bacd9b48b"
+      },
+      {
+        "name": "tcl-repair-C",
+        "id": 17399868957,
+        "size_in_bytes": 118731,
+        "digest": "sha256:7e61004caba44f24986a6d5574fec3726e3ead061ea77d27ce65bab9e870c5e5"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-false",
+        "id": 17399239809,
+        "size_in_bytes": 13000,
+        "digest": "sha256:08bd2935375c7c8555a8e1d074ff41edbda6bbd3b61a6da0cb5df687a62d59c1"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-true",
+        "id": 17399756535,
+        "size_in_bytes": 12969,
+        "digest": "sha256:2cb4c2538e331334c280b956200457d813c7a0d7bc4015ff4c73ac7ef76fb30b"
+      },
+      {
+        "name": "tcl-upgrade-ASK-false",
+        "id": 17399337820,
+        "size_in_bytes": 12994,
+        "digest": "sha256:1e94e61282249bf990fd0fa1d4c255bc8f9ce22b0b3307bcac2b2151bd927224"
+      },
+      {
+        "name": "tcl-upgrade-ASK-true",
+        "id": 17399009200,
+        "size_in_bytes": 13044,
+        "digest": "sha256:e84ed9c034f9de39daa313788a1e8249c7263ac4596ca845d3c343f091eed631"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-false",
+        "id": 17399412791,
+        "size_in_bytes": 13099,
+        "digest": "sha256:a1545ffae513765cf5301945093612b9f4cadaa067a8d48f53c3dd793b0d9ece"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-true",
+        "id": 17399039240,
+        "size_in_bytes": 12541,
+        "digest": "sha256:54e6b2167da5eeb99b0c8ddd11b2584b39b83b92c2322c8f0fbfefba0ff2614a"
+      }
+    ]
+  },
+  "build_intermediaria": {
+    "id": 50707666229,
+    "sha": "99635038792264bd36172acdc0e35d8827df0571",
+    "jobs": [
+      {
+        "id": 156470911693,
+        "name": "Build and test unsigned TCL FullRelease",
+        "sha": "99635038792264bd36172acdc0e35d8827df0571",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:28:29Z",
+        "end": "2026-12-21T01:53:11Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-full-release-unsigned",
+        "id": 17399493446,
+        "size_in_bytes": 65422738,
+        "digest": "sha256:db51da0cfb34d215618e10756111605fa75fa2445b23f309b5f7177defd7fdf2"
+      },
+      {
+        "name": "tcl-jvm-tests",
+        "id": 17400495359,
+        "size_in_bytes": 141727,
+        "digest": "sha256:969e5810d7febf2bed10e446ce4a32b5e7ea320810ab4e6c32781422077df0c7"
+      }
+    ]
+  },
+  "display": {
+    "id": 50707820747,
+    "sha": "86d36e367b85f4156d93623e6699fba3e8853dee",
+    "jobs": [
+      {
+        "id": 156471302309,
+        "name": "tcl-lab-media",
+        "sha": "86d36e367b85f4156d93623e6699fba3e8853dee",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:29:37Z",
+        "end": "2026-12-21T01:30:08Z",
+        "step": null
+      },
+      {
+        "id": 156471302638,
+        "name": "timeline",
+        "sha": "86d36e367b85f4156d93623e6699fba3e8853dee",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:29:37Z",
+        "end": "2026-12-21T01:30:26Z",
+        "step": null
+      },
+      {
+        "id": 156471617616,
+        "name": "display-C",
+        "sha": "86d36e367b85f4156d93623e6699fba3e8853dee",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:30:41Z",
+        "end": "2026-12-21T02:00:32Z",
+        "step": null
+      },
+      {
+        "id": 156471617706,
+        "name": "display-A",
+        "sha": "86d36e367b85f4156d93623e6699fba3e8853dee",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:30:32Z",
+        "end": "2026-12-21T01:59:46Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-display-A",
+        "id": 17399972856,
+        "size_in_bytes": 150075,
+        "digest": "sha256:c8e4fde485be04041fbc8167c66699f34d109d7a455c208b1dfd51c93518d4bc"
+      },
+      {
+        "name": "tcl-display-C",
+        "id": 17400298152,
+        "size_in_bytes": 145765,
+        "digest": "sha256:c08b00d0fa8e6ade24be6165edc60a49f5633402e90d2d39c3ab789895f6801e"
+      }
+    ]
+  },
+  "segunda": {
+    "id": 50709775192,
+    "sha": "a678a1482e2ab844adfe0a4950bc45e990b2c6d2",
+    "jobs": [
+      {
+        "id": 156477395642,
+        "name": "timeline",
+        "sha": "a678a1482e2ab844adfe0a4950bc45e990b2c6d2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:47:20Z",
+        "end": "2026-12-21T01:48:10Z",
+        "step": null
+      },
+      {
+        "id": 156477395855,
+        "name": "tcl-lab-media",
+        "sha": "a678a1482e2ab844adfe0a4950bc45e990b2c6d2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:47:20Z",
+        "end": "2026-12-21T01:47:55Z",
+        "step": null
+      },
+      {
+        "id": 156477726472,
+        "name": "repair-A",
+        "sha": "a678a1482e2ab844adfe0a4950bc45e990b2c6d2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:48:16Z",
+        "end": "2026-12-21T02:14:14Z",
+        "step": null
+      },
+      {
+        "id": 156477726485,
+        "name": "repair-C",
+        "sha": "a678a1482e2ab844adfe0a4950bc45e990b2c6d2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:48:18Z",
+        "end": "2026-12-21T02:17:23Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-repair-A",
+        "id": 17400458577,
+        "size_in_bytes": 123694,
+        "digest": "sha256:79d2f68d85fc9dd31bab579948ef66951deed4084f7448a1b8fd9b8bed9b7678"
+      },
+      {
+        "name": "tcl-repair-C",
+        "id": 17400643966,
+        "size_in_bytes": 110101,
+        "digest": "sha256:4ec6ac3c1debb06bb0cf1bc06d88763995a568ef7a4fbeb2c2cfbc0f9b845101"
+      }
+    ]
+  },
+  "migracao_intermediaria": {
+    "id": 50710189591,
+    "sha": "af216e631c3f906534e391364d029b5e3a5c099c",
+    "jobs": [
+      {
+        "id": 156478728321,
+        "name": "tcl-lab-media",
+        "sha": "af216e631c3f906534e391364d029b5e3a5c099c",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:51:22Z",
+        "end": "2026-12-21T01:52:04Z",
+        "step": null
+      },
+      {
+        "id": 156479040641,
+        "name": "upgrade-BLOCK-false",
+        "sha": "af216e631c3f906534e391364d029b5e3a5c099c",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:52:10Z",
+        "end": "2026-12-21T02:07:58Z",
+        "step": null
+      },
+      {
+        "id": 156479040651,
+        "name": "upgrade-ASK-true",
+        "sha": "af216e631c3f906534e391364d029b5e3a5c099c",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:52:13Z",
+        "end": "2026-12-21T02:11:07Z",
+        "step": null
+      },
+      {
+        "id": 156479040652,
+        "name": "upgrade-ALLOW-true",
+        "sha": "af216e631c3f906534e391364d029b5e3a5c099c",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:52:11Z",
+        "end": "2026-12-21T02:11:06Z",
+        "step": null
+      },
+      {
+        "id": 156479040692,
+        "name": "upgrade-ASK-false",
+        "sha": "af216e631c3f906534e391364d029b5e3a5c099c",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:52:10Z",
+        "end": "2026-12-21T02:07:48Z",
+        "step": null
+      },
+      {
+        "id": 156479040703,
+        "name": "upgrade-BLOCK-true",
+        "sha": "af216e631c3f906534e391364d029b5e3a5c099c",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:52:10Z",
+        "end": "2026-12-21T02:08:52Z",
+        "step": null
+      },
+      {
+        "id": 156479040713,
+        "name": "upgrade-ALLOW-false",
+        "sha": "af216e631c3f906534e391364d029b5e3a5c099c",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:52:10Z",
+        "end": "2026-12-21T02:06:19Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-upgrade-ALLOW-false",
+        "id": 17400975666,
+        "size_in_bytes": 13003,
+        "digest": "sha256:be9466483013062cfb8a9d87514fcf5de84b5c1cfe82cd7e7ed4da224a174a0b"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-true",
+        "id": 17401016390,
+        "size_in_bytes": 13044,
+        "digest": "sha256:b0dedf35fe0bce752a4ef6a6184fde5d64b0927d4a26a9c1f058080d3ef3d372"
+      },
+      {
+        "name": "tcl-upgrade-ASK-false",
+        "id": 17401205276,
+        "size_in_bytes": 13076,
+        "digest": "sha256:ed88d6c491e7c6b20cebaf590feef40294ad03ece2ab3e2152a33d095578c985"
+      },
+      {
+        "name": "tcl-upgrade-ASK-true",
+        "id": 17400633058,
+        "size_in_bytes": 12950,
+        "digest": "sha256:eb865e65ae3123d9c46693e45341ed23209db2f0bfb14f7ffeca105ff29df814"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-false",
+        "id": 17400886696,
+        "size_in_bytes": 13085,
+        "digest": "sha256:ee7c964203ecb8452090a2fe05959eca8193b944bd5e850452e748b9ef888ca3"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-true",
+        "id": 17399939419,
+        "size_in_bytes": 12960,
+        "digest": "sha256:15c95a85342e0ddf8ff057a1cbe2afc06f2fb5afec7f0bfecc18d700073b1952"
+      }
+    ]
+  },
+  "diagnostico_inicial": {
+    "id": 50710974614,
+    "sha": "7f203e45e8c5de2fe870862b5937ceb026188cbf",
+    "jobs": [
+      {
+        "id": 156481176821,
+        "name": "tcl-lab-media",
+        "sha": "7f203e45e8c5de2fe870862b5937ceb026188cbf",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:58:25Z",
+        "end": "2026-12-21T01:59:00Z",
+        "step": null
+      },
+      {
+        "id": 156481177098,
+        "name": "timeline",
+        "sha": "7f203e45e8c5de2fe870862b5937ceb026188cbf",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:58:39Z",
+        "end": "2026-12-21T01:59:39Z",
+        "step": null
+      },
+      {
+        "id": 156481621053,
+        "name": "repair-X",
+        "sha": "7f203e45e8c5de2fe870862b5937ceb026188cbf",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T01:59:45Z",
+        "end": "2026-12-21T02:11:56Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-repair-X",
+        "id": 17401390288,
+        "size_in_bytes": 35138,
+        "digest": "sha256:a0270fa2612e495c40aa5a89c7b9e985538f57553dc07125c490516a32208d1d"
+      }
+    ]
+  },
+  "diagnostico": {
+    "id": 50712938040,
+    "sha": "b97f139bf6a8c7a9adddd0442b585c8c9084e146",
+    "jobs": [
+      {
+        "id": 156487370762,
+        "name": "tcl-lab-media",
+        "sha": "b97f139bf6a8c7a9adddd0442b585c8c9084e146",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:15:11Z",
+        "end": "2026-12-21T02:16:10Z",
+        "step": null
+      },
+      {
+        "id": 156487371386,
+        "name": "timeline",
+        "sha": "b97f139bf6a8c7a9adddd0442b585c8c9084e146",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:15:12Z",
+        "end": "2026-12-21T02:16:05Z",
+        "step": null
+      },
+      {
+        "id": 156487792603,
+        "name": "repair-X",
+        "sha": "b97f139bf6a8c7a9adddd0442b585c8c9084e146",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:16:18Z",
+        "end": "2026-12-21T02:31:09Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-repair-X",
+        "id": 17400879260,
+        "size_in_bytes": 34349,
+        "digest": "sha256:cfa065eff2e84c9fd7512032b91029ed8e4c1abc1a38829bd720e135129ee267"
+      }
+    ]
+  },
+  "build": {
+    "id": 50712781551,
+    "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+    "jobs": [
+      {
+        "id": 156486857757,
+        "name": "Build and test unsigned TCL FullRelease",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:13:51Z",
+        "end": "2026-12-21T02:46:18Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-full-release-unsigned",
+        "id": 17401829721,
+        "size_in_bytes": 65422990,
+        "digest": "sha256:2a1dc22ed1b51ae6af520b81385c708ab4a489318bdd432e66b7e0fd2f4d3b4a"
+      },
+      {
+        "name": "tcl-jvm-tests",
+        "id": 17403065083,
+        "size_in_bytes": 141826,
+        "digest": "sha256:80019e874b1cc8bf52cab3bcaf7d630e3b703f6b455fbe2b182019cc03760fa9"
+      }
+    ]
+  },
+  "repair": {
+    "id": 50712768343,
+    "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+    "jobs": [
+      {
+        "id": 156486814093,
+        "name": "tcl-lab-media",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:13:44Z",
+        "end": "2026-12-21T02:14:19Z",
+        "step": null
+      },
+      {
+        "id": 156486814731,
+        "name": "timeline",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:13:45Z",
+        "end": "2026-12-21T02:14:37Z",
+        "step": null
+      },
+      {
+        "id": 156487189320,
+        "name": "upgrade-BLOCK-false",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:44Z",
+        "end": "2026-12-21T02:32:16Z",
+        "step": null
+      },
+      {
+        "id": 156487189344,
+        "name": "upgrade-ASK-false",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:44Z",
+        "end": "2026-12-21T02:33:48Z",
+        "step": null
+      },
+      {
+        "id": 156487189352,
+        "name": "upgrade-BLOCK-true",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:43Z",
+        "end": "2026-12-21T02:31:20Z",
+        "step": null
+      },
+      {
+        "id": 156487189359,
+        "name": "upgrade-ALLOW-true",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:51Z",
+        "end": "2026-12-21T02:29:05Z",
+        "step": null
+      },
+      {
+        "id": 156487189377,
+        "name": "repair-C",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:51Z",
+        "end": "2026-12-21T02:40:36Z",
+        "step": null
+      },
+      {
+        "id": 156487189381,
+        "name": "upgrade-ASK-true",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:43Z",
+        "end": "2026-12-21T02:31:13Z",
+        "step": null
+      },
+      {
+        "id": 156487189443,
+        "name": "upgrade-ALLOW-false",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:45Z",
+        "end": "2026-12-21T02:34:35Z",
+        "step": null
+      },
+      {
+        "id": 156487189462,
+        "name": "repair-A",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:44Z",
+        "end": "2026-12-21T02:43:11Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-repair-A",
+        "id": 17402143327,
+        "size_in_bytes": 111205,
+        "digest": "sha256:1ba197732719c434a61d233082caaf6990654b6c4e6df2d3dc3d01a2478485dd"
+      },
+      {
+        "name": "tcl-repair-C",
+        "id": 17402546662,
+        "size_in_bytes": 117784,
+        "digest": "sha256:54c461e6cb5b1c0917791e4b50f3a44e2307a0b245dddef4149d023fe45d9438"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-false",
+        "id": 17402007278,
+        "size_in_bytes": 13096,
+        "digest": "sha256:38e1b5f89fe041d677fd15e5de4f370e2445c69f7d2661496f02a7ca62fae431"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-true",
+        "id": 17401683051,
+        "size_in_bytes": 12880,
+        "digest": "sha256:312f5e47b4f51b95eab637cb8de1897b3aa9d83fe2f0119dd4aabfec58da909c"
+      },
+      {
+        "name": "tcl-upgrade-ASK-false",
+        "id": 17401349085,
+        "size_in_bytes": 13082,
+        "digest": "sha256:8c77d6eed798678701929196179c51b73f37102571b9903a914ea00214cc7f6a"
+      },
+      {
+        "name": "tcl-upgrade-ASK-true",
+        "id": 17401661928,
+        "size_in_bytes": 13055,
+        "digest": "sha256:d054aa805c385dc1d3206ecb55719946b4ef769065df30ef1b57244e74641b46"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-false",
+        "id": 17401034058,
+        "size_in_bytes": 13010,
+        "digest": "sha256:18983446a2a46a60f2a112ecec2e8006f435d703cc0527b7600053b6b8de3eb8"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-true",
+        "id": 17402020970,
+        "size_in_bytes": 12976,
+        "digest": "sha256:58edd6f1caf493f803f9cd6d8ae5204429a9f744f15baa9b84d8f7f55ef4d017"
+      }
+    ]
+  },
+  "migration": {
+    "id": 50712768343,
+    "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+    "jobs": [
+      {
+        "id": 156486814093,
+        "name": "tcl-lab-media",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:13:44Z",
+        "end": "2026-12-21T02:14:19Z",
+        "step": null
+      },
+      {
+        "id": 156486814731,
+        "name": "timeline",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:13:45Z",
+        "end": "2026-12-21T02:14:37Z",
+        "step": null
+      },
+      {
+        "id": 156487189320,
+        "name": "upgrade-BLOCK-false",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:44Z",
+        "end": "2026-12-21T02:32:16Z",
+        "step": null
+      },
+      {
+        "id": 156487189344,
+        "name": "upgrade-ASK-false",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:44Z",
+        "end": "2026-12-21T02:33:48Z",
+        "step": null
+      },
+      {
+        "id": 156487189352,
+        "name": "upgrade-BLOCK-true",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:43Z",
+        "end": "2026-12-21T02:31:20Z",
+        "step": null
+      },
+      {
+        "id": 156487189359,
+        "name": "upgrade-ALLOW-true",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:51Z",
+        "end": "2026-12-21T02:29:05Z",
+        "step": null
+      },
+      {
+        "id": 156487189377,
+        "name": "repair-C",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:51Z",
+        "end": "2026-12-21T02:40:36Z",
+        "step": null
+      },
+      {
+        "id": 156487189381,
+        "name": "upgrade-ASK-true",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:43Z",
+        "end": "2026-12-21T02:31:13Z",
+        "step": null
+      },
+      {
+        "id": 156487189443,
+        "name": "upgrade-ALLOW-false",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:45Z",
+        "end": "2026-12-21T02:34:35Z",
+        "step": null
+      },
+      {
+        "id": 156487189462,
+        "name": "repair-A",
+        "sha": "afc8795d194c8cdeaa3dc31ee0284237a2ab85f2",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:14:44Z",
+        "end": "2026-12-21T02:43:11Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-repair-A",
+        "id": 17402143327,
+        "size_in_bytes": 111205,
+        "digest": "sha256:1ba197732719c434a61d233082caaf6990654b6c4e6df2d3dc3d01a2478485dd"
+      },
+      {
+        "name": "tcl-repair-C",
+        "id": 17402546662,
+        "size_in_bytes": 117784,
+        "digest": "sha256:54c461e6cb5b1c0917791e4b50f3a44e2307a0b245dddef4149d023fe45d9438"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-false",
+        "id": 17402007278,
+        "size_in_bytes": 13096,
+        "digest": "sha256:38e1b5f89fe041d677fd15e5de4f370e2445c69f7d2661496f02a7ca62fae431"
+      },
+      {
+        "name": "tcl-upgrade-ALLOW-true",
+        "id": 17401683051,
+        "size_in_bytes": 12880,
+        "digest": "sha256:312f5e47b4f51b95eab637cb8de1897b3aa9d83fe2f0119dd4aabfec58da909c"
+      },
+      {
+        "name": "tcl-upgrade-ASK-false",
+        "id": 17401349085,
+        "size_in_bytes": 13082,
+        "digest": "sha256:8c77d6eed798678701929196179c51b73f37102571b9903a914ea00214cc7f6a"
+      },
+      {
+        "name": "tcl-upgrade-ASK-true",
+        "id": 17401661928,
+        "size_in_bytes": 13055,
+        "digest": "sha256:d054aa805c385dc1d3206ecb55719946b4ef769065df30ef1b57244e74641b46"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-false",
+        "id": 17401034058,
+        "size_in_bytes": 13010,
+        "digest": "sha256:18983446a2a46a60f2a112ecec2e8006f435d703cc0527b7600053b6b8de3eb8"
+      },
+      {
+        "name": "tcl-upgrade-BLOCK-true",
+        "id": 17402020970,
+        "size_in_bytes": 12976,
+        "digest": "sha256:58edd6f1caf493f803f9cd6d8ae5204429a9f744f15baa9b84d8f7f55ef4d017"
+      }
+    ]
+  },
+  "sign": {
+    "id": 50716612176,
+    "sha": "f743d3c7edfecdf53a0faee33d4232cdd5189532",
+    "jobs": [
+      {
+        "id": 156499107980,
+        "name": "Record TCL signing request",
+        "sha": "f743d3c7edfecdf53a0faee33d4232cdd5189532",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:46:59Z",
+        "end": "2026-12-21T02:47:02Z",
+        "step": null
+      },
+      {
+        "id": 156499161468,
+        "name": "Protected TCL signing and distribution",
+        "sha": "f743d3c7edfecdf53a0faee33d4232cdd5189532",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:47:18Z",
+        "end": "2026-12-21T02:47:34Z",
+        "step": null
+      }
+    ],
+    "artefatos": [
+      {
+        "name": "tcl-full-release-signed",
+        "id": 17402403122,
+        "size_in_bytes": 72627237,
+        "digest": "sha256:862cb5652f06b063b45a8f0b743ca2e21a7465684c1a8d230b76badf708eeb33"
+      }
+    ]
+  },
+  "upload": {
+    "id": 50717459714,
+    "sha": "b97f139bf6a8c7a9adddd0442b585c8c9084e146",
+    "jobs": [
+      {
+        "id": 156501784770,
+        "name": "Verify and upload the signed TCL candidate",
+        "sha": "b97f139bf6a8c7a9adddd0442b585c8c9084e146",
+        "result": "success",
+        "attempt": 1,
+        "start": "2026-12-21T02:54:56Z",
+        "end": "2026-12-21T02:55:13Z",
+        "step": null
+      }
+    ],
+    "artefatos": []
+  }
+}

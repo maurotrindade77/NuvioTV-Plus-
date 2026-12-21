@@ -1,0 +1,46 @@
+versao,caso,player,amostras,primeira_ms,ultima_ms,resolucao,velocidades,video_inicio,video_fim,audio_inicio,audio_fim,descartes_inicio,descartes_fim,acoes_caso
+C25,ab-delayed,1,9,2987,8415,1920x1080,1.0,16,126,40,264,0,2,
+C25,ab-delayed,2,36,10323,28447,1920x1080,1.0,5,438,23,873,0,0,
+C25,ab-shared,3,12,1368,7351,1920x1080,1.0,4,148,21,306,1,1,
+C25,ab-shared,4,36,8754,26951,1920x1080,1.0,2,436,30,873,0,0,
+C25,ab-delayed-full,5,12,1428,7310,1920x1080,1.0,7,137,24,289,0,0,
+C25,ab-delayed-full,6,33,10891,27419,1920x1080,1.0,5,401,43,816,0,0,
+C25,ab-delayed-trim,7,12,1245,7119,1920x1080,1.0,1,133,9,295,0,1,
+C25,ab-delayed-trim,8,37,8619,27169,1920x1080,1.0,5,447,43,905,1,1,
+C25,late,10,94,49285,97079,1920x1080,1.0,6,1149,24,2267,2,2,scheduled unavailable scheduled unavailable
+C25,late,9,88,1411,46306,1920x1080,1.0,3,1077,16,2109,0,0,scheduled unavailable scheduled unavailable
+C25,ab-delayed-late,11,11,1196,6921,1920x1080,1.0,1,118,3,263,0,1,scheduled cancelled
+C25,ab-delayed-late,12,116,8656,67877,1920x1080,1.0,3,1419,38,2803,0,0,scheduled cancelled
+C25,ab-delayed-late,13,52,70615,97093,1920x1080,1.0,1,631,17,1254,0,3,scheduled cancelled
+C25,late-hold,14,63,1433,33545,1920x1080,1.0,6,773,27,1530,0,1,scheduled unavailable
+C25,movie-retryAfter,15,116,1625,61014,1920x1080,1.0,7,1429,27,2812,1,1,scheduled unavailable
+C25,movie-retryAfter,16,43,66291,88130,1920x1080,1.0,5,528,25,1048,0,0,scheduled unavailable
+C25,single,17,292,1550,151455,1920x1080,1.0,3,3595,21,7043,0,0,scheduled received scheduled received
+C25,single-pause,18,60,1260,31692,1920x1080,1.0,1,729,17,1441,0,0,scheduled
+C25,persistent,19,88,1248,46158,1920x1080,1.0,1,1075,19,2109,0,2,
+C25,persistent,22,53,70502,97203,1920x1080,1.0,7,647,29,1280,0,0,
+C25,movie,23,169,1598,88101,1920x1080,1.0,1,2074,17,4071,0,0,scheduled received
+C25,series,24,170,1496,88415,1920x1080,1.0,7,2086,26,4095,1,1,scheduled received
+C25,joint-healthy,25,12,1152,6969,1920x1080,1.0,2,136,4,282,0,0,
+C25,joint-healthy,26,37,8297,26960,1920x1080,1.0,4,446,21,888,0,1,
+C26,ab-delayed,1,9,4036,9757,1920x1080,1.0,19,117,57,254,2,8,
+C26,ab-delayed,2,29,12649,29715,1920x1080,1.0,12,385,35,800,3,8,
+C26,ab-shared,3,11,2276,8030,1920x1080,1.0,9,134,32,272,3,6,verified
+C26,ab-shared,4,31,9989,28259,1920x1080,1.0,5,404,26,840,1,12,verified
+C26,ab-delayed-full,5,11,1721,7765,1920x1080,1.0,11,135,37,279,0,10,
+C26,ab-delayed-full,6,26,12465,27436,1920x1080,1.0,5,335,37,701,0,5,
+C26,ab-delayed-trim,7,10,1795,7371,1920x1080,1.0,6,125,25,267,0,4,
+C26,ab-delayed-trim,8,31,9978,27589,1920x1080,1.0,2,390,28,810,0,12,
+C26,late,9,164,1954,97910,1920x1080,1.0,3,2174,9,4326,0,24,scheduled waiting republished received
+C26,ab-delayed-late,10,9,2140,7974,1920x1080,1.0,16,127,54,254,2,5,scheduled waiting republished received
+C26,ab-delayed-late,11,152,10147,97824,1920x1080,1.0,2,1975,26,3983,0,33,scheduled waiting republished received
+C26,late-hold,12,74,2113,44719,1920x1080,1.0,15,975,45,1977,4,13,scheduled
+C26,movie-retryAfter,13,150,1891,88874,1920x1080,1.0,1,1974,18,3933,0,14,scheduled waiting retry_after received
+C26,single,14,256,1885,151323,1920x1080,1.0,4,3381,27,6743,1,29,scheduled received scheduled received
+C26,single-pause,15,55,2133,33280,1920x1080,1.0,12,718,41,1449,1,8,scheduled
+C26,persistent,16,106,2143,63359,1920x1080,1.0,5,1406,22,2813,0,14,
+C26,persistent,19,17,87958,97593,1920x1080,1.0,1,221,20,443,0,4,
+C26,movie,20,151,2068,88757,1920x1080,1.0,9,1960,30,3926,1,18,scheduled received
+C26,series,21,148,1758,88177,1920x1080,1.0,8,1949,30,3912,0,20,scheduled received
+C26,joint-healthy,22,11,1739,7472,1920x1080,1.0,4,133,22,273,2,4,
+C26,joint-healthy,23,31,9554,27639,1920x1080,1.0,8,399,31,829,3,12,

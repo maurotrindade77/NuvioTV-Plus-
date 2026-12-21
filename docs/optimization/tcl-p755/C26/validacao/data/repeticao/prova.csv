@@ -1,0 +1,12 @@
+caso,pedidos,bytes,tempo_ms,resultado,posicao_A_ms,alvo_B_ms,obtido_B_ms
+atraso,1,1257908,37,coincide,15298,111394,111394
+audio,1,1257908,13,veto,15298,111394,
+borda,1,1264676,31,veto,51010,147106,
+lista_depois_do_get,1,1257908,39,coincide,15298,111394,111394
+lista_depois_da_leitura,1,1257908,124,veto,15298,111394,
+sufixo_integro,1,1257908,41,coincide,18138,114234,114234
+sufixo_alterado,1,1257908,31,veto,18138,114234,
+tardio,3,1253020,5860,scheduled waiting republished received,,,
+vod,3,1253020,1861,scheduled waiting retry_after received,,,
+ausente,3,0,5822,scheduled waiting republished unavailable,,,
+lento,3,1253020,10789,scheduled waiting republished received,,,

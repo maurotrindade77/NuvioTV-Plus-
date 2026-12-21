@@ -31,3 +31,15 @@ python3 docs/optimization/tcl-p755/C26/validacao/lab/artefatos.py /tmp/c26-andro
 ```
 
 Isso baixa apenas os artefatos de teste, confere os identificadores, as revisões e os resumos SHA-256 e recalcula as tabelas. Os ZIPs do Actions têm retenção limitada. Os CSVs de eventos sintéticos permanecem no repositório. A suíte de diagnóstico `overlap` usa uma cópia temporária com registros adicionais e não participa da assinatura.
+
+### Verificação local do arquivo distribuído
+
+Dispondo do JDK 17 e do Android SDK com Build Tools 35, use o script de conferência com o APK baixado e opcionalmente a cópia da C25.
+
+```sh
+python3 docs/optimization/tcl-p755/C26/validacao/lab/conferir-apk.py \
+  "$ANDROID_HOME/build-tools/35.0.0" NuvioTV-Plus-TCL-P755-Candidato-26.apk \
+  --c25 NuvioTV-Plus-TCL-P755-Candidato-25.apk
+```
+
+A conferência lê os recibos de referência em `data`, executa `aapt2`, `apksigner` e `zipalign` e compara os resumos dos ELF nativos. Ela não instala arquivos na televisão. Para reprocessar os testes de reprodução, `relacionar.py` calcula a diferença entre o conteúdo de referência, o relógio da nova janela e as imagens antes e depois da entrada no estado ativo. O comparativo longo foi realizado na revisão intermediária. Os casos de continuidade e migração da revisão final usam a mesma execução, com artefatos separados.

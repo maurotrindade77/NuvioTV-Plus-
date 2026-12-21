@@ -20,7 +20,10 @@ for label,job in json.loads((here.parent/'data'/'acoes.json').read_text()).items
     live=get(path+'/artifacts?per_page=100')['artifacts']
     for meta in job['artefatos']:
         name=meta['name']
-        if name!='tcl-jvm-tests' and not name.startswith(('tcl-upgrade-','tcl-repair-','tcl-display-')):continue
+        if label=='build' and name!='tcl-jvm-tests':continue
+        if label=='repair' and not name.startswith('tcl-repair-'):continue
+        if label=='migration' and not name.startswith('tcl-upgrade-'):continue
+        if label=='display' and not name.startswith('tcl-display-'):continue
         if Path(name).name!=name:raise ValueError(name)
         a,=[x for x in live if x['id']==meta['id'] and x['name']==name and not x['expired']]
         if a['digest']!=meta['digest']:raise ValueError('Digest alterado')
@@ -34,5 +37,7 @@ for label,job in json.loads((here.parent/'data'/'acoes.json').read_text()).items
     if label in ('repair','display'):
         for file in ['medir','resumo']:
             subprocess.run([sys.executable,here/(file+'.py'),root,stage],check=True)
+        if label=='repair':
+            subprocess.run([sys.executable,here/'relacionar.py',root/'data'/'repair'],check=True)
     else:
         subprocess.run([sys.executable,here/'extrair.py',root,'jvm' if label=='build' else 'upgrade'],check=True)
