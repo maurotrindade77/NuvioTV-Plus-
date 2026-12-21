@@ -1,0 +1,65 @@
+{
+  "stage": "C28 development",
+  "base": "b0943a8edb836b53f328e9374063fb41e36d2734",
+  "production_tree": "32b0d117a5d6a0156f278fb111f81709918fe3be",
+  "signed_release": false,
+  "cloud": {
+    "testFullDebugUnitTest": {
+      "tests": 4107,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 4106,
+      "C28": [
+        "longWaitStaysCoveredAndTruncationIsVisible",
+        "repeatedHttpStatusesAreNotEquivalentToPlayerErrors",
+        "historyRejectsOldOrOverwrittenSessions",
+        "partialVisitRetainsOriginalVersionAndNumericSessionTotals",
+        "separateWindowsRetainPrebufferAndThirtySecondsAfterRecovery",
+        "cameraPagesNeverResolveAnotherTitleAndDoNotLeakNetworkStrings",
+        "firstSignalAfterExpiryCanAlsoStartAnIncident"
+      ]
+    },
+    "testFullReleaseUnitTest": {
+      "tests": 580,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 580,
+      "C28": [
+        "longWaitStaysCoveredAndTruncationIsVisible",
+        "repeatedHttpStatusesAreNotEquivalentToPlayerErrors",
+        "historyRejectsOldOrOverwrittenSessions",
+        "partialVisitRetainsOriginalVersionAndNumericSessionTotals",
+        "separateWindowsRetainPrebufferAndThirtySecondsAfterRecovery",
+        "cameraPagesNeverResolveAnotherTitleAndDoNotLeakNetworkStrings",
+        "firstSignalAfterExpiryCanAlsoStartAnIncident"
+      ]
+    }
+  },
+  "github_android_tv_full_debug": [
+    {
+      "run": 50862683705,
+      "sha": "8520491a89817f775650bc3a3022e6ffca62fbb0",
+      "api": 36,
+      "passed": {
+        "log1080": 4,
+        "log720": 1
+      }
+    },
+    {
+      "run": 50873991429,
+      "sha": "263e62cfc8ea06ea8ef27a6d4cf76128fd780cc3",
+      "api": 36,
+      "passed": {
+        "panel-large-1080": 1,
+        "panel-large-720": 1,
+        "panel1080": 4,
+        "panel720": 1,
+        "suite": 76,
+        "toggle-C": 1
+      }
+    }
+  ],
+  "physical_c28": false
+}
