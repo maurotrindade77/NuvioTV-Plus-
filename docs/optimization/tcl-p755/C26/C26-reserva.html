@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Troca de fonte ao vivo • Estudo C26</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#153047;background:#f0f4f6;line-height:1.5;--teal:#006d62;--orange:#9d3a10}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:910px;padding:clamp(12px,4vw,37px);font-variant-numeric:tabular-nums}
+main{border:1px solid #cad8df;border-radius:16px;padding:clamp(15px,4vw,33px);background:#fff}
+header{display:flex;gap:14px;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;letter-spacing:1px;color:var(--teal)}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.1;letter-spacing:-.7px;margin:24px 0 15px}
+h2{font-size:19px;margin:24px 0 4px}
+p{margin:8px 0 14px}button{font:inherit;color:inherit;font-weight:620;border:1px solid #9cb4c3;border-radius:9px;padding:9px 14px;cursor:pointer;background:white}
+button[aria-pressed=true]{background:#153047;color:white;border-color:#153047}
+button:hover{outline:2px solid #299887}nav,.line{display:flex;gap:9px;flex-wrap:wrap}
+nav{margin:22px 0} .line{align-items:center;justify-content:space-between}
+label,output,strong{font-weight:700}
+section{border-top:1px solid #dce5ec;margin-top:18px}
+label{font-size:14px}input{width:100%;margin:13px 0 1px;accent-color:#006d62}
+small,.sub{font-size:13px;color:#495f70}
+article{padding:16px 20px;background:#eef7f6;border-radius:9px;margin:14px 0}
+article.risk{background:#fdf1eb}
+article h3{margin:0 0 5px;font-size:20px;color:var(--teal)} .risk h3{color:var(--orange)}
+article p{margin-bottom:0}
+.rail{position:relative;height:16px;background:#e7eef1;border-radius:4px;margin:6px 0 16px;overflow:hidden}
+.rail i{display:block;height:100%;width:0;background:#077f70;border-radius:4px}
+#demand{background:#385d80}
+#risk{color:var(--orange)} #margin{font-weight:700}
+details{padding-top:10px}summary{cursor:pointer;font-weight:650}
+footer{font-size:13px;margin:16px 0;color:#485c6c}a{color:#00685f}
+@media(max-width:500px){button{flex:1;font-size:14px;padding:8px}header{font-size:10px}}
+</style>
+<main>
+<header><span>NUVIOTV PLUS &nbsp; / &nbsp; TCL P755</span><span>ESTUDO C26</span></header>
+<h1>A próxima cena chegaria a tempo?</h1>
+<p>Escolha uma troca observada no emulador da C25. O modelo tenta continuar no quadro seguinte e estima se a nova fonte sustentaria a reprodução até o próximo bloco.</p>
+<nav aria-label="Cenário"><button id="live" aria-pressed="true">No ponto ao vivo</button><button id="delayed" aria-pressed="false">Com atraso manual</button></nav>
+<p id="trace"></p>
+<p class="sub" id="edges"></p>
+<div class="line"><label for="cost">Tempo hipotético para baixar e preparar cada bloco</label><output for="cost" id="label"></output></div>
+<input type="range" min="0" max="2500" step="10" value="250" id="cost">
+<div class="line sub"><span>0 s</span><span>2,5 s</span></div>
+<section>
+<h2>A nova fonte conseguiria continuar?</h2>
+<p class="sub">As duas barras começam na entrada hipotética da nova fonte. A escala é a mesma.</p>
+<div class="line"><span>Conteúdo até o fim da janela</span><strong id="tail"></strong></div>
+<div class="rail"><i id="supply"></i></div>
+<div class="line"><span>Espera pelo próximo bloco utilizável</span><strong id="wait"></strong></div>
+<div class="rail"><i id="demand"></i></div>
+<article aria-live="polite" id="result"><h3 id="finding"></h3><p id="detail"></p></article>
+</section>
+<section>
+<h2>E se a fonte antiga continuasse tocando?</h2>
+<p id="bridge"></p>
+<p class="sub">Este cálculo congela as novas cargas da fonte antiga. Se ela continuar avançando, é preciso localizar novamente a última cena antes de fazer a troca. Continuar baixando das duas fontes aumenta o tráfego e pode esgotar a memória da TV.</p>
+</section>
+<details><summary>Condições e limites do modelo</summary>
+<p>Os tempos vêm dos pedidos, da reserva e de imagens amostradas na execução 50673377763. O primeiro quadro amostrado da fonte nova limita o início da simulação. O corte só pode começar quando o bloco que contém o quadro desejado estiver disponível.</p>
+<p>A margem é a duração restante de mídia menos a espera pelo próximo bloco. O mesmo custo é aplicado aos dois pedidos da fonte nova. Os horários dos pedidos são mantidos constantes. Uma troca real pode mudar esses horários.</p>
+<p>O teste usa vídeo H.264 numerado e som AAC sintético, a 1920 × 1080. Não pressupõe correspondência editorial entre canais reais, nem mede a reprodução física na TCL. Alterar o controle não modifica o aplicativo.</p>
+</details>
+</main>
+<footer>Modelo local, sem envio de dados. <a href="https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/50673377763">Referência da C25</a> · <a href="https://github.com/maurotrindade77/NuvioTV-Plus-/blob/nuviotv-tv-p755/docs/optimization/tcl-p755/INVESTIGACAO-TCL-P755-C26.md">Relatório técnico</a></footer>
+<script>
+const get = id => document.getElementById(id);
+const set = (id,text) => { get(id).textContent=text };
+function seconds(ms){return (ms/1000).toFixed(3).replace('.',',')+' s'}
+const data=[
+  {before:4964, received:3960, first:8166, target:8427, tail:3128, next:15472, old:16331},
+  {before:4109, received:3960, first:8852, target:8232, tail:38789, next:15715, old:52534}
+];
+let selected=0;
+function update(){
+  const d=data[selected], cost=Number(get('cost').value);
+  const t=Math.max(d.first,d.target+cost), wait=d.next+cost-t, max=Math.max(wait,d.tail);
+  const gain=d.tail-wait, remaining=d.old-(d.next+cost);
+  set('label',seconds(cost));
+  set('trace','Última imagem amostrada na fonte antiga, quadro '+d.before+'. A nova fonte começou no quadro '+d.received+'. O corte simulado procura o quadro '+(d.before+1)+'.');
+  set('edges',selected===0?'A nova fonte começou 45,045 s antes do fim da janela. A próxima imagem procurada ficava a 3,128 s do fim.':'Mesmo mantendo o atraso manual, as duas janelas terminavam em cenas separadas por 6,006 s. O recuo entre imagens amostradas foi de 6,215 s.');
+  get('live').setAttribute('aria-pressed',selected===0);
+  get('delayed').setAttribute('aria-pressed',selected===1);
+  set('tail',seconds(d.tail));set('wait',seconds(wait));
+  get('supply').style.width=d.tail/max*100+'%';
+  get('demand').style.width=wait/max*100+'%';
+  get('result').className=gain<=0?'risk':'';
+  set('finding',gain<=0?'Faltariam '+seconds(-gain)+' de mídia':'Sobrariam '+seconds(gain)+' de mídia');
+  set('detail',gain<=0?'Mesmo encontrando a cena, a nova fonte pode parar logo depois da troca.':'A reserva cobre o intervalo simulado. O player ainda precisa confirmar a cena e as trilhas antes do corte.');
+  set('bridge',remaining>=0?'A fonte antiga ainda teria '+seconds(remaining)+' de reserva quando o próximo bloco da nova fonte estivesse pronto.':'A reserva da fonte antiga terminaria '+seconds(-remaining)+' antes da chegada do próximo bloco da nova fonte.');
+}
+get('live').onclick=()=>{selected=0;update()};
+get('delayed').onclick=()=>{selected=1;update()};
+get('cost').oninput=update;update();
+</script>
+</html>

@@ -1,0 +1,13 @@
+caso,custo_ms,entrada_B_ms,carencia_antes_de_repor_ms,limite_A_sem_novos_GETs,saldo_A_ate_proximo_bloco_B_ms
+joint-healthy,0,8427,3917,16331,859
+joint-healthy,250,8677,3917,16331,609
+joint-healthy,750,9177,3917,16331,109
+joint-healthy,1000,9427,3917,16331,-141
+joint-healthy,1500,9927,3917,16331,-641
+joint-healthy,2500,10927,3917,16331,-1641
+ab-delayed,0,8852,0,52534,36819
+ab-delayed,250,8852,0,52534,36569
+ab-delayed,750,8982,0,52534,36069
+ab-delayed,1000,9232,0,52534,35819
+ab-delayed,1500,9732,0,52534,35319
+ab-delayed,2500,10732,0,52534,34319

@@ -1,0 +1,12 @@
+caso,intervalo_ms,t_lista_ms,reserva_ao_sinal_ms,pedidos,estado,bytes,igual,tempo_ms
+atrasado,5811,5843,8882,3,http_200,1253020,true,5860
+persistente,5811,5851,8874,3,http_404,0,null,5854
+sem_mudanca,1500,1512,13213,2,sem_avanco,0,null,1512
+expirou,1500,1518,13207,2,sem_identidade,0,null,1518
+outra_url,1500,1507,13218,2,sem_identidade,0,null,1507
+gap,1500,1517,13208,2,sem_identidade,0,null,1517
+corte,1500,1508,13217,2,sem_identidade,0,null,1508
+pausa,1500,1524,13201,2,cancelado,0,null,1524
+sem_reserva,1500,1521,1679,2,prazo_insuficiente,0,null,1522
+200_errado,1500,1508,13217,3,http_200,1264676,false,1527
+publicado_depois,1500,1512,13213,3,http_404,0,null,1517

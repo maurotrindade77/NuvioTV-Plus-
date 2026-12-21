@@ -1,0 +1,15 @@
+caso,resultado,alvo,referencia,erro_quadros
+grupos_de_5,unico,150,150,0
+volta_janela_curta,unico,306,306,0
+janela_deslizou,unico,150,150,0
+ausente,sem_video,,,
+dois_trechos_iguais,ambiguo,,,
+sem_quadros_anteriores,sem_contexto,,9,
+sem_reserva_origem,sem_contexto,,,
+outro_audio,som_divergente,,,
+atraso_audio_100ms,fora_de_sincronia,,,
+corte_anuncio_no_ponto,sem_video,,,
+outra_resolucao,formato,,,
+edicao_diverge_depois,unico,150,150,0
+outros_pts,unico,150,150,0
+mesma_cena_recodificada,sem_video,,150,

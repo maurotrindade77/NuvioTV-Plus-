@@ -1,0 +1,5 @@
+fonte,versao,primeiro_ms,clip,reserva_inicial,respostas_antes_fatal,lista_renovada_ms,reserva_renovacao,primeiro_fatal,tempo_restante,depois_de_zerar
+eventos,C24,42438,75,21521,1,46115,18077,65334,19219,1
+eventos,C25,32388,70,14725,2,38199,8804,46862,8663,3
+intermediaria,C24,32419,70,14798,1,38473,8930,47679,9206,2
+intermediaria,C25,32397,70,14657,2,38161,9070,47084,8923,2

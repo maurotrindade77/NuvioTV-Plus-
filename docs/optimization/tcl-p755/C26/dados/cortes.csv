@@ -1,0 +1,3 @@
+caso,anterior,posterior_real,proximo_offline,salto_C25_ms,erro_offline_quadros,pre_roll_quadros,idade_marcador_ms,diferenca_relogio_ms,posicao_na_janela_ms,inicio_get_alvo,primeiro_quadro_B,cauda_ms,proximo_get_B,ate_get_ms,margem_hipotetica_ms,bytes_tres_blocos
+joint-healthy,4964,3960,4965,-41875,0,69,237,84,147022,8427,8166,3128,15472,7306,-4178,3779364
+ab-delayed,4109,3960,4110,-6215,0,6,135,-5,111361,8232,8852,38789,15715,6863,31926,3779364

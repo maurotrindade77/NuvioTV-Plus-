@@ -1,0 +1,9 @@
+suite,testes,falhas,erros,ignorados
+com.nuvio.tv.ui.screens.player.C22RecoveryIntentTest,4,0,0,0
+com.nuvio.tv.ui.screens.player.C24RecoveryTest,12,0,0,0
+com.nuvio.tv.ui.screens.player.C25PlaybackRepairTest,14,0,0,0
+com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest,8,0,0,0
+com.nuvio.tv.ui.screens.player.LiveWindowPlaybackRecoveryTest,6,0,0,0
+com.nuvio.tv.ui.screens.player.PlaybackNetworkRecoveryTest,2,0,0,0
+com.nuvio.tv.ui.screens.player.PlaybackRedirectTest,29,0,0,0
+com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest,10,0,0,0

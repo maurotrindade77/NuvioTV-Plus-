@@ -1,0 +1,23 @@
+{
+  "run": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/50694476526",
+  "artefatos": [
+    {
+      "id": 17395530463,
+      "name": "tcl-display-A",
+      "size_in_bytes": 143669,
+      "digest": "sha256:980658424f8a755ed8dfaca16bdc4f9caa831a4556c8cd1bb40df9fd3cbd222f",
+      "created_at": "2026-12-20T23:59:46Z",
+      "expires_at": "2026-12-27T23:59:45Z",
+      "url": "https://api.github.com/repos/maurotrindade77/NuvioTV-Plus-/actions/artifacts/17395530463"
+    },
+    {
+      "id": 17395305535,
+      "name": "tcl-display-C",
+      "size_in_bytes": 140184,
+      "digest": "sha256:26a8b26a323772bc96719dc74ffc9bae72c3ea58c0dc3505b332aea62b3d06b0",
+      "created_at": "2026-12-20T23:59:01Z",
+      "expires_at": "2026-12-27T23:59:00Z",
+      "url": "https://api.github.com/repos/maurotrindade77/NuvioTV-Plus-/actions/artifacts/17395305535"
+    }
+  ]
+}
