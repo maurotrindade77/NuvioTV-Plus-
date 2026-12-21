@@ -285,6 +285,7 @@ esac
 
 if [[ "$TCL_LAB_STAGE" == log ]]; then
     selection="$package.C22LocalToolsTest,$package.C28PlaybackLogTest,com.nuvio.tv.ui.screens.settings.C28LogReaderTest"
+    selection+=",$package.ProductionPlaybackRecoveryTest#c24SameSegment"
     run_lab log1080 "$selection"
     for size in 1080 720; do
         if [[ "$size" == 720 ]]; then
@@ -304,6 +305,7 @@ fi
 tests=(
     com.nuvio.tv.ui.screens.player.C22LocalToolsTest
     com.nuvio.tv.ui.screens.settings.C28LogReaderTest
+    com.nuvio.tv.ui.screens.player.C28PlaybackLogTest
     com.nuvio.tv.ui.screens.player.C20PlaybackUsageAndroidTest
     com.nuvio.tv.ui.screens.player.C20SecureMediaTest
     com.nuvio.tv.ui.screens.player.C19PlaybackUsageAndroidTest

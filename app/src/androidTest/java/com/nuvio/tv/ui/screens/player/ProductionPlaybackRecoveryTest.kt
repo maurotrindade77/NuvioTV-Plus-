@@ -31,6 +31,9 @@ import androidx.compose.ui.test.pressKey
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -1341,11 +1344,28 @@ class ProductionPlaybackRecoveryTest {
         check(fixture.injections.get() == 1 && returned)
     }
 
-    /** Anchor to the server response and to the new attempt, not to the end of startup. */
+    /** The local repair can recover on the original attempt. Require a complete load of
+     * the exact missing segment and sustained output after it, even if other data was buffered. */
     @Test(timeout=75_000)
     fun c24SameSegment() = channelPlayer(stimulus="fixed") { scenario,c,fixture ->
         val start=SystemClock.elapsedRealtime()
-        var current=c.attemptDiagnostics.current(c.playbackHttpConsent.generation)?.id
+        var current=checkNotNull(c.attemptDiagnostics.current(c.playbackHttpConsent.generation)).id
+        val original = checkNotNull(c._exoPlayer)
+        var loadedAt = -1L
+        var loadedBytes = -1L
+        val observer = object : AnalyticsListener {
+            override fun onLoadCompleted(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData,
+            ) {
+                if (mediaLoadData.dataType != C.DATA_TYPE_MEDIA ||
+                    loadEventInfo.uri.path != "/segment/6.ts" || fixture.fixedBodies.get() == 0) return
+                loadedAt = SystemClock.elapsedRealtime()
+                loadedBytes = loadEventInfo.bytesLoaded
+            }
+        }
+        scenario.onActivity { original.addAnalyticsListener(observer) }
         var reopens=0
         var video=0
         var audio=0
@@ -1374,8 +1394,8 @@ class ProductionPlaybackRecoveryTest {
                 }
                 val v=p.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
                 val a=p.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount } ?: 0
-                if (reopens==0 && v>video && a>audio) lastOld=now
-                if (injected>0 && reopens>0 && id!=null) {
+                if (injected < 0 && v > video && a > audio) lastOld=now
+                if (injected > 0 && loadedAt >= injected && id != null && p === original) {
                     if (v>video && atVideo<0) atVideo=now-injected
                     if (a>audio && atAudio<0) atAudio=now-injected
                     if (p.isPlaying && a>audio && v>video) {
@@ -1395,7 +1415,11 @@ class ProductionPlaybackRecoveryTest {
         }
         val t=fixture.failureAt.get()
         android.util.Log.i("C18Lab","fixed segment=6 errorMs=${t-start} hits=${fixture.injections.get()} switchMs=${if(switched<0)-1 else switched-t} videoMs=$atVideo audioMs=$atAudio bothMs=$atBoth durableMs=$durable gapMs=${if(atBoth<0 || lastOld<0)-1 else t+atBoth-lastOld} reopens=$reopens lookups=${fixture.lookups.get()} healthy=$healthy")
-        check(t>start && fixture.injections.get()==1 && healthy)
+        scenario.onActivity { original.removeAnalyticsListener(observer) }
+        android.util.Log.i("C18Lab", "fixed bodyCount=${fixture.fixedBodies.get()} bytes=$loadedBytes expected=${fixture.fixedSize} loadedMs=${loadedAt-t}")
+        check(t > start && fixture.injections.get() == 1 && healthy)
+        check(fixture.fixedBodies.get() == 1 && loadedBytes == fixture.fixedSize.toLong())
+        check(reopens == 0 && fixture.lookups.get() == 0 && atBoth >= loadedAt - t)
     }
 
     private fun channelPlayer(
@@ -1787,6 +1811,8 @@ class ProductionPlaybackRecoveryTest {
         val injections = AtomicInteger()
         val missing = AtomicBoolean()
         val failureAt = java.util.concurrent.atomic.AtomicLong(-1L)
+        val fixedBodies = AtomicInteger()
+        val fixedSize get() = segments[6 % segments.size].size
         // Explicit numeric address keeps the no-DNS window scenario independent of emulator reverse DNS.
         private val base = http.url("/").newBuilder().host(host).build()
         private fun url(path: String) = checkNotNull(base.resolve(path))
@@ -1924,6 +1950,10 @@ class ProductionPlaybackRecoveryTest {
                                 failureAt.set(SystemClock.elapsedRealtime())
                                 injections.incrementAndGet()
                                 return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store")
+                            }
+                            if (stimulus == "fixed" && number == 6 && failureAt.get() > 0) {
+                                check(request.method == "GET" && request.getHeader("Range") == null)
+                                fixedBodies.incrementAndGet()
                             }
                             if (stimulus == "missing" && missing.compareAndSet(true, false)) {
                                 injections.incrementAndGet()
