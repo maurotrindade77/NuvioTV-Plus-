@@ -56,7 +56,14 @@ for phase in seed update reopen restart; do
         -e http "$mode" -e phase "$phase" -e state "$enabled" "$test_id/androidx.test.runner.AndroidJUnitRunner" \
         | tee "$out/instrument.txt"
     "${adb[@]}" logcat -d -v brief -s C18Lab:I > "$out/observations.txt"
-    grep -F 'OK (1 test)' "$out/instrument.txt"
+    if ! grep -F 'OK (1 test)' "$out/instrument.txt"; then
+        # On a disposable TV, preserve exception classes and stack frames only.
+        # An instrumentation process can die before it emits a C18Lab line.
+        "${adb[@]}" logcat -b crash -d -v raw -s AndroidRuntime:E |
+            sed -nE '/^[[:space:]]*at [a-zA-Z0-9_.]+/p; s/^((Caused by: )?[[:alnum:]_.$]+(Exception|Error)).*/\1/p' \
+            > "$out/crash-frames.txt" || true
+        exit 1
+    fi
     grep -F "upgrade=$phase schema=2 code=$code persisted=$enabled actual=$enabled count=10 bytes=11000" "$out/observations.txt"
     grep -F "http=$mode isolated=3 dns=$enabled permissions=ok buffer=3 controls=3 journal=3" "$out/observations.txt"
 done
