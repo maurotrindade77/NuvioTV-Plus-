@@ -39,6 +39,16 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
     val age get() = now()-start
     val changes = AtomicInteger()
     val failures = AtomicInteger()
+    private val pendingMisses = AtomicInteger()
+
+    // The mock dispatcher can still be sleeping after a request was cancelled by
+    // ExoPlayer. Let it finish *after* measurement, before MockWebServer.close().
+    fun awaitServerIdle() {
+        val until = now() + 12_000L
+        while (pendingMisses.get() > 0 && now() < until) Thread.sleep(50)
+        check(pendingMisses.get() == 0) { "Delayed mock response did not finish" }
+    }
+
     val requests = AtomicInteger()
     val timeouts = AtomicInteger()
     val attempts = AtomicInteger()
@@ -171,11 +181,16 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
         record("sportGet=$t clip=$clip step=$step route=$route ageMs=$offset first=$oldest reserve=$reserve fail=$failed")
         if(failed) {
             val wait=if(case.startsWith("joint-") || finite) 355L else (reserve-15000).coerceIn(0,9500)+355
-            Thread.sleep(wait)
-            if (firstError<0) firstError=age
-            record("sport404=$age clip=$clip route=$route reserve=$reserve inWindow=${eligible(clip)} wait=$wait")
-            return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store").apply {
-                if (retryAfter && vodMisses == 2) setHeader("Retry-After", "1")
+            pendingMisses.incrementAndGet()
+            try {
+                Thread.sleep(wait)
+                if (firstError<0) firstError=age
+                record("sport404=$age clip=$clip route=$route reserve=$reserve inWindow=${eligible(clip)} wait=$wait")
+                return MockResponse().setResponseCode(404).setHeader("Cache-Control","no-store").apply {
+                    if (retryAfter && vodMisses == 2) setHeader("Retry-After", "1")
+                }
+            } finally {
+                pendingMisses.decrementAndGet()
             }
         }
         val bytes=Buffer()
@@ -429,6 +444,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     if (method!="exit" || !clicked) c.stopAndRelease()
                 }
                 Thread.sleep(800)
+                server.awaitServerIdle()
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
                 if (series=="repair" && !short && case in setOf("single","persistent","movie","series","late","ab-delayed-late")) {
