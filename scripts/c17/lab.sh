@@ -47,8 +47,11 @@ control_tree() {
     cp -r "$assets/c20" "$control/$assets/"
     cp local.dev.properties "$control/"
     local sources="${fixture%/*}"
-    cp "$sources"/{C27Study,C24SportTest,C24Beta8Policy,C21RangeTest,C21DurationTest,C17Live,C18Openings,ProductionPlaybackRecoveryTest,C20UpgradeFixture}.kt "$control/$sources/"
-    for name in C27Study C24SportTest C24Beta8Policy C21RangeTest C21DurationTest C17Live C18Openings ProductionPlaybackRecoveryTest C20UpgradeFixture; do
+    # Keep both test APKs on the same fixtures, including SportServer's study helpers.
+    local name
+    for name in C27Study C28Study C24SportTest C24Beta8Policy C21RangeTest C21DurationTest \
+                C17Live C18Openings ProductionPlaybackRecoveryTest C20UpgradeFixture; do
+        cp "$sources/$name.kt" "$control/$sources/"
         cmp "$sources/$name.kt" "$control/$sources/$name.kt"
     done
     (
