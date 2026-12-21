@@ -13,6 +13,7 @@ internal class C27Study(private val case: String) {
     val screen = case.startsWith("ab-delayed-trim-")
     val extended = edge && case.contains("-rich")
     val paced = screen && case.contains("-paced")
+    val paceMs = if (case.endsWith("-timeout")) 1750L else 700L
     @Volatile var switchContentMs: Long? = null
     @Volatile private var blocked = -1
     private val count = AtomicInteger()
@@ -76,6 +77,9 @@ internal class C27Study(private val case: String) {
 
     companion object {
         fun cases(trial: String): List<String>? = when (trial) {
+            "repair-U-full","repair-R-full","repair-T-full" -> listOf(
+                "ab-delayed-trim-plain","ab-delayed-trim-paced","ab-delayed-trim-paced-timeout",
+                "ab-delayed-trim-paced-hint","ab-delayed-trim-paced","ab-delayed-trim-plain")
             "repair-G-full" -> listOf("hole-absent","hole-third","hole-fourth","hole-gap","hole-falsegap")
             "repair-P-full" -> listOf("joint-healthy","ab-edge-hint","ab-edge-rich","ab-edge-rich-hint",
                 "ab-edge-rich-wrong-hint","ab-edge-skew-hint","ab-shared")

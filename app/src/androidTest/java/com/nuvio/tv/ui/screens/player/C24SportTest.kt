@@ -218,7 +218,7 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
         if (pos !in 0 until n) return MockResponse().setResponseCode(416)
         bytes.skip(pos)
         return MockResponse().setHeader("Content-Type","video/mp2t").setHeader("Cache-Control","no-store").apply {
-            if (study.paced && step==5 && clip==55) throttleBody(510000,700,TimeUnit.MILLISECONDS)
+            if (study.paced && step==5 && clip==55) throttleBody(510000,study.paceMs,TimeUnit.MILLISECONDS)
             if (pos>0) setResponseCode(206).setHeader("Content-Range","bytes $pos-${n-1}/$n")
         }.setBody(bytes)
     }
@@ -415,7 +415,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             val manual=when (case) {
                                 "ab-delayed-full" -> (55L-seq)*3003+300
                                 "ab-delayed-trim", "ab-delayed-trim-plain", "ab-delayed-trim-paced",
-                                "ab-delayed-trim-hint", "ab-delayed-trim-paced-hint" -> (56L-seq)*3003+300
+                                "ab-delayed-trim-hint", "ab-delayed-trim-paced-hint", "ab-delayed-trim-paced-timeout" -> (56L-seq)*3003+300
                                 else -> 18000L
                             }
                             p.seekTo(manual)

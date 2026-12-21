@@ -6,10 +6,11 @@ from pathlib import Path
 import os
 
 if not all(os.getenv(k)==v for k,v in {
-    'GITHUB_ACTIONS':'true','TCL_LAB_STAGE':'c27cover','C17_LAB':'repair-W',
+    'GITHUB_ACTIONS':'true',
     'TCL_UNSIGNED_RELEASE':'false','TCL_ANDROID_FIXTURES_ONLY':'true',
     'GITHUB_REF':'refs/heads/nuviotv-tv-p755',
-}.items()):
+}.items()) or (os.getenv('TCL_LAB_STAGE'), os.getenv('C17_LAB')) not in (
+        ('c27cover','repair-W'),('c27gate','repair-T')):
     raise SystemExit('Only the isolated TV fixture job may run this experiment')
 
 src = Path('app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeControllerInitialization.kt')
