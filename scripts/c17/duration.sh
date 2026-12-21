@@ -1,10 +1,29 @@
 #!/usr/bin/env bash
 # Run one installation per runner. Gradle UTP has a shorter timeout than the feature film.
 set -euo pipefail
+# Counterbalance build order on one disposable AVD. Reinstall both debug
+# packages for each leg so neither app data nor a downgrade affects the pair.
+if [[ "$C17_LAB" == repair-ACCA || "$C17_LAB" == repair-CAAC ]]; then
+    [[ "$TCL_LAB_STAGE" == repair && "$TCL_ANDROID_FIXTURES_ONLY" == true &&
+       "$GITHUB_ACTIONS" == true && "${adb[2]}" == emulator-5554 ]]
+    order=${C17_LAB#*-}
+    control_tree
+    for leg in 0 1 2 3; do
+        (
+            C17_LAB="repair-${order:leg:1}-p$leg"
+            source scripts/c17/duration.sh
+            [[ "$test_id" == com.nuviodebug.com.test ]]
+            "${adb[@]}" uninstall "$test_id"
+            "${adb[@]}" uninstall com.nuviodebug.com
+        )
+    done
+    return
+fi
 edition=${C17_LAB#*-}
+edition=${edition%%-*}
 if [[ "$TCL_LAB_STAGE" == c27verify && ( "$edition" == H || "$edition" == J ) ]]; then edition=A; fi
 if [[ "$edition" == A ]]; then
-    control_tree
+    if [[ "$C17_LAB" != repair-A-p? ]]; then control_tree; fi
     cd "$control"
     expected=$base
     code=$control_code

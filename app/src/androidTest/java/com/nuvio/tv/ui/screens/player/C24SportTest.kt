@@ -259,6 +259,20 @@ private class OneRetry(
 }
 
 private class SportEvents(private val server: SportServer) : AnalyticsListener {
+    override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String,
+        initializedTimestampMs: Long, initializationDurationMs: Long) {
+        record("sportDecoder=${server.age} kind=video initMs=$initializationDurationMs")
+    }
+    override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String,
+        initializedTimestampMs: Long, initializationDurationMs: Long) {
+        record("sportDecoder=${server.age} kind=audio initMs=$initializationDurationMs")
+    }
+    override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+        record("sportFrame=${server.age}")
+    }
+    override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+        record("sportClock=${server.age}")
+    }
     var fatal=0
     var errors=0
     override fun onLoadError(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo,
@@ -288,6 +302,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val series=trial.substringBefore('-')
         val cases=C28Study.cases(trial) ?: C27Study.cases(trial) ?: when {
             short -> listOf("direct")
+            trial.startsWith("repair-") && "-p" in trial ->
+                List(3) { listOf("ab-delayed", "joint-healthy", "ab-shared") }.flatten()
             series=="repair" -> listOf("ab-delayed","ab-shared","ab-delayed-full","ab-delayed-trim",
                 "late","ab-delayed-late","late:hold","movie:retryAfter",
                 "single","single:pause","persistent","movie","series","joint-healthy",
@@ -439,7 +455,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                                 "ab-delayed-trim-hint", "ab-delayed-trim-paced-hint", "ab-delayed-trim-paced-timeout" -> (56L-seq)*3003+300
                                 else -> 18000L
                             }
-                            p.seekTo(manual)
+                            c.commandSeek(manual, p.seekParameters, SeekOrigin.ABSOLUTE)
                             record("sportManual=$t target=$manual")
                         }
                         val back=case.startsWith("aba") && did && !second && elapsed>17500
@@ -499,6 +515,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 server.awaitServerIdle()
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
+                if ("-p" in trial && series=="repair" && !short) {
+                    check(did && firstBoth && !endState && lastPair > switchTime && events.fatal == 0)
+                }
                 if (server.study.hole) check(server.failures.get()==1)
                 if (trial in setOf("repair-A-full","repair-C-full") && server.study.hole) {
                     check(!endState && firstBoth && lastPair > server.firstError)
