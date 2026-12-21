@@ -257,5 +257,48 @@ class C26ContinuityTest {
         assertEquals(2,server.requestCount)
     }
 
+    private fun firstOpen(deliver: (HlsLiveOverlap, HlsManifest) -> Unit): Long? {
+        val source = HlsLiveOverlap()
+        val from = list()
+        source.applied(from)
+        source.timeShifted()
+        for (i in 55..59) record(source, i, part(i))
+        val proof = checkNotNull(source.capture(from, 21_416))
+        val target = HlsLiveOverlap()
+        val to = list(100, 10, 5)
+        val bytes = (55..59).map { part(it) }.reduce { a, b -> a + b }
+        val url = uri(107)
+        target.expect(proof)
+        val started = CountDownLatch(1)
+        val read = worker.submit<Boolean> {
+            started.countDown()
+            val reader = target.begin(url, bytes.size.toLong()) ?: return@submit false
+            reader.read(bytes, 0, bytes.size)
+            true
+        }
+        assertTrue(started.await(2, TimeUnit.SECONDS))
+        deliver(target, to)
+        read.get(2, TimeUnit.SECONDS)
+        return proof.destination(to.mediaPlaylist, from.mediaPlaylist, 21_416)
+    }
+
+    @Test fun firstTransportCanOpenBeforeTheInitialTimeline() {
+        assertEquals(111_416L, firstOpen { target, to ->
+            Thread.sleep(10)
+            target.applied(to)
+        })
+    }
+
+    @Test fun noInitialTimelineFallsBackWithoutProvingACut() {
+        assertNull(firstOpen { _, _ -> })
+    }
+
+    @Test fun withdrawnHandoffCannotClaimALateTimeline() {
+        assertNull(firstOpen { target, to ->
+            target.expect(null)
+            target.applied(to)
+        })
+    }
+
     @Test fun missingContextAtStartIsInsufficient() { assertNull(match(at=15000)) }
 }

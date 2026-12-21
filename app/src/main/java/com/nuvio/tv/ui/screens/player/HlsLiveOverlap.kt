@@ -4,6 +4,8 @@ import androidx.media3.common.util.UriUtil
 import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A switch can regroup the SAME transport stream into longer segments. During deliberate
@@ -17,13 +19,18 @@ internal class HlsLiveOverlap {
     @Volatile private var playlist: HlsManifest? = null
     @Volatile private var enabled = false
     @Volatile private var incoming: Proof? = null
+    private val firstManifest = CountDownLatch(1)
 
     fun applied(manifest: HlsManifest?) {
         playlist = manifest?.takeIf { continuous(it.mediaPlaylist) }
+        if (manifest != null) firstManifest.countDown()
     }
 
     fun timeShifted() { enabled = true }
-    fun expect(proof: Proof?) { incoming = proof }
+    fun expect(proof: Proof?) {
+        incoming = proof
+        if (proof == null) firstManifest.countDown()
+    }
 
     @Synchronized private fun store(part: Part) {
         parts.removeAll { it.id == part.id }
@@ -124,6 +131,20 @@ internal class HlsLiveOverlap {
     fun begin(url: String, length: Long): Reader? {
         val proof = incoming
         if (!enabled && proof == null || length !in 188L..MAX_BYTES || length % 188 != 0L) return null
+        // The TS loader can open B before the application thread receives B's first
+        // timeline. Only this loader may wait, only once and only with proof from A.
+        // Never hold a monitor, read ahead, reopen the object or block the player UI.
+        if (proof != null && playlist == null) {
+            try {
+                if (!firstManifest.await(100, TimeUnit.MILLISECONDS)) return null
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return null
+            } finally {
+                firstManifest.countDown()
+            }
+            if (incoming !== proof) return null
+        }
         val id = playlist?.repairSegment(url) ?: return null
         return if (proof != null) proof.begin(id, length)
         else if (length <= MAX_PART_BYTES) Reader(listOf(length)) { store(Part(id, length, it.single())) }
