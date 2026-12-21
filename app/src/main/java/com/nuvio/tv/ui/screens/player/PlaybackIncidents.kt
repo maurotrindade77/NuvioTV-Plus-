@@ -15,8 +15,15 @@ internal class IncidentRecorder(private val session: String, private val save: (
     private var wall=0L
     private var reason=""
     val active get()=start>=0
+    fun accepts(now: Long) = active && now - start <= 30_000
     fun add(now: Long, fact: String, attempt: Long, trigger: Boolean=false, heartbeat: Boolean=false) {
         while (before.isNotEmpty() && (before.first().ms<now-120000 || before.size>=64)) before.removeFirst()
+        // The first callback after the deadline may itself be a new trigger.
+        // Close the previous record before testing the new event for admission.
+        if (active && now-start > 30_000) {
+            flush(now, false)
+            start = -1
+        }
         val row=IncidentLine(now,fact.take(168),attempt)
         if (!active && trigger) {
             start=now
@@ -130,7 +137,7 @@ internal class PlaybackIncidents(private val c: PlayerRuntimeController) {
     fun signal(label: String, problem: Boolean=false): Boolean {
         val target=current() ?: return false
         val now=SystemClock.elapsedRealtime()
-        if (problem && !target.active) {
+        if (problem && !target.accepts(now)) {
             firstAudio=false
             firstVideo=false
             advancing=-1
