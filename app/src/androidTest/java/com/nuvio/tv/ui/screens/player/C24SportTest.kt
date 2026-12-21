@@ -59,7 +59,9 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
     @Volatile var firstError = -1L
     @Volatile var latest = -1
     val finite=case=="movie" || case=="series"
-    private val alt=case.contains("alt")
+    val variant=C28Study(case)
+    // Keep the historical "joint-healthy" (contains "alt") master as a control.
+    private val alt=case.contains("alt") || variant.alternate
     private var nextFault = -1
     private val rejected=mutableMapOf<Int,Int>()
     private var previousRoute=-1
@@ -123,6 +125,8 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
                 nextFault = -1
                 failures.incrementAndGet()
             }
+            if (armed) variant.remember(clip,route,latest)
+            if (variant.canServe(clip,route)) return false
             return study.miss(clip,armed,age)
         }
         if(clip==nextFault && failures.get()<2) {
@@ -169,17 +173,19 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
                     repeat(30) { append("#EXTINF:3.003,\n/s/1/0/${first+it}.ts\n") }
                 })
             }
-            val first=if(b) sequence(t) else origin(false)
+            val suggestion = !b || variant.publish(this, study.switchContentMs)
+            val first=if(b) sequence(age) else origin(false)
             val step=if(b) 5 else 1
             val count=if(b) 10 else 20
             val length=if(b) "15.015" else "3.003"
             return response.setBody(buildString {
                 append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${step*3}\n#EXT-X-MEDIA-SEQUENCE:${first/step}\n")
-                if (b) append(study.start(first,t))
+                if (b && suggestion) append(study.start(first,age))
                 repeat(count) {
                     val clip=first+step*it
                     if (b && study.gap(clip,t)) append("#EXT-X-GAP\n")
-                    append("#EXTINF:$length,\n/s/$step/$route/$clip.ts\n")
+                    val pathId=variant.route(clip,first,route,study.countForSignal,age)
+                    append("#EXTINF:$length,\n/s/$step/$pathId/$clip.ts\n")
                 }
             })
         }
@@ -271,7 +277,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
     fun run() {
         val short=trial.endsWith("-check")
         val series=trial.substringBefore('-')
-        val cases=C27Study.cases(trial) ?: when {
+        val cases=C28Study.cases(trial) ?: C27Study.cases(trial) ?: when {
             short -> listOf("direct")
             series=="repair" -> listOf("ab-delayed","ab-shared","ab-delayed-full","ab-delayed-trim",
                 "late","ab-delayed-late","late:hold","movie:retryAfter",
@@ -480,6 +486,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
                 if (server.study.hole) check(server.failures.get()==1)
+                if (trial in setOf("repair-D-full","repair-E-full","repair-F-full","repair-N-full")) {
+                    check(!endState && firstBoth && lastPair > maxOf(server.firstError,switchTime))
+                }
                 if (server.study.edge || server.study.screen) {
                     check(did && !endState && changes>0 && firstBoth && lastPair>switchTime) {
                         "The target source must demonstrate joint playback after the switch"
