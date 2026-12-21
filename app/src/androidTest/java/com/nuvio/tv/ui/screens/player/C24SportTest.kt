@@ -34,7 +34,8 @@ private fun record(line: String) { Log.i("C21Clock",line) }
  * is known to this server only. The player gets no artificial live position. */
 internal class SportServer(val case: String, val direct: Boolean, val retryAfter: Boolean = false) {
     private val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir,"timeline")
-    private val shift = if (case.contains("skew")) 10 else 0
+    val study=C27Study(case)
+    private val shift = if (study.extended) -10 else if (case.contains("skew")) 10 else 0
     val start = now()
     val age get() = now()-start
     val changes = AtomicInteger()
@@ -68,13 +69,13 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
     private val late = case == "late" || case == "ab-delayed-late"
     private var unavailableUntil = -1
     @Volatile private var vodMisses = 0
-    private val failMedia = late || case in setOf("single","persistent","timeout-single","alt","alt-both","joined")
+    private val failMedia = study.hole || late || case in setOf("single","persistent","timeout-single","alt","alt-both","joined")
     fun origin(b: Boolean): Int = if (b && case=="ab-shared") origin(false)-8 else if (b) 20-shift+(age/15015).toInt()*5 else 50+(age/3003).toInt()
     fun eligible(id: Int) = id in latest until latest+50
 
     @Synchronized private fun sequence(t: Long): Int {
         var next = origin(true)
-        if (armedAt>=0 && failMedia && failures.get()<2 && latest>=0 && next>latest && nextFault<0) {
+        if (armedAt>=0 && failMedia && failures.get()<(if(study.hole) 1 else 2) && latest>=0 && next>latest && nextFault<0) {
             val target = if(firstError<0) armedAt+30000 else firstError+67000
             // Release an announced segment while previously delivered media still drains.
             // Record, rather than presume, the resulting reserve and actual error interval.
@@ -115,6 +116,14 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
                 failures.incrementAndGet()
                 return true
             }
+        }
+        if (study.hole) {
+            val armed = clip == nextFault
+            if (armed) {
+                nextFault = -1
+                failures.incrementAndGet()
+            }
+            return study.miss(clip,armed,age)
         }
         if(clip==nextFault && failures.get()<2) {
             nextFault=-1
@@ -166,7 +175,12 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
             val length=if(b) "15.015" else "3.003"
             return response.setBody(buildString {
                 append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${step*3}\n#EXT-X-MEDIA-SEQUENCE:${first/step}\n")
-                repeat(count) { append("#EXTINF:$length,\n/s/$step/$route/${first+step*it}.ts\n") }
+                if (b) append(study.start(first,t))
+                repeat(count) {
+                    val clip=first+step*it
+                    if (b && study.gap(clip,t)) append("#EXT-X-GAP\n")
+                    append("#EXTINF:$length,\n/s/$step/$route/$clip.ts\n")
+                }
             })
         }
         if(!path.startsWith("/s/")) return null
@@ -204,6 +218,7 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
         if (pos !in 0 until n) return MockResponse().setResponseCode(416)
         bytes.skip(pos)
         return MockResponse().setHeader("Content-Type","video/mp2t").setHeader("Cache-Control","no-store").apply {
+            if (study.paced && step==5 && clip==55) throttleBody(510000,700,TimeUnit.MILLISECONDS)
             if (pos>0) setResponseCode(206).setHeader("Content-Range","bytes $pos-${n-1}/$n")
         }.setBody(bytes)
     }
@@ -254,7 +269,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
     fun run() {
         val short=trial.endsWith("-check")
         val series=trial.substringBefore('-')
-        val cases=when {
+        val cases=C27Study.cases(trial) ?: when {
             short -> listOf("direct")
             series=="repair" -> listOf("ab-delayed","ab-shared","ab-delayed-full","ab-delayed-trim",
                 "late","ab-delayed-late","late:hold","movie:retryAfter",
@@ -319,6 +334,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 }
                 val budget=when {
                     short -> 5500L
+                    server.study.hole -> 87000L
+                    server.study.screen -> 18000L
+                    server.study.edge -> 35000L
                     exerciseSwap -> if(case.startsWith("aba")) 34000L else 22000L
                     case=="joint-healthy" || (series=="repair" && case.startsWith("ab-") && !case.endsWith("-late")) -> 26000L
                     series=="repair" && case in setOf("persistent","late","ab-delayed-late") -> 96000L
@@ -329,6 +347,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     else -> 165000L
                 }
                 var stop=false
+                var switchTime = -1L
                 while(!stop && server.age-start < budget) {
                     main {
                         val t=server.age
@@ -374,7 +393,11 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             lastPair=t
                         }
                         frames=v; audio=a
-                        val interval=if(exerciseSwap) 200L else 500L
+                        val interval=if(server.study.screen || server.study.edge) 100L else if(exerciseSwap) 200L else 500L
+                        if (server.study.screen) {
+                            val ui=c.uiState.value
+                            record("layers=$t id=$id state=${p.playbackState} playing=${p.isPlaying} overlay=${ui.showLoadingOverlay} enabled=${ui.loadingOverlayEnabled} pending=${ui.pendingSeekPosition} video=$v audio=$a")
+                        }
                         if(t-lastPrint>=interval || lastState!=p.playbackState) {
                             val format=p.videoFormat
                             if(series=="joint" || series=="display") {
@@ -391,7 +414,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             // Two controlled initial delays, then an unmodified user source switch.
                             val manual=when (case) {
                                 "ab-delayed-full" -> (55L-seq)*3003+300
-                                "ab-delayed-trim" -> (56L-seq)*3003+300
+                                "ab-delayed-trim", "ab-delayed-trim-plain", "ab-delayed-trim-paced",
+                                "ab-delayed-trim-hint", "ab-delayed-trim-paced-hint" -> (56L-seq)*3003+300
                                 else -> 18000L
                             }
                             p.seekTo(manual)
@@ -404,6 +428,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             val absolute=seq*step*3003L+position
                             val target=absolute-server.origin(b)*3003L
                             val extent=if (b && case=="ab-shared") 90090L else if(b) 150150L else 60060L
+                            if (server.study.screen || server.study.edge) server.study.switchContentMs=absolute
+                            switchTime=t
                             switch(b)
                             val proposed=c.uiState.value.pendingSeekPosition
                             val applied=when {
@@ -434,7 +460,11 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                         if(c.uiState.value.error!=null) { endState=true; stop=true }
                         monitored=t
                     }
-                    Thread.sleep(125L)
+                    if (server.study.screen && (switchTime<0L && server.age-start>4800L ||
+                        switchTime>=0 && server.age-switchTime<5500)) {
+                        server.study.display(server)
+                        Thread.sleep(45)
+                    } else Thread.sleep(125L)
                 }
                 main {
                     val t=server.age
@@ -447,6 +477,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 server.awaitServerIdle()
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
+                if (server.study.hole) check(server.failures.get()==1)
+                if (server.study.edge || server.study.screen) check(did)
                 if (series=="repair" && !short && case in setOf("single","persistent","movie","series","late","ab-delayed-late")) {
                     check(server.failures.get()>=1)
                     if (method=="pause" || method=="hold") check(clicked)
