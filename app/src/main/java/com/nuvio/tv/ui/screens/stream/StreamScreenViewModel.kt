@@ -596,6 +596,8 @@ class StreamScreenViewModel @Inject constructor(
                 addonRepository.getInstalledAddons().first().enabledAddons()
             }
             val installedAddonOrder = installedAddons.map { it.displayName }
+            val installationKeys = installedAddons.map { com.nuvio.tv.data.repository.sourceInstallationKey(it.baseUrl) }
+            updateUiStateIfChanged { it.copy(sourceInstallations = installationKeys) }
             val usenetAddonsAbove = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { usenetSourceSettings.read().addonsAbove }.getOrNull()
             }

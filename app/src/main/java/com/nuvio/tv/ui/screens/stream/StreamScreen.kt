@@ -876,7 +876,7 @@ internal fun RightStreamSection(
                 ManualSourceBrowser(SourceSurface.INITIAL,browser.selectorProfile,all,browser.sourceGeneration,
                     sourceChips,browser.sourceProgress,isLoading,error,selectedAddonFilter,onAddonFilterSelected,
                     onClearFilters,if (error != null) onRetry else onRefresh,onStreamSelected,onExpandStreams,
-                    restore=restore,restored=onRestoreFocusedStreamHandled,party={ partySource?.matches(it) == true },valid=valid,
+                    installationOrder = browser.sourceInstallations, restore=restore,restored=onRestoreFocusedStreamHandled,party={ partySource?.matches(it) == true },valid=valid,
                     showAddonLogo = showAddonLogo,
                     showFileSizeBadges = showFileSizeBadges,
                     badgePlacement = badgePlacement)

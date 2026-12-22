@@ -194,6 +194,7 @@ internal fun ManualSourceBrowser(
     active: Int = -1, summary: String? = null, restore: Int? = null, restored: () -> Unit = {},
     wide: Boolean = surface == SourceSurface.INITIAL, party: (Stream) -> Boolean = { false },
     pendingAll: Boolean = false,
+    installationOrder: List<String> = emptyList(),
     showAddonLogo: Boolean = true, showFileSizeBadges: Boolean = true,
     badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
@@ -209,14 +210,20 @@ internal fun ManualSourceBrowser(
     var removed by remember { mutableStateOf(false) }
     var limit by remember { mutableIntStateOf(100) }
     val statuses = progress?.collectAsState()?.value.orEmpty()
-    val installations = remember(statuses) { statuses.map { it.key } }
+    val installations = remember(statuses, installationOrder) {
+        statuses.map { it.key }.ifEmpty { installationOrder }
+    }
     val view = remember(input,criteria,installations) {
         val before = if (observer == null) 0L else System.nanoTime()
         catalog.project(input,criteria,installations).also {
             observer?.projected(input.size,catalog.classified,System.nanoTime()-before)
         }
     }
-    val origins = remember(statuses,input,chips) { manualOrigins(statuses,catalog.cards,chips) }
+    val origins = remember(statuses,input,chips,installations) {
+        val origins = manualOrigins(statuses,catalog.cards,chips)
+        val rank = installations.withIndex().associate { it.value to it.index }
+        origins.sortedBy { rank[it.key] ?: Int.MAX_VALUE }
+    }
     val names = remember(origins) { originNames(origins) }
     val chosen = criteria[SourceField.ORIGIN]
     val origin = origins.firstOrNull { it.key == chosen }
@@ -230,7 +237,8 @@ internal fun ManualSourceBrowser(
     // A removed LazyColumn item may hand focus to a control during remeasure.
     // Keep the explicit card command separate from incidental focus callbacks.
     var lateral by remember { mutableStateOf<Long?>(null) }
-    val list = rememberLazyListState()
+    // Each opening has its own viewport. Only explicit return navigation restores a card.
+    val list = remember { LazyListState() }
     val controls = remember { primaryFields.associateWith { FocusRequester() } }
     val more = remember { FocusRequester() }
     val strip = remember { FocusRequester() }
@@ -243,16 +251,24 @@ internal fun ManualSourceBrowser(
     val latest by rememberUpdatedState(view)
     val latestInput by rememberUpdatedState(input)
     var lastOk by remember { mutableLongStateOf(-1000L) }
-    var pressed by remember { mutableStateOf<Pair<Long,Long>?>(null) }
+    var pressed by remember { mutableStateOf<Triple<Long,Long,Stream>?>(null) }
 
     fun move(id: Long?) {
         requested = id
         ticket++
     }
+    fun top() {
+        pressed = null
+        requested = null
+        focus = null
+        previous = 0
+        limit = 100
+        ticket++
+    }
     fun apply(next: Criteria) {
+        top()
         removed = false
         criteria = next
-        limit = 100
     }
     fun leaveCards() {
         // The TV may auto-focus the first toolbar item when the window attaches.
@@ -322,21 +338,27 @@ internal fun ManualSourceBrowser(
     }
     // Read the previous layout before a batch inserts earlier origins or changes row heights.
     // LazyColumn anchors its first visible key, which may differ from the focused card.
-    val anchor = remember(view, activeId, restore, menu, ticket) {
+    val anchor = remember(view, restore, menu, ticket) {
         val id = focus
-        if (!inCards || id == null || requested != null || lateral != null || menu != null || restore != null) null
+        if (!moved || !inCards || id == null || requested != null || lateral != null || menu != null || restore != null) null
         else list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id }?.let { id to it.offset }
     }
-    LaunchedEffect(view,activeId,restore,menu,ticket) {
+    LaunchedEffect(view,restore,menu,ticket) {
         if (menu != null) return@LaunchedEffect
+        val atStart = restore == null && requested == null && (!moved || focus == null)
+        if (atStart && cards.isNotEmpty() && (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0 ||
+            list.layoutInfo.visibleItemsInfo.firstOrNull()?.key != cards.first().id)) {
+            // Override LazyColumn's keyed preservation when earlier installations arrive.
+            list.scrollToItem(0, 0)
+        }
         val target = when {
             restore != null -> view.nearest(catalog.cards.getOrNull(restore)?.id,restore)
-            lateral != null -> view.nearest(lateral,0)
+            lateral != null -> view.nearest(null,0)
             requested != null -> view.nearest(requested,previous)
             // Remeasuring a long insertion can temporarily transfer focus to the toolbar.
             // Use the pre-layout owner until the next explicit navigation command.
             anchor != null -> view.nearest(anchor.first, previous)
-            !moved -> view.nearest(focus ?: activeId, previous)
+            !moved -> view.nearest(null, 0)
             inCards -> view.nearest(focus,previous)
             else -> {
                 // A new batch may share no identities with the prior scrolled page.
@@ -350,7 +372,7 @@ internal fun ManualSourceBrowser(
         }
         if (target == null) {
             lateral = null
-            if (!loading || criteria.isNotEmpty()) strip.requestFocus()
+            if (!moved || inCards) strip.requestFocus()
             return@LaunchedEffect
         }
         val index = view.cards.indexOf(target)
@@ -380,7 +402,10 @@ internal fun ManualSourceBrowser(
             if (list.layoutInfo.visibleItemsInfo.any { it.index == index && it.key == target.id } &&
                 requesters[target.id]?.requestFocus() == true) {
                 lateral = null
-                if (restore != null) restored()
+                if (restore != null) {
+                    moved = true
+                    restored()
+                }
                 return@LaunchedEffect
             }
         }
@@ -445,7 +470,12 @@ internal fun ManualSourceBrowser(
                     if (surface != SourceSurface.EPISODE) onClear()
                     controls.getValue(SourceField.AUDIO).requestFocus()
                 }
-                Control("reload",stringResource(R.string.sources_reload),click=reload)
+                Control("reload",stringResource(R.string.sources_reload)) {
+                    moved = true
+                    leaveCards()
+                    top()
+                    reload()
+                }
                 if (onBack != null) Control("back",stringResource(if (surface == SourceSurface.CURRENT)
                     R.string.sources_close else R.string.action_back),click=onBack)
             }
@@ -485,11 +515,13 @@ internal fun ManualSourceBrowser(
                         val down = event.type == KeyEventType.KeyDown
                         when (event.key) {
                             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                                if (down && event.nativeKeyEvent.repeatCount == 0) pressed = card.id to generation
+                                if (down && event.nativeKeyEvent.repeatCount == 0) pressed = Triple(card.id, generation, card.stream)
                                 if (!down) {
                                     val token = pressed
                                     pressed = null
-                                    if (token?.first == card.id) confirm(card.id,token.second)
+                                    if (token?.first == card.id && focus == card.id && token.third == card.stream) {
+                                        confirm(card.id,token.second)
+                                    }
                                 }
                                 true
                             }

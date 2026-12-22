@@ -8,6 +8,7 @@ import com.nuvio.tv.ui.components.SourceChipStatus
 data class StreamScreenUiState(
     val selectorProfile: Int = 0,
     val channelRoute: Boolean = false,
+    val sourceInstallations: List<String> = emptyList(),
     val sourceProgress: com.nuvio.tv.core.network.SearchProgress? = null,
     val sourceGeneration: Long = 0,
     val isLoading: Boolean = true,

@@ -102,7 +102,7 @@ internal fun StreamSourcesSidePanel(
                     uiState.sourceGeneration,uiState.sourceChips,uiState.sourceProgress,uiState.isLoadingSourceStreams,
                     uiState.sourceStreamsError,uiState.sourceSelectedAddonFilter,onAddonFilterSelected,onClearFilters,onReload,
                     { stream,_ -> onStreamSelected(stream) },onExpandStreams,onClose,active,uiState.playingLabel(),
-                    pendingAll = uiState.sourceFallbackAddonFilter != null,
+                    installationOrder = uiState.sourceInstallations, pendingAll = uiState.sourceFallbackAddonFilter != null,
                     showAddonLogo = uiState.showAddonLogo,
                     showFileSizeBadges = uiState.showFileSizeBadges,
                     badgePlacement = uiState.streamBadgePlacement)

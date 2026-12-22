@@ -51,7 +51,7 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
             if (inputAt < 0) inputAt = SystemClock.elapsedRealtime()
         }
         override fun drawn(index: Int) {
-            if (index == 0 && inputAt >= 0 && drawMs < 0) drawMs = SystemClock.elapsedRealtime()-inputAt
+            if (index == 1 && inputAt >= 0 && drawMs < 0) drawMs = SystemClock.elapsedRealtime()-inputAt
         }
         override fun projected(input: Int, classified: Int, nanos: Long) {
             calls++
@@ -115,9 +115,8 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
         image.recycle()
     }
     waitForIdle()
-    val current = surface == SourceSurface.CURRENT
-    val first = if (current) "card-1" else "card-0"
-    val next = if (current) "card-0" else "card-1"
+    val first = "card-0"
+    val next = "card-1"
     node(first).assertIsFocused()
     node("ORDER").assertDoesNotExist()
     node("reorder").assertDoesNotExist()
@@ -146,7 +145,7 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     }
     val projections = calls
     val start = SystemClock.elapsedRealtime()
-    press(first, if (current) Key.DirectionUp else Key.DirectionDown)
+    press(first, Key.DirectionDown)
     node(next).assertIsFocused()
     val duration = SystemClock.elapsedRealtime()-start
     assertEquals(projections,calls)
@@ -179,6 +178,8 @@ internal fun ComposeContentTestRule.exerciseC21(surface: SourceSurface) {
     press("clear")
     // Keep a focused 1080p row while a much larger batch of higher-ranked releases arrives.
     press("more", Key.DirectionDown)
+    node("card-0").assertIsFocused()
+    press("card-0", Key.DirectionDown)
     node("card-1").assertIsFocused()
     runOnIdle { batch = listOf(a) }
     node("card-0").assertIsFocused()

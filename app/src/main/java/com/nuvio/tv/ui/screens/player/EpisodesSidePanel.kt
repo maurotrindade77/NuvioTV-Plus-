@@ -214,7 +214,7 @@ private fun EpisodeStreamsView(
                 com.nuvio.tv.ui.screens.stream.SourceSurface.EPISODE,uiState.selectorProfile,uiState.episodeAllStreams,
                 uiState.episodeGeneration,uiState.episodeSourceChips,uiState.episodeProgress,uiState.isLoadingEpisodeStreams,
                 uiState.episodeStreamsError,uiState.episodeSelectedAddonFilter,onAddonFilterSelected,{},onReload,
-                { stream,_ -> onStreamSelected(stream) },onBack=onBackToEpisodes, active = active,
+                { stream,_ -> onStreamSelected(stream) },installationOrder = uiState.episodeInstallations, onBack=onBackToEpisodes, active = active,
                 summary = listOfNotNull(playing, uiState.playingLabel()).joinToString(" · ").ifBlank { null },
                 showAddonLogo = uiState.showAddonLogo,
                 showFileSizeBadges = uiState.showFileSizeBadges,

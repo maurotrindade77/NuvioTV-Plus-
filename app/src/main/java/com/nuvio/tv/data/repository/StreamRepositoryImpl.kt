@@ -543,10 +543,7 @@ class StreamRepositoryImpl @Inject constructor(
         realDebridApiKey = realDebridApiKey.sha256()
     )
 
-    private fun String.sha256(): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(toByteArray(Charsets.UTF_8))
-            .joinToString(separator = "") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    private fun String.sha256(): String = sourceInstallationKey(this)
 
     private data class PluginRequest(
         val id: String,
@@ -1049,3 +1046,8 @@ class StreamRepositoryImpl @Inject constructor(
         return URLEncoder.encode(value, "UTF-8").replace("+", "%20")
     }
 }
+
+internal fun sourceInstallationKey(value: String): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString(separator = "") { byte -> "%02x".format(byte.toInt() and 0xff) }

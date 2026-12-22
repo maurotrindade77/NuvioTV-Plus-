@@ -234,6 +234,8 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
         }
 
         val installedAddons = streamAddonsFor(vid)
+        val installationKeys = installedAddons.map { com.nuvio.tv.data.repository.sourceInstallationKey(it.baseUrl) }
+        _uiState.update { it.copy(sourceInstallations = installationKeys) }
         val installedAddonOrder = installedAddons.map { it.displayName }
         val sourceOrder = streamSourceOrder(installedAddons)
         val installedAddonNames = installedAddonOrder.toSet()
@@ -1417,6 +1419,8 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
         }
 
         val installedAddons = streamAddonsFor(video.id)
+        val installationKeys = installedAddons.map { com.nuvio.tv.data.repository.sourceInstallationKey(it.baseUrl) }
+        _uiState.update { it.copy(episodeInstallations = installationKeys) }
         val installedAddonOrder = installedAddons.map { it.displayName }
         val sourceOrder = streamSourceOrder(installedAddons)
         val installedAddonNames = installedAddonOrder.toSet()
