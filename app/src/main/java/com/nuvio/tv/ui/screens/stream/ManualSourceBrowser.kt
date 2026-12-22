@@ -38,6 +38,10 @@ private val graphite = Color(0xFF1E2731)
 private val silver = Color(0xFFE1E8F0)
 private val mint = Color(0xFF94EDCF)
 private val shape = RoundedCornerShape(4.dp)
+private val headerShape = RoundedCornerShape(20.dp)
+private val fieldShape = RoundedCornerShape(14.dp)
+private val originRing = RoundedCornerShape(18.dp)
+private val originFill = RoundedCornerShape(16.dp)
 private val labels = mapOf(
     SourceField.ORIGIN to R.string.manual_origin, SourceField.AUDIO to R.string.manual_audio,
     SourceField.QUALITY to R.string.stream_filter_quality,
@@ -75,14 +79,19 @@ private fun line(text: String, size: Int, modifier: Modifier = Modifier, color: 
 @Composable
 private fun Control(
     tag: String, text: String, modifier: Modifier = Modifier, title: String? = null,
-    applied: Boolean = false, requester: FocusRequester? = null, compact: Boolean = false, click: () -> Unit
+    applied: Boolean = false, requester: FocusRequester? = null, compact: Boolean = false, header: Boolean = true, click: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val controlShape = when {
+        !header -> shape
+        title != null -> fieldShape
+        else -> headerShape
+    }
     val ink = if (applied) graphite else Color.White
     Column(modifier.testTag("manual-$tag").then(if (requester == null) Modifier else Modifier.focusRequester(requester))
-        .onFocusChanged { focused = it.isFocused }.clip(shape)
+        .onFocusChanged { focused = it.isFocused }.clip(controlShape)
         .background(if (applied) Color(0xFFE9EDF3) else if (focused) Color(0xFF35404C) else graphite)
-        .border(2.dp,if (focused) if (applied) Color(0xFF11705E) else silver else Color.Transparent,shape)
+        .border(2.dp,if (focused) if (applied) Color(0xFF11705E) else silver else Color.Transparent,controlShape)
         .semantics { selected = applied }
         .clickable(onClick = click).padding(horizontal=8.dp,vertical=if (compact) 3.dp else 6.dp)) {
         if (title != null) line(title,11,color=ink.copy(alpha=0.84f))
@@ -162,7 +171,7 @@ private fun Options(
                             val count = counts[value] ?: 0
                             label(field,value,names)+" · "+count
                         }
-                        Control("option-$i",text,Modifier.fillMaxWidth(),
+                        Control("option-$i",text,Modifier.fillMaxWidth(),header=false,
                             applied=field != null && current == value,requester=requester.takeIf { i == index }) {
                             if (field == null) open(extras[i]) else select(field,value)
                         }
@@ -569,7 +578,7 @@ internal fun ManualSourceBrowser(
 
 @Composable
 internal fun SharedChoice(host: String, onClick: () -> Unit) {
-    Control("shared",stringResource(R.string.party_source)+" · "+host,click=onClick)
+    Control("shared",stringResource(R.string.party_source)+" · "+host,header=false,click=onClick)
 }
 
 internal fun isManualVod(type: String?, episode: Boolean, live: Boolean) =
@@ -639,10 +648,11 @@ private fun OriginStrip(
                         } else Modifier)
                         .semantics { selected = active; stateDescription = spoken; if (!enabled) disabled() }
                         .focusProperties { canFocus = false }
+                        .clip(headerShape)
                         .clickable(enabled=enabled) { choose(row?.key) }
-                        .border(2.dp,if (highlighted) silver else Color.Transparent,shape)
-                        .padding(2.dp).background(if (highlighted) Color.Black else Color.Transparent,shape)
-                        .padding(2.dp).background(if (active) silver else graphite,shape)
+                        .border(2.dp,if (highlighted) silver else Color.Transparent,headerShape)
+                        .padding(2.dp).background(if (highlighted) Color.Black else Color.Transparent,originRing)
+                        .padding(2.dp).background(if (active) silver else graphite,originFill)
                         .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
                         if (active) line("✓ ",13,color=ink,strong=true)
                         line(name,13,Modifier.widthIn(max=174.dp).then(if (highlighted) Modifier.basicMarquee() else Modifier),ink,true)
