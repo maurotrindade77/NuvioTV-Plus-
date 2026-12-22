@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.di
 
+import com.nuvio.tv.core.network.protectAddonRequests
 import android.content.Context
 import android.util.Log
 import com.nuvio.tv.BuildConfig
@@ -287,7 +288,7 @@ object NetworkModule {
     ): Retrofit =
         Retrofit.Builder()
             .baseUrl("https://placeholder.nuvio.tv/")
-            .client(okHttpClient)
+            .client(okHttpClient.newBuilder().protectAddonRequests().build())
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
 

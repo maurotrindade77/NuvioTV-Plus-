@@ -218,6 +218,7 @@ class SearchViewModelPaginationTest {
         every { watchedSeries.fullyWatchedSeriesIds } returns MutableStateFlow(emptySet())
 
         return SearchViewModel(
+            profileManager = mockk { every { activeProfileId } returns kotlinx.coroutines.flow.MutableStateFlow(1) },
             addonRepository = SingleAddonRepository(addon),
             catalogRepository = repository,
             metaRepository = mockk(relaxed = true),

@@ -11,7 +11,7 @@ if [[ "$TCL_LAB_STAGE" == paired || "$TCL_LAB_STAGE" == repair ]]; then
     if [[ "$C17_LAB" == repair-A ]]; then TCL_LAB_STAGE=repair; fi
 fi
 if [[ "$C17_LAB" == repair-ACCA || "$C17_LAB" == repair-CAAC ]]; then
-    [[ "$TCL_LAB_STAGE" == paired && "$TCL_ANDROID_FIXTURES_ONLY" == true &&
+    [[ ( "$TCL_LAB_STAGE" == paired || "$TCL_LAB_STAGE" == repair ) && "$TCL_ANDROID_FIXTURES_ONLY" == true &&
        "$GITHUB_ACTIONS" == true && "${adb[2]}" == emulator-5554 ]]
     order=${C17_LAB#*-}
     # Match the migration suite. Finish both builds before the first observation

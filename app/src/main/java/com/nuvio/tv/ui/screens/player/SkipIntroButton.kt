@@ -42,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -159,11 +160,16 @@ fun SkipIntroButton(
             transitionSpec = { tween(if (targetState == EnterExitState.Visible) 300 else 200) },
             label = "skipIntroAlpha"
         ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
+        // The TV Card animates its container independently of the label. Paint both in the
+        // same frame so rapid D-pad focus changes cannot put a dark label on a dark surface.
+        val surface = (if (isFocused) NuvioTheme.colors.Secondary else NuvioPrimitives.neutral875)
+            .copy(alpha = 1f)
+        val foreground = if (surface.luminance() > 0.179f) Color.Black else Color.White
         Card(
             onClick = onSkip,
             modifier = Modifier
                 .graphicsLayer {
-                    alpha = contentAlpha
+                    alpha = if (isFocused) 1f else contentAlpha
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
                 .focusRequester(activeFocusRequester)
@@ -208,13 +214,13 @@ fun SkipIntroButton(
                     if (it.isFocused) onFocused?.invoke()
                 },
             colors = CardDefaults.colors(
-                containerColor = NuvioPrimitives.neutral875.copy(alpha = 0.85f),
-                focusedContainerColor = NuvioTheme.colors.Secondary
+                containerColor = Color.Transparent,
+                focusedContainerColor = Color.Transparent
             ),
             shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md))
         ) {
             androidx.compose.foundation.layout.Column(
-                modifier = Modifier.width(IntrinsicSize.Max)
+                modifier = Modifier.width(IntrinsicSize.Max).background(surface)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = NuvioTheme.spacing.md),
@@ -223,12 +229,12 @@ fun SkipIntroButton(
                     Icon(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = null,
-                        tint = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
+                        tint = foreground,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = getSkipLabel(lastType, targetsPostCredits),
-                        color = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White,
+                        color = foreground,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(start = NuvioTheme.spacing.sm)
                     )
@@ -244,7 +250,7 @@ fun SkipIntroButton(
                         modifier = Modifier
                             .fillMaxWidth(progress.value)
                             .height(NuvioTheme.spacing.xs)
-                            .background(NuvioPrimitives.neutral875.copy(alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.85f))
+                            .background(foreground.copy(alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.85f))
                     )
                 }
             }

@@ -5,13 +5,13 @@ set -euo pipefail
 root=$PWD
 git rev-parse 'HEAD^{tree}' > "$results/tree.txt"
 "${adb[@]}" shell getprop ro.build.version.sdk > "$results/android-sdk.txt"
-base=5f47775ae8820f883f46441ae9de8c21ee380075
-control_code=1116
+base=0299408e7e7e77baa2390956d175f7f72b5b45c4
+control_code=1117
 if [[ "$C17_LAB" == selector-A ]]; then
     base=b45d8c4d21190266155b19e99940cd7caaaf7704
     control_code=1106
 fi
-candidate_code=1117
+candidate_code=1118
 if [[ "$TCL_LAB_STAGE" == baseline || "$TCL_LAB_STAGE" == calibration ]]; then
     git fetch --no-tags --depth=1 origin "$base"
     git diff --exit-code "$base" -- app/src/main app/build.gradle.kts gradle
@@ -46,7 +46,6 @@ control_tree() {
     cp "$assets"/c17-* "$control/$assets/"
     cp -r "$assets/c20" "$control/$assets/"
     cp local.dev.properties "$control/"
-    sed -i '/^INTRODB_API_URL=/d' "$control/local.dev.properties"
     local sources="${fixture%/*}"
     # Keep both test APKs on the same fixtures, including SportServer's study helpers.
     local name

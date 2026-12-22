@@ -133,6 +133,7 @@ class SearchViewModelConcurrencyTest {
         every { watchedSeries.fullyWatchedSeriesIds } returns MutableStateFlow(emptySet())
 
         return SearchViewModel(
+            profileManager = mockk { every { activeProfileId } returns kotlinx.coroutines.flow.MutableStateFlow(1) },
             addonRepository = addonRepository,
             catalogRepository = catalogRepository,
             metaRepository = mockk(relaxed = true),

@@ -33,6 +33,11 @@ import com.nuvio.tv.domain.repository.CatalogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +64,7 @@ class SearchViewModel @Inject constructor(
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     private val serverCatalog: ServerCatalog,
+    private val profileManager: com.nuvio.tv.core.profile.ProfileManager,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -74,6 +80,11 @@ class SearchViewModel @Inject constructor(
     private val _watchedMovieIds = MutableStateFlow<Set<String>>(emptySet())
     val watchedMovieIds: StateFlow<Set<String>> = _watchedMovieIds.asStateFlow()
     val watchedSeriesIds: StateFlow<Set<String>> = watchedSeriesStateHolder.fullyWatchedSeriesIds
+
+    // Main-thread confined. The strip starts before the rows. Both consume one result, even
+    // for no-store and errors. A canceled strip must not cancel the rows' producer on submit.
+    private data class PageKey(val profile: Int, val addon: Addon, val catalog: CatalogDescriptor, val query: String)
+    private val searchPages = mutableMapOf<PageKey, Deferred<NetworkResult<CatalogRow>>>()
 
     private val catalogsMap = linkedMapOf<String, CatalogRow>()
     private val catalogOrder = mutableListOf<String>()
@@ -120,6 +131,21 @@ class SearchViewModel @Inject constructor(
 
     init {
         posterOptions.bind(viewModelScope)
+        viewModelScope.launch {
+            profileManager.activeProfileId.drop(1).collect {
+                retirePages()
+                suggestionGeneration++
+                suggestionJob?.cancel()
+                liveSearchJob?.cancel()
+                cancelSearchRun()
+                catalogRowsUpdateJob?.cancel()
+                resetCatalogAccumulator()
+                lastRequestKey = null
+                lastCompletedRequestKey = null
+                _uiState.update { it.copy(query = "", submittedQuery = "", suggestions = emptyList(),
+                    catalogRows = emptyList(), isSearching = false, error = null) }
+            }
+        }
         viewModelScope.launch {
             watchProgressRepository.observeWatchedMovieIds()
                 .collect { ids -> _watchedMovieIds.value = ids }
@@ -252,6 +278,7 @@ class SearchViewModel @Inject constructor(
                 // An explicit retry must refetch even though nothing about the request changed.
                 lastRequestKey = null
                 lastCompletedRequestKey = null
+                retirePages()
                 cancelSearchRun()
                 performSearch(uiState.value.submittedQuery.ifBlank { uiState.value.query })
             }
@@ -283,6 +310,7 @@ class SearchViewModel @Inject constructor(
             )
         }
 
+        retirePages()
         // Drop in-flight requests for the previous keystroke before scheduling the next run.
         cancelSearchRun()
 
@@ -393,19 +421,7 @@ class SearchViewModel @Inject constructor(
             val suggestionJobs = searchTargets.mapIndexed { catalogIndex, (addon, catalog) ->
                 launch {
                     try {
-                        catalogRepository.getCatalog(
-                            addonBaseUrl = addon.baseUrl,
-                            addonId = addon.id,
-                            addonName = addon.displayName,
-                            catalogId = catalog.id,
-                            catalogName = catalog.name,
-                            type = catalog.apiType,
-                            skip = 0,
-                            skipStep = 100,
-                            extraArgs = mapOf("search" to query),
-                            supportsSkip = false,
-                            posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
-                        ).collect { result ->
+                        firstPage(addon, catalog, query).collect { result ->
                             if (result is NetworkResult.Success && generation == suggestionGeneration && _uiState.value.query.trim() == query) {
                                 val names = result.data.items.map { it.name }
                                 val previous = namesByCatalog.put(catalogIndex, names)
@@ -514,6 +530,8 @@ class SearchViewModel @Inject constructor(
         query: String,
         searchTargets: List<Pair<Addon, CatalogDescriptor>>
     ): String = buildString {
+        append(profileManager.activeProfileId.value)
+        append('|')
         append(query.lowercase())
         append('|')
         append(hideUnreleasedContent)
@@ -537,6 +555,7 @@ class SearchViewModel @Inject constructor(
         keepSuggestions: Boolean = false
     ) {
         val query = rawQuery.trim()
+        if (query != _uiState.value.query.trim()) retirePages()
         if (!keepSuggestions) {
             suggestionGeneration++
             suggestionJob?.cancel()
@@ -730,27 +749,45 @@ class SearchViewModel @Inject constructor(
         searchRunJob = job
     }
 
+    private fun retirePages() {
+        searchPages.values.forEach { it.cancel() }
+        searchPages.clear()
+    }
+
+    private fun firstPage(addon: Addon, catalog: CatalogDescriptor, query: String) = flow {
+        val page = searchPages.getOrPut(PageKey(profileManager.activeProfileId.value, addon, catalog, query)) {
+            viewModelScope.async {
+                try {
+                    catalogRepository.getCatalog(
+                        addonBaseUrl = addon.baseUrl,
+                        addonId = addon.id,
+                        addonName = addon.displayName,
+                        catalogId = catalog.id,
+                        catalogName = catalog.name,
+                        type = catalog.apiType,
+                        skip = 0,
+                        skipStep = catalog.skipStep(),
+                        extraArgs = mapOf("search" to query),
+                        supportsSkip = catalog.supportsExtra("skip"),
+                        posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
+                    ).last()
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    NetworkResult.Error(context.getString(com.nuvio.tv.R.string.search_error_failed))
+                }
+            }
+        }
+        emit(page.await())
+    }
+
     private suspend fun loadCatalog(
         addon: Addon,
         catalog: CatalogDescriptor,
         query: String,
         generation: Long
     ) {
-        val supportsSkip = catalog.supportsExtra("skip")
-        val skipStep = catalog.skipStep()
-        catalogRepository.getCatalog(
-            addonBaseUrl = addon.baseUrl,
-            addonId = addon.id,
-            addonName = addon.displayName,
-            catalogId = catalog.id,
-            catalogName = catalog.name,
-            type = catalog.apiType,
-            skip = 0,
-            skipStep = skipStep,
-            extraArgs = mapOf("search" to query),
-            supportsSkip = supportsSkip,
-            posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
-        ).collect { result ->
+        firstPage(addon, catalog, query).collect { result ->
             when (result) {
                 is NetworkResult.Success -> {
                     if (!isCurrentSearch(generation, query)) return@collect
@@ -1185,7 +1222,9 @@ class SearchViewModel @Inject constructor(
                 .map { catalog -> addon to catalog }
         }
 
-        return allSearchTargets
+        return allSearchTargets.distinctBy { (addon, catalog) ->
+            Triple(addon.baseUrl.trimEnd('/'), catalog.apiType, catalog.id)
+        }
     }
 
     /**

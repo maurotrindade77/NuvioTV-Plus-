@@ -37,8 +37,6 @@ import com.nuvio.tv.core.tracking.toggleTrackingMembershipSelection
 import com.nuvio.tv.domain.model.MDBListRatings
 import com.nuvio.tv.domain.model.MDBListSettings
 import com.nuvio.tv.domain.model.Meta
-import com.nuvio.tv.domain.model.needsEpisodes
-import com.nuvio.tv.domain.model.withMissingEpisodesFrom
 import com.nuvio.tv.domain.model.MetaTrailer
 import com.nuvio.tv.domain.model.NextToWatch
 import com.nuvio.tv.domain.model.TmdbSettings
@@ -875,80 +873,21 @@ class MetaDetailsViewModel @Inject constructor(
             }
             val preferExternal = !fromLiveTv && layoutPreferenceDataStore.preferExternalMetaAddonDetail.first()
 
-            if (preferExternal) {
-                // 1) Try meta addons first
-                metaRepository.getMetaFromAllAddons(type = itemType, id = metaLookupId).collect { result ->
-                    when (result) {
-                        is NetworkResult.Success -> {
-                            applyMetaWithEnrichment(result.data)
-                        }
-                        is NetworkResult.Error -> {
-                            // 2) Fallback: try originating addon if meta addons failed
-                            val preferred = preferredAddonBaseUrl?.takeIf { it.isNotBlank() }
-                            val preferredMeta: Meta? = preferred?.let { baseUrl ->
-                                when (val fallbackResult = metaRepository.getMeta(addonBaseUrl = baseUrl, type = itemType, id = metaLookupId)
-                                    .first { it !is NetworkResult.Loading }) {
-                                    is NetworkResult.Success -> fallbackResult.data
-                                    else -> null
-                                }
-                            }
-
-                            if (preferredMeta != null) {
-                                // The aggregate lookup above already tried the alternate addons.
-                                applyMetaWithEnrichment(preferredMeta)
-                            } else if (tryApplyTmdbFallbackMeta()) {
-                                Unit
-                            } else {
-                                val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
-                                _uiState.update { it.copy(isLoading = false, error = errorMsg) }
-                            }
-                        }
-                        NetworkResult.Loading -> {
-                            _uiState.update { it.copy(isLoading = true) }
-                        }
+            metaRepository.getMetaForDetails(
+                type = itemType,
+                id = metaLookupId,
+                preferredAddonBaseUrl = preferredAddonBaseUrl?.takeIf { !preferExternal && it.isNotBlank() }
+            ).collect { result ->
+                when (result) {
+                    is NetworkResult.Success -> applyMetaWithEnrichment(result.data)
+                    is NetworkResult.Error -> if (!tryApplyTmdbFallbackMeta()) {
+                        val message = buildMetaLoadErrorMessage(result.message, metaLookupId)
+                        _uiState.update { it.copy(isLoading = false, error = message) }
                     }
-                }
-            } else {
-                // Original: prefer catalog addon
-                val preferred = preferredAddonBaseUrl?.takeIf { it.isNotBlank() }
-                val preferredMeta: Meta? = preferred?.let { baseUrl ->
-                    when (val result = metaRepository.getMeta(addonBaseUrl = baseUrl, type = itemType, id = metaLookupId)
-                        .first { it !is NetworkResult.Loading }) {
-                        is NetworkResult.Success -> result.data
-                        else -> null
-                    }
-                }
-
-                if (preferredMeta != null) {
-                    applyPreferredMetaWithEpisodes(preferredMeta, metaLookupId)
-                } else {
-                    metaRepository.getMetaFromAllAddons(type = itemType, id = metaLookupId).collect { result ->
-                        when (result) {
-                            is NetworkResult.Success -> {
-                                applyMetaWithEnrichment(result.data)
-                            }
-                            is NetworkResult.Error -> {
-                                if (!tryApplyTmdbFallbackMeta()) {
-                                    val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
-                                    _uiState.update { it.copy(isLoading = false, error = errorMsg) }
-                                }
-                            }
-                            NetworkResult.Loading -> {
-                                _uiState.update { it.copy(isLoading = true) }
-                            }
-                        }
-                    }
+                    NetworkResult.Loading -> _uiState.update { it.copy(isLoading = true) }
                 }
             }
         }
-    }
-
-    private suspend fun applyPreferredMetaWithEpisodes(preferred: Meta, lookupId: String) {
-        val supplemental = if (preferred.needsEpisodes) {
-            (metaRepository.getMetaFromAllAddons(type = itemType, id = lookupId)
-                .first { it !is NetworkResult.Loading } as? NetworkResult.Success)?.data
-        } else null
-        applyMetaWithEnrichment(supplemental?.let(preferred::withMissingEpisodesFrom) ?: preferred)
     }
 
     private suspend fun tryApplyTmdbFallbackMeta(): Boolean {

@@ -32,7 +32,6 @@ internal class MediaRedirectFailure(
     (httpAccess?.let { " ${it.safeDetails()}" } ?: ""))
 
 private val mediaCooldowns = PlaybackOriginCooldowns()
-private val sourceLookupCooldowns = PlaybackOriginCooldowns()
 
 internal fun OkHttpClient.Builder.followPlaybackRedirects(
     httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
@@ -45,12 +44,12 @@ internal object SourceCacheRevalidation {
 
 /** Source lookups bind authorization to a single Retrofit call through an OkHttp request tag. */
 internal fun OkHttpClient.Builder.followSourceLookupRedirects(): OkHttpClient.Builder =
-    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(sourceLookupCooldowns, revalidateSource = true) { request ->
+    followRedirects(false).addInterceptor(PlaybackRedirectPolicy(null, revalidateSource = true) { request ->
         request.tag(MediaHttpAccess::class.java) ?: MediaHttpAccess.STRICT
-    })
+    }).protectAddonRequests()
 
 private class PlaybackRedirectPolicy(
-    private val cooldowns: PlaybackOriginCooldowns,
+    private val cooldowns: PlaybackOriginCooldowns?,
     private val revalidateSource: Boolean = false,
     private val accessForRequest: (Request) -> MediaHttpAccess,
 ) : Interceptor {
@@ -61,7 +60,8 @@ private class PlaybackRedirectPolicy(
         val revalidation = revalidateSource && chain.request().header("Cache-Control") == SourceCacheRevalidation.VALUE
         val httpPermit = httpAccess.permit
         fun proceed(request: Request): Response =
-            cooldowns.throttledResponse(request) ?: cooldowns.record(chain.proceed(request))
+            if (cooldowns == null) chain.proceed(request)
+            else cooldowns.throttledResponse(request) ?: cooldowns.record(chain.proceed(request))
 
         var response = proceed(chain.request())
         if (!response.isRedirect) return response

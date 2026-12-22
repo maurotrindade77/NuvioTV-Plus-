@@ -17,6 +17,13 @@ interface MetaRepository {
         sourceAddonBaseUrl: String? = null
     ): Flow<NetworkResult<Meta>>
 
+    /** One ordered pass, including the catalog provider at most once. */
+    fun getMetaForDetails(
+        type: String,
+        id: String,
+        preferredAddonBaseUrl: String?
+    ): Flow<NetworkResult<Meta>>
+
     fun getMetaFromPrimaryAddon(
         type: String,
         id: String

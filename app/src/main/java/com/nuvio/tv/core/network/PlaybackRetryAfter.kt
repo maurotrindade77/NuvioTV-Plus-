@@ -26,9 +26,10 @@ internal class PlaybackOriginCooldowns(
     private data class Wait(val until: Long, val status: Int)
     private val waits = ConcurrentHashMap<Origin, Wait>()
 
-    fun record(response: Response): Response {
+    fun record(response: Response, missing429Ms: Long = 0L): Response {
         if (response.code != 429 && response.code != 503) return response
-        val duration = sourceRetryAfterMs(response.header("Retry-After"), epochMs()) ?: return response
+        val duration = sourceRetryAfterMs(response.header("Retry-After"), epochMs())
+            ?: if (response.code == 429) missing429Ms else return response
         if (duration == 0L) return response
         val now = elapsedMs()
         waits.entries.removeIf { it.value.until <= now }
