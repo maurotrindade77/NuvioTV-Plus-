@@ -3,6 +3,10 @@
 set -euo pipefail
 # Counterbalance build order on one disposable AVD. Reinstall both debug
 # packages for each leg so neither app data nor a downgrade affects the pair.
+if [[ "$TCL_LAB_STAGE" == c34audit ]]; then
+    [[ "$C17_LAB" == repair-A-audit || "$C17_LAB" == repair-C-audit ]]
+    TCL_LAB_STAGE=repair
+fi
 if [[ "$TCL_LAB_STAGE" == paired || "$TCL_LAB_STAGE" == repair ]]; then
     [[ "$TCL_ANDROID_FIXTURES_ONLY" == true && "$GITHUB_ACTIONS" == true && "${adb[2]}" == emulator-5554 ]]
     # No injected playback commands. Prevent the TV fixture from sleeping during long runs.

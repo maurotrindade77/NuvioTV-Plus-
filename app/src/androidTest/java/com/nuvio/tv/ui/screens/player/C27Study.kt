@@ -28,6 +28,7 @@ internal class C27Study(private val case: String) {
         val request = count.incrementAndGet()
         val fail = when (case) {
             "hole-third" -> request < 3
+            "hole-fifth" -> request < 5
             "hole-fourth", "hole-falsegap", "hole-return" -> request < 4
             else -> true
         }

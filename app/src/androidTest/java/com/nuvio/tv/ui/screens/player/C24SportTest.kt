@@ -352,6 +352,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val series=trial.substringBefore('-')
         val cases=C28Study.cases(trial) ?: C27Study.cases(trial) ?: when {
             short -> listOf("direct")
+            trial.endsWith("-audit-full") -> listOf("hole-exhausted", "hole-fifth",
+                "ab-prior", "ab-prior", "ab-prior", "hole-exhausted")
             trial.endsWith("-long-full") -> listOf("window-ok", "window-list", "window-body",
                 "joint-healthy", "ba", "aba", "ab-delayed-pause", "ab-slow",
                 "hole-third", "hole-exhausted", "hole-gap", "hole-falsegap")
@@ -375,6 +377,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
             val method=item.substringAfter(':',"production")
             val exerciseSwap=series=="swap" && !short
             val extended=trial.endsWith("-long-full")
+            val checkReturn=(trial.endsWith("-audit-full") || extended) &&
+                (case=="hole-exhausted" || case=="hole-fifth")
             val direct=!case.startsWith("window-") && !case.startsWith("ab") && !case.startsWith("joint-") && case!="joined"
             val server=SportServer(case,direct,method=="retryAfter" || method=="fourth",method=="fourth")
             // Retain the shared catalog ID across VOD and the following live switch
@@ -432,6 +436,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     extended && !server.study.hole -> 82000L
                     // The final 15 s backoff can end at the old 87 s sampling boundary.
                     // Allow one more segment and decoder startup on both installations.
+                    checkReturn -> 110000L
                     case=="hole-absent" -> 105000L
                     server.study.hole -> 87000L
                     server.study.screen -> 18000L
@@ -619,6 +624,12 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     check(did && firstBoth && !endState && lastPair > switchTime && events.fatal == 0)
                 }
                 if (server.study.hole) check(server.failures.get()==1)
+                if (checkReturn) {
+                    check(!endState && firstBoth && events.lastFatalMs >= 0 &&
+                        lastPair - events.lastFatalMs >= 5000L && lastPair >= start + budget - 5000L) {
+                        "Expected sustained joint progress after the last missing segment error"
+                    }
+                }
                 if (extended && !server.study.hole) {
                     check(firstBoth && !endState && events.fatal==0 && server.failures.get()==0)
                     if (server.windowControl) {
