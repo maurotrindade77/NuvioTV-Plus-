@@ -96,6 +96,48 @@ test_id=$("$aapt" dump badging "$tests" | sed -n "s/^package: name='\([^']*\)'.*
 test -n "$test_id"
 "${adb[@]}" install -t -r "$app"
 "${adb[@]}" install -t -r "$tests"
+check_header() {
+    [[ "${adb[2]}" == emulator-5554 && "$GITHUB_ACTIONS" == true && "$TCL_ANDROID_FIXTURES_ONLY" == true ]]
+    for size in 1080 720; do
+        if [[ "$size" == 720 ]]; then
+            "${adb[@]}" shell wm size 1280x720
+            "${adb[@]}" shell wm density 213
+        fi
+        for scale in 1.0 1.25; do
+            "${adb[@]}" shell settings put system font_scale "$scale"
+            "${adb[@]}" shell rm -f /data/local/tmp/c32-search.png /data/local/tmp/c32-ready.png
+            trial="header-$size-$scale-$edition"
+            sleep 2
+            "${adb[@]}" shell am instrument -w -r -e class "$package.C32HeaderTest" -e trial "$trial" \
+                "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/$trial.txt"
+            grep -F 'OK (1 test)' "$out/$trial.txt"
+            for state in ready search; do
+                "${adb[@]}" pull "/data/local/tmp/c32-$state.png" "$out/$trial-$state.png"
+            done
+        done
+    done
+    "${adb[@]}" shell settings put system font_scale 1.0
+    "${adb[@]}" shell wm size reset
+    "${adb[@]}" shell wm density reset
+    if [[ "$edition" == C ]]; then
+        for scale in 0 0.5 1; do
+            "${adb[@]}" shell settings put global animator_duration_scale "$scale"
+            "${adb[@]}" shell am instrument -w -r -e class "$package.C32SkipTimerTest" \
+                "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/timer-$scale.txt"
+            grep -F 'OK (1 test)' "$out/timer-$scale.txt"
+        done
+    fi
+}
+
+# A stand-alone control can repeat the UI assertions without replaying the long media trial.
+if [[ "$C17_LAB" == header-A ]]; then
+    [[ "$TCL_LAB_STAGE" == header && "$PWD" == "$control" ]]
+    "${adb[@]}" shell dumpsys package com.nuviodebug.com | grep -F "versionCode=$control_code " > "$out/installation.txt"
+    check_header
+    report "Control header verified at code $control_code."
+    return
+fi
+
 cd "$RUNNER_TEMP/timeline"
 sha256sum --quiet -c timeline.sha256
 cp timeline.sha256 audio-markers.csv probe.json "$out/"
@@ -142,36 +184,7 @@ for trial in check full; do
 done
 report "$C17_LAB verified at code $code."
 
-# Collect the visual comparison only after the timed leg, on its installed test and app APKs.
+# The timed leg has ended, so screenshots cannot affect its playback measurements.
 if [[ "$C17_LAB" == repair-A-long || "$C17_LAB" == repair-C-long ]]; then
-    [[ "${adb[2]}" == emulator-5554 && "$GITHUB_ACTIONS" == true && "$TCL_ANDROID_FIXTURES_ONLY" == true ]]
-    for size in 1080 720; do
-        if [[ "$size" == 720 ]]; then
-            "${adb[@]}" shell wm size 1280x720
-            "${adb[@]}" shell wm density 213
-        fi
-        for scale in 1.0 1.25; do
-            "${adb[@]}" shell settings put system font_scale "$scale"
-            "${adb[@]}" shell rm -f /data/local/tmp/c32-search.png /data/local/tmp/c32-ready.png
-            trial="header-$size-$scale-$edition"
-            sleep 2
-            "${adb[@]}" shell am instrument -w -r -e class "$package.C32HeaderTest" -e trial "$trial" \
-                "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/$trial.txt"
-            grep -F 'OK (1 test)' "$out/$trial.txt"
-            for state in ready search; do
-                "${adb[@]}" pull "/data/local/tmp/c32-$state.png" "$out/$trial-$state.png"
-            done
-        done
-    done
-    "${adb[@]}" shell settings put system font_scale 1.0
-    "${adb[@]}" shell wm size reset
-    "${adb[@]}" shell wm density reset
-    if [[ "$edition" == C ]]; then
-        for scale in 0 0.5 1; do
-            "${adb[@]}" shell settings put global animator_duration_scale "$scale"
-            "${adb[@]}" shell am instrument -w -r -e class "$package.C32SkipTimerTest" \
-                "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/timer-$scale.txt"
-            grep -F 'OK (1 test)' "$out/timer-$scale.txt"
-        done
-    fi
+    check_header
 fi

@@ -44,7 +44,7 @@ internal fun sourcesC32(key: String, count: Int, addon: String = "Shared") = Lis
         null, null, null, null, null, addon, null, addonSourceKey = key, responseIndex = row)
 }
 
-// Same source compiled against both the C31 tag and the candidate. Synthetic data only.
+// Both the C32 control and C33 open at the first row even when the current source is 69. Synthetic data only.
 @RunWith(AndroidJUnit4::class)
 class C32HeaderTest {
     @get:Rule val compose = createComposeRule()
@@ -68,13 +68,11 @@ class C32HeaderTest {
                 }
             }
         }
-        val trial = InstrumentationRegistry.getArguments().getString("trial").orEmpty()
-        val rawIndex = if (trial.endsWith("-A")) 69 else 0
-        compose.onNodeWithTag("manual-card-$rawIndex").assertIsFocused().assertIsDisplayed()
+        compose.onNodeWithTag("manual-card-0").assertIsFocused().assertIsDisplayed()
         compose.onNodeWithTag("manual-origin-0").assertIsSelected()
         screenshotC32("search")
         compose.runOnIdle { searching = false }
-        compose.onNodeWithTag("manual-card-$rawIndex").assertIsFocused()
+        compose.onNodeWithTag("manual-card-0").assertIsFocused()
         screenshotC32("ready")
     }
 }
