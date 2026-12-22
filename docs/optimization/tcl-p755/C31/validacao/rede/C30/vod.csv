@@ -1,0 +1,17 @@
+case,reader,status,intact,gets,probes,sequence
+normal,stable,200,3,4,0,M|S0|S1|S2
+normal,base,200,3,5,1,M|R1|S0|S1|S2
+normal,dev,200,3,5,1,M|R1|S0|S1|S2
+normal,C30,200,3,5,1,M|R1|S0|S1|S2
+single,stable,200,3,4,0,M|S0|S1|S2
+single,base,404,1,4,1,M|R1|S0|S1
+single,dev,404,1,4,1,M|R1|S0|S1
+single,C30,404,1,4,1,M|R1|S0|S1
+live,stable,200,3,4,0,M|S0|S1|S2
+live,base,200,3,4,0,M|S0|S1|S2
+live,dev,200,3,4,0,M|S0|S1|S2
+live,C30,200,3,4,0,M|S0|S1|S2
+limited,stable,200,3,4,0,M|S0|S1|S2
+limited,base,429,1,4,1,M|R1|S0|S1
+limited,dev,429,1,4,1,M|R1|S0|S1
+limited,C30,429,1,4,1,M|R1|S0|S1

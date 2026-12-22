@@ -1,0 +1,25 @@
+{
+  "totals": {
+    "tests": 134,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "by_suite": {
+    "com.nuvio.tv.ui.screens.player.C31PlaybackTest": 12,
+    "com.nuvio.tv.ui.screens.player.ParallelRangeByteBufferReadTest": 2,
+    "com.nuvio.tv.ui.screens.player.ParallelRangeDataSourceTest": 4,
+    "com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalControllerTest": 10,
+    "com.nuvio.tv.core.network.MediaOriginPolicyTest": 3,
+    "com.nuvio.tv.ui.screens.player.PlaybackRedirectTest": 29,
+    "com.nuvio.tv.ui.screens.player.ParallelRangeChunkLeaseTest": 11,
+    "com.nuvio.tv.ui.screens.player.HlsParameterSetInitTest": 8,
+    "com.nuvio.tv.ui.screens.player.C29PlaybackTest": 8,
+    "com.nuvio.tv.ui.screens.player.C27PlaybackTest": 13,
+    "com.nuvio.tv.ui.screens.player.C30PlaybackTest": 9,
+    "com.nuvio.tv.ui.screens.player.C28LogTest": 6,
+    "com.nuvio.tv.ui.screens.player.C21ProgressiveRangeTest": 2,
+    "com.nuvio.tv.ui.screens.player.PlaybackSourceRenewalTest": 5,
+    "com.nuvio.tv.ui.screens.player.C24RecoveryTest": 12
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "revision": "5f47775ae8820f883f46441ae9de8c21ee380075",
+  "control": "5580e290b41a2222047b56dd9cd063277508ed92",
+  "build_run": 51034325026,
+  "migration_revision": "5f47775ae8820f883f46441ae9de8c21ee380075",
+  "migration_run": 51034343734,
+  "github_jvm": {
+    "testFullDebugUnitTest": {
+      "tests": 4138,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 4137,
+      "ignored": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "C31": [
+        "aFileChangeMayOnlyRestartOncePerSession",
+        "changedFileReopensOnlyUncachedVodAtTheCorrectTime",
+        "emptyRenewalKeepsTheIdleLiveTransportOnSecondMiss",
+        "explicitPublicOriginFollowsOnlyVerifiedTlsRoute",
+        "headerAndRangeDiagnosticsNeverPersistPrivateData",
+        "invalidHeadersCannotReachTheDispatcher",
+        "liveRefillDuringRecoveryWaitKeepsThePlayer",
+        "missingParameterSetsAreRecoveredFromRealBytesAndRetryUsesPhysicalOffset",
+        "oneUseVodSegmentsSurviveWithoutRangeProbe",
+        "rangeIdentityRequiresExactBytesDurationAndPlaybackMargin",
+        "scopedTlsDelegationRespectsPublicSuffixAndPorts",
+        "thirdAdaptiveSegmentOnDelegatedTlsServerDoesNotNeedASecondAttempt"
+      ],
+      "xml_sha256": "f6324750ddd28d420d84138023d33440cc031d486df4c1c0e9d46804940ecee3"
+    },
+    "testFullReleaseUnitTest": {
+      "tests": 622,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 622,
+      "ignored": [],
+      "C31": [
+        "aFileChangeMayOnlyRestartOncePerSession",
+        "changedFileReopensOnlyUncachedVodAtTheCorrectTime",
+        "emptyRenewalKeepsTheIdleLiveTransportOnSecondMiss",
+        "explicitPublicOriginFollowsOnlyVerifiedTlsRoute",
+        "headerAndRangeDiagnosticsNeverPersistPrivateData",
+        "invalidHeadersCannotReachTheDispatcher",
+        "liveRefillDuringRecoveryWaitKeepsThePlayer",
+        "missingParameterSetsAreRecoveredFromRealBytesAndRetryUsesPhysicalOffset",
+        "oneUseVodSegmentsSurviveWithoutRangeProbe",
+        "rangeIdentityRequiresExactBytesDurationAndPlaybackMargin",
+        "scopedTlsDelegationRespectsPublicSuffixAndPorts",
+        "thirdAdaptiveSegmentOnDelegatedTlsServerDoesNotNeedASecondAttempt"
+      ],
+      "xml_sha256": "28e2ff3e23c6f030e048e0b05332b7b08e5123ccf3c3a69171623063b7322a11"
+    }
+  },
+  "migration_full_debug_x86_64": [
+    {
+      "policy": "BLOCK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "2b7daf274df7795dd5e4b0abd15fde942eeca2c1dcb2957cb12bb928878cc9ff",
+      "candidate_debug": "1c6a6d3e38afa80bec3519f86637283981cad9924b2c337234dd31f275de10da"
+    },
+    {
+      "policy": "BLOCK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "ad61812850a51b8139abe7ddedfce9001ce2eb9108c05ed2582a0f882613bb2d",
+      "candidate_debug": "d41c746aa456d04583a4d513071599151384a58ecc8082420916e68c4627cf22"
+    },
+    {
+      "policy": "ASK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "9a51fdc171decb84615d326756a274733ec3be00eaa0ff5ff9e95f59c77e04bf",
+      "candidate_debug": "96f0e6007b0c18189862e3948dd95675516b84c94056308985d7f4a2cdb7bf47"
+    },
+    {
+      "policy": "ASK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "79132fee069e42f8538e904ed016db2b08f2f3dba03f35d5cb58ae392c66da5f",
+      "candidate_debug": "b18a4ddcb16a9ec4308db6a269085eadfdc5b711fde82ad584202b0d07be4ddc"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "cb1e6dab878dfb27146bc216b3a08804fb531597fcfdca8206bdae72b38c584b",
+      "candidate_debug": "569e4cc96bcd98c20f982766637a68c9d04bf751d33ec043c9026650f86330fb"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "d31fb7c314051bb39c005bcbfa1b0f594cdd621a0aba091bc30c61afe5210bcf",
+      "candidate_debug": "c947ffca0c71e29c7ce75297bb94022797393fdd8d7f675a5e2218976ab94076"
+    }
+  ],
+  "physical_c31": false,
+  "android_tv": {
+    "panel-large-1080": {
+      "passed": 1,
+      "xml_sha256": "789f3667d855db631749bce1e09b1bfa58c098c262054073898375b53b8ae309"
+    },
+    "panel-large-720": {
+      "passed": 1,
+      "xml_sha256": "67d5e0588d44b7e78f68682af3b79967f13c7b6a11f3b518944a682d2f14e93e"
+    },
+    "panel1080": {
+      "passed": 4,
+      "xml_sha256": "4cab28a63cd46827c3c2c0074abe13ff4ba997b2e606ff20d713cbdea862213a"
+    },
+    "panel720": {
+      "passed": 1,
+      "xml_sha256": "6ac6fd30b0614b4fbc84abf3f692a3ef3f62fb3d09ef085eb4dfe5495de9ac53"
+    },
+    "suite": {
+      "passed": 76,
+      "xml_sha256": "8fcc5846bc17db3fbd5e6ead90187073d7d40f2d5d87806e70d9ccd69fa8a4c6"
+    },
+    "toggle-C": {
+      "passed": 1,
+      "xml_sha256": "89b918456ce1719e51323720f704814934b3d33869bd449baf857ce67aeb0b9d"
+    }
+  }
+}

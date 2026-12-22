@@ -1,0 +1,78 @@
+{
+  "timeline_sha256": "39c10e4017b6fabc386febb703b0d7f0ed3840a628af8f271c66e9db8b0765b1",
+  "source_frames_1080p": 8632,
+  "source_format": "H.264 1920x1080",
+  "missing_output_metadata": [
+    {
+      "lab": "C",
+      "case": "persistent",
+      "time_ms": 63419,
+      "observed_output_size": null,
+      "frame_id": 5398,
+      "source_segment": "00074.ts",
+      "source_frames_1080p": 72,
+      "ms_to_error": 106,
+      "previous": {
+        "sportTick": "62874",
+        "id": "16",
+        "state": "3",
+        "playing": "true",
+        "seq": "8",
+        "step": "5",
+        "pos": "104465",
+        "default": "105105",
+        "total": "639",
+        "ahead": "640",
+        "frames": "1388",
+        "audio": "2802",
+        "resolution": "1920x1080",
+        "speed": "1.0",
+        "drop": "17"
+      },
+      "during": {
+        "sportTick": "63419",
+        "id": "16",
+        "state": "3",
+        "playing": "true",
+        "seq": "8",
+        "step": "5",
+        "pos": "104944",
+        "default": "105105",
+        "total": "151",
+        "ahead": "151",
+        "frames": "0",
+        "audio": "2813",
+        "resolution": "nullxnull",
+        "speed": "1.0",
+        "drop": "null"
+      },
+      "next": {
+        "sportTick": "86897",
+        "id": "19",
+        "state": "3",
+        "playing": "true",
+        "seq": "9",
+        "step": "5",
+        "pos": "105121",
+        "default": "105105",
+        "total": "30014",
+        "ahead": "30014",
+        "frames": "1",
+        "audio": "19",
+        "resolution": "1920x1080",
+        "speed": "1.0",
+        "drop": "0"
+      }
+    }
+  ],
+  "A": {
+    "samples": 2218,
+    "reported_1080p": 2218,
+    "unknown": 0
+  },
+  "C": {
+    "samples": 1962,
+    "reported_1080p": 1961,
+    "unknown": 1
+  }
+}

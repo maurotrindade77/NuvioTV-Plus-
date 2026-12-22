@@ -1,0 +1,10 @@
+seek=false repair=false requests=3 size=252672
+seek=false repair=true requests=3 size=253612
+seek=true repair=false requests=2 size=252672
+seek=true repair=true requests=3 size=253612
+OK (1 test)
+stream,aac,141
+stream,h264,1920,1080,72
+stream,aac,141
+0,v,SHA256=97071f122673cff0f251347f5064469b83c98c2af980981510fac56648e51e04
+1,a,SHA256=22843afccdd3cddea128ba10d72d269d95b34dd05dbd9aa6a5958bdb3de64b63

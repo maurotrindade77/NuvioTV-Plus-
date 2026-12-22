@@ -1,0 +1,11 @@
+path,protocol,alternate_ua,status
+/rejeita428/stable.ts,1.1,false,428
+/rejeita428/base.ts,1.1,false,428
+/rejeita428/dev.ts,1.1,false,428
+/rejeita428/dev.ts,1.1,true,200
+/rejeita428/C31.ts,1.1,false,428
+/protocolo426/stable.ts,1.1,false,426
+/protocolo426/base.ts,1.1,false,426
+/protocolo426/dev.ts,1.1,false,426
+/protocolo426/dev.ts,2.0,false,200
+/protocolo426/C31.ts,1.1,false,426
