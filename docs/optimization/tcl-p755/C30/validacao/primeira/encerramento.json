@@ -1,0 +1,8 @@
+{
+  "trials": 36,
+  "equal_counts_before_and_after": true,
+  "differences": [],
+  "final_get_before_removal": 36,
+  "pairs_equal_counts": 18,
+  "median_paired_delta_ms_equal_counts": -66.0
+}

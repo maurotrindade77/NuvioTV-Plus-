@@ -1,0 +1,34 @@
+{
+  "grid_per_version": 6006,
+  "changes": 2403,
+  "result": {
+    "C29": {
+      "automatic": {
+        "positions": 3003,
+        "min_ms": -96096,
+        "max_ms": -39052,
+        "forward": 0
+      },
+      "directed": 17,
+      "boundary_ms": {
+        "live51135": -42126,
+        "live48051": -39042,
+        "live48050": -96096
+      }
+    },
+    "C30": {
+      "automatic": {
+        "positions": 3003,
+        "min_ms": -51032,
+        "max_ms": -6006,
+        "forward": 0
+      },
+      "directed": 17,
+      "boundary_ms": {
+        "live51135": -42126,
+        "live48051": -39042,
+        "live48050": -39041
+      }
+    }
+  }
+}

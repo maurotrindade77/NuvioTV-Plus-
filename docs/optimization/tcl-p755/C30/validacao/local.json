@@ -1,0 +1,38 @@
+{
+  "C24RecoveryTest": {
+    "passed": 12,
+    "xml_sha256": "b81fe178b119e14ca0dcbbfc96902bf41fbc364b35f669f440e48169a928044b"
+  },
+  "C25PlaybackRepairTest": {
+    "passed": 14,
+    "xml_sha256": "f3c11741f8125a9a620c10c7e6a5c36c0b1b1a125980be7ce609adaaa486a6e4"
+  },
+  "C26ContinuityTest": {
+    "passed": 23,
+    "xml_sha256": "fe5c5a90bbf3ac5537822c6a175463d709206f9319ad2d8c7bdf013f88bea866"
+  },
+  "C27PlaybackTest": {
+    "passed": 13,
+    "xml_sha256": "d383aeb0470e4b64f6c4c1f364f30674faf18976577fc5af3c79dec3521a01af"
+  },
+  "C28IncidentTest": {
+    "passed": 1,
+    "xml_sha256": "5f43f498bbc7cce7f7badda8d05fc07db35df9f673b72e61daf741c23e4abd58"
+  },
+  "C28LogTest": {
+    "passed": 6,
+    "xml_sha256": "890c62a5ea8ee3b363a05889298c64c80e413ba0f65607f25dc7bc4c3bae5769"
+  },
+  "C29PlaybackTest": {
+    "passed": 8,
+    "xml_sha256": "350a18a38213c2fa4c273ad5b9303c621814aaef982dce2f68d3444c1da1072b"
+  },
+  "C30PlaybackTest": {
+    "passed": 9,
+    "xml_sha256": "bac88187c234eefef34d8c88e8369a0dba64ebecd94099d5fcb4f580e3843f87"
+  },
+  "PlaybackSourceRenewalControllerTest": {
+    "passed": 10,
+    "xml_sha256": "bbc82641d21fd8feb5e527ba041a2b27ccde7e2534ddaace6e57def1aa1376c1"
+  }
+}

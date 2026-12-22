@@ -1,0 +1,16 @@
+{
+  "cases": 25,
+  "requests": 79,
+  "valid": 4,
+  "equal_columns": [
+    "caso",
+    "sinal_programado_ms",
+    "inicial_ms",
+    "pedidos",
+    "http",
+    "retry_after_s",
+    "bytes",
+    "integro",
+    "acoes"
+  ]
+}

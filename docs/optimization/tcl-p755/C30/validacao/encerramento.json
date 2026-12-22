@@ -1,0 +1,33 @@
+{
+  "trials": 72,
+  "equal_counts_before_and_after": false,
+  "differences": [
+    {
+      "version": "C29",
+      "order": "ACCA",
+      "leg": 3,
+      "case": "ab-shared",
+      "repeat": 1,
+      "segment": 80,
+      "previous": 79,
+      "gets": 1,
+      "after_result_ms": 49,
+      "before_remove_ms": 7
+    },
+    {
+      "version": "C30",
+      "order": "CAAC",
+      "leg": 0,
+      "case": "ab-shared",
+      "repeat": 0,
+      "segment": 80,
+      "previous": 79,
+      "gets": 1,
+      "after_result_ms": 20,
+      "before_remove_ms": 25
+    }
+  ],
+  "final_get_before_removal": 72,
+  "pairs_equal_counts": 34,
+  "median_paired_delta_ms_equal_counts": -132.5
+}

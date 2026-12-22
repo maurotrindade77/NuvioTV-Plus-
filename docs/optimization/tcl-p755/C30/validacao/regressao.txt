@@ -1,0 +1,19 @@
+C29 · três casos contra a implementação original
+1) substantialLagWithoutProofNeverCopiesOldClockOrForcesCatchUp(com.nuvio.tv.ui.screens.player.C30PlaybackTest)
+java.lang.AssertionError: expected:<91090> but was:<1000>
+2) oneMillisecondNearEdgeCannotCopyAnUnrelatedPosition(com.nuvio.tv.ui.screens.player.C30PlaybackTest)
+java.lang.AssertionError: expected null, but was:<48050>
+Tests run: 3,  Failures: 2
+
+C30 · mesmos três casos
+OK (3 tests)
+
+Saídas da matriz · JARs locais de teste
+f655112c652e20df1c1423c2f2f3d3733f2796884bcfae8bde849d3bb413b3b8  C29.jar
+f16c71144c0e7e71ddf5a20907b72d8607c2ca511e7369f5b6ec78b7d72a9c87  C30.jar
+C29
+waits=[2000, 5000, 15000, 30000, 60000] deadline=89500
+OK (1 test)
+C30
+waits=[2000, 5000, 15000, 30000, 60000] deadline=89500
+OK (1 test)
