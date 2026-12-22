@@ -1,6 +1,9 @@
 package com.nuvio.tv.ui.screens.player
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -45,14 +48,17 @@ class C32RemoteTest {
         var reloads = 0
         setContent {
             NuvioTheme {
-                Box(Modifier.width(520.dp).fillMaxHeight()) {
-                    ManualSourceBrowser(surface, 32, input, generation, emptyList(), null, false, null, null,
-                        {}, {}, { reloads++ }, { stream, index ->
-                            assertSame(stream, input[index])
-                            assertEquals(a.last(), stream)
-                            selected++
-                        }, active = if (surface == SourceSurface.CURRENT) 0 else -1,
-                        installationOrder = listOf("A", "B", "C"))
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.CenterEnd) {
+                    Box(Modifier.width(520.dp).fillMaxHeight().background(NuvioTheme.colors.BackgroundElevated)
+                        .padding(16.dp)) {
+                        ManualSourceBrowser(surface, 32, input, generation, emptyList(), null, false, null, null,
+                            {}, {}, { reloads++ }, { stream, index ->
+                                assertSame(stream, input[index])
+                                assertEquals(a.last(), stream)
+                                selected++
+                            }, active = if (surface == SourceSurface.CURRENT) 0 else -1,
+                            installationOrder = listOf("A", "B", "C"))
+                    }
                 }
             }
         }
@@ -104,7 +110,7 @@ class C32RemoteTest {
         compose.setContent {
             androidx.activity.compose.BackHandler(enabled = state.showEpisodesPanel, onBack = ::close)
             NuvioTheme {
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                     when {
                         pos < 45000 -> SkipIntroButton(findActiveSkipInterval(markers, pos), false, false,
                             onSkip = { skips++; pos = 45000 }, onDismiss = {})

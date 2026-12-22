@@ -43,13 +43,9 @@ for phase in seed update reopen restart; do
         test "$boot_id" != "$("${adb[@]}" shell cat /proc/sys/kernel/random/boot_id)"
         "${adb[@]}" shell input keyevent KEYCODE_WAKEUP
         "${adb[@]}" shell wm dismiss-keyguard
-        # sys.boot_completed can precede unlocking the user after an AVD reboot.
-        for attempt in {1..45}; do
-            if "${adb[@]}" shell cmd user is-user-unlocked 0 | grep -q true; then break; fi
-            sleep 2
-        done
-        "${adb[@]}" shell cmd user is-user-unlocked 0 | grep -q true
-        sleep 4
+        # Allow the TV launcher to settle. Verify both installed APKs and persisted
+        # data below, without depending on optional user-service shell commands.
+        sleep 6
     fi
     "${adb[@]}" shell am force-stop "$app_id"
     if [[ "$phase" == seed || "$phase" == update ]]; then

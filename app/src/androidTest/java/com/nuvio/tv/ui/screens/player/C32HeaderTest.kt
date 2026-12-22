@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
@@ -55,10 +58,13 @@ class C32HeaderTest {
         var searching by mutableStateOf(true)
         compose.setContent {
             NuvioTheme {
-                Box(Modifier.width(510.dp).fillMaxHeight()) {
-                    ManualSourceBrowser(SourceSurface.CURRENT, 32, input, 1, emptyList(), statuses,
-                        searching, null, null, {}, {}, {}, { _, _ -> error("unexpected selection") },
-                        onBack = {}, active = 69, summary = "Sessão Fechada · 720p HD · Dublado · PT")
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.CenterEnd) {
+                    Box(Modifier.width(520.dp).fillMaxHeight().background(NuvioTheme.colors.BackgroundElevated)
+                        .padding(16.dp)) {
+                        ManualSourceBrowser(SourceSurface.CURRENT, 32, input, 1, emptyList(), statuses,
+                            searching, null, null, {}, {}, {}, { _, _ -> error("unexpected selection") },
+                            onBack = {}, active = 69, summary = "Sessão Fechada · 720p HD · Dublado · PT")
+                    }
                 }
             }
         }

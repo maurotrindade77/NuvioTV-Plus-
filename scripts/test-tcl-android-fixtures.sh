@@ -84,9 +84,15 @@ for setting in window_animation_scale transition_animation_scale animator_durati
         sleep 2
     done
 done
-"${adb[@]}" shell input keyevent KEYCODE_WAKEUP
-"${adb[@]}" shell wm dismiss-keyguard
-"${adb[@]}" shell getprop ro.product.cpu.abilist > "$results/abis.txt"
+# ADB may reconnect once just after boot. Require all three operations to finish.
+for attempt in {1..6}; do
+    if "${adb[@]}" shell input keyevent KEYCODE_WAKEUP &&
+        "${adb[@]}" shell wm dismiss-keyguard &&
+        "${adb[@]}" shell getprop ro.product.cpu.abilist > "$results/abis.txt" &&
+        grep -q x86_64 "$results/abis.txt"; then break; fi
+    [[ $attempt -lt 6 ]] || exit 1
+    sleep 3
+done
 
 if [[ "$C17_LAB" == historical || "$C17_LAB" == historical21 ]]; then
     reference=602b5535c86d349650cb0c1c6253e39ff72ccf0b
