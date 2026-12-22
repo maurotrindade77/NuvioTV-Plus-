@@ -1,0 +1,26 @@
+{
+  "timeline_sha256": "39c10e4017b6fabc386febb703b0d7f0ed3840a628af8f271c66e9db8b0765b1",
+  "source_frames_1080p": 8632,
+  "source_format": "H.264 1920x1080",
+  "missing_output_metadata": [],
+  "A": {
+    "samples": 2141,
+    "reported_1080p": 2141,
+    "unknown": 0
+  },
+  "C": {
+    "samples": 2082,
+    "reported_1080p": 2082,
+    "unknown": 0
+  },
+  "A-long": {
+    "samples": 1546,
+    "reported_1080p": 1546,
+    "unknown": 0
+  },
+  "C-long": {
+    "samples": 1672,
+    "reported_1080p": 1672,
+    "unknown": 0
+  }
+}

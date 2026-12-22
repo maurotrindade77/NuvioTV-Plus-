@@ -1,0 +1,214 @@
+{
+  "revision": "924862259cbc9067171d8e2bfb4757ed54a09331",
+  "control": "0299408e7e7e77baa2390956d175f7f72b5b45c4",
+  "build_run": 51172600887,
+  "migration_revision": "924862259cbc9067171d8e2bfb4757ed54a09331",
+  "migration_run": 51172630976,
+  "github_jvm": {
+    "testFullDebugUnitTest": {
+      "C33": [
+        "C33LimitsTest.delayedRedirectDoesNotContactTarget",
+        "C33LimitsTest.fourthWaitsForHeadersThenFifthWaitsForWindowAndCanCancel",
+        "C33LimitsTest.preciseDeadlineAndNoExtensionFromLocalRejections",
+        "C33LimitsTest.redirectedRequestAlsoChecksDestinationCooldown",
+        "C33OriginTest.date503",
+        "C33OriginTest.firstCatalog",
+        "C33OriginTest.seconds429",
+        "C33SearchTrafficTest.cacheAndRefresh",
+        "C33SearchTrafficTest.channelMetaFallback",
+        "C33SearchTrafficTest.duplicateSearchNoStore",
+        "C33SearchTrafficTest.duplicateSearchThrottled",
+        "C33SearchTrafficTest.duplicateSearchUnavailable",
+        "C33SearchTrafficTest.lookupAndOtherResources",
+        "C33SearchTrafficTest.oneRequestPerCatalogAndTerm",
+        "C33SearchTrafficTest.onlyCompatibleInstallationAndPrefixReceiveMeta",
+        "C33SearchTrafficTest.searchCacheable",
+        "C33SearchTrafficTest.separateLiveStreamOrigin",
+        "C33SearchTrafficTest.simultaneousFailuresDoNotStartANewPass",
+        "C33SearchTrafficTest.streamCooldown",
+        "C33SearchTrafficTest.typingQuickly",
+        "C33StreamTrafficTest.repeatedLookups"
+      ],
+      "tests": 4176,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 4175,
+      "ignored": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "C32": [
+        "aDuplicateManifestTransferDoesNotAdvanceTheWindowClock",
+        "cancelledLookupCannotDeliverAfterNewEpisode",
+        "failureIsNotAConfirmedMiss",
+        "heldPickerWinsOverCountdownAndNaturalCompletion",
+        "lateIntroBoundaryResumeAndChapters",
+        "partialDimensionsAreUnknownEvenWhenRendererRemainsFullHd",
+        "reachableStartUnknownDurationAndMinuteLimit",
+        "realIdentityAndAbsoluteNumbering",
+        "realRetrofitContractAgainstLocalFixture",
+        "reasonDoesNotOverrideVerifiedSceneOrIntentionalDelay",
+        "recapAndMovieUseTheirOwnRules",
+        "repeatedObjectsAndConflictingEditorialClocksNeverProveTheScene",
+        "sixPositionsAndPostCredits",
+        "threeSurfacesAndReversedBatches",
+        "tiesMissingSlotsAndUnavailableFirstDoNotReorderTheRest",
+        "unavailableStaleOrRestrictedCannotOpen",
+        "unlinkedWindowsRejectEvenWhenSyntheticSceneFits"
+      ],
+      "xml_sha256": "476e35f2138c63c2443e326364b8ac50a45feb8b19df998e6c4079891fd728a6"
+    },
+    "testFullReleaseUnitTest": {
+      "C33": [
+        "C33LimitsTest.delayedRedirectDoesNotContactTarget",
+        "C33LimitsTest.fourthWaitsForHeadersThenFifthWaitsForWindowAndCanCancel",
+        "C33LimitsTest.preciseDeadlineAndNoExtensionFromLocalRejections",
+        "C33LimitsTest.redirectedRequestAlsoChecksDestinationCooldown",
+        "C33OriginTest.date503",
+        "C33OriginTest.firstCatalog",
+        "C33OriginTest.seconds429",
+        "C33SearchTrafficTest.cacheAndRefresh",
+        "C33SearchTrafficTest.channelMetaFallback",
+        "C33SearchTrafficTest.duplicateSearchNoStore",
+        "C33SearchTrafficTest.duplicateSearchThrottled",
+        "C33SearchTrafficTest.duplicateSearchUnavailable",
+        "C33SearchTrafficTest.lookupAndOtherResources",
+        "C33SearchTrafficTest.oneRequestPerCatalogAndTerm",
+        "C33SearchTrafficTest.onlyCompatibleInstallationAndPrefixReceiveMeta",
+        "C33SearchTrafficTest.searchCacheable",
+        "C33SearchTrafficTest.separateLiveStreamOrigin",
+        "C33SearchTrafficTest.simultaneousFailuresDoNotStartANewPass",
+        "C33SearchTrafficTest.streamCooldown",
+        "C33SearchTrafficTest.typingQuickly",
+        "C33StreamTrafficTest.repeatedLookups"
+      ],
+      "tests": 784,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 784,
+      "ignored": [],
+      "C32": [
+        "aDuplicateManifestTransferDoesNotAdvanceTheWindowClock",
+        "cancelledLookupCannotDeliverAfterNewEpisode",
+        "failureIsNotAConfirmedMiss",
+        "heldPickerWinsOverCountdownAndNaturalCompletion",
+        "lateIntroBoundaryResumeAndChapters",
+        "partialDimensionsAreUnknownEvenWhenRendererRemainsFullHd",
+        "reachableStartUnknownDurationAndMinuteLimit",
+        "realIdentityAndAbsoluteNumbering",
+        "realRetrofitContractAgainstLocalFixture",
+        "reasonDoesNotOverrideVerifiedSceneOrIntentionalDelay",
+        "recapAndMovieUseTheirOwnRules",
+        "repeatedObjectsAndConflictingEditorialClocksNeverProveTheScene",
+        "sixPositionsAndPostCredits",
+        "threeSurfacesAndReversedBatches",
+        "tiesMissingSlotsAndUnavailableFirstDoNotReorderTheRest",
+        "unavailableStaleOrRestrictedCannotOpen",
+        "unlinkedWindowsRejectEvenWhenSyntheticSceneFits"
+      ],
+      "xml_sha256": "756d73bb6eda18ede4cf001c75a8b8e932e84abb3b12d2f3bb823c992fc10088"
+    }
+  },
+  "migration_full_debug_x86_64": [
+    {
+      "policy": "BLOCK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "ab75a569812ddbe183fa192633fd7d776c33ef9d8ff0c424353d2f4247a4185e",
+      "candidate_debug": "15e4c04e673b33bb49ae594f3d7e53fad9f7035621384370d3fcc96b881d886d"
+    },
+    {
+      "policy": "BLOCK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "ae09a713522ed626264f747296ae4cac5864a47e1b0fc9abd56b44ae4a1b4218",
+      "candidate_debug": "4b2e8a83710a4ff8cbf281a7cbc34165425a2262d6231a132eecdb46fffccffd"
+    },
+    {
+      "policy": "ASK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "a6139089fb6243df1eb6c968819941fb2bc5a96f52149cfb24b917f88eb769e4",
+      "candidate_debug": "6ecb9dbe287baaf4cc1183b706536a863daed4b13f80dbecf5e6d4dc8864d13b"
+    },
+    {
+      "policy": "ASK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "336f5ec4b10d593c1de00f0b346059cef27fe2d25e1f1ca45ceeede7e2f6ceba",
+      "candidate_debug": "dea537d7cb2959a0b2695f13f98f4663e4d8241662e28e22138fa1521bee912a"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "b151a18116910f272f38396940f89114f36dec4d5564b1b3c95493657200554f",
+      "candidate_debug": "4fc1eea9372d3a9434b4781de0ffd31a1fdff74426c71e52a114ab9d23277b87"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "9813906bfd062c850e96d3c8259150163b48c84388de09f01a0fc47b2ba21854",
+      "candidate_debug": "d42f2a4f580823a01054f548e225c429b1776bbf46b77a09497c8d98bf48bfb6"
+    }
+  ],
+  "physical_c33": false,
+  "android_tv": {
+    "panel-large-1080": {
+      "passed": 1,
+      "xml_sha256": "6e26ed83d5eb7173e4b722f623de656b062a819661d845675c62c5c90f0bf02a"
+    },
+    "panel-large-720": {
+      "passed": 1,
+      "xml_sha256": "9910cabff1fafa6463365d0a7397175e35efd23133c5dfe6271295ec47b1738b"
+    },
+    "panel1080": {
+      "passed": 4,
+      "xml_sha256": "cd0a3041a48288dcddeabb4638a2bed68854a4a6834805d135b6206bf3ef1133"
+    },
+    "panel720": {
+      "passed": 1,
+      "xml_sha256": "3d229e49df1b3d5b9f57362dac5927480e19070e3204dcdbd090f4b49ad492e5"
+    },
+    "suite": {
+      "passed": 84,
+      "xml_sha256": "bc39e0a6b841eb93f58e96cdb5abbc43fa5904af796aecaed2a4c68430e18a20"
+    },
+    "toggle-C": {
+      "passed": 1,
+      "xml_sha256": "1349cc17056ba72c69a1863888cf88b71e913dca78bf9ee757b34308cdfdad77"
+    }
+  }
+}

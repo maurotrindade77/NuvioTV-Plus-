@@ -1,0 +1,34 @@
+{
+  "C32": {
+    "sha256": "344e4df8a616fbb7244eabc8ebe2ba522f319449c7362b2fa22b5dee30169659",
+    "background": [
+      26,
+      26,
+      26
+    ],
+    "text": [
+      17,
+      17,
+      17
+    ],
+    "background_pixels": 5548,
+    "text_pixels": 374,
+    "ratio": 1.085
+  },
+  "C33": {
+    "sha256": "09adf431ee409b5ccc4c5cfa3fda1dd0c0637611888fae832b697e43c6f1739c",
+    "background": [
+      245,
+      245,
+      245
+    ],
+    "text": [
+      0,
+      0,
+      0
+    ],
+    "background_pixels": 5477,
+    "text_pixels": 353,
+    "ratio": 19.262
+  }
+}

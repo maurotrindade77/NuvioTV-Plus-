@@ -1,0 +1,18 @@
+{
+  "FullDebug": {
+    "C32": 4154,
+    "C33": 4175,
+    "preserved": 4154,
+    "added": 21,
+    "previous_xml": "7f419cd76464454d77c1fbb78ba0ac62fd0b635742fdf1b780f926b7f748644d",
+    "candidate_xml": "476e35f2138c63c2443e326364b8ac50a45feb8b19df998e6c4079891fd728a6"
+  },
+  "FullRelease": {
+    "C32": 703,
+    "C33": 784,
+    "preserved": 703,
+    "added": 81,
+    "previous_xml": "1077b23cd3120f7135ae21d8a14365b7c320d541dbdd2dbaabeb30abddb3e564",
+    "candidate_xml": "756d73bb6eda18ede4cf001c75a8b8e932e84abb3b12d2f3bb823c992fc10088"
+  }
+}
