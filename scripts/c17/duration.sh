@@ -3,7 +3,7 @@
 set -euo pipefail
 # Counterbalance build order on one disposable AVD. Reinstall both debug
 # packages for each leg so neither app data nor a downgrade affects the pair.
-if [[ "$TCL_LAB_STAGE" == paired ]]; then
+if [[ "$TCL_LAB_STAGE" == paired || "$TCL_LAB_STAGE" == repair ]]; then
     [[ "$TCL_ANDROID_FIXTURES_ONLY" == true && "$GITHUB_ACTIONS" == true && "${adb[2]}" == emulator-5554 ]]
     # No injected playback commands. Prevent the TV fixture from sleeping during long runs.
     "${adb[@]}" shell svc power stayon true
@@ -141,3 +141,37 @@ for trial in check full; do
     grep -F "passed=$C17_LAB-$trial " "$obs"
 done
 report "$C17_LAB verified at code $code."
+
+# Collect the visual comparison only after the timed leg, on its installed test and app APKs.
+if [[ "$C17_LAB" == repair-A-long || "$C17_LAB" == repair-C-long ]]; then
+    [[ "${adb[2]}" == emulator-5554 && "$GITHUB_ACTIONS" == true && "$TCL_ANDROID_FIXTURES_ONLY" == true ]]
+    for size in 1080 720; do
+        if [[ "$size" == 720 ]]; then
+            "${adb[@]}" shell wm size 1280x720
+            "${adb[@]}" shell wm density 213
+        fi
+        for scale in 1.0 1.25; do
+            "${adb[@]}" shell settings put system font_scale "$scale"
+            "${adb[@]}" shell rm -f /data/local/tmp/c32-search.png /data/local/tmp/c32-ready.png
+            trial="header-$size-$scale-$edition"
+            sleep 2
+            "${adb[@]}" shell am instrument -w -r -e class "$package.C32HeaderTest" -e trial "$trial" \
+                "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/$trial.txt"
+            grep -F 'OK (1 test)' "$out/$trial.txt"
+            for state in ready search; do
+                "${adb[@]}" pull "/data/local/tmp/c32-$state.png" "$out/$trial-$state.png"
+            done
+        done
+    done
+    "${adb[@]}" shell settings put system font_scale 1.0
+    "${adb[@]}" shell wm size reset
+    "${adb[@]}" shell wm density reset
+    if [[ "$edition" == C ]]; then
+        for scale in 0 0.5 1; do
+            "${adb[@]}" shell settings put global animator_duration_scale "$scale"
+            "${adb[@]}" shell am instrument -w -r -e class "$package.C32SkipTimerTest" \
+                "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/timer-$scale.txt"
+            grep -F 'OK (1 test)' "$out/timer-$scale.txt"
+        done
+    fi
+fi

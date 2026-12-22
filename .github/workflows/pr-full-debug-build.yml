@@ -365,7 +365,8 @@ jobs:
           ./gradlew --max-workers=2 -PtclUnsignedRelease=true :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
             --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
-            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*C26*' --tests '*C27*' --tests '*C28*' --tests '*C29*' --tests '*C30*' --tests '*C31*' --tests '*C32*' --tests '*HlsParameterSetInitTest' --tests '*MediaOriginPolicyTest' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
+            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*C26*' --tests '*C27*' --tests '*C28*' --tests '*C29*' --tests '*C30*' --tests '*C31*' --tests '*C32*' --tests '*PlayerNextEpisodeRulesTest' --tests '*PostPlayResetRulesTest' --tests '*StillWatchingGatingTest' \
+            --tests '*SkipIntroVisibilityRulesTest' --tests '*MergeSkipIntervalsTest' --tests '*ManualSourceOrderTest' --tests '*HlsParameterSetInitTest' --tests '*MediaOriginPolicyTest' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
             --tests '*EpisodeRatingsRepositoryTest' --tests '*PlayerStartupPlaybackPolicyTest' \
             --tests '*ManifestPrefixDashTest' --tests '*MemoryBudget*' --stacktrace
           mkdir -p "$RUNNER_TEMP/tcl-android-fixtures"
@@ -397,7 +398,7 @@ jobs:
                        "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest", "C22PassiveTest", "ParallelRangeChunkLeaseTest"]
               cases = sorted(file.stem for pattern in ("C2[456789]*Test.kt", "C3[012]*Test.kt")
                              for file in Path("app/src/test").rglob(pattern))
-              if not {"C32PlaybackTest","C32HandoffTest","C31PlaybackTest","C30PlaybackTest","C29PlaybackTest","C28IncidentTest","C28LogTest","C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
+              if not {"C32OrderTest","C32NextEpisodeTest","C32IntroTest","C32PlaybackTest","C32HandoffTest","C31PlaybackTest","C30PlaybackTest","C29PlaybackTest","C28IncidentTest","C28LogTest","C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
                   raise SystemExit(f"{task}: missing C24–C32 test classes")
               for name in names + cases:
                   source, = Path("app/src/test").rglob(name + ".kt")

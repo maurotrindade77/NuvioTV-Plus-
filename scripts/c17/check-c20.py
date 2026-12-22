@@ -11,7 +11,7 @@ for selected in sys.argv[2].split(','):
     methods = {key for cls, key in actual if cls == name}
     assert methods and (not sep or method in methods), selected
     simple = name.rsplit('.',1)[1]
-    if not sep and simple in {'C19PlaybackUsageAndroidTest','C20PlaybackUsageAndroidTest',
+    if not sep and simple in {'C32RemoteTest', 'C32PlaybackRouteTest','C19PlaybackUsageAndroidTest','C20PlaybackUsageAndroidTest',
                               'C19UsagePanelTest','C20UsagePanelTest','C20SecureMediaTest',
                               'StreamFilterRemoteTest','EpisodeSourcesRemoteTest','StreamSourcesPanelRemoteTest',
                               'ProductionPlaybackRecoveryTest','C21RangeTest','C22LocalToolsTest','C23SourceCardTest','C28LogReaderTest','C28PlaybackLogTest'}:

@@ -50,7 +50,7 @@ control_tree() {
     local sources="${fixture%/*}"
     # Keep both test APKs on the same fixtures, including SportServer's study helpers.
     local name
-    for name in C27Study C28Study C24SportTest C24Beta8Policy C21RangeTest C21DurationTest \
+    for name in C32HeaderTest C27Study C28Study C24SportTest C24Beta8Policy C21RangeTest C21DurationTest \
                 C17Live C18Openings ProductionPlaybackRecoveryTest C20UpgradeFixture; do
         cp "$sources/$name.kt" "$control/$sources/"
         cmp "$sources/$name.kt" "$control/$sources/$name.kt"

@@ -303,6 +303,9 @@ if [[ "$TCL_LAB_STAGE" == log ]]; then
 fi
 
 tests=(
+    com.nuvio.tv.ui.screens.player.C32RemoteTest
+    com.nuvio.tv.ui.screens.player.C32PlaybackRouteTest
+    com.nuvio.tv.ui.screens.stream.C23SourceCardTest
     com.nuvio.tv.ui.screens.player.C22LocalToolsTest
     com.nuvio.tv.ui.screens.settings.C28LogReaderTest
     com.nuvio.tv.ui.screens.player.C28PlaybackLogTest
@@ -384,6 +387,9 @@ done
 "${adb[@]}" shell settings put system font_scale 1.0
 "${adb[@]}" shell wm size reset
 "${adb[@]}" shell wm density reset
+for screen in intro countdown target end INITIAL CURRENT EPISODE; do
+    "${adb[@]}" pull "/data/local/tmp/c32-$screen.png" "$results/c32-$screen.png" || capture_status=1
+done
 run_lab toggle-C "$package.C20PairedTest#toggleWhilePlaying" || test_status=1
 if (( test_status != 0 )); then exit "$test_status"; fi
 if (( capture_status != 0 )); then exit "$capture_status"; fi
