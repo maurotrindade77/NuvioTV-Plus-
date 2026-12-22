@@ -270,7 +270,7 @@ jobs:
             --output "$upstream"
           printf '%s  %s\n' 33cebcc1ac185d209e8487638d1f7be30363dded013824416a9bd17f4470703e "$upstream" | sha256sum --check -
           python3 scripts/full-debug-backend.py prepare "$upstream" "$properties"
-          if [[ "$TCL_UNSIGNED_RELEASE" == "true" || "$TCL_ANDROID_FIXTURES_ONLY" == "true" ]]; then
+          if [[ "$TCL_UNSIGNED_RELEASE" == "true" ]]; then
             python3 scripts/verify-tcl-introdb.py prepare "$properties"
           fi
 
@@ -489,6 +489,7 @@ jobs:
         if: env.TCL_ANDROID_FIXTURES_ONLY == 'true'
         run: |
           python3 scripts/full-debug-backend.py prepare "$RUNNER_TEMP/nuvio-official.apk" local.dev.properties
+          python3 scripts/verify-tcl-introdb.py prepare local.dev.properties
           bash scripts/test-tcl-android-fixtures.sh
 
       - name: Retain the TCL test evidence
