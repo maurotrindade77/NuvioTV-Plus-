@@ -197,6 +197,7 @@ private fun EpisodeStreamsView(
             val target = uiState.episodeStreamsSeason?.let { season ->
                 uiState.episodeStreamsEpisode?.let { episode -> "S$season E$episode" }
             }
+                ?: uiState.episodeStreamsEpisode?.let { "E$it" }
             val playing = uiState.currentSeason?.let { season ->
                 uiState.currentEpisode?.let { episode -> "S$season E$episode" }
             }

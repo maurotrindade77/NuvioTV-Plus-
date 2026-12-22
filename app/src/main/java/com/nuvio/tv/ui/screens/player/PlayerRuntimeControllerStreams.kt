@@ -1367,7 +1367,10 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
         _uiState.update { it.copy(isEpisodeAutoPlaySearching = autoPlaySettings != null) }
         val state = _uiState.value
         val hasCachedPayload = state.episodeAllStreams.isNotEmpty() || state.episodeStreamsError != null
-        if (!forceRefresh && requestKey == episodeStreamsCacheRequestKey && hasCachedPayload) {
+        // A new explicit choice must check the repository's TTL, profile, HTTP policy and
+        // installation keys. Re-observing a valid session reuses its data without a new lookup.
+        val explicitNext = manualSelection && state.manualNextVideoId == video.id
+        if (!forceRefresh && !explicitNext && requestKey == episodeStreamsCacheRequestKey && hasCachedPayload) {
             if (autoPlaySettings != null) {
                 val selectedStream = selectEpisodeAutoPlayStream(
                     video = video,
@@ -1398,7 +1401,7 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
             return@launch
         }
 
-        val targetChanged = requestKey != episodeStreamsCacheRequestKey
+        val targetChanged = explicitNext || requestKey != episodeStreamsCacheRequestKey
         episodeStreamsCacheRequestKey = requestKey
         val previousAddonFilter = _uiState.value.episodeSelectedAddonFilter
         _uiState.update {
@@ -1620,6 +1623,7 @@ internal fun PlayerRuntimeController.reloadEpisodeStreams() {
     val state = _uiState.value
     val targetVideoId = state.episodeStreamsForVideoId
     val targetVideo = sequenceOf(
+        nextEpisodeVideo?.takeIf { it.id == targetVideoId && it.id == state.manualNextVideoId },
         state.episodes.firstOrNull { it.id == targetVideoId },
         state.episodesAll.firstOrNull { it.id == targetVideoId },
         state.episodes.firstOrNull {
@@ -1855,6 +1859,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
             postPlayMode = null,
             postPlayDismissedForCurrentEpisode = true,
             playbackEnded = false,
+            manualNextVideoId = null,
             isNextEpisodeMetadataResolved = false,
         )
     }
@@ -1979,6 +1984,7 @@ private fun PlayerRuntimeController.switchToEpisodeStreamCommon(
             postPlayMode = null,
             postPlayDismissedForCurrentEpisode = true,
             playbackEnded = false,
+            manualNextVideoId = null,
             isNextEpisodeMetadataResolved = false,
         )
     }
@@ -2073,7 +2079,7 @@ internal suspend fun PlayerRuntimeController.resolveDirectDebridStreamIfNeeded(
  * [playNextEpisode] call hits the cache and plays instantly.
  */
 internal fun PlayerRuntimeController.preloadNextEpisodeSources() {
-    if (nextEpisodePreloadTriggered) return
+    if (nextEpisodePreloadTriggered || _uiState.value.manualNextVideoId != null) return
     val nextVideo = nextEpisodeVideo ?: return
     val type = contentType ?: return
     val nextInfo = _uiState.value.nextEpisode ?: return
@@ -2105,7 +2111,27 @@ internal fun PlayerRuntimeController.cancelNextEpisodePreload() {
     nextEpisodePreloadTriggered = false
 }
 
+internal fun PlayerRuntimeController.chooseNextSources(videoId: String) {
+    val state = _uiState.value
+    val video = nextEpisodeVideo ?: return
+    if (!state.canChooseNextSources(videoId, _playbackTimeline.value.isLive, isPartyControlLocked) ||
+        isPlayingDiscExtra() || state.showEpisodesPanel || video.id != videoId ||
+        state.currentVideoId != currentVideoId ||
+        !PlayerNextEpisodeRules.matchesEpisode(metaVideos, currentVideoId, currentSeason, currentEpisode) ||
+        !PlayerNextEpisodeRules.matchesEpisode(metaVideos, videoId, video.season, video.episode)) return
+    val type = contentType ?: return
+    nextEpisodeAutoPlayJob?.cancel()
+    nextEpisodeAutoPlayJob = null
+    cancelNextEpisodePreload()
+    _uiState.update { it.holdForManualNext(videoId) }
+    // Let the repository reuse a valid prefetched response for a different target.
+    val retry = buildEpisodeRequestKey(type, video) == episodeStreamsCacheRequestKey &&
+        (state.episodeStreamsError != null || state.episodeAllStreams.isEmpty())
+    showEpisodeStreamPicker(video = video, forceRefresh = retry)
+}
+
 internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = false) {
+    if (_uiState.value.manualNextVideoId != null && (!userInitiated || _uiState.value.showEpisodesPanel)) return
     if (isPartyControlLocked) {
         if (userInitiated) partyBlocksControl()
         return
@@ -2116,7 +2142,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
 
     val state = _uiState.value
     val nextInfo = state.nextEpisode ?: return
-    if (!nextInfo.hasAired) {
+    if (!nextInfo.playable || nextInfo.videoId != nextVideo.id) {
         return
     }
     val activeAutoPlay = state.postPlayMode as? PostPlayMode.AutoPlay
@@ -2138,7 +2164,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 nextEpisode = episodeForMode,
                 searching = true,
             ),
-            playbackEnded = false,
+            manualNextVideoId = null,
         )
     }
 
@@ -2151,6 +2177,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
             } else {
                 playerSettingsDataStore.playerSettings.first()
             }
+            ensureActive()
             val shouldAutoSelectInManualMode =
                 playerSettings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL &&
                     (
@@ -2391,6 +2418,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 innerJob.cancel()
             }
 
+            ensureActive()
             val resolveRun = selectedStream?.let { selected ->
                 resolveNextEpisodeStream(
                     selected = selected,
@@ -2398,6 +2426,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     streams = lastSuccessData.orEmpty().flatMap { addon -> addon.streams }
                 )
             }
+            ensureActive()
             val streamToPlay = resolveRun?.resolved
             if (streamToPlay != null) {
                 val sourceName = (streamToPlay.name?.takeIf { it.isNotBlank() } ?: streamToPlay.addonName).trim()
@@ -2415,6 +2444,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     }
                     delay(1000)
                 }
+                ensureActive()
                 _uiState.update {
                     it.copy(
                         postPlayMode = null,
@@ -2448,6 +2478,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            ensureActive()
             _uiState.update {
                 it.copy(
                     postPlayMode = null,

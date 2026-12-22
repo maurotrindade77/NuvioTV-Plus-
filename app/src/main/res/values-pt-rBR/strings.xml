@@ -2033,6 +2033,7 @@
     <string name="player_next_episode_prompt_title">Continuar assistindo?</string>
     <string name="player_next_episode_prompt_message">Deseja reproduzir o próximo episódio?</string>
     <string name="player_next_episode_prompt_yes">Reproduzir agora</string>
+    <string name="next_episode_sources">Escolher fontes · %1$s</string>
     <string name="player_next_episode_prompt_no">Não, voltar aos detalhes</string>
     <string name="player_post_play_because">Porque você assistiu a %1$s</string>
     <string name="player_post_play_recommended">Recomendado para você</string>

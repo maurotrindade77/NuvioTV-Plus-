@@ -45,10 +45,12 @@ fun NextEpisodeEndPromptOverlay(
     nextEpisode: NextEpisodeInfo,
     onContinue: () -> Unit,
     onReturnToDetails: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onChooseSources: ((String) -> Unit)? = null
 ) {
     val continueFocusRequester = remember { FocusRequester() }
     val returnFocusRequester = remember { FocusRequester() }
+    val sourcesFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val nextEpisodeText = nextEpisodeEndPromptLabel(nextEpisode)
 
@@ -119,6 +121,7 @@ fun NextEpisodeEndPromptOverlay(
                     modifier = Modifier
                         .focusRequester(continueFocusRequester)
                         .focusProperties {
+                            if (onChooseSources != null) down = sourcesFocusRequester
                             if (isRtl) left = returnFocusRequester else right = returnFocusRequester
                             if (isRtl) right = Cancel else left = Cancel
                         }
@@ -131,9 +134,19 @@ fun NextEpisodeEndPromptOverlay(
                     modifier = Modifier
                         .focusRequester(returnFocusRequester)
                         .focusProperties {
+                            if (onChooseSources != null) down = sourcesFocusRequester
                             if (isRtl) right = continueFocusRequester else left = continueFocusRequester
                             if (isRtl) left = Cancel else right = Cancel
                         }
+                )
+            }
+            if (onChooseSources != null) {
+                PlayerOverlayButton(
+                    text = nextSourcesLabel(nextEpisode),
+                    onClick = { onChooseSources(nextEpisode.videoId) },
+                    primary = false,
+                    modifier = Modifier.focusRequester(sourcesFocusRequester)
+                        .focusProperties { up = continueFocusRequester }
                 )
             }
         }
@@ -141,7 +154,15 @@ fun NextEpisodeEndPromptOverlay(
 }
 
 @Composable
+internal fun nextSourcesLabel(episode: NextEpisodeInfo): String {
+    val code = if (episode.absoluteNumber) "E${episode.episode}"
+        else stringResource(R.string.season_episode_format, episode.season, episode.episode)
+    return stringResource(R.string.next_episode_sources, code)
+}
+
+@Composable
 private fun nextEpisodeEndPromptLabel(nextEpisode: NextEpisodeInfo): String {
+    if (nextEpisode.absoluteNumber) return "E${nextEpisode.episode} - ${nextEpisode.title}"
     if (nextEpisode.isOtherType) return nextEpisode.title
     val episodeCode = stringResource(
         R.string.season_episode_format,

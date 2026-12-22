@@ -338,16 +338,15 @@ fun PlayerScreen(
     val currentOnBackPress by rememberUpdatedState(onBackPress)
     val currentOnPlayRecommendation by rememberUpdatedState(onPlayRecommendation)
     val currentOnOpenRecommendationDetails by rememberUpdatedState(onOpenRecommendationDetails)
-    val nextEpisodeForEndPrompt = uiState.nextEpisode?.takeIf {
-        it.hasAired && !(it.released.isNullOrBlank() && it.available == false)
-    }
-    val shouldConfirmNextEpisodeOnEnd =
-        uiState.playbackEnded &&
-            uiState.error == null &&
-            (uiState.streamAutoPlayMode != StreamAutoPlayMode.MANUAL ||
-                uiState.streamAutoPlayPreferBingeGroupForNextEpisode) &&
-            !uiState.streamAutoPlayNextEpisodeEnabled &&
-            nextEpisodeForEndPrompt != null
+    val nextEpisodeForEndPrompt = uiState.nextEpisode?.takeIf { it.playable }
+    val chooseNext: ((String) -> Unit)? = if (nextEpisodeForEndPrompt != null &&
+        uiState.canChooseNextSources(nextEpisodeForEndPrompt.videoId, uiState.isLive, partyState.party?.canControl == false)
+    ) {
+        { videoId -> viewModel.onEvent(PlayerEvent.OnChooseNextSources(videoId)) }
+    } else null
+    val shouldConfirmNextEpisodeOnEnd = uiState.confirmNextOnEnd(chooseNext != null)
+    val blockNaturalExit = uiState.showEpisodesPanel || uiState.showEpisodeStreams ||
+        uiState.postPlayMode?.blocksNaturalCompletion() == true
     val returnToDetailsFromEndPrompt = {
         viewModel.stopAndRelease()
         val (focusSeason, focusEpisode) = uiState.returnFocusSeasonEpisode(completed = true)
@@ -365,7 +364,7 @@ fun PlayerScreen(
             viewModel.stopAndRelease()
             val cb = currentOnPlaybackEnded
             if (cb != null) {
-                cb(next.videoId, next.season, next.episode, null)
+                cb(next.videoId, next.season.takeUnless { next.absoluteNumber }, next.episode, null)
             } else {
                 val (focusSeason, focusEpisode) = uiState.returnFocusSeasonEpisode(completed = true)
                 currentOnBackPress(
@@ -483,12 +482,13 @@ fun PlayerScreen(
         uiState.error,
         uiState.pendingExitReason,
         shouldConfirmNextEpisodeOnEnd,
+        blockNaturalExit,
         postPlayRecommendationState.blocksNaturalCompletion
     ) {
         val explicitReason = uiState.pendingExitReason
         val shouldDispatchNatural = uiState.playbackEnded &&
             uiState.error == null &&
-            uiState.postPlayMode?.blocksNaturalCompletion() != true &&
+            !blockNaturalExit &&
             !postPlayRecommendationState.blocksNaturalCompletion &&
             !shouldConfirmNextEpisodeOnEnd &&
             explicitReason == null
@@ -517,7 +517,7 @@ fun PlayerScreen(
                 }
                 val cb = currentOnPlaybackEnded
                 if (cb != null) {
-                    cb(next?.videoId, next?.season, next?.episode, null)
+                    cb(next?.videoId, next?.season?.takeUnless { next.absoluteNumber }, next?.episode, null)
                 } else {
                     val (focusSeason, focusEpisode) = uiState.returnFocusSeasonEpisode(completed = true)
                     currentOnBackPress(
@@ -1636,6 +1636,7 @@ fun PlayerScreen(
             NextEpisodeEndPromptOverlay(
                 nextEpisode = endPromptEpisode,
                 onContinue = continueToNextEpisodeFromEndPrompt,
+                onChooseSources = chooseNext,
                 onReturnToDetails = returnToDetailsFromEndPrompt,
                 modifier = playerControlsDim
             )
@@ -1698,6 +1699,7 @@ fun PlayerScreen(
         )
         PostPlayOverlay(
             mode = postPlayOverlayMode,
+            onChooseSources = chooseNext,
             controlsVisible = uiState.showControls,
             blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
             nextEpisodeFocusRequester = nextEpisodeFocusRequester,

@@ -2145,6 +2145,7 @@
     <string name="player_next_episode_prompt_title">Continue watching?</string>
     <string name="player_next_episode_prompt_message">Do you want to play the next episode?</string>
     <string name="player_next_episode_prompt_yes">Yes</string>
+    <string name="next_episode_sources">Choose sources · %1$s</string>
     <string name="player_next_episode_prompt_no">No, return to details</string>
     <string name="player_post_play_because">Because you watched %1$s</string>
     <string name="player_post_play_recommended">Recommended for you</string>

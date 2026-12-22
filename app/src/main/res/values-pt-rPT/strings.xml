@@ -2090,6 +2090,7 @@
     <string name="player_next_episode_prompt_title">Continuar a ver?</string>
     <string name="player_next_episode_prompt_message">Queres reproduzir o episódio seguinte?</string>
     <string name="player_next_episode_prompt_yes">Sim</string>
+    <string name="next_episode_sources">Escolher fontes · %1$s</string>
     <string name="player_next_episode_prompt_no">Não, voltar aos detalhes</string>
     <string name="player_post_play_because">Porque viste %1$s</string>
     <string name="player_post_play_recommended">Recomendado para ti</string>

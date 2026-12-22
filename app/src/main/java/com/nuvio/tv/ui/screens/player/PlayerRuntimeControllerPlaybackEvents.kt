@@ -311,7 +311,7 @@ internal fun PlayerRuntimeController.resetPostPlayStateAfterPlaybackEnded() {
     // still auto-play the next episode when playback ends naturally.
     val state = _uiState.value
     val autoPlayEligible = streamAutoPlayNextEpisodeEnabledSetting &&
-        state.nextEpisode?.hasAired == true &&
+        state.nextEpisode?.playable == true &&
         nextEpisodeVideo != null
     if (autoPlayEligible && (state.postPlayDismissedForCurrentEpisode || state.postPlayMode == null)) {
         playNextEpisode()
@@ -325,6 +325,7 @@ internal fun shouldResetPostPlayStateAfterPlaybackEnded(
     state: PlayerUiState,
     hasInFlightNextEpisodeAutoPlay: Boolean
 ): Boolean {
+    if (state.manualNextVideoId != null || state.showEpisodesPanel) return false
     if (state.postPlayMode?.blocksNaturalCompletion() == true) return false
     if (hasInFlightNextEpisodeAutoPlay) return false
     return true
@@ -2196,7 +2197,8 @@ fun PlayerRuntimeController.onEvent(
             dismissEpisodesPanel()
         }
         PlayerEvent.OnBackFromEpisodeStreams -> {
-            _uiState.update {
+            if (_uiState.value.manualNextVideoId != null) dismissEpisodesPanel()
+            else _uiState.update {
                 it.copy(
                     showEpisodeStreams = false,
                     isLoadingEpisodeStreams = false
@@ -2221,9 +2223,17 @@ fun PlayerRuntimeController.onEvent(
             filterEpisodeStreamsByAddon(event.addonName)
         }
         is PlayerEvent.OnEpisodeStreamSelected -> {
+            val state = _uiState.value
+            val manual = state.manualNextVideoId?.takeIf { it == state.episodeStreamsForVideoId }
+            val target = manual?.let { id ->
+                if (!state.showEpisodeStreams || !state.showEpisodesPanel ||
+                    !state.canChooseNextSources(id, _playbackTimeline.value.isLive, isPartyControlLocked) ||
+                    state.episodeAllStreams.none { it === event.stream }) return
+                nextEpisodeVideo?.takeIf { it.id == id } ?: return
+            }
             newPlaybackCommand(replace = true)
             markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)
-            switchToEpisodeStream(event.stream)
+            switchToEpisodeStream(event.stream, forcedTargetVideo = target)
         }
         PlayerEvent.OnShowSourcesPanel -> {
             showSourcesPanel()
@@ -2363,6 +2373,7 @@ fun PlayerRuntimeController.onEvent(
         PlayerEvent.OnDismissSkipIntro -> {
             _uiState.update { it.copy(skipIntervalDismissed = true) }
         }
+        is PlayerEvent.OnChooseNextSources -> chooseNextSources(event.videoId)
         PlayerEvent.OnPlayNextEpisode -> {
             playNextEpisode(userInitiated = true)
         }

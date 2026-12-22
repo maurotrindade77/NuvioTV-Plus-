@@ -60,6 +60,9 @@ internal fun PlayerRuntimeController.initializeCloudPlaybackSequence() {
 
 internal fun PlayerRuntimeController.applyMetaDetails(meta: Meta) {
     metaVideos = meta.videos
+    if (playerSettingsInitialized && skipIntroEnabled) {
+        fetchSkipIntervals(contentId, currentSeason, currentEpisode)
+    }
     metaGenres = meta.genres
     metaCountry = meta.country
     // Fill in content language from meta if not provided via navigation args.
@@ -251,7 +254,7 @@ internal fun PlayerRuntimeController.recomputeNextEpisode(resetVisibility: Boole
 
     val season = currentSeason
     val episode = currentEpisode
-    if (season == null || episode == null) {
+    if (episode == null || !PlayerNextEpisodeRules.matchesEpisode(metaVideos, currentVideoId, season, episode)) {
         nextEpisodeVideo = null
         clearNextEpisodeAndCancelPostPlay()
         return
@@ -262,8 +265,12 @@ internal fun PlayerRuntimeController.recomputeNextEpisode(resetVisibility: Boole
         return
     }
     val resolvedNext = episodeShufflePlayback.nextEpisode(
-        profileId, contentId.orEmpty(), metaVideos, season, episode, shuffleState
-    )
+        profileId, contentId.orEmpty(), metaVideos,
+        season, episode, shuffleState
+    )?.takeIf { candidate ->
+        candidate.id != currentVideoId &&
+            PlayerNextEpisodeRules.matchesEpisode(metaVideos, candidate.id, candidate.season, candidate.episode)
+    }
 
     nextEpisodeVideo = resolvedNext
     if (resolvedNext == null) {
@@ -274,7 +281,8 @@ internal fun PlayerRuntimeController.recomputeNextEpisode(resetVisibility: Boole
     val hasAired = PlayerNextEpisodeRules.hasEpisodeAired(resolvedNext.released)
     val nextInfo = NextEpisodeInfo(
         videoId = resolvedNext.id,
-        season = resolvedNext.season ?: return,
+        season = resolvedNext.season ?: 1,
+        absoluteNumber = resolvedNext.season == null,
         episode = resolvedNext.episode ?: return,
         title = resolvedNext.title,
         thumbnail = resolvedNext.thumbnail,
@@ -292,6 +300,8 @@ internal fun PlayerRuntimeController.recomputeNextEpisode(resetVisibility: Boole
 }
 
 private fun PlayerRuntimeController.clearNextEpisodeAndCancelPostPlay() {
+    nextEpisodeVideo = null
+    cancelNextEpisodePreload()
     val mode = _uiState.value.postPlayMode
     if (mode != null) {
         resetPostPlayOverlayState(clearEpisode = true)
@@ -312,6 +322,11 @@ private fun PlayerRuntimeController.applyRecomputedNextEpisode(
     val previousState = _uiState.value
     val previousNextEpisode = previousState.nextEpisode
     val previousMode = previousState.postPlayMode
+    if (previousNextEpisode?.videoId != nextInfo.videoId || !nextInfo.playable) {
+        nextEpisodeAutoPlayJob?.cancel()
+        nextEpisodeAutoPlayJob = null
+        cancelNextEpisodePreload()
+    }
     if (previousMode is PostPlayMode.StillWatching &&
         previousNextEpisode != null &&
         previousNextEpisode.videoId != nextInfo.videoId
@@ -321,7 +336,7 @@ private fun PlayerRuntimeController.applyRecomputedNextEpisode(
     }
     _uiState.update { state ->
         val sameEpisode = state.nextEpisode?.videoId == nextInfo.videoId
-        val shouldResetVisibility = resetVisibility || !sameEpisode
+        val shouldResetVisibility = resetVisibility || !sameEpisode || !nextInfo.playable
         val updatedMode = if (shouldResetVisibility) {
             null
         } else {
@@ -385,7 +400,8 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
         }
         return
     }
-    if (state.postPlayMode != null || state.postPlayDismissedForCurrentEpisode) return
+    if (state.postPlayMode != null || state.postPlayDismissedForCurrentEpisode ||
+        state.playbackEnded || state.showEpisodesPanel || !state.nextEpisode.playable) return
 
     val effectiveDuration = effectiveDurationEarly
 
@@ -421,7 +437,7 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
 
     if (_uiState.value.postPlayDismissedForCurrentEpisode) return
 
-    val shouldEnterStillWatching = shouldEnterStillWatchingPrompt(
+    val shouldEnterStillWatching = state.manualNextVideoId == null && shouldEnterStillWatchingPrompt(
         stillWatchingEnabled = stillWatchingEnabledSetting,
         autoPlayNextEpisodeEnabled = streamAutoPlayNextEpisodeEnabledSetting,
         nextEpisodeHasAired = state.nextEpisode.hasAired,
@@ -440,7 +456,7 @@ internal fun PlayerRuntimeController.evaluatePostPlayOverlayVisibility(positionM
         _uiState.update {
             it.copy(postPlayMode = PostPlayMode.AutoPlay(nextEpisode = state.nextEpisode))
         }
-        if (streamAutoPlayNextEpisodeEnabledSetting) {
+        if (streamAutoPlayNextEpisodeEnabledSetting && state.manualNextVideoId == null) {
             playNextEpisode()
         }
     }

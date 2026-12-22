@@ -236,6 +236,8 @@ data class PlayerUiState(
     val skipIntervalDismissed: Boolean = false,
     // Next episode card
     val nextEpisode: NextEpisodeInfo? = null,
+    // A manual decision belongs to the playing episode, including Back during the credits.
+    val manualNextVideoId: String? = null,
     val isNextEpisodeMetadataResolved: Boolean = false,
     val postPlayMode: PostPlayMode? = null,
     val postPlayDismissedForCurrentEpisode: Boolean = false,
@@ -369,7 +371,32 @@ data class NextEpisodeInfo(
     val hasAired: Boolean,
     val available: Boolean? = null,
     val unairedMessage: String?,
-    val isOtherType: Boolean = false
+    val isOtherType: Boolean = false,
+    val absoluteNumber: Boolean = false
+) {
+    val playable: Boolean get() = hasAired && !(released.isNullOrBlank() && available == false)
+}
+
+internal fun PlayerUiState.canChooseNextSources(videoId: String, live: Boolean, locked: Boolean): Boolean {
+    val info = nextEpisode ?: return false
+    return (contentType.equals("series", true) || contentType.equals("tv", true)) &&
+        !locked && !live && !isLive && !channelRoute && !info.isOtherType && info.playable &&
+        postPlayMode !is PostPlayMode.StillWatching && !currentVideoId.isNullOrBlank() &&
+        videoId.isNotBlank() && info.videoId == videoId && videoId != currentVideoId
+}
+
+internal fun PlayerUiState.confirmNextOnEnd(canChoose: Boolean): Boolean =
+    playbackEnded && error == null && nextEpisode?.playable == true &&
+        !showEpisodesPanel && !showEpisodeStreams && postPlayMode?.blocksNaturalCompletion() != true &&
+        (manualNextVideoId != null || (!streamAutoPlayNextEpisodeEnabled &&
+            (canChoose || streamAutoPlayMode != StreamAutoPlayMode.MANUAL || streamAutoPlayPreferBingeGroupForNextEpisode)))
+
+internal fun PlayerUiState.holdForManualNext(id: String) = copy(
+    manualNextVideoId = id,
+    postPlayMode = null,
+    postPlayDismissedForCurrentEpisode = false,
+    showEpisodesPanel = true,
+    showEpisodeStreams = true
 )
 
 data class SubtitleSyncCue(
@@ -447,6 +474,7 @@ sealed class PlayerEvent {
     data object OnDismissPauseOverlay : PlayerEvent()
     data object OnSkipIntro : PlayerEvent()
     data object OnDismissSkipIntro : PlayerEvent()
+    data class OnChooseNextSources(val videoId: String) : PlayerEvent()
     data object OnPlayNextEpisode : PlayerEvent()
     data object OnDismissNextEpisodeCard : PlayerEvent()
     data object OnStillWatchingContinue : PlayerEvent()

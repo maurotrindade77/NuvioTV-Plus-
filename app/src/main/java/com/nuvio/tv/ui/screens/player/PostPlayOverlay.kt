@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +86,10 @@ fun PostPlayOverlay(
     onContinueStillWatching: () -> Unit,
     onDismissStillWatching: () -> Unit,
     modifier: Modifier = Modifier,
+    onChooseSources: ((String) -> Unit)? = null,
 ) {
+    val sourcesFocus = remember { FocusRequester() }
+    val destination = (mode as? PostPlayMode.AutoPlay)?.nextEpisode?.takeIf { onChooseSources != null }
     val isAutoPlay = mode is PostPlayMode.AutoPlay
     val isAutoPlayPlayable = (mode as? PostPlayMode.AutoPlay)?.nextEpisode?.hasAired == true
 
@@ -107,64 +111,88 @@ fun PostPlayOverlay(
             mode is PostPlayMode.StillWatching -> onContinueStillWatching
             else -> ({})
         }
-        Card(
-            onClick = onCardClick,
-            shape = CardDefaults.shape(shape = RoundedCornerShape(14.dp)),
-            colors = CardDefaults.colors(
-                containerColor = Color(0xE3191919),
-                focusedContainerColor = Color(0xE3191919),
-            ),
-            border = CardDefaults.border(
-                border = Border(
-                    border = BorderStroke(NuvioTheme.spacing.hairline, Color.White.copy(alpha = 0.16f)),
-                    shape = RoundedCornerShape(14.dp),
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(
+                onClick = onCardClick,
+                shape = CardDefaults.shape(shape = RoundedCornerShape(14.dp)),
+                colors = CardDefaults.colors(
+                    containerColor = Color(0xE3191919),
+                    focusedContainerColor = Color(0xE3191919),
                 ),
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = RoundedCornerShape(14.dp),
+                border = CardDefaults.border(
+                    border = Border(
+                        border = BorderStroke(NuvioTheme.spacing.hairline, Color.White.copy(alpha = 0.16f)),
+                        shape = RoundedCornerShape(14.dp),
+                    ),
+                    focusedBorder = Border(
+                        border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                        shape = RoundedCornerShape(14.dp),
+                    ),
                 ),
-            ),
-            scale = CardDefaults.scale(focusedScale = 1f),
-            modifier = Modifier
-                .width(420.dp)
-                .focusRequester(nextEpisodeFocusRequester)
-                .onPlaced {
-                    if (isAutoPlay && !controlsVisible && !placedFocused) {
-                        placedFocused = true
-                        runCatching { nextEpisodeFocusRequester.requestFocus() }
+                scale = CardDefaults.scale(focusedScale = 1f),
+                modifier = Modifier
+                    .width(420.dp)
+                    .focusRequester(nextEpisodeFocusRequester)
+                    .onPreviewKeyEvent { key ->
+                        destination != null && key.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
+                            key.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN &&
+                            sourcesFocus.requestFocus()
                     }
-                }
-                .then(
-                    if (progressBarFocusRequester != null || leftFocusRequester != null) {
-                        Modifier.focusProperties {
-                            progressBarFocusRequester?.let { down = it }
-                            leftFocusRequester?.let { left = it }
+                    .onPlaced {
+                        if (isAutoPlay && !controlsVisible && !placedFocused) {
+                            placedFocused = true
+                            runCatching { nextEpisodeFocusRequester.requestFocus() }
                         }
-                    } else {
-                        Modifier
                     }
-                ),
-        ) {
-            transition.AnimatedContent(
-                transitionSpec = {
-                    fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)) togetherWith
-                        fadeOut(animationSpec = tween(120))
-                },
-                contentKey = { it?.let { current -> current::class } },
-            ) { current ->
-                when (current) {
-                    is PostPlayMode.AutoPlay -> AutoPlayBody(
-                        mode = current,
-                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                    )
-                    is PostPlayMode.StillWatching -> StillWatchingBody(
-                        mode = current,
-                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                        onContinue = onContinueStillWatching,
-                        onDismiss = onDismissStillWatching,
-                    )
-                    null -> Unit
+                    .then(
+                        if (destination != null || progressBarFocusRequester != null || leftFocusRequester != null) {
+                            Modifier.focusProperties {
+                                if (destination != null) down = sourcesFocus else progressBarFocusRequester?.let { down = it }
+                                leftFocusRequester?.let { left = it }
+                            }
+                        } else {
+                            Modifier
+                        }
+                    ),
+            ) {
+                transition.AnimatedContent(
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)) togetherWith
+                            fadeOut(animationSpec = tween(120))
+                    },
+                    contentKey = { it?.let { current -> current::class } },
+                ) { current ->
+                    when (current) {
+                        is PostPlayMode.AutoPlay -> AutoPlayBody(
+                            mode = current,
+                            blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                        )
+                        is PostPlayMode.StillWatching -> StillWatchingBody(
+                            mode = current,
+                            blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                            onContinue = onContinueStillWatching,
+                            onDismiss = onDismissStillWatching,
+                        )
+                        null -> Unit
+                    }
                 }
+            }
+            if (destination != null && onChooseSources != null) {
+                PlayerOverlayButton(
+                    text = nextSourcesLabel(destination),
+                    onClick = { onChooseSources(destination.videoId) },
+                    primary = false,
+                    modifier = Modifier.focusRequester(sourcesFocus)
+                        .focusProperties {
+                            up = nextEpisodeFocusRequester
+                            progressBarFocusRequester?.let { down = it }
+                        }
+                        .onPreviewKeyEvent { key ->
+                            key.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
+                                key.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP &&
+                                nextEpisodeFocusRequester.requestFocus()
+                        }
+                )
             }
         }
     }
