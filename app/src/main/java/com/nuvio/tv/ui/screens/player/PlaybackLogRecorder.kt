@@ -73,7 +73,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     private var recovered = 0
     private var live = false
     private var protocol = UNKNOWN
-    private var format = UNKNOWN
+    private var observation = PlaybackObservation()
     private var audio = UNKNOWN
     private var videoDecoder = UNKNOWN
     private var audioDecoder = UNKNOWN
@@ -133,7 +133,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         appliedTarget = null
         terminal = false
         protocol = UNKNOWN
-        format = UNKNOWN
+        observation = PlaybackObservation()
         audio = UNKNOWN
         subtitle = UNKNOWN
         videoDecoder = UNKNOWN
@@ -198,7 +198,13 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     }
 
     fun error(e: PlaybackTraceFailure, playerError: Boolean, ahead: Long?) {
-        if (playerError) terminal = true
+        if (playerError) {
+            terminal = true
+            c._exoPlayer?.let { player ->
+                readTracks(player, SystemClock.elapsedRealtime())
+                fact("ERROR FORMAT ${observation.summary(SystemClock.elapsedRealtime())}", true)
+            }
+        }
         fact((if (playerError) "PLAYER " else "LOAD ") + e.describe() +
             " bufferMs=${ahead.timeLog()} $window", true)
     }
@@ -276,6 +282,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
                 fact("SEEK BUFFER posMs=$position bufferMs=$ahead", true, now)
                 return
             }
+            if (protocol == "HLS") observation.reserve(now, position, player.isLoading)?.let { fact(it, true, now) }
             buffers++
             bufferStart = now
             val offset = player.currentLiveOffset.takeUnless { it == C.TIME_UNSET }
@@ -309,6 +316,8 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
                     pendingList = null
                 }
                 publications.applied(list, now)
+                observation.applied(now, list.mediaSequence, list.segments.size, list.trailingParts.size,
+                    list.durationUs, lastVariant != null && lastVariant != variant)
                 sequence = list.mediaSequence
                 window = "seq=$sequence n=${list.segments.size} windowMs=${list.durationUs / 1000} disc=${list.discontinuitySequence}"
                 if (lastVariant != null && lastVariant != variant) fact("VARIANT $window", true)
@@ -325,6 +334,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         when (type) {
             C.DATA_TYPE_MANIFEST -> {
                 manifests++
+                observation.received(SystemClock.elapsedRealtime())
                 phase(SourceTiming.Phase.MANIFEST)
             }
             C.DATA_TYPE_MEDIA -> {
@@ -378,6 +388,10 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
             MimeTypes.APPLICATION_MPD -> "DASH?"
             else -> logToken(c.currentStreamMimeType?.substringAfter('/'))
         }
+        readTracks(player, SystemClock.elapsedRealtime())
+    }
+
+    private fun readTracks(player: ExoPlayer, now: Long) {
         val v = player.videoFormat
         val a = player.audioFormat
         val transfer = when (v?.colorInfo?.colorTransfer) {
@@ -386,21 +400,22 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
             C.COLOR_TRANSFER_SDR -> "SDR"
             else -> UNKNOWN
         }
-        if (v != null) {
+        val detail = if (v == null) "" else {
             val fps = v.frameRate.takeIf { it > 0 }?.toString() ?: UNKNOWN
-            val info = "${v.width.positiveLog()}×${v.height.positiveLog()} · $fps fps · ${logToken(v.sampleMimeType?.substringAfter('/'))} · $transfer · ${v.bitrate.positiveLog()} b/s"
-            if (format.removeSuffix(" · TUNNEL?") != info) fact("FORMAT $info")
-            format = info
+            "$fps fps · ${logToken(v.sampleMimeType?.substringAfter('/'))} · $transfer · ${v.bitrate.positiveLog()} b/s"
         }
-        if (a != null) audio = "${logToken(a.language)} · ${logToken(a.sampleMimeType?.substringAfter('/'))} · ${a.channelCount.positiveLog()} ch"
+        val renderer = player.videoSize
+        val tunnel = player.isTunnelingEnabled || c.tunneledFirstFrameAssumed
+        observation.video(now, v?.let { PlaybackObservation.size(it.width, it.height) }, detail,
+            PlaybackObservation.size(renderer.width, renderer.height), tunnel)?.let { fact("FORMAT $it", now = now) }
+        audio = if (a == null) UNKNOWN else "${logToken(a.language)} · ${logToken(a.sampleMimeType?.substringAfter('/'))} · ${a.channelCount.positiveLog()} ch"
         val ui = c.uiState.value
         val track = ui.subtitleTracks.firstOrNull { it.isSelected || it.index == ui.selectedSubtitleTrackIndex }
         subtitle = if (track == null) UNKNOWN else "${logToken(track.language)} · ${logToken(track.codec)} · ${ui.subtitleDelayMs} ms"
-        if (player.isTunnelingEnabled || c.tunneledFirstFrameAssumed) {
-            if (!format.endsWith("TUNNEL?")) format += " · TUNNEL?"
-        } else {
-            if (dropped == null && v != null) dropped = 0
-            if (underruns == null && a != null) underruns = 0
+        // Zero reported events requires an observable decoder, not just a Format.
+        if (!tunnel) {
+            if (dropped == null && player.videoDecoderCounters?.droppedBufferCount == 0) dropped = 0
+            if (underruns == null && player.audioDecoderCounters != null) underruns = 0
         }
     }
 
@@ -425,7 +440,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         val log = PlaybackLog(id, visit, BuildConfig.VERSION_NAME, device, started, duration,
             if (live || c.livePlaybackLatched) "LIVE" else if (c.currentEpisode != null) "EP" else "VOD",
             protocol, end, rows, preparations, history.events(), history.samples(), history.omitted,
-            buffers, waited, marks, recovered, format, "$videoDecoder · $audioDecoder", audio, subtitle,
+            buffers, waited, marks, recovered, observation.summary(now), "$videoDecoder · $audioDecoder", audio, subtitle,
             dropped, underruns, "manifest=$manifests media=$media init=$initializations drm=$keys other=$other $window",
             "CPU " + (android.os.Process.getElapsedCpuTime() - cpuStart) + " ms", duration < history.until || bufferStart != null, ++serial,
             oldResponses, oldMisses, oldErrors, oldRedirects, oldFailures, reopens, sourceChanges)
