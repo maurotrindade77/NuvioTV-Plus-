@@ -672,7 +672,23 @@ internal fun PlayerRuntimeController.fetchSkipIntervals(id: String?, season: Int
 
     val video = currentVideoId
     val effectiveId = video?.takeIf { it.isNotBlank() } ?: id
-    val key = "$id|$effectiveId|$season|$episode"
+    val mapped = metaVideos.singleOrNull { it.id == video && it.episode == episode && it.season == season }
+        ?.takeIf { it.imdbId?.matches(Regex("tt[0-9]+")) == true && it.imdbSeason != null && it.imdbEpisode != null }
+    val lookupSeason = mapped?.imdbSeason ?: season
+    val lookupEpisode = mapped?.imdbEpisode ?: episode
+    val movie = contentType.equals("movie", true)
+    val parts = effectiveId.split(':')
+    val metaId = contentType?.let { type ->
+        metaRepository.getCachedMeta(type, id)?.imdbId
+            ?: metaRepository.getCachedMeta(type, parts.first())?.imdbId
+    }
+    val imdb = listOfNotNull(mapped?.imdbId, parts.first(), id.substringBefore(':'), metaId)
+        .firstOrNull { it.matches(Regex("tt[0-9]+")) }
+    val animeId = parts.getOrNull(1)
+    val absolute = parts.getOrNull(2)?.toIntOrNull() ?: episode
+    val anime = parts.first() in setOf("mal","kitsu") && animeId != null && absolute != null
+    if (!movie && !anime && (imdb == null || season == null || episode == null)) return
+    val key = "$id|$effectiveId|$season|$episode|$imdb|$lookupSeason|$lookupEpisode"
     if (skipIntroFetchedKey == key) return
     lateinit var request: kotlinx.coroutines.Job
     fun deliver(intervals: List<SkipInterval>) {
@@ -680,18 +696,11 @@ internal fun PlayerRuntimeController.fetchSkipIntervals(id: String?, season: Int
             currentSeason == season && currentEpisode == episode && contentId == id &&
             skipLookup === request && request.isActive) setApiSkipIntervals(intervals)
     }
-    val movie = contentType.equals("movie", true)
-    val parts = effectiveId.split(':')
-    val metaId = contentType?.let { type ->
-        metaRepository.getCachedMeta(type, id)?.imdbId
-            ?: metaRepository.getCachedMeta(type, parts.first())?.imdbId
+    if (skipIntroFetchedKey != null) {
+        // A late mapping supersedes the provisional number. Preserve local chapters.
+        apiSkipIntervals = emptyList()
+        recomputeMergedSkipIntervals()
     }
-    val imdb = listOfNotNull(id.substringBefore(':'), parts.first(), metaId)
-        .firstOrNull { it.matches(Regex("tt[0-9]+")) }
-    val animeId = parts.getOrNull(1)
-    val absolute = parts.getOrNull(2)?.toIntOrNull() ?: episode
-    val anime = parts.first() in setOf("mal","kitsu") && animeId != null && absolute != null
-    if (!movie && !anime && (imdb == null || season == null || episode == null)) return
     skipIntroFetchedKey = key
     // Lazy start also protects cache hits on Main.immediate and A → B → A switches.
     request = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
@@ -700,10 +709,10 @@ internal fun PlayerRuntimeController.fetchSkipIntervals(id: String?, season: Int
                 val result = when {
                     movie -> skipIntroRepository.getMovieSkipIntervals(id, effectiveId)
                     anime && parts.first()=="mal" -> skipIntroRepository.getSkipIntervalsForMal(
-                        requireNotNull(animeId), requireNotNull(absolute), imdb, season, episode)
+                        requireNotNull(animeId), requireNotNull(absolute), imdb, lookupSeason, lookupEpisode)
                     anime -> skipIntroRepository.getSkipIntervalsForKitsu(
-                        requireNotNull(animeId), requireNotNull(absolute), imdb, season, episode)
-                    else -> skipIntroRepository.getSkipIntervals(imdb, requireNotNull(season), requireNotNull(episode)) {
+                        requireNotNull(animeId), requireNotNull(absolute), imdb, lookupSeason, lookupEpisode)
+                    else -> skipIntroRepository.getSkipIntervals(imdb, requireNotNull(lookupSeason), requireNotNull(lookupEpisode)) {
                         if (isActive) deliver(it)
                     }
                 }
@@ -723,7 +732,7 @@ internal fun PlayerRuntimeController.fetchSkipIntervals(id: String?, season: Int
 private fun PlayerRuntimeController.setApiSkipIntervals(api: List<SkipInterval>) {
     apiSkipIntervals = api
     recomputeMergedSkipIntervals()
-    if (!isInBackground && !isReleasingPlayer && !_uiState.value.playbackEnded &&
+    if (hasRenderedFirstFrame && !isInBackground && !isReleasingPlayer && !_uiState.value.playbackEnded &&
         _uiState.value.pendingSeekPosition == null && pendingResumeProgress == null) {
         currentPlaybackPositionMs()?.takeIf { it >= 0L }?.let { updateActiveSkipInterval(it) }
     }

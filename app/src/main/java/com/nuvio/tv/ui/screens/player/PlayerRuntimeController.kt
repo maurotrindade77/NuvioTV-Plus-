@@ -958,6 +958,7 @@ class PlayerRuntimeController(
     }
 
     fun onCleared() {
+        skipIntroFetchedKey = null
         endUsage()
         markPlaybackAttempt(AttemptEvent.SESSION_EXIT)
         playerSession.close()

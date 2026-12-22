@@ -32,7 +32,8 @@ internal fun IntroDbSegmentsResponse.toSkipIntervals(movie: Boolean): List<SkipI
     if (!movie) return listOfNotNull(
         intro.toSkipIntervalOrNull("intro"),
         recap.toSkipIntervalOrNull("recap"),
-        outro.toSkipIntervalOrNull("outro")
+        outro.toSkipIntervalOrNull("outro"),
+        postCredits.toSkipIntervalOrNull("post-credits")
     )
     val credits = outro.toSkipIntervalOrNull("movie-credits")
     val scene = postCredits.toSkipIntervalOrNull("post-credits")
@@ -229,7 +230,8 @@ class SkipIntroRepository @Inject constructor(
         val chosen = LinkedHashMap<String, SkipInterval>()
         for (result in providerResults) {
             for (interval in result) {
-                val category = segmentCategory(interval.type) ?: continue
+                val category = if (interval.type == "post-credits") interval.type
+                    else segmentCategory(interval.type) ?: continue
                 chosen.putIfAbsent(category, interval)
             }
         }
