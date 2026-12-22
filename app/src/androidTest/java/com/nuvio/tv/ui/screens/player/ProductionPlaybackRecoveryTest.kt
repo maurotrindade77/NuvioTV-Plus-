@@ -751,13 +751,18 @@ class ProductionPlaybackRecoveryTest {
     }
 
     @Test(timeout = 65_000)
-    fun episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation() = channelPlayer("series") { scenario, controller, fixture ->
+    fun episodeFiltersKeepTheOriginalPlaybackUntilSourceConfirmation() = episodeConfirmation()
+
+    internal fun episodeConfirmation(chooseNext: ((PlayerRuntimeController, Video) -> Unit)? = null) = channelPlayer("series") { scenario, controller, fixture ->
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val episode = Video("a11-episode-2", "Second episode", null, null, season = 1, episode = 2, overview = null)
         scenario.onActivity {
             controller._uiState.update { it.copy(episodesAll = listOf(episode), episodesSelectedSeason = 1) }
-            controller.onEvent(PlayerEvent.OnShowEpisodesPanel)
-            controller.onEvent(PlayerEvent.OnEpisodeSelected(episode, manualSelection = true))
+            if (chooseNext != null) chooseNext(controller, episode)
+            else {
+                controller.onEvent(PlayerEvent.OnShowEpisodesPanel)
+                controller.onEvent(PlayerEvent.OnEpisodeSelected(episode, manualSelection = true))
+            }
         }
         scenario.awaitPlayback(controller, "controlled target episode sources") {
             uiState.value.showEpisodeStreams && uiState.value.episodeAllStreams.size == 4
@@ -767,6 +772,18 @@ class ProductionPlaybackRecoveryTest {
         scenario.onActivity {
             initialPlayer = controller._exoPlayer
             generation = controller.playbackHttpConsent.generation
+        }
+        if (chooseNext != null) {
+            scenario.onActivity {
+                assertEquals(episode.id, controller.uiState.value.episodeStreamsForVideoId)
+                controller.onEvent(PlayerEvent.OnBackFromEpisodeStreams)
+                assertEquals(fixture.vod, controller.currentStreamUrl)
+                assertFalse(controller.uiState.value.showEpisodesPanel)
+                chooseNext(controller, episode)
+            }
+            scenario.awaitPlayback(controller, "return to cached episode sources") {
+                uiState.value.showEpisodeStreams && uiState.value.episodeAllStreams.size == 4
+            }
         }
         val openLookups = fixture.lookups.get()
         val initialProbes = fixture.probes.get()

@@ -75,6 +75,10 @@ class C23SourceCardTest {
         text(filename).assertExists()
         val label = context.getString(R.string.streams_size, context.getString(R.string.unit_size_gb, "1.0"))
         text(label).assertExists()
+        // Establish a real navigation anchor before testing offset preservation.
+        card(0).performKeyInput { pressKey(Key.DirectionDown) }
+        card(1).assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+        card(0).assertIsFocused()
         val before = card(0).fetchSemanticsNode().boundsInRoot.top
         val badged = b.copy(badges = listOf(StreamBadge("C23", tagStyle = StreamBadge.STYLE_LABEL)))
         runOnIdle { input = listOf(badged, a2, a1) + tail }
