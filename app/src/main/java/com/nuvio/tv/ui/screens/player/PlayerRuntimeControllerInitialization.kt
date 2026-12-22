@@ -1225,7 +1225,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     val verified = transfer.verified(requested, list) ?: return
                     consumeHandoff()
                     _uiState.update { it.copy(pendingSeekPosition = null) }
-                    currentLog()?.handoff("VERIFIED", requested, verified)
+                    currentLog()?.handoff("VERIFIED", requested, verified,
+                        HlsSourceHandoff.Reason.MATCH, list.durationUs / 1000 - verified)
                     playbackRecoverySession.userLiveDelay = transfer.intentionalDelay
                     if (currentPosition != verified) seekTo(verified)
                     recordLoadingDiagnosticEvent("hls_handoff", "verified")
@@ -1554,6 +1555,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                             tryApplyPendingResumeProgress(this@apply)
                             val transfer = handoff?.takeIf { commandSerial == switchCommand }
+                            if (transfer == null && handoff != null) {
+                                currentLog()?.handoff("CANCELLED", null, null, HlsSourceHandoff.Reason.REQUEST_CHANGED)
+                            }
                             if (transfer == null && handoff?.original(_uiState.value.pendingSeekPosition) == true) {
                                 _uiState.update { it.copy(pendingSeekPosition = null) }
                             }
@@ -1565,7 +1569,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     if (decision.basis != HlsSourceHandoff.Basis.OVERRIDE) {
                                         playbackRecoverySession.userLiveDelay = transfer.intentionalDelay && decision.target != null
                                     }
-                                    currentLog()?.handoff(decision.basis.name, requested, decision.target)
+                                    currentLog()?.handoff(decision.basis.name, requested, decision.target,
+                                        decision.reason, decision.marginMs)
                                     decision.target
                                 } else requested
                                 _uiState.update { it.copy(pendingSeekPosition = null) }

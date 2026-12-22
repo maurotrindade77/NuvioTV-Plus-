@@ -237,12 +237,14 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         fact("HTTP 404 ${resource?.name ?: UNKNOWN} attempt=$attempt $action", true)
     }
 
-    fun handoff(status: String, requested: Long?, target: Long?) {
+    fun handoff(status: String, requested: Long?, target: Long?,
+                reason: HlsSourceHandoff.Reason? = null, marginMs: Long? = null) {
         targetSequence = sequence
         appliedTarget = target.takeIf { status == "VERIFIED" }
         handoffTarget = target
         val timeline = playerTimelineDefault(status)
-        fact("SOURCE $status requestedMs=${requested.timeLog()} targetMs=${target.timeLog()}$timeline $window", true)
+        val detail = if (reason == null) "" else " reason=$reason selectedTailMs=${marginMs.timeLog()}"
+        fact("SOURCE $status requestedMs=${requested.timeLog()} targetMs=${target.timeLog()}$timeline$detail $window", true)
     }
 
     private fun playerTimelineDefault(status: String): String {

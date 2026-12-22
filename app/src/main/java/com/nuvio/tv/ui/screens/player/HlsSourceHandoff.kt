@@ -24,7 +24,11 @@ internal class HlsSourceHandoff private constructor(
     }
 
     enum class Basis { VERIFIED, USER_DELAY, WINDOW_DELAY, DEFAULT, OVERRIDE }
-    data class Decision(val basis: Basis, val target: Long?)
+    enum class Reason {
+        REQUEST_CHANGED, NO_PLAYLIST, FINITE, MATCH, LIVE_UNMATCHED, INCOMPATIBLE_WINDOW,
+        USER_INTENT, SHORT_TAIL, NOT_BEHIND_DEFAULT, DELAY
+    }
+    data class Decision(val basis: Basis, val target: Long?, val reason: Reason, val marginMs: Long?)
 
     val intentionalDelay get() = deliberate
 
@@ -32,20 +36,28 @@ internal class HlsSourceHandoff private constructor(
         decide(requested, next).target
 
     fun decide(requested: Long, next: HlsMediaPlaylist?, defaultMs: Long? = null): Decision {
-        if (requested != position || next == null || next.hasEndTag) return Decision(Basis.OVERRIDE, requested)
-        val mapped = sharedPosition(previous, next, position) ?: proof?.destination(next, previous, position)
-        if (mapped != null) return Decision(Basis.VERIFIED, mapped)
-        val fallback = Decision(Basis.DEFAULT, null)
-        if (followingLive) return fallback
-        val delayed = delayedPosition(previous, next, position) ?: return fallback
-        if (deliberate) return Decision(Basis.USER_DELAY, delayed)
+        if (requested != position) return Decision(Basis.OVERRIDE, requested, Reason.REQUEST_CHANGED, null)
+        if (next == null) return Decision(Basis.OVERRIDE, requested, Reason.NO_PLAYLIST, null)
+        if (next.hasEndTag) return Decision(Basis.OVERRIDE, requested, Reason.FINITE, null)
 
-        // A stall can put an otherwise live viewer just outside followsLive.
-        // Never transplant a window-relative clock. Only retain an observable
-        // lag behind B's normal start, with enough published media in reserve.
-        if (!HlsLiveOverlap.safeTail(next, delayed * 1000) ||
-            (defaultMs != null && delayed >= defaultMs)) return fallback
-        return Decision(Basis.WINDOW_DELAY, delayed)
+        // Margin refers to the point actually selected, never to an assumed equivalent scene.
+        fun selected(basis: Basis, target: Long?, reason: Reason): Decision {
+            val duration = next.durationUs / 1000
+            val point = target ?: defaultMs
+            val margin = point?.takeIf { it in 0..duration }?.let { duration - it }
+            return Decision(basis, target, reason, margin)
+        }
+        val mapped = sharedPosition(previous, next, position) ?: proof?.destination(next, previous, position)
+        if (mapped != null) return selected(Basis.VERIFIED, mapped, Reason.MATCH)
+        if (followingLive) return selected(Basis.DEFAULT, null, Reason.LIVE_UNMATCHED)
+        val delayed = delayedPosition(previous, next, position)
+            ?: return selected(Basis.DEFAULT, null, Reason.INCOMPATIBLE_WINDOW)
+        if (deliberate) return selected(Basis.USER_DELAY, delayed, Reason.USER_INTENT)
+
+        // Never transplant a window-relative clock or force a stalled viewer closer to the edge.
+        if (!HlsLiveOverlap.safeTail(next, delayed * 1000)) return selected(Basis.DEFAULT, null, Reason.SHORT_TAIL)
+        if (defaultMs != null && delayed >= defaultMs) return selected(Basis.DEFAULT, null, Reason.NOT_BEHIND_DEFAULT)
+        return selected(Basis.WINDOW_DELAY, delayed, Reason.DELAY)
     }
 
     companion object {
