@@ -3,11 +3,26 @@
 set -euo pipefail
 # Counterbalance build order on one disposable AVD. Reinstall both debug
 # packages for each leg so neither app data nor a downgrade affects the pair.
+if [[ "$TCL_LAB_STAGE" == paired ]]; then
+    [[ "$TCL_ANDROID_FIXTURES_ONLY" == true && "$GITHUB_ACTIONS" == true && "${adb[2]}" == emulator-5554 ]]
+    # No injected playback commands. Prevent the TV fixture from sleeping during long runs.
+    "${adb[@]}" shell svc power stayon true
+    "${adb[@]}" shell settings put system screen_off_timeout 7200000
+    if [[ "$C17_LAB" == repair-A ]]; then TCL_LAB_STAGE=repair; fi
+fi
 if [[ "$C17_LAB" == repair-ACCA || "$C17_LAB" == repair-CAAC ]]; then
-    [[ "$TCL_LAB_STAGE" == repair && "$TCL_ANDROID_FIXTURES_ONLY" == true &&
+    [[ "$TCL_LAB_STAGE" == paired && "$TCL_ANDROID_FIXTURES_ONLY" == true &&
        "$GITHUB_ACTIONS" == true && "${adb[2]}" == emulator-5554 ]]
     order=${C17_LAB#*-}
-    control_tree
+    # Match the migration suite. Finish both builds before the first observation
+    # and reuse their exact debug APKs on the same fresh TV runner.
+    assemble_both
+    for tree in "$control" "$root"; do
+        cd "$tree"
+        "${gradle[@]}" :app:assembleFullDebug :app:assembleFullDebugAndroidTest
+    done
+    cd "$root"
+    TCL_LAB_STAGE=repair
     for leg in 0 1 2 3; do
         (
             C17_LAB="repair-${order:leg:1}-p$leg"
@@ -66,8 +81,10 @@ if [[ "$TCL_LAB_STAGE" == overlap ]]; then
     python3 scripts/c17/overlap-trace.py
     git diff -- app/src/main app/src/androidTest/java > "$results/overlap.diff"
 fi
-assemble_lab
-"${gradle[@]}" :app:assembleFullDebug :app:assembleFullDebugAndroidTest
+if [[ "$C17_LAB" != repair-?-p? ]]; then
+    assemble_lab
+    "${gradle[@]}" :app:assembleFullDebug :app:assembleFullDebugAndroidTest
+fi
 out="$results/$C17_LAB"
 mkdir -p "$out"
 git rev-parse HEAD > "$out/revision.txt"
