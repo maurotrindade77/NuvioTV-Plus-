@@ -54,6 +54,7 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
     val timeouts = AtomicInteger()
     val attempts = AtomicInteger()
     val delayedBodies = AtomicInteger()
+    val delayedLists = AtomicInteger()
     val windowControl = case.startsWith("window-")
     private fun publishedA(t: Long): Int {
         // Keep serving valid 200 playlists while the simulated publisher pauses.
@@ -183,11 +184,19 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
                     repeat(30) { append("#EXTINF:3.003,\n/s/1/0/${first+it}.ts\n") }
                 })
             }
+            // A frozen 200 response for > 3.5 target durations triggers the
+            // playlist-stuck path on both builds. Here the publisher still
+            // pauses for 10.5 s, but the outstanding refresh waits for the
+            // next real media sequence. No artificial seek or player retry.
+            if (!b && case=="window-list" && t in 15500L until 22512L && delayedLists.compareAndSet(0,1)) {
+                while (age<22512L) Thread.sleep(25)
+                record("sportHeldRefresh=$t released=$age")
+            }
             val suggestion = !b || variant.publish(this, study.switchContentMs)
             val first=if(b) sequence(age) else origin(false)
             val step=if(b) 5 else 1
             val count=if(b) 10 else 20
-            if (windowControl) record("sportPublished=$t first=$first count=$count")
+            if (windowControl) record("sportPublished=$age first=$first count=$count")
             val length=if(b) "15.015" else "3.003"
             return response.setBody(buildString {
                 append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${step*3}\n#EXT-X-MEDIA-SEQUENCE:${first/step}\n")
@@ -599,6 +608,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     if (server.windowControl) {
                         check(!did && lastPair>35000)
                         if (case=="window-body") check(server.delayedBodies.get()==1)
+                        if (case=="window-list") check(server.delayedLists.get()==1)
                     } else {
                         check(did && lastPair-switchTime>=60000)
                         if (case=="aba") check(second)
