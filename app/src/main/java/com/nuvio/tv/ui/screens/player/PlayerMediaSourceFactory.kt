@@ -23,7 +23,6 @@ import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
@@ -314,7 +313,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 .followPlaybackRedirects(rangeAccess)
                 .apply { if (rangeAccess.transportOwner != null) eventListenerFactory(PlaybackConnectionEvents.scopedTo(rangeAccess, resolverMode(playbackHttpClient.dns))) }
                 .build()
-            val okHttpFactory = OkHttpDataSource.Factory(rangeClient).setUserAgent(DEFAULT_USER_AGENT)
+            val okHttpFactory = ParallelRangeDataSource.rangeFactory(rangeClient).setUserAgent(DEFAULT_USER_AGENT)
             rangeAccess.usage?.let(okHttpFactory::setTransferListener)
             val sessionChunkBytes = parallelChunkSizeKb
                 .coerceAtMost(com.nuvio.tv.ui.screens.settings.MemoryBudget.tierMaxChunkMb * 1024)

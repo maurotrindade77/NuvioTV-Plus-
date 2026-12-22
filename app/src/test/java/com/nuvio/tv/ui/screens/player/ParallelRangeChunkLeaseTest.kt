@@ -4,7 +4,6 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.upstream.Allocation
 import io.mockk.every
 import io.mockk.mockk
@@ -117,8 +116,8 @@ class ParallelRangeChunkLeaseTest {
         server.start()
     }
 
-    private fun source(continuation: Boolean = true) = ParallelRangeDataSource(
-        OkHttpDataSource.Factory(OkHttpClient()),
+    private fun source(continuation: Boolean = true, client: OkHttpClient = OkHttpClient()) = ParallelRangeDataSource(
+        ParallelRangeDataSource.rangeFactory(client),
         parallelConnections = 2,
         chunkSize = CHUNK,
         useNativeMemory = true,
@@ -413,6 +412,55 @@ class ParallelRangeChunkLeaseTest {
         assertEquals("bytes read from freed or reused chunk memory, ${reader.stats()}", 0, reader.mismatches)
         assertEquals(file.size.toLong(), reader.position)
         assertAllMemoryReturned()
+    }
+
+    @Test
+    fun `a download finished during dispatch is owned before the session can close`() {
+        serve()
+        val source = source()
+        var completed = false
+        val shutdown = Thread { teardownSessions() }
+        // An executor can finish the work before execute() returns. Observe the
+        // same map that teardown enumerates, without a sleep or a simulated free.
+        source.prestartChunk0(fileUri) { task ->
+            task.run()
+            val session = field(source, "session")!!
+            val entries = field(session, "futures") as Map<*, *>
+            val result = entries[0L] as? CompletableFuture<*>
+            completed = result != null && result.isDone && !result.isCompletedExceptionally
+            shutdown.start()
+            shutdown.join(3000)
+        }
+        shutdown.join(5000)
+        assertFalse(shutdown.isAlive)
+        assertEquals(1, memory.allocated.get())
+        source.close()
+        assertAllMemoryReturned()
+        assertTrue("completed allocation invisible to session teardown", completed)
+    }
+
+
+    @Test
+    fun delayedBodyCancellationBelongsToTheChunkWorker() {
+        val cancelled = CountDownLatch(1)
+        val reading = CountDownLatch(1)
+        val client = OkHttpClient.Builder().eventListener(object : okhttp3.EventListener() {
+            override fun canceled(call: okhttp3.Call) { cancelled.countDown() }
+        }).build()
+        server.enqueue(MockResponse().setResponseCode(206)
+            .setHeader("Content-Range", "bytes 0-65535/2097152")
+            .setBody(Buffer().write(file, 0, CHUNK.toInt()))
+            .setBodyDelay(8, TimeUnit.SECONDS))
+        server.start()
+        ParallelRangeDataSource.allocateChunk = { size -> memory.allocate(size).also { reading.countDown() } }
+        val source = source(client = client)
+        source.prestartChunk0(fileUri)
+        assertTrue(reading.await(5, TimeUnit.SECONDS))
+        teardownSessions()
+        assertTrue("call must be cancelled before the delayed body arrives", cancelled.await(2, TimeUnit.SECONDS))
+        source.close()
+        assertAllMemoryReturned()
+        assertEquals(1, server.requestCount)
     }
 
     private companion object {

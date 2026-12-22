@@ -4,7 +4,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nuvio.tv.ui.screens.player.ParallelRangeDataSource
 import com.nuvio.tv.ui.screens.player.PlayerPlaybackNetworking
 import kotlinx.coroutines.launch
@@ -94,7 +93,7 @@ object StreamSpeedTester {
         var sampler: kotlinx.coroutines.Job? = null
         try {
             ParallelRangeDataSource.releaseRetainedSession()
-            val okHttpFactory = OkHttpDataSource.Factory(PlayerPlaybackNetworking.playbackHttpClient).apply {
+            val okHttpFactory = ParallelRangeDataSource.rangeFactory(PlayerPlaybackNetworking.playbackHttpClient).apply {
                 setDefaultRequestProperties(headers)
             }
             val dataSource = ParallelRangeDataSource(

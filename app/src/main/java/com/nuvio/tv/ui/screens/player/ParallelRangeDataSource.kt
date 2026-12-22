@@ -14,6 +14,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.ThreadPoolExecutor
@@ -30,6 +31,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.media3.exoplayer.upstream.Allocation
 import androidx.media3.exoplayer.upstream.DefaultAllocatorNative
 
+import okhttp3.Call
 import java.nio.ByteBuffer
 import java.util.LinkedHashMap
 
@@ -72,6 +74,15 @@ internal class ParallelRangeDataSource(
         internal var allocateChunk: (Int) -> Allocation? = { DefaultAllocatorNative.createAllocation(it) }
         @VisibleForTesting
         internal var freeChunk: (Allocation) -> Unit = { DefaultAllocatorNative.freeAllocation(it) }
+
+        // OkHttpDataSource creates its Call synchronously on the opening thread.
+        // The same factory is also used for probes and sequential reads. Only an
+        // actual chunk open binds a call, and the binding ends before body reads.
+        private val openingChunk = ThreadLocal<(Call) -> Unit>()
+
+        internal fun rangeFactory(client: Call.Factory) = OkHttpDataSource.Factory { request ->
+            client.newCall(request).also { call -> openingChunk.get()?.invoke(call) }
+        }
 
         private val readBufferLocal = object : ThreadLocal<ByteArray>() {
             override fun initialValue(): ByteArray = ByteArray(READ_BUFFER_SIZE)
@@ -186,7 +197,7 @@ internal class ParallelRangeDataSource(
             @Volatile var lastDepthStepAtMs: Long = 0L
             @Volatile var depthStepIntervalMs: Long = RATE_LIMIT_DEPTH_STEP_BASE_MS
             val rateLimitEscalation = AtomicInteger(0)
-            val activeSources: MutableSet<DataSource> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+            val activeCalls: MutableSet<Call> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
             val inFlight = ConcurrentHashMap<Long, InFlightChunk>()
             @Volatile var lastUsedAtMs: Long = SystemClock.uptimeMillis()
@@ -315,16 +326,18 @@ internal class ParallelRangeDataSource(
         }
 
         private fun teardownSessionLocked(session: ChunkSession, poolCap: Int) {
-            session.abandoned.set(true)
-            session.activeSources.forEach { ds ->
-                try { ds.close() } catch (_: Exception) {}
-            }
-            session.activeSources.clear()
-            val indices = session.futures.keys.toList()
-            for (index in indices) {
+            // Pair with reservation below. No worker can start with an unpublished
+            // allocation, and no new reservation can appear after this point.
+            synchronized(session.futures) { session.abandoned.set(true) }
+            // Only the reading worker may close the Media3 source. Concurrent
+            // close/read can enter the same Okio timeout twice and lose a chunk.
+            session.activeCalls.forEach { it.cancel() }
+            session.activeCalls.clear()
+            // A concurrent reader may already have removed its own failed request.
+            // Only the thread removing an entry owns its cancellation or release.
+            for (index in session.futures.keys) {
                 evictFuture(session, index, poolCap)
             }
-            session.futures.clear()
             session.lastTouch.clear()
             session.inFlight.clear()
         }
@@ -997,17 +1010,6 @@ internal class ParallelRangeDataSource(
         Log.d(TAG, "Continuation open at $position, $length bytes to boundary $end")
     }
 
-    private fun releaseInFlightBuffer(
-        activeSession: ChunkSession,
-        chunkIndex: Long,
-        inFlight: InFlightChunk,
-        buffer: PooledBuffer
-    ) {
-        inFlight.buffer = null
-        activeSession.inFlight.remove(chunkIndex, inFlight)
-        releaseBuffer(buffer)
-    }
-
     private fun escalateReaderBlockedChunk(
         activeSession: ChunkSession,
         chunkIndex: Long,
@@ -1204,39 +1206,38 @@ internal class ParallelRangeDataSource(
         }
     }
 
-    private fun ensureChunkScheduled(chunkIndex: Long) {
+    private fun ensureChunkScheduled(chunkIndex: Long, executor: Executor = sharedExecutor) {
         val activeSession = session ?: return
 
         enforceSessionCap(activeSession, protectIndex = chunkIndex, poolCap = maxPoolSize)
-        activeSession.futures.computeIfAbsent(chunkIndex) {
-            val future = CompletableFuture<DownloadedChunk>()
+        if (activeSession.abandoned.get() || activeSession.futures.containsKey(chunkIndex)) return
+        val future = CompletableFuture<DownloadedChunk>()
+        synchronized(activeSession.futures) {
+            if (activeSession.abandoned.get() || activeSession.futures.putIfAbsent(chunkIndex, future) != null) return
             activeSession.touch(chunkIndex)
-            Log.d(TAG, "Scheduling chunk $chunkIndex")
+        }
+        // Never submit work inside computeIfAbsent. The executor can finish a
+        // request before that callback returns and publishes its future.
+        Log.d(TAG, "Scheduling chunk $chunkIndex")
+        traceQueue()
+        executor.execute {
             traceQueue()
-            sharedExecutor.execute {
-                traceQueue()
-                try {
-                    if (!future.isCancelled && !activeSession.abandoned.get()) {
-                        val result = downloadChunk(activeSession, chunkIndex, future)
-                        if (!future.complete(result)) {
-                            releaseBuffer(result.buffer)
-                        }
-                    } else if (future.isCancelled) {
-
-                    } else {
-                        future.completeExceptionally(IOException("Session abandoned"))
-                    }
-                } catch (e: Exception) {
-                    future.completeExceptionally(e)
-                } catch (e: OutOfMemoryError) {
-
-                    drainIdleBuffers(activeSession.chunkSize)
-                    future.completeExceptionally(
-                        IOException("Native chunk buffer allocation failed (out of memory)", e)
-                    )
+            try {
+                if (future.isCancelled) return@execute
+                if (activeSession.abandoned.get()) {
+                    future.completeExceptionally(IOException("Session abandoned"))
+                    return@execute
                 }
+                val result = downloadChunk(activeSession, chunkIndex, future)
+                if (!future.complete(result)) releaseBuffer(result.buffer)
+            } catch (e: Exception) {
+                future.completeExceptionally(e)
+            } catch (e: OutOfMemoryError) {
+                drainIdleBuffers(activeSession.chunkSize)
+                future.completeExceptionally(
+                    IOException("Native chunk buffer allocation failed (out of memory)", e)
+                )
             }
-            future
         }
     }
 
@@ -1287,7 +1288,7 @@ internal class ParallelRangeDataSource(
 
         val ds = upstreamFactory.createDataSource()
         transferListeners.forEach { ds.addTransferListener(it) }
-        activeSession.activeSources.add(ds)
+        var activeCall: Call? = null
         try {
             val uri = activeSession.resolvedUri ?: activeSession.requestUri
             val spec = DataSpec.Builder()
@@ -1298,14 +1299,23 @@ internal class ParallelRangeDataSource(
 
             if (future.isCancelled || activeSession.abandoned.get()) throw IOException("Cancelled")
             Log.d(TAG, "Starting chunk download: idx=$chunkIndex, range=$start-$end")
-            ds.open(spec)
+            openingChunk.set { call ->
+                activeCall = call
+                activeSession.activeCalls.add(call)
+                if (activeSession.abandoned.get() || future.isCancelled) call.cancel()
+            }
+            try {
+                ds.open(spec)
+            } finally {
+                openingChunk.remove()
+            }
 
             val expectedBytes = if (sessionLength > 0L) end - start else -1L
             val chunk = readIntoChunk(activeSession, chunkIndex, ds, future, expectedBytes, allowStallRestart)
             Log.d(TAG, "Successfully downloaded chunk $chunkIndex, size=${chunk.size} bytes")
             return chunk
         } finally {
-            activeSession.activeSources.remove(ds)
+            activeCall?.let { activeSession.activeCalls.remove(it) }
             try { ds.close() } catch (_: Exception) {}
         }
     }
@@ -1443,9 +1453,27 @@ internal class ParallelRangeDataSource(
         allowStallRestart: Boolean = true
     ): DownloadedChunk {
         val buffer = acquireBuffer()
+        var returned = false
+        try {
+            val inFlight = InFlightChunk(buffer)
+            activeSession.inFlight[chunkIndex] = inFlight
+            try {
+                val size = fillChunk(activeSession, chunkIndex, ds, future, expectedBytes, allowStallRestart, buffer, inFlight)
+                buffer.byteBuffer.flip()
+                return DownloadedChunk(buffer, size).also { returned = true }
+            } finally {
+                inFlight.buffer = null
+                activeSession.inFlight.remove(chunkIndex, inFlight)
+            }
+        } finally {
+            if (!returned) releaseBuffer(buffer)
+        }
+    }
 
-        val inFlight = InFlightChunk(buffer)
-        activeSession.inFlight[chunkIndex] = inFlight
+    private fun fillChunk(
+        activeSession: ChunkSession, chunkIndex: Long, ds: DataSource, future: CompletableFuture<*>,
+        expectedBytes: Long, allowStallRestart: Boolean, buffer: PooledBuffer, inFlight: InFlightChunk,
+    ): Int {
         val tempArray = readBufferLocal.get()!!
         var totalRead = 0
         var consecutiveZeroReads = 0
@@ -1535,18 +1563,11 @@ internal class ParallelRangeDataSource(
                 throw IOException("Short chunk: read $totalRead of $expectedBytes bytes")
             }
         } catch (e: Exception) {
-            releaseInFlightBuffer(activeSession, chunkIndex, inFlight, buffer)
-            if (activeSession.abandoned.get()) throw IOException("Session abandoned")
+            if (activeSession.abandoned.get()) throw IOException("Session abandoned", e)
             throw e
         }
-        if (activeSession.abandoned.get()) {
-            releaseInFlightBuffer(activeSession, chunkIndex, inFlight, buffer)
-            throw IOException("Session abandoned")
-        }
-
-        activeSession.inFlight.remove(chunkIndex, inFlight)
-        buffer.byteBuffer.flip()
-        return DownloadedChunk(buffer, totalRead)
+        if (activeSession.abandoned.get()) throw IOException("Session abandoned")
+        return totalRead
     }
 
     private fun parseContentRangeTotal(headers: Map<String, List<String>>): Long {
@@ -1787,13 +1808,13 @@ internal class ParallelRangeDataSource(
         return readSize
     }
 
-    internal fun prestartChunk0(uri: Uri) {
+    internal fun prestartChunk0(uri: Uri, executor: Executor = sharedExecutor) {
         val pending = obtainPendingSession(
             uri, emptyMap(), chunkSize, sessionChunkCap, maxPoolSize, effectivePrefetchDepth
         ) ?: return
         session = pending
         try {
-            ensureChunkScheduled(0L)
+            ensureChunkScheduled(0L, executor)
             Log.i(
                 TAG,
                 "PRESTART: scheduled chunk 0 ahead of player build " +
