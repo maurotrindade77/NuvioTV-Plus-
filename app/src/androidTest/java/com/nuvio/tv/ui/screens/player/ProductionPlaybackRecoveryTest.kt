@@ -1549,7 +1549,7 @@ class ProductionPlaybackRecoveryTest {
     fun c21NavigateWhilePlaying() = channelPlayer("series") { scenario,c,fixture ->
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val version = context.packageManager.getPackageInfo(context.packageName,0).longVersionCode
-        check(version in 1106L..1115L)
+        check(version in 1106L..1116L)
         val originalOrderOnly = version >= 1108L
         val baseline = version == 1106L
         val meter = (context.applicationContext as com.nuvio.tv.NuvioApplication).profileStores.get().usageMeter
