@@ -86,8 +86,12 @@ private class PlaybackRedirectPolicy(
                 if (source.isHttps && !destination.isHttps && httpPermit?.active != true) {
                     throw stop(MediaRedirectStop.DOWNGRADE)
                 }
-                val request = redirectedRequest(reply.request, reply.code, destination)
+                val redirected = redirectedRequest(reply.request, reply.code, destination)
                     ?: throw stop(MediaRedirectStop.UNSAFE_METHOD)
+                val grant = !revalidateSource && followedHops == 0 && source.isHttps && destination.isHttps &&
+                    reply.handshake != null && (reply.request.method == "GET" || reply.request.method == "HEAD")
+                val request = redirected.newBuilder().tag(FirstTlsRedirect::class.java,
+                    if (grant) FirstTlsRedirect else null).build()
                 if (!visited.add(request.redirectKey())) throw stop(MediaRedirectStop.LOOP)
                 if (followedHops == MAX_HOPS) throw stop(MediaRedirectStop.LIMIT)
                 if (source.isHttps && !destination.isHttps && httpPermit?.authorizeHttp() != true) {

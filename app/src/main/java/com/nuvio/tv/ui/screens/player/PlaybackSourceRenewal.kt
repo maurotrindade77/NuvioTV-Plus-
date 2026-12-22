@@ -117,6 +117,7 @@ internal data class PlaybackRecoveryFailure(
     val retryAfterMs: Long? = null,
     val stalledAtPosition: Long? = null,
     val liveWindow: Boolean = false,
+    val freshRepresentation: Boolean = false,
 )
 
 // Media3 can prepare a failed, idle player with its existing item. Keep the
@@ -130,6 +131,12 @@ internal fun PlaybackRecoveryFailure.canRetryLiveSegment(
 /** A successful prepare can end an incident, but cannot refund that source's requests. */
 internal class PlaybackRecoverySession {
     val liveWindow = LiveWindowRecoveryBudget()
+    private var restartedFile = false
+    fun reserveFileRestart(): Boolean {
+        if (restartedFile) return false
+        restartedFile = true
+        return true
+    }
     var userLiveDelay = false
     var hlsBudget = HlsRepairBudget()
         private set
@@ -170,6 +177,7 @@ internal class PlaybackRecoverySession {
         serverDeadlineMs = 0L
         attemptedUrls.clear()
         userLiveDelay = false
+        restartedFile = false
         continuity = PlaybackSourceContinuity()
         playbackNetwork = null
     }
@@ -255,6 +263,19 @@ internal fun PlayerRuntimeController.handleNetworkPlaybackFailure(
     val http = currentStreamUrl.toHttpUrlOrNull()
     val rtsp = currentStreamUrl.startsWith("rtsp://", ignoreCase = true)
     if ((!rtsp && http == null) || PlayerMediaSourceFactory.isLoopbackUrl(currentStreamUrl)) return false
+    val conflict = error.findCause<MediaIntervalFailure>()
+    if (conflict != null) {
+        // Never mix byte ranges from two representations. Only a clean reopen of the
+        // same uncached item is eligible, once per source session, at a media time.
+        if (playbackRecovery != null) cancelPlaybackSourceRenewal()
+        if (conflict.reason != IntervalIssue.ETAG || live || rtsp || !hasRenderedFirstFrame ||
+            mediaSourceFactory.vodCacheEnabled || mediaSourceFactory.useParallelConnections ||
+            position !in 1L until (_exoPlayer?.duration ?: 0L) ||
+            playbackRecoverySession.continuity.continuousLive ||
+            !playbackRecoverySession.reserveFileRestart()) return false
+        return startPlaybackRecovery(PlaybackRecoveryFailure(message, null, null, false, false, true,
+            freshRepresentation = true), RenewalResume(position, paused))
+    }
     val status = response?.responseCode
     val expiryHint = currentStreamUrl == linkCacheSourceUrl || currentStreamUrl.hasLikelyExpiringPlaybackCredentials()
     val renewable = http != null && !currentAddonSourceKey.isNullOrBlank() && resource != RejectedMediaResource.KEY &&
@@ -363,6 +384,10 @@ private fun PlayerRuntimeController.isCurrent(incident: PlaybackRecoveryIncident
 private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackRecoveryIncident) {
     sourceRenewalJob?.cancel()
     sourceFallbackJob?.cancel()
+    if (incident.failure.freshRepresentation && incident.attempts > 0) {
+        endMediaRecovery(incident)
+        return
+    }
     if (!incident.failure.liveWindow && incident.attempts >= 5) {
         incidents.signal("LIMIT", true)
         endMediaRecovery(incident)
@@ -382,6 +407,11 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
     val failure = incident.failure
     val guard = if (failure.stalledAtPosition != null && incident.resumePosition != null &&
         incident.attempts == 0 && _exoPlayer?.playbackState == Player.STATE_BUFFERING) vodSample() else null
+    // A live segment can arrive after the watchdog fires but before the scheduled
+    // stop. Check again after every suspension, including connectivity changes.
+    val liveGuard = if (failure.stalledAtPosition != null && incident.resumePosition == null &&
+        incident.attempts == 0) _exoPlayer?.takeIf { it.playbackState == Player.STATE_BUFFERING }
+            ?.let { it.currentPosition to it.totalBufferedDuration } else null
     val now = SystemClock.elapsedRealtime()
     val wait = incident.delayMs(now)
     if (failure.status == 404) {
@@ -404,6 +434,18 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             if (!token.valid() || incident.paused) {
                 sourceRenewalJob = null
                 return false
+            }
+            if (liveGuard != null) {
+                val player = _exoPlayer ?: return false
+                if (player.playbackState == Player.STATE_BUFFERING && player.playerError == null &&
+                    (player.currentPosition - liveGuard.first >= 250 ||
+                        player.totalBufferedDuration - liveGuard.second >= 250)) {
+                    sourceRenewalJob = null
+                    finishSpontaneousRefill()
+                    currentLog()?.transport("LIVE REFILL")
+                    maybeScheduleStallWatchdog()
+                    return false
+                }
             }
             if (guard != null) {
                 val player = _exoPlayer ?: return false
@@ -500,8 +542,18 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         }
 
         if (!permitted()) return@launch
+        val existing = _exoPlayer
+        // An unsuccessful refresh did not change the media item. Do not retire
+        // a usable transport merely because the add-on returned no replacement.
+        val retrySegment = replacement == null && existing != null && failure.canRetryLiveSegment(
+            attempt, sameTransport = !changedNetwork && exoHttpAttempt?.transportCancelled == false,
+            liveHls = incident.session.continuity.continuousLive &&
+                existing.currentManifest is androidx.media3.exoplayer.hls.HlsManifest,
+            resumeMs = incident.resumePosition,
+        ) && existing.playbackState == Player.STATE_IDLE &&
+            existing.playerError?.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
         incident.preparing = true
-        if (lookup != null) {
+        if (lookup != null && !retrySegment) {
             exoHttpAttempt?.cancelTransport()
             if (!isCurrent(incident) || !isActive || !token.valid()) return@launch
             _exoPlayer?.stop()
@@ -514,6 +566,8 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             detail = "incident=${incident.id} attempt=$attempt resource=${failure.resource} status=${failure.status}")
         fun logRecovery(action: String) {
             if (failure.status == 404) currentLog()?.recovery404(attempt, failure.resource, action)
+            else if (failure.freshRepresentation) currentLog()?.transport("ETAG $action")
+            else if (stalledAt != null) currentLog()?.transport("STALL $action")
         }
         if (replacement != null) {
             logRecovery("RENEW")
@@ -523,14 +577,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             if (autoSelected) autoSelectedSourceUrl = currentStreamUrl
         } else {
             val player = _exoPlayer
-            val retrySegment = player != null && failure.canRetryLiveSegment(
-                attempt, sameTransport = lookup == null && !changedNetwork && exoHttpAttempt?.transportCancelled == false,
-                liveHls = incident.session.continuity.continuousLive &&
-                    player.currentManifest is androidx.media3.exoplayer.hls.HlsManifest,
-                resumeMs = resume.position,
-            ) && player.playbackState == Player.STATE_IDLE &&
-                player.playerError?.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
-            if ((attempt == 1 || retrySegment) && player != null && exoHttpAttempt?.transportCancelled != true &&
+            if (!failure.freshRepresentation && (attempt == 1 || retrySegment) && player != null && exoHttpAttempt?.transportCancelled != true &&
                 liveWindowRecovery?.failed != true
             ) {
                 logRecovery("PREPARE")

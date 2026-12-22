@@ -90,7 +90,7 @@ internal fun PlayerRuntimeController.attemptStartupRecovery(
  * Decoder-init and DRM errors are considered fatal.
  */
 internal fun isRetryablePlaybackError(error: PlaybackException): Boolean {
-    if (error.findCause<MediaRedirectFailure>() != null) return false
+    if (error.findCause<MediaRedirectFailure>() != null || error.findCause<MediaIntervalFailure>() != null) return false
     return when (error.errorCode) {
         // --- Source / IO errors (the 2xxx range) ---
         PlaybackException.ERROR_CODE_IO_UNSPECIFIED,

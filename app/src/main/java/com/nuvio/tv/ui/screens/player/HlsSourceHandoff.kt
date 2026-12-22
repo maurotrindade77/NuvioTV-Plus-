@@ -88,12 +88,59 @@ internal class HlsSourceHandoff private constructor(
             return (next.durationUs - delayUs) / 1000
         }
 
+        // A second playlist can regroup the same contiguous TS bytes. Two shared
+        // boundaries must bracket the scene and agree on elapsed media time.
+        // Never convert a byte count to time from bitrate or use wall time alone.
+        private fun sharedByteWindow(old: HlsMediaPlaylist, next: HlsMediaPlaylist, time: Long): Long? {
+            if (old.discontinuitySequence != next.discontinuitySequence ||
+                old.trailingParts.isNotEmpty() || next.trailingParts.isNotEmpty()) return null
+            val file = UriUtil.resolve(old.baseUri, old.segments.first().url)
+            if (!file.startsWith("https://") || !file.substringBefore('?').endsWith(".ts",true)) return null
+            fun boundaries(p: HlsMediaPlaylist): Map<Long,Long>? {
+                val result = mutableMapOf<Long,Long>()
+                var end = p.segments.first().byteRangeOffset
+                if (end < 0) return null
+                for (s in p.segments) {
+                    if (s.byteRangeOffset != end || s.byteRangeLength <= 0 || s.byteRangeLength % 188 != 0L ||
+                        s.byteRangeLength > Long.MAX_VALUE - end || s.durationUs !in 1..60_000_000L ||
+                        s.hasGapTag || s.relativeDiscontinuitySequence != 0 || s.parts.isNotEmpty() ||
+                        s.initializationSegment != null || s.drmInitData != null || s.fullSegmentEncryptionKeyUri != null ||
+                        UriUtil.resolve(p.baseUri, s.url) != file) return null
+                    result[end] = s.relativeStartTimeUs
+                    end += s.byteRangeLength
+                }
+                result[end] = p.durationUs
+                return result
+            }
+            val source = boundaries(old) ?: return null
+            val target = boundaries(next) ?: return null
+            var delta: Long? = null
+            var before = false
+            var after = false
+            var anchors = 0
+            for ((offset, at) in source) {
+                val other = target[offset] ?: continue
+                if (delta != null && other - at != delta) return null
+                delta = other - at
+                anchors++
+                if (at <= time) before = true else after = true
+            }
+            if (anchors < 3 || !before || !after) return null
+            val mapped = time + (delta ?: return null)
+            if (!HlsLiveOverlap.safeTail(next, mapped) || old.hasProgramDateTime && next.hasProgramDateTime &&
+                old.startTimeUs + time != next.startTimeUs + mapped) return null
+            return mapped / 1000
+        }
+
         fun sharedPosition(old: HlsMediaPlaylist, next: HlsMediaPlaylist, position: Long): Long? {
             if (old.hasEndTag || next.hasEndTag || old.segments.size !in 2..256 ||
                 next.segments.size !in 2..256 || position !in 0 until old.durationUs / 1000) return null
             val time = position * 1000
             val index = old.segments.indexOfLast { it.relativeStartTimeUs <= time }
             if (index < 0) return null
+            if (old.segments[index].byteRangeLength != -1L) {
+                return sharedByteWindow(old, next, time)
+            }
             fun identity(p: HlsMediaPlaylist, i: Int): String? {
                 val s = p.segments.getOrNull(i) ?: return null
                 if (s.hasGapTag || s.byteRangeLength != -1L || s.initializationSegment != null ||

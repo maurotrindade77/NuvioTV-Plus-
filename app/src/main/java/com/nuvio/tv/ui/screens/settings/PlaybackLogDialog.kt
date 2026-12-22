@@ -47,6 +47,10 @@ internal fun playbackLogLines(log: PlaybackLog, usage: UsageItem?, reveal: Boole
     for (event in important.asReversed()) {
         val text = when {
             event.detail.startsWith("SOURCE ms ") -> "Etapas da troca · " + event.detail
+            event.detail.startsWith("SOURCE DEFAULT ") -> "Sem correspondência segura · " + event.detail
+            event.detail == "MEDIA LIVE REFILL" -> "Ao vivo · reserva voltou antes do reinício"
+            event.detail.startsWith("MEDIA STALL ") -> "Sem avanço · " + event.detail
+            event.detail.startsWith("MEDIA ETAG ") -> "Arquivo reaberto · " + event.detail
             event.detail.startsWith("SOURCE USER_DELAY ") -> "Atraso escolhido · " + event.detail
             event.detail.startsWith("SOURCE WINDOW_DELAY ") -> "Atraso estimado · " + event.detail
             event.detail.startsWith("HTTP 404 WAIT ") -> "Espera e previsão de playlist · " + event.detail
@@ -66,6 +70,7 @@ internal fun playbackLogLines(log: PlaybackLog, usage: UsageItem?, reveal: Boole
         a.issue?.let { add("DNS $it") }
         add(a.network)
         a.lastHlsMiss?.let { add(it) }
+        addAll(a.mediaDetails)
         add("HTTP ${a.responses} · 404 ${a.misses} · mudanças ${a.statuses.joinToString(" → ").ifEmpty { "—" }}")
         add("Primeiro quadro ${a.firstFrame ?: "—"} ms · Espera ${a.waits} ms")
         add("Cargas com erro ${a.failures} · Canceladas ${a.cancelled} · Buscas ${a.seeks} · Ações ${a.actions}")

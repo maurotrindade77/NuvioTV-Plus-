@@ -117,17 +117,16 @@ internal object PlayerPlaybackNetworking {
         if (useLongReadTimeout) {
             builder.readTimeout(LOOPBACK_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         }
-        val proxyHeaders = defaultHeaders.filterKeys { key ->
-            !key.equals("Range", ignoreCase = true)
-        }
+        val proxyHeaders = PlayerMediaSourceFactory.sanitizeHeaders(defaultHeaders)
         val origin = sourceUrl?.toHttpUrlOrNull()
         builder.checkProgressiveMedia(sourceUrl)
             .bindMediaOrigin(origin, proxyHeaders, httpAccess = httpAccess)
             .followPlaybackRedirects(httpAccess)
         if (httpAccess.transportOwner != null) {
             builder.eventListenerFactory(PlaybackConnectionEvents.scopedTo(
-                httpAccess, resolverMode(baseClient.dns), origin.takeIf { httpAccess.resource == "HLS" },
+                httpAccess, resolverMode(baseClient.dns), origin.takeIf { httpAccess.resource == "HLS" || httpAccess.resource == "DASH" },
                 proxyHeaders.keys.any { it.equals("Referer", true) },
+                proxyHeaders.keys.any { it.equals("Origin", true) },
             ))
         }
         val http1Client = builder
@@ -147,16 +146,7 @@ internal object PlayerPlaybackNetworking {
         httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
         hlsRepair: HlsSegmentRepair? = null,
     ): DataSource.Factory {
-        val requestHeaders = defaultHeaders.mapNotNull { (rawKey, rawValue) ->
-            val key = rawKey.trim()
-            val value = rawValue.trim()
-            if (key.isEmpty() || value.isEmpty() || key.equals("Range", ignoreCase = true)) {
-                null
-            } else {
-                key to value
-            }
-        }.toMap()
-        val client = createHttpClient(requestHeaders, useLongReadTimeout, sourceUrl, baseClient, httpAccess)
+        val client = createHttpClient(defaultHeaders, useLongReadTimeout, sourceUrl, baseClient, httpAccess)
         fun configure(calls: Call.Factory) = OkHttpDataSource.Factory(calls).apply {
             setUserAgent(PlayerMediaSourceFactory.DEFAULT_USER_AGENT)
             httpAccess.usage?.let { setTransferListener(it) }

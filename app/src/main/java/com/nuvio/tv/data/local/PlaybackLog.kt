@@ -23,6 +23,7 @@ internal data class LogAttempt(
     val redirects: Int, val statuses: List<Int>, val failures: Int, val cancelled: Int,
     val playerErrors: Int, val seeks: Int, val waits: Long, val actions: Int,
     val lastHlsMiss: String? = null,
+    val mediaDetails: List<String> = emptyList(),
 )
 
 @Serializable

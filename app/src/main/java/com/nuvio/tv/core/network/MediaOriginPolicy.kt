@@ -6,6 +6,7 @@ import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal fun HttpUrl.sameOrigin(other: HttpUrl): Boolean =
     scheme == other.scheme && host == other.host && port == other.port
@@ -55,6 +56,55 @@ internal fun publicHlsSite(value: String): Boolean {
     return site.isTopPrivateDomain || (host.startsWith("www.") && site.parent().isTopPrivateDomain)
 }
 
+// Only data that OkHttp can emit. Never repair an opaque credential or allow control
+// characters to be hidden by URL canonicalization. Keep the caller's map immutable.
+internal fun mediaHeaders(raw: Map<*, *>?): Map<String, String> {
+    if (raw.isNullOrEmpty()) return emptyMap()
+    val result = linkedMapOf<String, String>()
+    for ((name, field) in raw) {
+        val key = (name as? String)?.trim(' ', '\t') ?: continue
+        if (key.isEmpty() || key.equals("Range", true) || key.any {
+                it !in '!'..'~' || it in "()<>@,;:\\\"/[]?={}"
+            }) continue
+        val value = (field as? String)?.trim(' ', '\t') ?: continue
+        if (value.isEmpty() || value.any { (it < ' ' && it != '\t') || it == '\u007f' }) continue
+        result[key] = when {
+            value.all { it <= '~' } -> value
+            key.equals("Referer", true) || key.equals("Origin", true) -> {
+                val url = value.toHttpUrlOrNull() ?: continue
+                if (url.encodedUsername.isNotEmpty() || url.encodedPassword.isNotEmpty()) continue
+                if (key.equals("Origin", true)) {
+                    if (!value.matches(originWithHost)) continue
+                    url.toString().removeSuffix("/")
+                } else url.toString()
+            }
+            else -> continue
+        }
+    }
+    return result
+}
+
+private val originWithHost = Regex("https?://[^/?#@\\\\\\s]+/?")
+
+// A direct HTTPS delegation is valid for a single Location only. No global CDN allowlist.
+internal object FirstTlsRedirect
+internal object TrustedMediaTarget
+
+private fun HttpUrl.site(): String? = try {
+    val domain = InternetDomainName.from(host)
+    if (domain.isUnderPublicSuffix) domain.topPrivateDomain().toString() else null
+} catch (_: IllegalArgumentException) { null }
+
+internal fun trustedMediaRoute(source: HttpUrl, target: HttpUrl, firstTlsHop: Boolean): Boolean {
+    if (!source.isHttps || !target.isHttps) return false
+    if (firstTlsHop) return true
+    // Direct segment URLs are only related at standard HTTPS ports. Use the
+    // public suffix list (including private registries), never a string suffix.
+    if (source.port != 443 || target.port != 443) return false
+    val site = source.site() ?: return false
+    return site == target.site()
+}
+
 /** Bind manifest, segment, audio and range calls from one factory to its source origin. */
 internal fun OkHttpClient.Builder.bindMediaOrigin(
     origin: HttpUrl?,
@@ -63,7 +113,7 @@ internal fun OkHttpClient.Builder.bindMediaOrigin(
     httpAccess: MediaHttpAccess = MediaHttpAccess.STRICT,
 ): OkHttpClient.Builder = apply {
     val httpPermit = httpAccess.permit
-    val supplied = headers.filterKeys { it.lowercase() !in requestControlHeaders }
+    val supplied = mediaHeaders(headers).filterKeys { it.lowercase() !in requestControlHeaders }
     if (origin != null) {
         addInterceptor { chain ->
             val request = chain.request()
@@ -105,15 +155,33 @@ internal fun OkHttpClient.Builder.bindMediaOrigin(
         // Keep public suffix lookups off the player thread. Evaluate on the network
         // thread, once per factory, and only for a cross-origin read.
         val siteAllowed by lazy { referer != null && publicHlsSite(referer) }
+        val adaptive = httpAccess.resource == "HLS" || httpAccess.resource == "DASH"
+        val siteOrigin = supplied.entries.singleOrNull { it.key.equals("Origin",true) }?.value
+        val page = supplied.entries.singleOrNull { it.key.equals("Referer",true) }?.value
+        val publicOrigin by lazy { siteOrigin != null && !siteOrigin.endsWith('/') && publicHlsSite(siteOrigin) }
+        val publicPage by lazy {
+            page != null && (publicHlsSite(page) || (publicOrigin && siteOrigin != null &&
+                listOf("player", "tv", "live", "watch").any {
+                    page.removeSuffix("/") == "https://$it." + siteOrigin.removePrefix("https://")
+                }))
+        }
         addNetworkInterceptor { chain ->
             val request = chain.request()
             val source = origin ?: chain.call().request().url
             val scoped = request.newBuilder()
+            val initial = chain.call().request().url
+            val first = request.tag(FirstTlsRedirect::class.java) != null && source.sameOrigin(initial)
+            val trusted = adaptive && origin != null && !source.sameOrigin(request.url) &&
+                (request.method == "GET" || request.method == "HEAD") && (siteOrigin != null || page != null) &&
+                (first || initial == request.url) && trustedMediaRoute(source, request.url, first)
+            scoped.tag(TrustedMediaTarget::class.java, if (trusted) TrustedMediaTarget else null)
             for ((key, value) in supplied) {
                 val sendSite = referer != null && key.equals("Referer", true) && !source.sameOrigin(request.url) &&
                     (request.method == "GET" || request.method == "HEAD") &&
                     siteAllowed && (request.url.isHttps || (!source.isHttps && httpPermit?.active == true))
-                if (source.sameOrigin(request.url) || key.lowercase() in publicMediaHeaders || sendSite) {
+                val delegate = trusted && ((key.equals("Origin",true) && publicOrigin) ||
+                    (key.equals("Referer",true) && publicPage))
+                if (source.sameOrigin(request.url) || key.lowercase() in publicMediaHeaders || sendSite || delegate) {
                     scoped.header(key, value)
                 } else {
                     scoped.removeHeader(key)

@@ -42,6 +42,7 @@ internal data class AttemptTimeline(
     val dnsSummary: PlaybackDnsSummary? = null,
     val summary: AttemptSummary? = null,
     val lastHlsMiss: String? = null,
+    val mediaDetails: List<String> = emptyList(),
 )
 
 /** Process-local. Inputs contain only typed events, monotonic time and numeric codes/positions. */
@@ -215,6 +216,49 @@ internal class PlaybackAttemptRecord(
     }
 
     private var lastHlsMiss: String? = null
+    private var lastRoute: String? = null
+    private var interval: String? = null
+    private var vodProbes = 0
+    private var vodInit = 0
+
+    @Synchronized fun intervalIssue(issue: IntervalIssue) {
+        if (closedAt == null) interval = when (issue) {
+            IntervalIssue.ETAG -> "ETag forte mudou"
+            IntervalIssue.SIZE -> "tamanho mudou"
+            IntervalIssue.RANGE -> "intervalo inconsistente"
+        }
+    }
+
+    @Synchronized fun vodInspection(probe: Boolean) {
+        if (closedAt == null) {
+            if (probe) vodProbes++ else vodInit++
+        }
+    }
+
+    enum class Resource(val label: String) {
+        ENTRY("entrada"), LIST("lista provável"), SEGMENT("segmento provável"),
+        KEY("chave provável"), UNKNOWN("recurso não identificado")
+    }
+
+    @Synchronized fun route(hls: Boolean, resource: Resource, status: Int, changed: Boolean, supplied: Boolean,
+                            sent: Boolean, refSupplied: Boolean, refSent: Boolean, tls: Boolean, grant: Boolean, trusted: Boolean) {
+        if (closedAt != null) return
+        fun decision(present: Boolean, emitted: Boolean) = when {
+            emitted -> "enviado"
+            present -> "retido"
+            else -> "ausente"
+        }
+        val reason = when {
+            !changed -> "mesma origem"
+            !tls -> "destino HTTP"
+            !trusted -> "sem vínculo HTTPS"
+            grant -> "salto HTTPS"
+            else -> "mesmo site HTTPS"
+        }
+        lastRoute = (if (hls) "HLS" else "DASH") + " $status · ${resource.label} · $reason · Origin " +
+            decision(supplied,sent) + " · Referer " + decision(refSupplied,refSent) +
+            if (trusted && (supplied && !sent || refSupplied && !refSent)) " · campo inelegível" else ""
+    }
 
     // Called for the actual 404 response, on the record bound when this call began.
     @Synchronized
@@ -274,6 +318,8 @@ internal class PlaybackAttemptRecord(
         events.sortedBy(AttemptTimelineEvent::atMs),
         sessionId, start, playlist, dnsEvidence.snapshot(),
         aggregate.snapshot((closedAt ?: now)-start, events.size, preparation), lastHlsMiss,
+        listOfNotNull(lastRoute, interval?.let { "Range · $it" },
+            if (vodProbes + vodInit > 0) "HLS gravado · sondas $vodProbes · inicializações SPS/PPS $vodInit" else null),
     )
 
     private fun append(event: AttemptTimelineEvent) {

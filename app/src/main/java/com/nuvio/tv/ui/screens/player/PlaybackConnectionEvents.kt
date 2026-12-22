@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.os.SystemClock
+import com.nuvio.tv.ui.screens.player.PlaybackAttemptRecord.Resource
 import okhttp3.Call
 import okhttp3.HttpUrl
 import com.nuvio.tv.core.network.sameOrigin
@@ -31,6 +32,8 @@ internal class PlaybackConnectionEventListener(
     private val mode: AttemptDns = AttemptDns.UNOBSERVED,
     private val hlsOrigin: HttpUrl? = null,
     private val suppliedReferer: Boolean = false,
+    private val suppliedOrigin: Boolean = false,
+    private val dash: Boolean = false,
 ) : EventListener() {
 
     private val emitted = AtomicBoolean(false)
@@ -143,7 +146,23 @@ internal class PlaybackConnectionEventListener(
         headersMs = if (callT0 > 0L) (headersT - callT0).coerceAtLeast(0L) else -1L
         code = response.code
         trace?.network(MediaConnectionPhase.HEADERS, code)
-        if (code == 404 && hlsOrigin != null && trace is PlaybackAttemptRecord && !call.isCanceled()) {
+        if (code in 400..599 && hlsOrigin != null && trace is PlaybackAttemptRecord && !call.isCanceled()) {
+            val request = response.request
+            val initial = call.request().url
+            val resource = if (initial == hlsOrigin) Resource.ENTRY else when (
+                initial.encodedPath.substringAfterLast('.', "").lowercase()
+            ) {
+                "m3u8", "m3u", "mpd" -> Resource.LIST
+                "ts", "m4s", "cmfv", "cmfa", "aac" -> Resource.SEGMENT
+                "key" -> Resource.KEY
+                else -> Resource.UNKNOWN
+            }
+            trace.route(!dash, resource, code, !hlsOrigin.sameOrigin(request.url), suppliedOrigin,
+                request.header("Origin") != null, suppliedReferer, request.header("Referer") != null,
+                request.url.isHttps, request.tag(com.nuvio.tv.core.network.FirstTlsRedirect::class.java) != null,
+                request.tag(com.nuvio.tv.core.network.TrustedMediaTarget::class.java) != null)
+        }
+        if (!dash && code == 404 && hlsOrigin != null && trace is PlaybackAttemptRecord && !call.isCanceled()) {
             trace.hlsMiss(!hlsOrigin.sameOrigin(response.request.url), hops,
                 suppliedReferer, response.request.header("Referer") != null)
         }
@@ -251,12 +270,12 @@ internal object PlaybackConnectionEvents : EventListener.Factory {
 
     fun scopedTo(
         access: MediaHttpAccess, mode: AttemptDns = AttemptDns.UNOBSERVED,
-        hlsOrigin: HttpUrl? = null, suppliedReferer: Boolean = false,
+        hlsOrigin: HttpUrl? = null, suppliedReferer: Boolean = false, suppliedOrigin: Boolean = false,
     ): EventListener.Factory = EventListener.Factory { call ->
         // An HTTP/2 fallback inherits the parent Call's record even if the player reopened meanwhile.
         val binding = call.request().tag(TraceBinding::class.java)
             ?: access.connectionTrace?.let { TraceBinding(it()) }
         if (binding != null) synchronized(bindings) { bindings[call] = binding }
-        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace, mode, hlsOrigin, suppliedReferer)
+        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace, mode, hlsOrigin, suppliedReferer, suppliedOrigin, access.resource == "DASH")
     }
 }

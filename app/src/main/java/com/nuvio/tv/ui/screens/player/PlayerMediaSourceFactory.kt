@@ -596,7 +596,9 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             val factory = DefaultDataSource.Factory(context, PlayerPlaybackNetworking.createHttpDataSourceFactory(
                 headers, useLongReadTimeout = isLoopbackUrl(url), sourceUrl = url, baseClient = baseClient, httpAccess = access, hlsRepair = hlsRepair,
             ))
-            return if (isHls) HlsParameterSetInitDataSource.Factory(factory) else factory
+            return if (isHls) HlsParameterSetInitDataSource.Factory(factory) {
+                access.connectionTrace?.invoke() as? PlaybackAttemptRecord
+            } else factory
         }
         private const val MIME_VIDEO_QUICK_TIME = "video/quicktime"
         private const val ENABLE_VOD_CACHE = true
@@ -729,20 +731,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             }
         }
 
-        fun sanitizeHeaders(headers: Map<String, String>?): Map<String, String> {
-            val raw: Map<*, *> = headers ?: return emptyMap()
-            if (raw.isEmpty()) return emptyMap()
-
-            val sanitized = LinkedHashMap<String, String>(raw.size)
-            raw.forEach { (rawKey, rawValue) ->
-                val key = (rawKey as? String)?.trim().orEmpty()
-                val value = (rawValue as? String)?.trim().orEmpty()
-                if (key.isEmpty() || value.isEmpty()) return@forEach
-                if (key.equals("Range", ignoreCase = true)) return@forEach
-                sanitized[key] = value
-            }
-            return sanitized
-        }
+        fun sanitizeHeaders(headers: Map<String, String>?): Map<String, String> =
+            com.nuvio.tv.core.network.mediaHeaders(headers)
 
         fun normalizePlaybackRequest(
             url: String,
@@ -1404,7 +1394,8 @@ internal class PlayerLoadErrorHandlingPolicy(private val loadFailures: PlaybackL
     }
 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
-        if (loadErrorInfo.exception.findCause<MediaRedirectFailure>() != null) return C.TIME_UNSET
+        if (loadErrorInfo.exception.findCause<MediaRedirectFailure>() != null ||
+            loadErrorInfo.exception.findCause<MediaIntervalFailure>() != null) return C.TIME_UNSET
         val httpException = loadErrorInfo.exception.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
         if (httpException != null) {
             loadFailures?.record(httpException, loadErrorInfo.mediaLoadData.dataType)

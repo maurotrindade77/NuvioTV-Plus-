@@ -120,7 +120,7 @@ class HlsParameterSetInitTest {
         if (ended) append("#EXT-X-ENDLIST\n")
     }
 
-    private companion object {
+    internal companion object {
         const val PMT_PID = 0x1000
         const val VIDEO_PID = 0x100
 

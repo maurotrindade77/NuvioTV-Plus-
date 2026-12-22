@@ -31,7 +31,7 @@ internal fun AttemptTimeline.logAttempt(start: Long): LogAttempt {
         first(AttemptEvent.FIRST_FRAME), s?.responses ?: 0, s?.misses ?: 0, s?.redirects ?: 0,
         s?.recentStatuses.orEmpty(), count(AttemptEvent.LOAD_ERROR), count(AttemptEvent.LOAD_CANCELED),
         count(AttemptEvent.PLAYER_ERROR), count(AttemptEvent.SEEK), s?.clocks?.get(AttemptPhase.WAITING) ?: 0,
-        count(AttemptEvent.RECOVERY), lastHlsMiss)
+        count(AttemptEvent.RECOVERY), lastHlsMiss, mediaDetails)
 }
 
 /** Accessed on the player's application thread. No additional timer or request.
@@ -220,6 +220,10 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         if (estimate != null) pendingList = publications.predict(now)
         fact("HTTP 404 WAIT attempt=$attempt waitMs=$wait serverMs=$server" +
             " nextListEstimateMs=${estimate.timeLog()} seq=${sequence.timeLog()}", true, now)
+    }
+
+    fun transport(action: String) {
+        fact("MEDIA $action", true)
     }
 
     fun recovery404(attempt: Int, resource: RejectedMediaResource?, action: String) {
