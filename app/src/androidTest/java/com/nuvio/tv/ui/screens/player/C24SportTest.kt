@@ -316,6 +316,7 @@ private class SportEvents(private val server: SportServer) : AnalyticsListener {
         record("sportApplied=${server.age} seq=${list.mediaSequence} step=$step default=$point clip=$clip fatal=$fatal")
     }
     var fatal=0
+    var lastFatalMs=-1L
     var errors=0
     override fun onLoadError(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo,
         mediaLoadData: MediaLoadData, error: IOException, wasCanceled: Boolean) {
@@ -330,7 +331,8 @@ private class SportEvents(private val server: SportServer) : AnalyticsListener {
     }
     override fun onPlayerError(eventTime: AnalyticsListener.EventTime,error: PlaybackException) {
         fatal++
-        record("sportFatal=${server.age} code=${error.errorCode} reserve=${eventTime.totalBufferedDurationMs}")
+        lastFatalMs=server.age
+        record("sportFatal=$lastFatalMs code=${error.errorCode} reserve=${eventTime.totalBufferedDurationMs}")
     }
     override fun onPositionDiscontinuity(eventTime: AnalyticsListener.EventTime, oldPosition: Player.PositionInfo,
         newPosition: Player.PositionInfo, reason:Int) {
@@ -422,6 +424,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                     server.windowControl -> 46000L
                     extended && case=="aba" -> 143000L
                     extended && !server.study.hole -> 82000L
+                    // The final 15 s backoff can end at the old 87 s sampling boundary.
+                    // Allow one more segment and decoder startup on both installations.
+                    case=="hole-absent" -> 105000L
                     server.study.hole -> 87000L
                     server.study.screen -> 18000L
                     server.study.edge -> 35000L
@@ -617,6 +622,11 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 }
                 if (trial in setOf("repair-A-full","repair-C-full") && server.study.hole) {
                     check(!endState && firstBoth && lastPair > server.firstError)
+                    if (case=="hole-absent") {
+                        check(events.lastFatalMs >= 0 && lastPair > events.lastFatalMs) {
+                            "Missing joint progress after the final failure"
+                        }
+                    }
                 }
                 if (server.variant.lateWindow) {
                     check(!endState && server.variant.thirdError>0)
