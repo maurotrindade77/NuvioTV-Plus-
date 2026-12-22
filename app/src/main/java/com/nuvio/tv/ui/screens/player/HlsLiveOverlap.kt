@@ -1,6 +1,9 @@
 package com.nuvio.tv.ui.screens.player
 
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UriUtil
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.WrappingMediaSource
 import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import java.security.MessageDigest
@@ -21,9 +24,32 @@ internal class HlsLiveOverlap {
     @Volatile private var incoming: Proof? = null
     private val firstManifest = CountDownLatch(1)
 
-    fun applied(manifest: HlsManifest?) {
+    @Synchronized fun applied(manifest: HlsManifest?) {
         playlist = manifest?.takeIf { continuous(it.mediaPlaylist) }
         if (manifest != null) firstManifest.countDown()
+    }
+
+    // Observe the existing Media3 timeline before it can start a media period. A busy
+    // application looper can otherwise miss the first TS body. This is ONLY a reader
+    // hint. Handoff still requires the actual applied playlist, byte match and safe tail.
+    fun observeFirstTimeline(child: MediaSource): MediaSource {
+        if (incoming == null) return child
+        return object : WrappingMediaSource(child) {
+            override fun onChildSourceInfoRefreshed(newTimeline: Timeline) {
+                if (incoming != null && playlist == null && newTimeline.windowCount == 1) {
+                    val manifest = newTimeline.getWindow(0, Timeline.Window()).manifest as? HlsManifest
+                    if (manifest != null) preview(manifest)
+                }
+                super.onChildSourceInfoRefreshed(newTimeline)
+            }
+        }
+    }
+
+    @Synchronized internal fun preview(manifest: HlsManifest) {
+        if (incoming != null && firstManifest.count != 0L && continuous(manifest.mediaPlaylist)) {
+            playlist = manifest
+            firstManifest.countDown()
+        }
     }
 
     fun cancelStart() { incoming?.startup?.release() }

@@ -52,6 +52,7 @@ internal class HlsRepairDataSource private constructor(
             return length
         } catch (failure: InvalidResponseCodeException) {
             if (failure.responseCode != 404 || binding.exchange?.direct != true) throw failure
+            repair.observeDirect(failure)
             source.close()
             try {
                 val ticket = repair.reserve(version, dataSpec, failure) ?: throw failure

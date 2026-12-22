@@ -118,6 +118,7 @@ internal data class PlaybackRecoveryFailure(
     val stalledAtPosition: Long? = null,
     val liveWindow: Boolean = false,
     val freshRepresentation: Boolean = false,
+    val liveMiss: LiveSegmentMiss? = null,
 )
 
 // Media3 can prepare a failed, idle player with its existing item. Keep the
@@ -206,11 +207,26 @@ internal class PlaybackRecoveryIncident(
 
     fun serverWaitMs(now: Long): Long = session.serverWaitMs(now)
 
+    private val firstMiss = failure.liveMiss
+    private var heldFor: LiveSegmentMiss? = null
+    private var shiftedMs = 0L
+
+    // Keep the 2 s opportunity for a late segment. If the refreshed default still
+    // points at the exact same dead segment, give it one target duration instead
+    // of spending the next attempt at 5 s. The third wait returns that time only
+    // for a repeat in the same window. No fourth probe or speculative seek.
+    private fun eligibleMiss() = failure.liveMiss?.takeIf {
+        !paused && !session.userLiveDelay && failure.retryAfterMs == null &&
+            failure.canRetryLiveSegment(2, true, session.continuity.continuousLive, resumePosition)
+    }
+
+    private fun shift() = eligibleMiss()?.redistributionAfter(firstMiss) ?: 0L
+
     fun delayMs(now: Long): Long = maxOf(
         when (attempts) {
             0 -> 2_000L
-            1 -> 5_000L
-            2 -> 15_000L
+            1 -> 5_000L + shift()
+            2 -> 15_000L - if (heldFor?.repeated(eligibleMiss()) == true) shiftedMs else 0L
             3 -> 30_000L
             else -> 60_000L
         },
@@ -219,6 +235,10 @@ internal class PlaybackRecoveryIncident(
     )
 
     fun nextAttempt(): Int {
+        if (attempts == 1) {
+            shiftedMs = shift()
+            heldFor = eligibleMiss()
+        }
         if (attempts < Int.MAX_VALUE) attempts++
         return attempts
     }
@@ -308,8 +328,16 @@ internal fun PlayerRuntimeController.handleNetworkPlaybackFailure(
     val retryAfter = segmentWait ?: response?.headerFields?.entries
         ?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value?.firstOrNull()
         ?.let { com.nuvio.tv.core.network.sourceRetryAfterMs(it) }
+    val liveMiss = if (response != null && status == 404 && resource == RejectedMediaResource.SEGMENT &&
+        retryAfter == null && !liveWindow && !paused && !playbackRecoverySession.userLiveDelay &&
+        playbackRecoverySession.continuity.continuousLive && playbackRecoverySession.hlsBudget.observedDirect(response)) {
+        _exoPlayer?.let { player ->
+            val manifest = player.currentManifest as? androidx.media3.exoplayer.hls.HlsManifest ?: return@let null
+            LiveSegmentMiss.capture(manifest, response.dataSpec.uri.toString(), HlsSourceHandoff.defaultPosition(player))
+        }
+    } else null
     val failure = PlaybackRecoveryFailure(message, resource, status, renewable, renewFirst, canReopen, retryAfter,
-        liveWindow = liveWindow)
+        liveWindow = liveWindow, liveMiss = liveMiss)
     val continuity = playbackRecoverySession.continuity
     val resumePosition = when {
         live || continuity.continuousLive -> null

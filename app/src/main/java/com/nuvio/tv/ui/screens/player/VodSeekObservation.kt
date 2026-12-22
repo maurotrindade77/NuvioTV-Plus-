@@ -60,6 +60,8 @@ internal fun PlayerRuntimeController.recordLiveSeekIntent(player: Player, target
     if (player !== _exoPlayer || !player.isCurrentMediaItemLive || !player.isCurrentMediaItemDynamic) return
     val start = HlsSourceHandoff.defaultPosition(player)
     playbackRecoverySession.userLiveDelay = target >= 0 && (start < 0 || target < start)
+    // The loader can open the first short segment before the seek callback on the UI thread.
+    if (playbackRecoverySession.userLiveDelay) exoHttpAttempt?.hls?.repair?.overlap?.timeShifted()
 }
 
 internal fun PlayerRuntimeController.commandSeek(

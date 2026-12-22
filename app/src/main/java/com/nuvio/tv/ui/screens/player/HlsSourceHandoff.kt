@@ -23,9 +23,9 @@ internal class HlsSourceHandoff private constructor(
         return target?.takeIf { HlsLiveOverlap.safeTail(next, it * 1000) }
     }
 
-    enum class Basis { VERIFIED, USER_DELAY, WINDOW_DELAY, DEFAULT, OVERRIDE }
+    enum class Basis { VERIFIED, PRIOR_BOUNDARY, USER_DELAY, WINDOW_DELAY, DEFAULT, OVERRIDE }
     enum class Reason {
-        REQUEST_CHANGED, NO_PLAYLIST, FINITE, MATCH, LIVE_UNMATCHED, INCOMPATIBLE_WINDOW,
+        REQUEST_CHANGED, NO_PLAYLIST, FINITE, MATCH, PRIOR_PAIR, LIVE_UNMATCHED, INCOMPATIBLE_WINDOW,
         USER_INTENT, SHORT_TAIL, NOT_BEHIND_DEFAULT, DELAY
     }
     data class Decision(val basis: Basis, val target: Long?, val reason: Reason, val marginMs: Long?)
@@ -49,7 +49,11 @@ internal class HlsSourceHandoff private constructor(
         }
         val mapped = sharedPosition(previous, next, position) ?: proof?.destination(next, previous, position)
         if (mapped != null) return selected(Basis.VERIFIED, mapped, Reason.MATCH)
-        if (followingLive) return selected(Basis.DEFAULT, null, Reason.LIVE_UNMATCHED)
+        if (followingLive) {
+            val prior = priorBoundary(requested, next, defaultMs)
+            return if (prior == null) selected(Basis.DEFAULT, null, Reason.LIVE_UNMATCHED)
+            else selected(Basis.PRIOR_BOUNDARY, prior, Reason.PRIOR_PAIR)
+        }
         val delayed = delayedPosition(previous, next, position)
             ?: return selected(Basis.DEFAULT, null, Reason.INCOMPATIBLE_WINDOW)
         if (deliberate) return selected(Basis.USER_DELAY, delayed, Reason.USER_INTENT)
@@ -58,6 +62,46 @@ internal class HlsSourceHandoff private constructor(
         if (!HlsLiveOverlap.safeTail(next, delayed * 1000)) return selected(Basis.DEFAULT, null, Reason.SHORT_TAIL)
         if (defaultMs != null && delayed >= defaultMs) return selected(Basis.DEFAULT, null, Reason.NOT_BEHIND_DEFAULT)
         return selected(Basis.WINDOW_DELAY, delayed, Reason.DELAY)
+    }
+
+    // Only replay a known previous boundary. Never project an offset through an
+    // unknown cut, jump ahead of the last scene, or override a user's live delay.
+    fun priorBoundary(requested: Long, next: HlsMediaPlaylist, defaultMs: Long?): Long? {
+        if (!followingLive || deliberate || requested != position || defaultMs == null || defaultMs < 0 ||
+            previous.hasEndTag || next.hasEndTag || previous.segments.size !in 3..256 ||
+            next.segments.size !in 3..256 || previous.trailingParts.isNotEmpty() || next.trailingParts.isNotEmpty() ||
+            previous.discontinuitySequence != next.discontinuitySequence ||
+            position !in 0 until previous.durationUs / 1000) return null
+        fun clear(p: HlsMediaPlaylist) = p.segments.all { s ->
+            !s.hasGapTag && s.relativeDiscontinuitySequence == 0 && s.parts.isEmpty() &&
+                s.fullSegmentEncryptionKeyUri == null && s.drmInitData == null && s.initializationSegment == null &&
+                s.byteRangeLength == -1L && s.durationUs in 1..60_000_000L
+        }
+        if (!clear(previous) || !clear(next)) return null
+        val scene = previous.segments.indexOfLast { it.relativeStartTimeUs <= position * 1000 }
+        if (scene < 2) return null
+        fun keys(p: HlsMediaPlaylist) = p.segments.map { UriUtil.resolve(p.baseUri, it.url) }
+        val a = keys(previous)
+        val b = keys(next)
+        if (a.toSet().size != a.size || b.toSet().size != b.size || a[scene] in b) return null
+        val j = b.indexOf(a[scene - 1])
+        if (j < 1 || b[j - 1] != a[scene - 2]) return null
+        val prior = previous.segments[scene - 1].relativeStartTimeUs
+        val target = next.segments[j].relativeStartTimeUs
+        if (position * 1000 - prior > 9_000_000L || target / 1000 <= defaultMs ||
+            !HlsLiveOverlap.safeTail(next, target)) return null
+        if (previous.hasProgramDateTime && next.hasProgramDateTime &&
+            previous.startTimeUs + prior != next.startTimeUs + target) return null
+        // Reject conflicting alignments anywhere else in the common part of the windows.
+        val indices = b.withIndex().associate { it.value to it.index }
+        for ((i, key) in a.withIndex()) {
+            val k = indices[key] ?: continue
+            val old = previous.segments[i]
+            val fresh = next.segments[k]
+            if (old.durationUs != fresh.durationUs ||
+                old.relativeStartTimeUs - prior != fresh.relativeStartTimeUs - target) return null
+        }
+        return target / 1000
     }
 
     companion object {

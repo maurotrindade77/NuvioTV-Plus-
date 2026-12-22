@@ -1222,14 +1222,17 @@ internal fun PlayerRuntimeController.initializePlayer(
                         !isCurrentMediaItemDynamic || playerError != null) return
                     val requested = _uiState.value.pendingSeekPosition ?: return
                     val list = (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist ?: return
-                    val verified = transfer.verified(requested, list) ?: return
+                    val exact = transfer.verified(requested, list)
+                    val verified = exact ?: transfer.priorBoundary(requested, list,
+                        HlsSourceHandoff.defaultPosition(this)) ?: return
                     consumeHandoff()
                     _uiState.update { it.copy(pendingSeekPosition = null) }
-                    currentLog()?.handoff("VERIFIED", requested, verified,
-                        HlsSourceHandoff.Reason.MATCH, list.durationUs / 1000 - verified)
+                    currentLog()?.handoff(if (exact != null) "VERIFIED" else "PRIOR_BOUNDARY", requested, verified,
+                        if (exact != null) HlsSourceHandoff.Reason.MATCH else HlsSourceHandoff.Reason.PRIOR_PAIR,
+                        list.durationUs / 1000 - verified)
                     playbackRecoverySession.userLiveDelay = transfer.intentionalDelay
                     if (currentPosition != verified) seekTo(verified)
-                    recordLoadingDiagnosticEvent("hls_handoff", "verified")
+                    recordLoadingDiagnosticEvent("hls_handoff", if (exact != null) "verified" else "prior_pair")
                 }
                 liveHandoff?.proof?.let { proof ->
                     val application = android.os.Handler(applicationLooper)
@@ -1257,7 +1260,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     httpAccess = exoAttempt.access,
                     reads = exoAttempt.reads,
                     hlsRepair = exoAttempt.hls?.repair,
-                )
+                ).let { child -> exoAttempt.hls?.repair?.overlap?.observeFirstTimeline(child) ?: child }
 
                 if (initialResumePosition > 0L) {
                     setMediaSource(initialMediaSource, initialResumePosition)

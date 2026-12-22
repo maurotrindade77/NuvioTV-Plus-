@@ -23,6 +23,16 @@ internal class HlsRepairBudget {
     private var pending: java.lang.ref.WeakReference<InvalidResponseCodeException>? = null
     private var until = 0L
 
+    private var direct: java.lang.ref.WeakReference<InvalidResponseCodeException>? = null
+
+    @Synchronized fun observeDirect(error: InvalidResponseCodeException) {
+        direct = if (error.directMiss() && error.headerFields.keys.none { it.equals("Retry-After", true) } &&
+            error.dataSpec.position == 0L && error.dataSpec.length == -1L && error.dataSpec.flags == 0)
+            java.lang.ref.WeakReference(error) else null
+    }
+
+    @Synchronized fun observedDirect(error: InvalidResponseCodeException) = direct?.get() === error
+
     @Synchronized fun remember(error: InvalidResponseCodeException, now: Long) {
         val header = error.headerFields.filterKeys { it.equals("Retry-After", true) }.values.flatten()
             .singleOrNull() ?: return
@@ -248,6 +258,8 @@ internal class HlsSegmentRepair(
         }
 
     }
+
+    fun observeDirect(error: InvalidResponseCodeException) = budget.observeDirect(error)
 
     fun hasDirective(error: InvalidResponseCodeException) = budget.remaining(error, clock()) != null
 
