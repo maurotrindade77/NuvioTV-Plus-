@@ -1,0 +1,168 @@
+{
+  "revision": "0299408e7e7e77baa2390956d175f7f72b5b45c4",
+  "control": "5f47775ae8820f883f46441ae9de8c21ee380075",
+  "build_run": 51089240097,
+  "migration_revision": "d7486e5cd3379ad830fc88aaf212fc688ca6687b",
+  "migration_run": 51125319484,
+  "github_jvm": {
+    "testFullDebugUnitTest": {
+      "tests": 4155,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 4154,
+      "ignored": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "C32": [
+        "aDuplicateManifestTransferDoesNotAdvanceTheWindowClock",
+        "cancelledLookupCannotDeliverAfterNewEpisode",
+        "failureIsNotAConfirmedMiss",
+        "heldPickerWinsOverCountdownAndNaturalCompletion",
+        "lateIntroBoundaryResumeAndChapters",
+        "partialDimensionsAreUnknownEvenWhenRendererRemainsFullHd",
+        "reachableStartUnknownDurationAndMinuteLimit",
+        "realIdentityAndAbsoluteNumbering",
+        "realRetrofitContractAgainstLocalFixture",
+        "reasonDoesNotOverrideVerifiedSceneOrIntentionalDelay",
+        "recapAndMovieUseTheirOwnRules",
+        "repeatedObjectsAndConflictingEditorialClocksNeverProveTheScene",
+        "sixPositionsAndPostCredits",
+        "threeSurfacesAndReversedBatches",
+        "tiesMissingSlotsAndUnavailableFirstDoNotReorderTheRest",
+        "unavailableStaleOrRestrictedCannotOpen",
+        "unlinkedWindowsRejectEvenWhenSyntheticSceneFits"
+      ],
+      "xml_sha256": "7f419cd76464454d77c1fbb78ba0ac62fd0b635742fdf1b780f926b7f748644d"
+    },
+    "testFullReleaseUnitTest": {
+      "tests": 703,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 703,
+      "ignored": [],
+      "C32": [
+        "aDuplicateManifestTransferDoesNotAdvanceTheWindowClock",
+        "cancelledLookupCannotDeliverAfterNewEpisode",
+        "failureIsNotAConfirmedMiss",
+        "heldPickerWinsOverCountdownAndNaturalCompletion",
+        "lateIntroBoundaryResumeAndChapters",
+        "partialDimensionsAreUnknownEvenWhenRendererRemainsFullHd",
+        "reachableStartUnknownDurationAndMinuteLimit",
+        "realIdentityAndAbsoluteNumbering",
+        "realRetrofitContractAgainstLocalFixture",
+        "reasonDoesNotOverrideVerifiedSceneOrIntentionalDelay",
+        "recapAndMovieUseTheirOwnRules",
+        "repeatedObjectsAndConflictingEditorialClocksNeverProveTheScene",
+        "sixPositionsAndPostCredits",
+        "threeSurfacesAndReversedBatches",
+        "tiesMissingSlotsAndUnavailableFirstDoNotReorderTheRest",
+        "unavailableStaleOrRestrictedCannotOpen",
+        "unlinkedWindowsRejectEvenWhenSyntheticSceneFits"
+      ],
+      "xml_sha256": "1077b23cd3120f7135ae21d8a14365b7c320d541dbdd2dbaabeb30abddb3e564"
+    }
+  },
+  "migration_full_debug_x86_64": [
+    {
+      "policy": "BLOCK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "ff81e9bf33dd91c8bc79510de5d84c3b14e98a8b2442fbe3fdb5bc12301a50d9",
+      "candidate_debug": "b09f98f364b5d92546da448d5cd38a0e56be78e0a67d30dfbfc14a33d22b40f2"
+    },
+    {
+      "policy": "BLOCK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "9cb26ac0717522f2b5076cf3f0c2ca7294166e6bef5d5af74bb548294ddcf580",
+      "candidate_debug": "03eb28ea916725b05b4f99f65c356efa986ca9b7d030ecec21faf7407ab60bf8"
+    },
+    {
+      "policy": "ASK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "1f6e5ac72620c82264175a7df139430b19b6923f86ac340162c60cc7412a4f70",
+      "candidate_debug": "6faf8e52deb4b87ff655a855164f49765460f3dec6f1caff28c68a11375a0c04"
+    },
+    {
+      "policy": "ASK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "b6f6e46a6c699ed788de92828df90d1afa3e3601981b27aadcb0e4a605a8d6cc",
+      "candidate_debug": "7b5811acb8828862d5e97ab6fa9b8176ada1deeea7ac0cfd18e493167a3070fc"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "20238d281518dac69f9de423474ef23aaee3e08b3487f4b629e890de1863a9d1",
+      "candidate_debug": "628869bf89ef8f76ceac80b117f72ed8a8d55e321f63f41067d4d761c63ae451"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "63d232bb50b435cf0adb5d06dc6ede0e06f2203d3c88b348a528a40a601127b1",
+      "candidate_debug": "33c10d8a3808b031b907e8772526a7a39bfd534ac50a79310127ec2dd6dc96dd"
+    }
+  ],
+  "physical_c32": false,
+  "android_tv": {
+    "panel-large-1080": {
+      "passed": 1,
+      "xml_sha256": "ca9bcac4956c637f9885361ceea9ce7d7d409d635832f8282f0ffffac3864dd7"
+    },
+    "panel-large-720": {
+      "passed": 1,
+      "xml_sha256": "a68711ed8b5ff60494ebe0250e595698ebaa3ec75a90dfacd884a2c1140ef914"
+    },
+    "panel1080": {
+      "passed": 4,
+      "xml_sha256": "41cbaf0369a3229222ab091602ec36528c2c545b7c535d147c3ddfb7f09f68c7"
+    },
+    "panel720": {
+      "passed": 1,
+      "xml_sha256": "8c5d555da99b4f4f0b9951a959c4347d8c98ff856e396c2b863fbeb95690b25b"
+    },
+    "suite": {
+      "passed": 84,
+      "xml_sha256": "e9b1424dffbd58ba7c030585bbfcd6443864c0a13c3a25c8ceef42cf02a8746a"
+    },
+    "toggle-C": {
+      "passed": 1,
+      "xml_sha256": "d490a586bd63c2ed983978d7141a5780504f7c89549aec1da999f22271045750"
+    }
+  }
+}

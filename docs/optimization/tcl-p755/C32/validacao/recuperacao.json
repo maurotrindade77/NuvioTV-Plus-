@@ -1,0 +1,366 @@
+{
+  "c31_phase_model": {
+    "persistent": {
+      "predicted_wait_ms": 4487,
+      "margin_ms": 776,
+      "tests": [
+        {
+          "extra_ms": 0,
+          "phase_successor": true,
+          "control_successor": true,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": 500,
+          "phase_successor": true,
+          "control_successor": true,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": 1000,
+          "phase_successor": false,
+          "control_successor": true,
+          "risk_next_30s_ms": 19464
+        },
+        {
+          "extra_ms": 3000,
+          "phase_successor": false,
+          "control_successor": true,
+          "risk_next_30s_ms": 19464
+        },
+        {
+          "extra_ms": 12000,
+          "phase_successor": false,
+          "control_successor": false,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": 16000,
+          "phase_successor": false,
+          "control_successor": false,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": 30030,
+          "phase_successor": false,
+          "control_successor": false,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": null,
+          "phase_successor": false,
+          "control_successor": false,
+          "risk_next_30s_ms": null
+        }
+      ]
+    },
+    "hole-absent": {
+      "predicted_wait_ms": 4417,
+      "margin_ms": 924,
+      "tests": [
+        {
+          "extra_ms": 0,
+          "phase_successor": true,
+          "control_successor": true,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": 500,
+          "phase_successor": true,
+          "control_successor": true,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": 1000,
+          "phase_successor": false,
+          "control_successor": true,
+          "risk_next_30s_ms": 19392
+        },
+        {
+          "extra_ms": 3000,
+          "phase_successor": false,
+          "control_successor": true,
+          "risk_next_30s_ms": 19392
+        },
+        {
+          "extra_ms": 12000,
+          "phase_successor": false,
+          "control_successor": false,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": 16000,
+          "phase_successor": false,
+          "control_successor": false,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": 30030,
+          "phase_successor": false,
+          "control_successor": false,
+          "risk_next_30s_ms": null
+        },
+        {
+          "extra_ms": null,
+          "phase_successor": false,
+          "control_successor": false,
+          "risk_next_30s_ms": null
+        }
+      ]
+    }
+  },
+  "repair-A": {
+    "late:production": {
+      "fatals": 0,
+      "segment_gets": 11,
+      "failures": 4,
+      "same_clip_gets": 3,
+      "fourth_returns": false
+    },
+    "late:hold": {
+      "fatals": 0,
+      "segment_gets": 6,
+      "failures": 2,
+      "same_clip_gets": 2,
+      "fourth_returns": false
+    },
+    "single:production": {
+      "fatals": 0,
+      "segment_gets": 14,
+      "failures": 2,
+      "same_clip_gets": 2,
+      "fourth_returns": false
+    },
+    "single:pause": {
+      "fatals": 0,
+      "segment_gets": 5,
+      "failures": 1,
+      "same_clip_gets": 1,
+      "fourth_returns": false
+    },
+    "persistent:production": {
+      "fatals": 3,
+      "segment_gets": 13,
+      "failures": 6,
+      "same_clip_gets": 5,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 23448,
+      "observed_before_deadline": 0,
+      "completed_before_deadline": 0,
+      "upper_bound_opportunities": 0,
+      "same_lab_object": true,
+      "stable": true,
+      "eligible": true,
+      "shadow_wait_ms": 15000,
+      "actual_first_clip": 75,
+      "actual_wait_ms": 15024,
+      "applied_default_clip": "75",
+      "applied_at_ms": 15025
+    },
+    "hole-absent:production": {
+      "fatals": 3,
+      "segment_gets": 13,
+      "failures": 5,
+      "same_clip_gets": 5,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 23436,
+      "observed_before_deadline": 0,
+      "completed_before_deadline": 0,
+      "upper_bound_opportunities": 0,
+      "same_lab_object": true,
+      "stable": true,
+      "eligible": true,
+      "shadow_wait_ms": 15000,
+      "actual_first_clip": 75,
+      "actual_wait_ms": 15026,
+      "applied_default_clip": "75",
+      "applied_at_ms": 15040
+    },
+    "hole-return:production": {
+      "fatals": 0,
+      "segment_gets": 11,
+      "failures": 3,
+      "same_clip_gets": 4,
+      "fourth_returns": true
+    },
+    "hole-fourth:production": {
+      "fatals": 1,
+      "segment_gets": 12,
+      "failures": 3,
+      "same_clip_gets": 4,
+      "fourth_returns": true,
+      "first_fatal_to_progress_ms": 2688
+    }
+  },
+  "repair-A-long": {
+    "hole-third:production": {
+      "fatals": 0,
+      "segment_gets": 10,
+      "failures": 2,
+      "same_clip_gets": 3,
+      "fourth_returns": false
+    },
+    "hole-exhausted:production": {
+      "fatals": 3,
+      "segment_gets": 14,
+      "failures": 6,
+      "same_clip_gets": 6,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 23404,
+      "observed_before_deadline": 0,
+      "completed_before_deadline": 0,
+      "upper_bound_opportunities": 0,
+      "same_lab_object": false,
+      "stable": true,
+      "eligible": true,
+      "shadow_wait_ms": 15000,
+      "actual_first_clip": 75,
+      "actual_wait_ms": 15028,
+      "applied_default_clip": "75",
+      "applied_at_ms": 15022
+    },
+    "hole-gap:production": {
+      "fatals": 1,
+      "segment_gets": 10,
+      "failures": 3,
+      "same_clip_gets": 3,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 2763
+    },
+    "hole-falsegap:production": {
+      "fatals": 1,
+      "segment_gets": 10,
+      "failures": 3,
+      "same_clip_gets": 3,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 2502
+    }
+  },
+  "repair-C": {
+    "late:production": {
+      "fatals": 0,
+      "segment_gets": 12,
+      "failures": 4,
+      "same_clip_gets": 3,
+      "fourth_returns": false
+    },
+    "late:hold": {
+      "fatals": 0,
+      "segment_gets": 6,
+      "failures": 2,
+      "same_clip_gets": 2,
+      "fourth_returns": false
+    },
+    "single:production": {
+      "fatals": 0,
+      "segment_gets": 14,
+      "failures": 2,
+      "same_clip_gets": 2,
+      "fourth_returns": false
+    },
+    "single:pause": {
+      "fatals": 0,
+      "segment_gets": 5,
+      "failures": 1,
+      "same_clip_gets": 1,
+      "fourth_returns": false
+    },
+    "persistent:production": {
+      "fatals": 3,
+      "segment_gets": 13,
+      "failures": 6,
+      "same_clip_gets": 5,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 23478,
+      "observed_before_deadline": 0,
+      "completed_before_deadline": 0,
+      "upper_bound_opportunities": 0,
+      "same_lab_object": true,
+      "stable": true,
+      "eligible": true,
+      "shadow_wait_ms": 15000,
+      "actual_first_clip": 75,
+      "actual_wait_ms": 15016,
+      "applied_default_clip": "75",
+      "applied_at_ms": 15014
+    },
+    "hole-absent:production": {
+      "fatals": 3,
+      "segment_gets": 14,
+      "failures": 5,
+      "same_clip_gets": 5,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 23184,
+      "observed_before_deadline": 0,
+      "completed_before_deadline": 0,
+      "upper_bound_opportunities": 0,
+      "same_lab_object": true,
+      "stable": true,
+      "eligible": true,
+      "shadow_wait_ms": 15000,
+      "actual_first_clip": 75,
+      "actual_wait_ms": 15023,
+      "applied_default_clip": "75",
+      "applied_at_ms": 15021
+    },
+    "hole-return:production": {
+      "fatals": 0,
+      "segment_gets": 12,
+      "failures": 3,
+      "same_clip_gets": 4,
+      "fourth_returns": true
+    },
+    "hole-fourth:production": {
+      "fatals": 1,
+      "segment_gets": 12,
+      "failures": 3,
+      "same_clip_gets": 4,
+      "fourth_returns": true,
+      "first_fatal_to_progress_ms": 2548
+    }
+  },
+  "repair-C-long": {
+    "hole-third:production": {
+      "fatals": 0,
+      "segment_gets": 11,
+      "failures": 2,
+      "same_clip_gets": 3,
+      "fourth_returns": false
+    },
+    "hole-exhausted:production": {
+      "fatals": 3,
+      "segment_gets": 14,
+      "failures": 6,
+      "same_clip_gets": 6,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 23494,
+      "observed_before_deadline": 0,
+      "completed_before_deadline": 0,
+      "upper_bound_opportunities": 0,
+      "same_lab_object": false,
+      "stable": true,
+      "eligible": true,
+      "shadow_wait_ms": 15000,
+      "actual_first_clip": 80,
+      "actual_wait_ms": 15040,
+      "applied_default_clip": "80",
+      "applied_at_ms": 15060
+    },
+    "hole-gap:production": {
+      "fatals": 1,
+      "segment_gets": 10,
+      "failures": 3,
+      "same_clip_gets": 3,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 3067
+    },
+    "hole-falsegap:production": {
+      "fatals": 1,
+      "segment_gets": 10,
+      "failures": 3,
+      "same_clip_gets": 3,
+      "fourth_returns": false,
+      "first_fatal_to_progress_ms": 2893
+    }
+  }
+}

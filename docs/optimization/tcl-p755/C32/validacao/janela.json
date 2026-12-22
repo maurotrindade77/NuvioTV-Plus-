@@ -1,0 +1,86 @@
+[
+  {
+    "run": 51104791690,
+    "control": "A",
+    "revision": "5f47775ae8820f883f46441ae9de8c21ee380075",
+    "sha256": "9bc28d6f22c55ba47e2897605d58151ae947dcd448dcfefe90f1f5b6675245c5",
+    "status": "failed",
+    "fatal_ms": [
+      66010,
+      68438,
+      73864
+    ],
+    "first_get_after_last_ms": 88889,
+    "frame_ms": 89107,
+    "audio_clock_ms": null,
+    "joint_ms": null,
+    "last_joint_ms": 65879,
+    "snapshot_ms": 89561,
+    "elapsed_ms": 87546,
+    "requests_at_snapshot": 12,
+    "requests_after_stop": 13
+  },
+  {
+    "run": 51104791690,
+    "control": "A",
+    "revision": "5f47775ae8820f883f46441ae9de8c21ee380075",
+    "sha256": "a8f4d1eb795aac57b5d3c499a55044ff8fc223c84517e20c1f823b3ebe93698b",
+    "status": "failed",
+    "fatal_ms": [
+      65346,
+      67768,
+      73185
+    ],
+    "first_get_after_last_ms": 88214,
+    "frame_ms": 88433,
+    "audio_clock_ms": 89348,
+    "joint_ms": null,
+    "last_joint_ms": 65088,
+    "snapshot_ms": 89052,
+    "elapsed_ms": 87609,
+    "requests_at_snapshot": 13,
+    "requests_after_stop": 13
+  },
+  {
+    "run": 51125319484,
+    "control": "A",
+    "revision": "5f47775ae8820f883f46441ae9de8c21ee380075",
+    "sha256": "0e69a6860493d5c38882394f0ad69aed16338351cd213cddc3fe81565d0bf72c",
+    "status": "passed",
+    "fatal_ms": [
+      46139,
+      48530,
+      53942
+    ],
+    "first_get_after_last_ms": 68968,
+    "frame_ms": 69223,
+    "audio_clock_ms": 69576,
+    "joint_ms": 69575,
+    "last_joint_ms": 106342,
+    "snapshot_ms": 106480,
+    "elapsed_ms": 105100,
+    "requests_at_snapshot": 13,
+    "requests_after_stop": 13
+  },
+  {
+    "run": 51125319484,
+    "control": "C",
+    "revision": "d7486e5cd3379ad830fc88aaf212fc688ca6687b",
+    "sha256": "7c91843cda0abb8ad62af29790270f5ceab49a2e8c216b96d63501f323cbd199",
+    "status": "passed",
+    "fatal_ms": [
+      46269,
+      48662,
+      54055
+    ],
+    "first_get_after_last_ms": 69078,
+    "frame_ms": 69266,
+    "audio_clock_ms": 69626,
+    "joint_ms": 69453,
+    "last_joint_ms": 106156,
+    "snapshot_ms": 106284,
+    "elapsed_ms": 105114,
+    "requests_at_snapshot": 14,
+    "requests_after_stop": 14
+  }
+]
