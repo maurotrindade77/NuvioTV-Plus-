@@ -46,6 +46,7 @@ control_tree() {
     cp "$assets"/c17-* "$control/$assets/"
     cp -r "$assets/c20" "$control/$assets/"
     cp local.dev.properties "$control/"
+    sed -i '/^INTRODB_API_URL=/d' "$control/local.dev.properties"
     local sources="${fixture%/*}"
     # Keep both test APKs on the same fixtures, including SportServer's study helpers.
     local name

@@ -270,6 +270,9 @@ jobs:
             --output "$upstream"
           printf '%s  %s\n' 33cebcc1ac185d209e8487638d1f7be30363dded013824416a9bd17f4470703e "$upstream" | sha256sum --check -
           python3 scripts/full-debug-backend.py prepare "$upstream" "$properties"
+          if [[ "$TCL_UNSIGNED_RELEASE" == "true" || "$TCL_ANDROID_FIXTURES_ONLY" == "true" ]]; then
+            python3 scripts/verify-tcl-introdb.py prepare "$properties"
+          fi
 
       - name: Configure the fork's TMDB client for collections
         env:
@@ -429,6 +432,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$("$analyzer" manifest application-id "$apk")" = com.nuvioplus.tv.tclp755
           python3 scripts/verify_tcl_arm32.py "$apk"
+          python3 scripts/verify-tcl-introdb.py "$ANDROID_HOME/build-tools/35.0.0/dexdump" "$apk"
           python3 scripts/full-debug-backend.py verify "$RUNNER_TEMP/nuvio-official.apk" "$apk" --abi armeabi-v7a
           "$analyzer" dex code --class androidx.media3.extractor.mkv.MatroskaExtractor "$apk" > "$RUNNER_TEMP/tcl-matroska.txt"
           for member in extractorOutput subtitleSample; do

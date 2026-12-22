@@ -8,6 +8,8 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.MotionDurationScale
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
@@ -54,6 +56,10 @@ import com.nuvio.tv.R
 import com.nuvio.tv.data.repository.SkipInterval
 import com.nuvio.tv.data.repository.segmentCategory
 
+private object SkipTimerScale : MotionDurationScale {
+    override val scaleFactor = 1f
+}
+
 /**
  * Skip Intro/Outro/Recap button for the player.
  * Appears at bottom-left when playback is within a skip interval.
@@ -89,7 +95,7 @@ fun SkipIntroButton(
     val internalFocusRequester = remember { FocusRequester() }
     val activeFocusRequester = focusRequester ?: internalFocusRequester
     var isFocused by remember { mutableStateOf(false) }
-    val progress = remember { Animatable(1f) }
+    val progress = remember { Animatable(0f) }
 
     // Reset auto-hide and progress when interval category changes (opening/ending/recap),
     // but not when the same category switches provider (e.g. op[aniskip] -> intro[chapters]).
@@ -112,21 +118,16 @@ fun SkipIntroButton(
     }
 
     // Auto-hide after 10 seconds — pause countdown while controls are visible
-    LaunchedEffect(shouldShow, autoHidden, controlsVisible) {
+    LaunchedEffect(intervalCategory, shouldShow, autoHidden, controlsVisible) {
         if (shouldShow && !autoHidden && !controlsVisible) {
-            progress.animateTo(1f, animationSpec = tween(
-                durationMillis = skipIntroAutoHideRemainingMs(progress.value),
-                easing = LinearEasing
-            ))
+            // Only the deadline uses real time. Keep TV accessibility settings for visual transitions.
+            withContext(SkipTimerScale) {
+                progress.animateTo(1f, animationSpec = tween(
+                    durationMillis = skipIntroAutoHideRemainingMs(progress.value),
+                    easing = LinearEasing
+                ))
+            }
             autoHidden = true
-        }
-    }
-
-    // Re-show when controls become visible while auto-hidden — but don't restart countdown
-    // When controls hide again and we were auto-hidden, stay hidden
-    LaunchedEffect(controlsVisible) {
-        if (!controlsVisible && autoHidden) {
-            // controls closed, stay hidden — nothing to do
         }
     }
 

@@ -315,6 +315,7 @@ class PlayerRuntimeController(
     fun getCurrentHeaders(): Map<String, String> = currentHeaders
 
     fun stopAndRelease() {
+        skipIntroFetchedKey = null
         endUsage()
         markPlaybackAttempt(AttemptEvent.SESSION_EXIT)
         leavePartyPlayback()
@@ -625,7 +626,15 @@ class PlayerRuntimeController(
     internal var parentalGuideEnabled: Boolean = false
     internal var autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet()
     internal var playerSettingsInitialized: Boolean = false
+    internal var skipLookup: kotlinx.coroutines.Job? = null
     internal var skipIntroFetchedKey: String? = null
+        set(value) {
+            if (value == null || value != field) {
+                skipLookup?.cancel()
+                skipLookup = null
+            }
+            field = value
+        }
     internal val autoSkippedIntervalKeys: MutableSet<String> = mutableSetOf()
     internal var lastActiveSkipType: String? = null
     internal var autoSubtitleSelected: Boolean = false
