@@ -1,0 +1,1950 @@
+{
+  "C32_C33": {
+    "total": {
+      "player_ms": {
+        "before": 726.5,
+        "after": 737.0,
+        "paired": {
+          "n": 36,
+          "median": -51.5,
+          "positive": 14,
+          "mad": 165.0,
+          "absolute_median": 172.0,
+          "minimum": -590,
+          "maximum": 886
+        }
+      },
+      "frame_ms": {
+        "before": 1036.0,
+        "after": 1107.5,
+        "paired": {
+          "n": 36,
+          "median": 9.0,
+          "positive": 19,
+          "mad": 226.0,
+          "absolute_median": 226.0,
+          "minimum": -1375,
+          "maximum": 1300
+        }
+      },
+      "audio_ms": {
+        "before": 1620.0,
+        "after": 1687.5,
+        "paired": {
+          "n": 36,
+          "median": 58.5,
+          "positive": 21,
+          "mad": 285.0,
+          "absolute_median": 301.5,
+          "minimum": -990,
+          "maximum": 1084
+        }
+      },
+      "joint_ms": {
+        "before": 1601.5,
+        "after": 1591.5,
+        "paired": {
+          "n": 36,
+          "median": -32.0,
+          "positive": 16,
+          "mad": 330.0,
+          "absolute_median": 325.0,
+          "minimum": -1749,
+          "maximum": 1623
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 309.5,
+        "after": 357.0,
+        "paired": {
+          "n": 36,
+          "median": 41.0,
+          "positive": 20,
+          "mad": 125.0,
+          "absolute_median": 135.5,
+          "minimum": -936,
+          "maximum": 982
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 523.5,
+        "after": 521.0,
+        "paired": {
+          "n": 36,
+          "median": 1.0,
+          "positive": 18,
+          "mad": 192.5,
+          "absolute_median": 192.0,
+          "minimum": -897,
+          "maximum": 1223
+        }
+      },
+      "position_ms": {
+        "before": 274.5,
+        "after": 161.0,
+        "paired": {
+          "n": 36,
+          "median": -24.0,
+          "positive": 16,
+          "mad": 192.5,
+          "absolute_median": 182.5,
+          "minimum": -6230,
+          "maximum": 1227
+        }
+      },
+      "drop": {
+        "before": 3.5,
+        "after": 3.0,
+        "paired": {
+          "n": 36,
+          "median": 0.0,
+          "positive": 15,
+          "mad": 2.0,
+          "absolute_median": 2.0,
+          "minimum": -6,
+          "maximum": 11
+        }
+      },
+      "requests": {
+        "before": 18.5,
+        "after": 19.0,
+        "paired": {
+          "n": 36,
+          "median": 0.0,
+          "positive": 13,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 3
+        }
+      }
+    },
+    "ACCA": {
+      "player_ms": {
+        "before": 599.0,
+        "after": 534.0,
+        "paired": {
+          "n": 18,
+          "median": -51.5,
+          "positive": 6,
+          "mad": 77.0,
+          "absolute_median": 118.5,
+          "minimum": -220,
+          "maximum": 254
+        }
+      },
+      "frame_ms": {
+        "before": 900.0,
+        "after": 898.0,
+        "paired": {
+          "n": 18,
+          "median": -2.5,
+          "positive": 9,
+          "mad": 134.0,
+          "absolute_median": 134.0,
+          "minimum": -480,
+          "maximum": 326
+        }
+      },
+      "audio_ms": {
+        "before": 1345.5,
+        "after": 1337.5,
+        "paired": {
+          "n": 18,
+          "median": 33.0,
+          "positive": 10,
+          "mad": 217.0,
+          "absolute_median": 199.0,
+          "minimum": -564,
+          "maximum": 600
+        }
+      },
+      "joint_ms": {
+        "before": 1372.5,
+        "after": 1308.5,
+        "paired": {
+          "n": 18,
+          "median": -96.0,
+          "positive": 6,
+          "mad": 178.0,
+          "absolute_median": 231.5,
+          "minimum": -682,
+          "maximum": 604
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 297.5,
+        "after": 345.0,
+        "paired": {
+          "n": 18,
+          "median": 29.0,
+          "positive": 10,
+          "mad": 63.0,
+          "absolute_median": 62.5,
+          "minimum": -306,
+          "maximum": 255
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 461.5,
+        "after": 392.5,
+        "paired": {
+          "n": 18,
+          "median": -106.5,
+          "positive": 6,
+          "mad": 165.0,
+          "absolute_median": 126.5,
+          "minimum": -897,
+          "maximum": 591
+        }
+      },
+      "position_ms": {
+        "before": 233.0,
+        "after": 53.0,
+        "paired": {
+          "n": 18,
+          "median": -85.0,
+          "positive": 7,
+          "mad": 178.0,
+          "absolute_median": 237.5,
+          "minimum": -767,
+          "maximum": 492
+        }
+      },
+      "drop": {
+        "before": 1.0,
+        "after": 1.0,
+        "paired": {
+          "n": 18,
+          "median": 0.0,
+          "positive": 4,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -3,
+          "maximum": 5
+        }
+      },
+      "requests": {
+        "before": 19.0,
+        "after": 18.5,
+        "paired": {
+          "n": 18,
+          "median": 0.0,
+          "positive": 6,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 1
+        }
+      }
+    },
+    "CAAC": {
+      "player_ms": {
+        "before": 922.0,
+        "after": 969.5,
+        "paired": {
+          "n": 18,
+          "median": -47.0,
+          "positive": 8,
+          "mad": 277.5,
+          "absolute_median": 260.0,
+          "minimum": -590,
+          "maximum": 886
+        }
+      },
+      "frame_ms": {
+        "before": 1296.0,
+        "after": 1593.5,
+        "paired": {
+          "n": 18,
+          "median": 205.0,
+          "positive": 10,
+          "mad": 468.5,
+          "absolute_median": 450.5,
+          "minimum": -1375,
+          "maximum": 1300
+        }
+      },
+      "audio_ms": {
+        "before": 2068.5,
+        "after": 2307.0,
+        "paired": {
+          "n": 18,
+          "median": 165.0,
+          "positive": 11,
+          "mad": 526.0,
+          "absolute_median": 402.0,
+          "minimum": -990,
+          "maximum": 1084
+        }
+      },
+      "joint_ms": {
+        "before": 2153.0,
+        "after": 2281.5,
+        "paired": {
+          "n": 18,
+          "median": 197.0,
+          "positive": 10,
+          "mad": 650.0,
+          "absolute_median": 847.0,
+          "minimum": -1749,
+          "maximum": 1623
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 349.5,
+        "after": 431.5,
+        "paired": {
+          "n": 18,
+          "median": 117.0,
+          "positive": 10,
+          "mad": 340.0,
+          "absolute_median": 372.5,
+          "minimum": -936,
+          "maximum": 982
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 599.5,
+        "after": 605.0,
+        "paired": {
+          "n": 18,
+          "median": 51.0,
+          "positive": 12,
+          "mad": 291.0,
+          "absolute_median": 276.5,
+          "minimum": -684,
+          "maximum": 1223
+        }
+      },
+      "position_ms": {
+        "before": 294.0,
+        "after": 271.5,
+        "paired": {
+          "n": 18,
+          "median": -3.0,
+          "positive": 9,
+          "mad": 167.5,
+          "absolute_median": 167.5,
+          "minimum": -6230,
+          "maximum": 1227
+        }
+      },
+      "drop": {
+        "before": 7.5,
+        "after": 9.0,
+        "paired": {
+          "n": 18,
+          "median": 1.0,
+          "positive": 11,
+          "mad": 2.0,
+          "absolute_median": 3.0,
+          "minimum": -6,
+          "maximum": 11
+        }
+      },
+      "requests": {
+        "before": 18.0,
+        "after": 19.0,
+        "paired": {
+          "n": 18,
+          "median": -0.5,
+          "positive": 7,
+          "mad": 0.5,
+          "absolute_median": 1.0,
+          "minimum": -1,
+          "maximum": 3
+        }
+      }
+    },
+    "AC": {
+      "player_ms": {
+        "before": 669.0,
+        "after": 737.0,
+        "paired": {
+          "n": 18,
+          "median": -34.5,
+          "positive": 8,
+          "mad": 153.0,
+          "absolute_median": 172.0,
+          "minimum": -590,
+          "maximum": 886
+        }
+      },
+      "frame_ms": {
+        "before": 1022.5,
+        "after": 1066.0,
+        "paired": {
+          "n": 18,
+          "median": 20.5,
+          "positive": 10,
+          "mad": 202.0,
+          "absolute_median": 202.0,
+          "minimum": -1375,
+          "maximum": 1300
+        }
+      },
+      "audio_ms": {
+        "before": 1620.0,
+        "after": 1687.5,
+        "paired": {
+          "n": 18,
+          "median": 78.0,
+          "positive": 11,
+          "mad": 391.0,
+          "absolute_median": 331.5,
+          "minimum": -948,
+          "maximum": 1084
+        }
+      },
+      "joint_ms": {
+        "before": 1507.5,
+        "after": 1647.5,
+        "paired": {
+          "n": 18,
+          "median": 9.0,
+          "positive": 10,
+          "mad": 405.0,
+          "absolute_median": 396.0,
+          "minimum": -1065,
+          "maximum": 1057
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 325.0,
+        "after": 342.0,
+        "paired": {
+          "n": 18,
+          "median": -33.0,
+          "positive": 7,
+          "mad": 214.5,
+          "absolute_median": 181.5,
+          "minimum": -785,
+          "maximum": 696
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 495.5,
+        "after": 571.0,
+        "paired": {
+          "n": 18,
+          "median": 71.0,
+          "positive": 11,
+          "mad": 182.0,
+          "absolute_median": 181.5,
+          "minimum": -723,
+          "maximum": 591
+        }
+      },
+      "position_ms": {
+        "before": 294.0,
+        "after": 161.0,
+        "paired": {
+          "n": 18,
+          "median": -23.5,
+          "positive": 9,
+          "mad": 177.5,
+          "absolute_median": 167.5,
+          "minimum": -767,
+          "maximum": 498
+        }
+      },
+      "drop": {
+        "before": 3.5,
+        "after": 3.0,
+        "paired": {
+          "n": 18,
+          "median": 0.5,
+          "positive": 9,
+          "mad": 2.0,
+          "absolute_median": 2.0,
+          "minimum": -6,
+          "maximum": 11
+        }
+      },
+      "requests": {
+        "before": 19.0,
+        "after": 19.0,
+        "paired": {
+          "n": 18,
+          "median": 0.0,
+          "positive": 7,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 3
+        }
+      }
+    },
+    "CA": {
+      "player_ms": {
+        "before": 757.5,
+        "after": 687.0,
+        "paired": {
+          "n": 18,
+          "median": -84.5,
+          "positive": 6,
+          "mad": 166.0,
+          "absolute_median": 185.5,
+          "minimum": -380,
+          "maximum": 596
+        }
+      },
+      "frame_ms": {
+        "before": 1039.0,
+        "after": 1137.0,
+        "paired": {
+          "n": 18,
+          "median": -2.5,
+          "positive": 9,
+          "mad": 262.0,
+          "absolute_median": 259.5,
+          "minimum": -1065,
+          "maximum": 770
+        }
+      },
+      "audio_ms": {
+        "before": 1536.0,
+        "after": 1739.0,
+        "paired": {
+          "n": 18,
+          "median": 33.0,
+          "positive": 10,
+          "mad": 258.0,
+          "absolute_median": 267.0,
+          "minimum": -990,
+          "maximum": 718
+        }
+      },
+      "joint_ms": {
+        "before": 1678.5,
+        "after": 1557.5,
+        "paired": {
+          "n": 18,
+          "median": -96.0,
+          "positive": 6,
+          "mad": 284.5,
+          "absolute_median": 313.5,
+          "minimum": -1749,
+          "maximum": 1623
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 307.5,
+        "after": 381.5,
+        "paired": {
+          "n": 18,
+          "median": 51.5,
+          "positive": 13,
+          "mad": 57.0,
+          "absolute_median": 73.0,
+          "minimum": -936,
+          "maximum": 982
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 574.5,
+        "after": 468.0,
+        "paired": {
+          "n": 18,
+          "median": -106.5,
+          "positive": 7,
+          "mad": 167.5,
+          "absolute_median": 209.5,
+          "minimum": -897,
+          "maximum": 1223
+        }
+      },
+      "position_ms": {
+        "before": 221.0,
+        "after": 133.5,
+        "paired": {
+          "n": 18,
+          "median": -24.0,
+          "positive": 7,
+          "mad": 228.5,
+          "absolute_median": 217.0,
+          "minimum": -6230,
+          "maximum": 1227
+        }
+      },
+      "drop": {
+        "before": 3.5,
+        "after": 3.5,
+        "paired": {
+          "n": 18,
+          "median": -0.5,
+          "positive": 6,
+          "mad": 1.5,
+          "absolute_median": 2.0,
+          "minimum": -5,
+          "maximum": 6
+        }
+      },
+      "requests": {
+        "before": 18.0,
+        "after": 18.5,
+        "paired": {
+          "n": 18,
+          "median": -0.5,
+          "positive": 6,
+          "mad": 0.5,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 3
+        }
+      }
+    },
+    "ab-delayed": {
+      "player_ms": {
+        "before": 778.0,
+        "after": 1048.5,
+        "paired": {
+          "n": 12,
+          "median": -42.0,
+          "positive": 5,
+          "mad": 166.5,
+          "absolute_median": 166.5,
+          "minimum": -590,
+          "maximum": 886
+        }
+      },
+      "frame_ms": {
+        "before": 1134.0,
+        "after": 1277.0,
+        "paired": {
+          "n": 12,
+          "median": 17.5,
+          "positive": 7,
+          "mad": 210.5,
+          "absolute_median": 228.0,
+          "minimum": -1375,
+          "maximum": 1300
+        }
+      },
+      "audio_ms": {
+        "before": 1762.0,
+        "after": 1738.0,
+        "paired": {
+          "n": 12,
+          "median": 116.0,
+          "positive": 10,
+          "mad": 151.5,
+          "absolute_median": 180.5,
+          "minimum": -948,
+          "maximum": 1084
+        }
+      },
+      "joint_ms": {
+        "before": 2025.5,
+        "after": 1749.5,
+        "paired": {
+          "n": 12,
+          "median": -138.5,
+          "positive": 5,
+          "mad": 443.5,
+          "absolute_median": 582.0,
+          "minimum": -1065,
+          "maximum": 1623
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 282.5,
+        "after": 357.0,
+        "paired": {
+          "n": 12,
+          "median": 73.0,
+          "positive": 8,
+          "mad": 154.5,
+          "absolute_median": 177.5,
+          "minimum": -936,
+          "maximum": 502
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 606.5,
+        "after": 605.0,
+        "paired": {
+          "n": 12,
+          "median": -140.0,
+          "positive": 5,
+          "mad": 357.0,
+          "absolute_median": 367.5,
+          "minimum": -897,
+          "maximum": 1223
+        }
+      },
+      "position_ms": {
+        "before": 420.0,
+        "after": 161.0,
+        "paired": {
+          "n": 12,
+          "median": -171.5,
+          "positive": 2,
+          "mad": 130.5,
+          "absolute_median": 227.5,
+          "minimum": -6230,
+          "maximum": 1227
+        }
+      },
+      "drop": {
+        "before": 4.5,
+        "after": 3.0,
+        "paired": {
+          "n": 12,
+          "median": -1.5,
+          "positive": 3,
+          "mad": 3.0,
+          "absolute_median": 2.5,
+          "minimum": -5,
+          "maximum": 3
+        }
+      },
+      "requests": {
+        "before": 24.5,
+        "after": 25.0,
+        "paired": {
+          "n": 12,
+          "median": 0.5,
+          "positive": 6,
+          "mad": 1.5,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 3
+        }
+      }
+    },
+    "ab-shared": {
+      "player_ms": {
+        "before": 731.0,
+        "after": 646.5,
+        "paired": {
+          "n": 12,
+          "median": -83.0,
+          "positive": 4,
+          "mad": 133.0,
+          "absolute_median": 193.0,
+          "minimum": -380,
+          "maximum": 223
+        }
+      },
+      "frame_ms": {
+        "before": 1103.5,
+        "after": 1280.5,
+        "paired": {
+          "n": 12,
+          "median": 85.0,
+          "positive": 7,
+          "mad": 493.5,
+          "absolute_median": 431.5,
+          "minimum": -480,
+          "maximum": 823
+        }
+      },
+      "audio_ms": {
+        "before": 1636.5,
+        "after": 1700.0,
+        "paired": {
+          "n": 12,
+          "median": -44.0,
+          "positive": 5,
+          "mad": 356.0,
+          "absolute_median": 356.0,
+          "minimum": -555,
+          "maximum": 866
+        }
+      },
+      "joint_ms": {
+        "before": 1700.5,
+        "after": 1842.5,
+        "paired": {
+          "n": 12,
+          "median": -22.5,
+          "positive": 6,
+          "mad": 460.5,
+          "absolute_median": 460.5,
+          "minimum": -914,
+          "maximum": 951
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 345.0,
+        "after": 423.0,
+        "paired": {
+          "n": 12,
+          "median": 46.0,
+          "positive": 7,
+          "mad": 260.5,
+          "absolute_median": 260.5,
+          "minimum": -306,
+          "maximum": 982
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 557.5,
+        "after": 506.5,
+        "paired": {
+          "n": 12,
+          "median": -37.5,
+          "positive": 6,
+          "mad": 167.0,
+          "absolute_median": 181.5,
+          "minimum": -529,
+          "maximum": 349
+        }
+      },
+      "position_ms": {
+        "before": 403.0,
+        "after": 397.0,
+        "paired": {
+          "n": 12,
+          "median": 35.5,
+          "positive": 7,
+          "mad": 119.0,
+          "absolute_median": 119.0,
+          "minimum": -551,
+          "maximum": 504
+        }
+      },
+      "drop": {
+        "before": 3.5,
+        "after": 4.0,
+        "paired": {
+          "n": 12,
+          "median": 0.5,
+          "positive": 6,
+          "mad": 0.5,
+          "absolute_median": 1.0,
+          "minimum": -6,
+          "maximum": 5
+        }
+      },
+      "requests": {
+        "before": 18.5,
+        "after": 19.0,
+        "paired": {
+          "n": 12,
+          "median": -0.5,
+          "positive": 5,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 3
+        }
+      }
+    },
+    "joint-healthy": {
+      "player_ms": {
+        "before": 630.5,
+        "after": 637.0,
+        "paired": {
+          "n": 12,
+          "median": -31.5,
+          "positive": 5,
+          "mad": 170.5,
+          "absolute_median": 169.0,
+          "minimum": -352,
+          "maximum": 443
+        }
+      },
+      "frame_ms": {
+        "before": 916.0,
+        "after": 1023.0,
+        "paired": {
+          "n": 12,
+          "median": -15.5,
+          "positive": 5,
+          "mad": 156.5,
+          "absolute_median": 172.0,
+          "minimum": -1065,
+          "maximum": 423
+        }
+      },
+      "audio_ms": {
+        "before": 1511.5,
+        "after": 1575.0,
+        "paired": {
+          "n": 12,
+          "median": 8.0,
+          "positive": 6,
+          "mad": 219.0,
+          "absolute_median": 211.0,
+          "minimum": -990,
+          "maximum": 700
+        }
+      },
+      "joint_ms": {
+        "before": 1383.0,
+        "after": 1557.5,
+        "paired": {
+          "n": 12,
+          "median": -13.5,
+          "positive": 5,
+          "mad": 158.0,
+          "absolute_median": 158.0,
+          "minimum": -1749,
+          "maximum": 1011
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 319.0,
+        "after": 341.0,
+        "paired": {
+          "n": 12,
+          "median": -33.0,
+          "positive": 5,
+          "mad": 51.5,
+          "absolute_median": 71.5,
+          "minimum": -784,
+          "maximum": 331
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 467.0,
+        "after": 491.0,
+        "paired": {
+          "n": 12,
+          "median": 18.5,
+          "positive": 7,
+          "mad": 82.0,
+          "absolute_median": 100.5,
+          "minimum": -684,
+          "maximum": 588
+        }
+      },
+      "position_ms": {
+        "before": -42198.0,
+        "after": -42080.0,
+        "paired": {
+          "n": 12,
+          "median": 103.5,
+          "positive": 7,
+          "mad": 229.0,
+          "absolute_median": 207.5,
+          "minimum": -477,
+          "maximum": 498
+        }
+      },
+      "drop": {
+        "before": 3.0,
+        "after": 3.5,
+        "paired": {
+          "n": 12,
+          "median": 0.5,
+          "positive": 6,
+          "mad": 1.5,
+          "absolute_median": 1.5,
+          "minimum": -2,
+          "maximum": 11
+        }
+      },
+      "requests": {
+        "before": 10.0,
+        "after": 9.5,
+        "paired": {
+          "n": 12,
+          "median": -0.5,
+          "positive": 2,
+          "mad": 0.5,
+          "absolute_median": 1.0,
+          "minimum": -1,
+          "maximum": 1
+        }
+      }
+    },
+    "repeatability_ms": {
+      "C32": {
+        "n": 18,
+        "median": -122.0,
+        "positive": 7,
+        "mad": 261.5,
+        "absolute_median": 208.5,
+        "minimum": -1950,
+        "maximum": 665
+      },
+      "C33": {
+        "n": 18,
+        "median": 19.5,
+        "positive": 10,
+        "mad": 207.0,
+        "absolute_median": 187.5,
+        "minimum": -1225,
+        "maximum": 810
+      }
+    }
+  },
+  "C33_C34": {
+    "total": {
+      "player_ms": {
+        "before": 900.0,
+        "after": 1026.5,
+        "paired": {
+          "n": 36,
+          "median": 78.5,
+          "positive": 23,
+          "mad": 230.5,
+          "absolute_median": 230.0,
+          "minimum": -1110,
+          "maximum": 1588
+        }
+      },
+      "frame_ms": {
+        "before": 1327.5,
+        "after": 1336.5,
+        "paired": {
+          "n": 30,
+          "median": 21.5,
+          "positive": 17,
+          "mad": 170.0,
+          "absolute_median": 176.0,
+          "minimum": -1057,
+          "maximum": 1093
+        }
+      },
+      "audio_ms": {
+        "before": 2009,
+        "after": 1962,
+        "paired": {
+          "n": 31,
+          "median": 52,
+          "positive": 17,
+          "mad": 302,
+          "absolute_median": 291,
+          "minimum": -937,
+          "maximum": 1188
+        }
+      },
+      "joint_ms": {
+        "before": 2118.5,
+        "after": 2132.0,
+        "paired": {
+          "n": 36,
+          "median": 25.0,
+          "positive": 20,
+          "mad": 221.0,
+          "absolute_median": 239.5,
+          "minimum": -940,
+          "maximum": 1095
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 359.0,
+        "after": 355.0,
+        "paired": {
+          "n": 30,
+          "median": -43.0,
+          "positive": 14,
+          "mad": 140.5,
+          "absolute_median": 157.5,
+          "minimum": -1019,
+          "maximum": 597
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 667.5,
+        "after": 652.5,
+        "paired": {
+          "n": 30,
+          "median": -18.0,
+          "positive": 14,
+          "mad": 169.0,
+          "absolute_median": 169.0,
+          "minimum": -731,
+          "maximum": 708
+        }
+      },
+      "position_ms": {
+        "before": 399.0,
+        "after": 358.5,
+        "paired": {
+          "n": 36,
+          "median": -81.5,
+          "positive": 12,
+          "mad": 377.0,
+          "absolute_median": 309.0,
+          "minimum": -1073,
+          "maximum": 639
+        }
+      },
+      "drop": {
+        "before": 9.0,
+        "after": 7.0,
+        "paired": {
+          "n": 36,
+          "median": -2.0,
+          "positive": 10,
+          "mad": 4.0,
+          "absolute_median": 4.0,
+          "minimum": -19,
+          "maximum": 9
+        }
+      },
+      "requests": {
+        "before": 18.0,
+        "after": 18.0,
+        "paired": {
+          "n": 36,
+          "median": 0.0,
+          "positive": 10,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 6
+        }
+      }
+    },
+    "ACCA": {
+      "player_ms": {
+        "before": 884.5,
+        "after": 1026.5,
+        "paired": {
+          "n": 18,
+          "median": 102.0,
+          "positive": 13,
+          "mad": 222.0,
+          "absolute_median": 230.0,
+          "minimum": -1110,
+          "maximum": 1588
+        }
+      },
+      "frame_ms": {
+        "before": 1282.0,
+        "after": 1268.5,
+        "paired": {
+          "n": 16,
+          "median": 37.0,
+          "positive": 9,
+          "mad": 207.0,
+          "absolute_median": 244.0,
+          "minimum": -762,
+          "maximum": 645
+        }
+      },
+      "audio_ms": {
+        "before": 1909,
+        "after": 1846,
+        "paired": {
+          "n": 17,
+          "median": 159,
+          "positive": 10,
+          "mad": 285,
+          "absolute_median": 272,
+          "minimum": -810,
+          "maximum": 570
+        }
+      },
+      "joint_ms": {
+        "before": 2057.5,
+        "after": 2012.0,
+        "paired": {
+          "n": 18,
+          "median": 30.5,
+          "positive": 11,
+          "mad": 239.5,
+          "absolute_median": 239.5,
+          "minimum": -940,
+          "maximum": 1095
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 333.0,
+        "after": 280.5,
+        "paired": {
+          "n": 16,
+          "median": -96.0,
+          "positive": 6,
+          "mad": 167.5,
+          "absolute_median": 173.5,
+          "minimum": -1019,
+          "maximum": 414
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 595.0,
+        "after": 608.0,
+        "paired": {
+          "n": 16,
+          "median": -18.0,
+          "positive": 7,
+          "mad": 122.5,
+          "absolute_median": 111.5,
+          "minimum": -601,
+          "maximum": 334
+        }
+      },
+      "position_ms": {
+        "before": 373.5,
+        "after": 331.0,
+        "paired": {
+          "n": 18,
+          "median": -126.0,
+          "positive": 4,
+          "mad": 362.5,
+          "absolute_median": 309.0,
+          "minimum": -867,
+          "maximum": 543
+        }
+      },
+      "drop": {
+        "before": 8.5,
+        "after": 5.5,
+        "paired": {
+          "n": 18,
+          "median": -2.0,
+          "positive": 4,
+          "mad": 2.0,
+          "absolute_median": 2.0,
+          "minimum": -9,
+          "maximum": 4
+        }
+      },
+      "requests": {
+        "before": 18.5,
+        "after": 18.0,
+        "paired": {
+          "n": 18,
+          "median": 0.0,
+          "positive": 6,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 6
+        }
+      }
+    },
+    "CAAC": {
+      "player_ms": {
+        "before": 1081.5,
+        "after": 1040.0,
+        "paired": {
+          "n": 18,
+          "median": 18.5,
+          "positive": 10,
+          "mad": 268.5,
+          "absolute_median": 272.0,
+          "minimum": -526,
+          "maximum": 1505
+        }
+      },
+      "frame_ms": {
+        "before": 1384.5,
+        "after": 1359.0,
+        "paired": {
+          "n": 14,
+          "median": 14.0,
+          "positive": 8,
+          "mad": 129.5,
+          "absolute_median": 128.5,
+          "minimum": -1057,
+          "maximum": 1093
+        }
+      },
+      "audio_ms": {
+        "before": 2078.0,
+        "after": 2121.5,
+        "paired": {
+          "n": 14,
+          "median": -24.5,
+          "positive": 7,
+          "mad": 292.0,
+          "absolute_median": 309.0,
+          "minimum": -937,
+          "maximum": 1188
+        }
+      },
+      "joint_ms": {
+        "before": 2236.0,
+        "after": 2196.0,
+        "paired": {
+          "n": 18,
+          "median": 4.5,
+          "positive": 9,
+          "mad": 221.0,
+          "absolute_median": 219.5,
+          "minimum": -705,
+          "maximum": 917
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 420.5,
+        "after": 425.0,
+        "paired": {
+          "n": 14,
+          "median": 31.0,
+          "positive": 8,
+          "mad": 145.0,
+          "absolute_median": 114.0,
+          "minimum": -872,
+          "maximum": 597
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 690.5,
+        "after": 713.5,
+        "paired": {
+          "n": 14,
+          "median": 5.5,
+          "positive": 7,
+          "mad": 178.5,
+          "absolute_median": 178.5,
+          "minimum": -731,
+          "maximum": 708
+        }
+      },
+      "position_ms": {
+        "before": 464.0,
+        "after": 436.5,
+        "paired": {
+          "n": 18,
+          "median": -68.0,
+          "positive": 8,
+          "mad": 391.5,
+          "absolute_median": 323.5,
+          "minimum": -1073,
+          "maximum": 639
+        }
+      },
+      "drop": {
+        "before": 11.0,
+        "after": 9.0,
+        "paired": {
+          "n": 18,
+          "median": -3.5,
+          "positive": 6,
+          "mad": 4.0,
+          "absolute_median": 6.0,
+          "minimum": -19,
+          "maximum": 9
+        }
+      },
+      "requests": {
+        "before": 18.0,
+        "after": 19.0,
+        "paired": {
+          "n": 18,
+          "median": 0.0,
+          "positive": 4,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 2
+        }
+      }
+    },
+    "AC": {
+      "player_ms": {
+        "before": 978.5,
+        "after": 991.0,
+        "paired": {
+          "n": 18,
+          "median": 18.5,
+          "positive": 10,
+          "mad": 221.0,
+          "absolute_median": 212.5,
+          "minimum": -1110,
+          "maximum": 1505
+        }
+      },
+      "frame_ms": {
+        "before": 1401,
+        "after": 1281,
+        "paired": {
+          "n": 15,
+          "median": -79,
+          "positive": 6,
+          "mad": 321,
+          "absolute_median": 266,
+          "minimum": -1057,
+          "maximum": 1093
+        }
+      },
+      "audio_ms": {
+        "before": 1977.0,
+        "after": 2085.0,
+        "paired": {
+          "n": 16,
+          "median": -24.5,
+          "positive": 8,
+          "mad": 387.5,
+          "absolute_median": 387.5,
+          "minimum": -937,
+          "maximum": 798
+        }
+      },
+      "joint_ms": {
+        "before": 2110.5,
+        "after": 2177.0,
+        "paired": {
+          "n": 18,
+          "median": -21.0,
+          "positive": 9,
+          "mad": 362.0,
+          "absolute_median": 356.5,
+          "minimum": -940,
+          "maximum": 917
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 348,
+        "after": 346,
+        "paired": {
+          "n": 15,
+          "median": -106,
+          "positive": 6,
+          "mad": 185,
+          "absolute_median": 161,
+          "minimum": -1019,
+          "maximum": 414
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 608,
+        "after": 720,
+        "paired": {
+          "n": 15,
+          "median": 139,
+          "positive": 8,
+          "mad": 184,
+          "absolute_median": 181,
+          "minimum": -369,
+          "maximum": 708
+        }
+      },
+      "position_ms": {
+        "before": 330.0,
+        "after": 353.0,
+        "paired": {
+          "n": 18,
+          "median": -65.0,
+          "positive": 7,
+          "mad": 278.5,
+          "absolute_median": 266.0,
+          "minimum": -867,
+          "maximum": 639
+        }
+      },
+      "drop": {
+        "before": 8.0,
+        "after": 6.0,
+        "paired": {
+          "n": 18,
+          "median": -2.0,
+          "positive": 5,
+          "mad": 4.0,
+          "absolute_median": 3.5,
+          "minimum": -16,
+          "maximum": 9
+        }
+      },
+      "requests": {
+        "before": 18.0,
+        "after": 19.0,
+        "paired": {
+          "n": 18,
+          "median": 0.0,
+          "positive": 6,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 6
+        }
+      }
+    },
+    "CA": {
+      "player_ms": {
+        "before": 794.5,
+        "after": 1049.5,
+        "paired": {
+          "n": 18,
+          "median": 206.0,
+          "positive": 13,
+          "mad": 196.0,
+          "absolute_median": 231.5,
+          "minimum": -450,
+          "maximum": 1588
+        }
+      },
+      "frame_ms": {
+        "before": 1209,
+        "after": 1352,
+        "paired": {
+          "n": 15,
+          "median": 57,
+          "positive": 11,
+          "mad": 61,
+          "absolute_median": 81,
+          "minimum": -299,
+          "maximum": 989
+        }
+      },
+      "audio_ms": {
+        "before": 2009,
+        "after": 1846,
+        "paired": {
+          "n": 15,
+          "median": 86,
+          "positive": 9,
+          "mad": 195,
+          "absolute_median": 202,
+          "minimum": -387,
+          "maximum": 1188
+        }
+      },
+      "joint_ms": {
+        "before": 2118.5,
+        "after": 2125.0,
+        "paired": {
+          "n": 18,
+          "median": 30.5,
+          "positive": 11,
+          "mad": 121.5,
+          "absolute_median": 141.5,
+          "minimum": -705,
+          "maximum": 1095
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 370,
+        "after": 364,
+        "paired": {
+          "n": 15,
+          "median": 16,
+          "positive": 8,
+          "mad": 162,
+          "absolute_median": 146,
+          "minimum": -381,
+          "maximum": 597
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 727,
+        "after": 585,
+        "paired": {
+          "n": 15,
+          "median": -84,
+          "positive": 6,
+          "mad": 154,
+          "absolute_median": 95,
+          "minimum": -731,
+          "maximum": 333
+        }
+      },
+      "position_ms": {
+        "before": 456.0,
+        "after": 358.5,
+        "paired": {
+          "n": 18,
+          "median": -284.5,
+          "positive": 5,
+          "mad": 333.0,
+          "absolute_median": 479.5,
+          "minimum": -1073,
+          "maximum": 543
+        }
+      },
+      "drop": {
+        "before": 10.0,
+        "after": 8.0,
+        "paired": {
+          "n": 18,
+          "median": -2.5,
+          "positive": 5,
+          "mad": 4.0,
+          "absolute_median": 4.0,
+          "minimum": -19,
+          "maximum": 9
+        }
+      },
+      "requests": {
+        "before": 18.5,
+        "after": 18.0,
+        "paired": {
+          "n": 18,
+          "median": -0.5,
+          "positive": 4,
+          "mad": 0.5,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 1
+        }
+      }
+    },
+    "ab-delayed": {
+      "player_ms": {
+        "before": 1133.0,
+        "after": 1486.0,
+        "paired": {
+          "n": 12,
+          "median": 251.0,
+          "positive": 7,
+          "mad": 355.5,
+          "absolute_median": 388.0,
+          "minimum": -1110,
+          "maximum": 1588
+        }
+      },
+      "frame_ms": {
+        "before": 1261,
+        "after": 1500,
+        "paired": {
+          "n": 9,
+          "median": 26,
+          "positive": 5,
+          "mad": 571,
+          "absolute_median": 597,
+          "minimum": -1057,
+          "maximum": 1093
+        }
+      },
+      "audio_ms": {
+        "before": 2089.5,
+        "after": 2134.0,
+        "paired": {
+          "n": 10,
+          "median": 25.0,
+          "positive": 5,
+          "mad": 465.5,
+          "absolute_median": 465.5,
+          "minimum": -937,
+          "maximum": 1188
+        }
+      },
+      "joint_ms": {
+        "before": 2177.0,
+        "after": 2311.5,
+        "paired": {
+          "n": 12,
+          "median": 219.5,
+          "positive": 10,
+          "mad": 154.5,
+          "absolute_median": 288.0,
+          "minimum": -940,
+          "maximum": 1095
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 294,
+        "after": 225,
+        "paired": {
+          "n": 9,
+          "median": -122,
+          "positive": 4,
+          "mad": 168,
+          "absolute_median": 146,
+          "minimum": -872,
+          "maximum": 597
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 836,
+        "after": 823,
+        "paired": {
+          "n": 9,
+          "median": 134,
+          "positive": 5,
+          "mad": 402,
+          "absolute_median": 369,
+          "minimum": -731,
+          "maximum": 708
+        }
+      },
+      "position_ms": {
+        "before": 565.5,
+        "after": 455.5,
+        "paired": {
+          "n": 12,
+          "median": 94.5,
+          "positive": 6,
+          "mad": 359.0,
+          "absolute_median": 376.5,
+          "minimum": -632,
+          "maximum": 639
+        }
+      },
+      "drop": {
+        "before": 8.5,
+        "after": 7.5,
+        "paired": {
+          "n": 12,
+          "median": -1.5,
+          "positive": 4,
+          "mad": 4.5,
+          "absolute_median": 6.0,
+          "minimum": -19,
+          "maximum": 9
+        }
+      },
+      "requests": {
+        "before": 25.0,
+        "after": 25.0,
+        "paired": {
+          "n": 12,
+          "median": 0.0,
+          "positive": 2,
+          "mad": 0.5,
+          "absolute_median": 0.5,
+          "minimum": -2,
+          "maximum": 6
+        }
+      }
+    },
+    "ab-shared": {
+      "player_ms": {
+        "before": 962.5,
+        "after": 935.0,
+        "paired": {
+          "n": 12,
+          "median": -31.5,
+          "positive": 6,
+          "mad": 241.5,
+          "absolute_median": 241.5,
+          "minimum": -526,
+          "maximum": 361
+        }
+      },
+      "frame_ms": {
+        "before": 1440.0,
+        "after": 1358.0,
+        "paired": {
+          "n": 12,
+          "median": -26.5,
+          "positive": 6,
+          "mad": 161.0,
+          "absolute_median": 134.5,
+          "minimum": -762,
+          "maximum": 263
+        }
+      },
+      "audio_ms": {
+        "before": 1959.0,
+        "after": 1833.5,
+        "paired": {
+          "n": 12,
+          "median": -55.5,
+          "positive": 6,
+          "mad": 232.0,
+          "absolute_median": 261.0,
+          "minimum": -810,
+          "maximum": 315
+        }
+      },
+      "joint_ms": {
+        "before": 2163.5,
+        "after": 1902.0,
+        "paired": {
+          "n": 12,
+          "median": -111.5,
+          "positive": 3,
+          "mad": 199.0,
+          "absolute_median": 187.0,
+          "minimum": -788,
+          "maximum": 691
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 466.0,
+        "after": 393.5,
+        "paired": {
+          "n": 12,
+          "median": -59.0,
+          "positive": 6,
+          "mad": 188.0,
+          "absolute_median": 201.5,
+          "minimum": -1019,
+          "maximum": 452
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 604.5,
+        "after": 527.5,
+        "paired": {
+          "n": 12,
+          "median": -28.5,
+          "positive": 5,
+          "mad": 133.5,
+          "absolute_median": 123.5,
+          "minimum": -650,
+          "maximum": 566
+        }
+      },
+      "position_ms": {
+        "before": 585.0,
+        "after": 375.5,
+        "paired": {
+          "n": 12,
+          "median": -120.0,
+          "positive": 2,
+          "mad": 112.5,
+          "absolute_median": 181.5,
+          "minimum": -644,
+          "maximum": 359
+        }
+      },
+      "drop": {
+        "before": 10.0,
+        "after": 7.5,
+        "paired": {
+          "n": 12,
+          "median": -3.5,
+          "positive": 1,
+          "mad": 2.5,
+          "absolute_median": 4.0,
+          "minimum": -11,
+          "maximum": 5
+        }
+      },
+      "requests": {
+        "before": 18.0,
+        "after": 18.0,
+        "paired": {
+          "n": 12,
+          "median": 0.0,
+          "positive": 4,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 2
+        }
+      }
+    },
+    "joint-healthy": {
+      "player_ms": {
+        "before": 862.0,
+        "after": 1011.5,
+        "paired": {
+          "n": 12,
+          "median": 131.5,
+          "positive": 10,
+          "mad": 128.0,
+          "absolute_median": 150.5,
+          "minimum": -109,
+          "maximum": 1505
+        }
+      },
+      "frame_ms": {
+        "before": 1144,
+        "after": 1171,
+        "paired": {
+          "n": 9,
+          "median": 81,
+          "positive": 6,
+          "mad": 127,
+          "absolute_median": 111,
+          "minimum": -400,
+          "maximum": 266
+        }
+      },
+      "audio_ms": {
+        "before": 1718,
+        "after": 1799,
+        "paired": {
+          "n": 9,
+          "median": 191,
+          "positive": 6,
+          "mad": 271,
+          "absolute_median": 251,
+          "minimum": -432,
+          "maximum": 570
+        }
+      },
+      "joint_ms": {
+        "before": 1763.5,
+        "after": 1943.5,
+        "paired": {
+          "n": 12,
+          "median": 22.5,
+          "positive": 7,
+          "mad": 182.5,
+          "absolute_median": 160.0,
+          "minimum": -410,
+          "maximum": 797
+        }
+      },
+      "frame_after_player_ms": {
+        "before": 348,
+        "after": 331,
+        "paired": {
+          "n": 9,
+          "median": -17,
+          "positive": 4,
+          "mad": 89,
+          "absolute_median": 81,
+          "minimum": -291,
+          "maximum": 154
+        }
+      },
+      "joint_after_frame_ms": {
+        "before": 680,
+        "after": 664,
+        "paired": {
+          "n": 9,
+          "median": -10,
+          "positive": 4,
+          "mad": 80,
+          "absolute_median": 84,
+          "minimum": -463,
+          "maximum": 334
+        }
+      },
+      "position_ms": {
+        "before": -41671.5,
+        "after": -42079.5,
+        "paired": {
+          "n": 12,
+          "median": -505.5,
+          "positive": 4,
+          "mad": 410.0,
+          "absolute_median": 505.5,
+          "minimum": -1073,
+          "maximum": 466
+        }
+      },
+      "drop": {
+        "before": 8.0,
+        "after": 6.5,
+        "paired": {
+          "n": 12,
+          "median": -2.0,
+          "positive": 5,
+          "mad": 4.0,
+          "absolute_median": 3.5,
+          "minimum": -9,
+          "maximum": 9
+        }
+      },
+      "requests": {
+        "before": 10.0,
+        "after": 10.0,
+        "paired": {
+          "n": 12,
+          "median": -0.5,
+          "positive": 4,
+          "mad": 1.0,
+          "absolute_median": 1.0,
+          "minimum": -2,
+          "maximum": 1
+        }
+      }
+    },
+    "repeatability_ms": {
+      "C33": {
+        "n": 18,
+        "median": -74.5,
+        "positive": 8,
+        "mad": 268.0,
+        "absolute_median": 223.0,
+        "minimum": -1216,
+        "maximum": 423
+      },
+      "C34": {
+        "n": 18,
+        "median": -69.0,
+        "positive": 8,
+        "mad": 366.5,
+        "absolute_median": 376.0,
+        "minimum": -796,
+        "maximum": 1062
+      }
+    }
+  }
+}

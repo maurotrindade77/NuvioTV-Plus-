@@ -1,0 +1,46 @@
+{
+  "tests": [
+    "C23SourceCardTest.current",
+    "C23SourceCardTest.episode",
+    "C23SourceCardTest.initial",
+    "C32PlaybackRouteTest.manualNextCancelsPendingJobsReturnsAndUsesConfirmedSourceOnly",
+    "C32RemoteTest.current",
+    "C32RemoteTest.episode",
+    "C32RemoteTest.initial",
+    "C32RemoteTest.introThenCountdownAndEndPromptToManualEpisode",
+    "EpisodeSourcesRemoteTest.c21Remote",
+    "StreamFilterRemoteTest.c21Remote",
+    "StreamSourcesPanelRemoteTest.c21Remote"
+  ],
+  "header_controls": 8,
+  "timers": [
+    "0",
+    "0.5",
+    "1"
+  ],
+  "screens": {
+    "header-1080-1.0-A-search.png": "c486490a182716c82e5e80102dfd339d47b8f6653081562fdfe6753238a5b5d5",
+    "header-1080-1.0-A-ready.png": "061029d4b77f645ecce8b67ba7d329300401ee010e97ea66206149379750cbc1",
+    "header-1080-1.25-A-search.png": "6b9aada4e8e29a0373511a96f480d66c53a834ad083a9faa526dcc5dcae97343",
+    "header-1080-1.25-A-ready.png": "551d396540be0493344bd40ad276608f0541c79de43be7551ddae68622149eb8",
+    "header-720-1.0-A-search.png": "9ed679057d7f723ee775e9af8a02121bda2ca6b5f90a891ae4efc9cd9e343270",
+    "header-720-1.0-A-ready.png": "7cf533ad4ca8c4c3325c6a43fc19f1b09a480b78c523044303c951bac7486361",
+    "header-720-1.25-A-search.png": "109b06b38560fdc39a0c7204769142d6d21ddbe88cde18f1a44419c36c4864a5",
+    "header-720-1.25-A-ready.png": "7f066321c855f3c9a5be56e85c6b3c85b78d6541a7672e51f988baba0d1b73b0",
+    "header-1080-1.0-C-search.png": "c486490a182716c82e5e80102dfd339d47b8f6653081562fdfe6753238a5b5d5",
+    "header-1080-1.0-C-ready.png": "061029d4b77f645ecce8b67ba7d329300401ee010e97ea66206149379750cbc1",
+    "header-1080-1.25-C-search.png": "6b9aada4e8e29a0373511a96f480d66c53a834ad083a9faa526dcc5dcae97343",
+    "header-1080-1.25-C-ready.png": "551d396540be0493344bd40ad276608f0541c79de43be7551ddae68622149eb8",
+    "header-720-1.0-C-search.png": "9ed679057d7f723ee775e9af8a02121bda2ca6b5f90a891ae4efc9cd9e343270",
+    "header-720-1.0-C-ready.png": "7cf533ad4ca8c4c3325c6a43fc19f1b09a480b78c523044303c951bac7486361",
+    "header-720-1.25-C-search.png": "109b06b38560fdc39a0c7204769142d6d21ddbe88cde18f1a44419c36c4864a5",
+    "header-720-1.25-C-ready.png": "7f066321c855f3c9a5be56e85c6b3c85b78d6541a7672e51f988baba0d1b73b0",
+    "c32-intro.png": "09adf431ee409b5ccc4c5cfa3fda1dd0c0637611888fae832b697e43c6f1739c",
+    "c32-countdown.png": "9e03dc912e3acf3030b147250b5bb7114a9785e4d5c4fd424645ccdba2c29c51",
+    "c32-target.png": "ad861e72c2d20f4c38cf1d595bd2d641fb3c40b2fc5a85efb494ac06825c3e8d",
+    "c32-end.png": "62f95ba3710812175750775cb3578249c1e1e77c83275b76f18b1c571fb6d817",
+    "c32-INITIAL.png": "6b884728c0d39062a1b68c815eccb08169d48fc07e658ec844910445a4adba5c",
+    "c32-CURRENT.png": "61186de47aa3a55bd97354eb5223266118c401664e6ec9523576a1f0aa042a58",
+    "c32-EPISODE.png": "61186de47aa3a55bd97354eb5223266118c401664e6ec9523576a1f0aa042a58"
+  }
+}

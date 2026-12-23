@@ -1,0 +1,46 @@
+{
+  "C33": [
+    {
+      "position_ms": 18200,
+      "first_clip": 57,
+      "confirmed_ms": null
+    },
+    {
+      "position_ms": 18200,
+      "first_clip": 56,
+      "confirmed_ms": 114296
+    },
+    {
+      "position_ms": 17580,
+      "first_clip": 57,
+      "confirmed_ms": null
+    },
+    {
+      "position_ms": 17580,
+      "first_clip": 56,
+      "confirmed_ms": 113676
+    }
+  ],
+  "C34": [
+    {
+      "position_ms": 18200,
+      "first_clip": 57,
+      "confirmed_ms": null
+    },
+    {
+      "position_ms": 18200,
+      "first_clip": 56,
+      "confirmed_ms": 114296
+    },
+    {
+      "position_ms": 17580,
+      "first_clip": 57,
+      "confirmed_ms": null
+    },
+    {
+      "position_ms": 17580,
+      "first_clip": 56,
+      "confirmed_ms": 113676
+    }
+  ]
+}

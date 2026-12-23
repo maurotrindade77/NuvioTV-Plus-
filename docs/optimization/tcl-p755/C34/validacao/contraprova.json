@@ -1,0 +1,616 @@
+{
+  "C33": {
+    "revision": "924862259cbc9067171d8e2bfb4757ed54a09331",
+    "results": [
+      {
+        "case": "hole-exhausted",
+        "quality": {
+          "samples": 157,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "worst_completed_gap_ms": 23816,
+        "terminal": "false",
+        "requests": 16,
+        "end_ms": 114283,
+        "last_progress_ms": 114157,
+        "resumed_after_last_failure": true,
+        "unfinished_gap_lower_bound_ms": null,
+        "errors": 6,
+        "failed_clip_requests": 6,
+        "declared_waits_ms": [
+          2000,
+          5000,
+          15000
+        ],
+        "timeline": [
+          {
+            "fatal_ms": 64609,
+            "previous_default_clip": "75",
+            "next_request_ms": 2044,
+            "next_clip": 75,
+            "joint_after_ms": 23492,
+            "next_new_list_ms": 22869
+          },
+          {
+            "fatal_ms": 67023,
+            "previous_default_clip": "75",
+            "next_request_ms": 5075,
+            "next_clip": 75,
+            "joint_after_ms": 21078,
+            "next_new_list_ms": 20455
+          },
+          {
+            "fatal_ms": 72460,
+            "previous_default_clip": "75",
+            "next_request_ms": 15026,
+            "next_clip": 80,
+            "joint_after_ms": 15641,
+            "next_new_list_ms": 15018
+          }
+        ],
+        "fourth_returns": false,
+        "attempt_changes": 3,
+        "miss_series": [
+          {
+            "ordinal": 1,
+            "failed": true
+          },
+          {
+            "ordinal": 2,
+            "failed": true
+          },
+          {
+            "ordinal": 3,
+            "failed": true
+          },
+          {
+            "ordinal": 4,
+            "failed": true
+          },
+          {
+            "ordinal": 5,
+            "failed": true
+          },
+          {
+            "ordinal": 6,
+            "failed": true
+          }
+        ]
+      },
+      {
+        "case": "hole-fifth",
+        "quality": {
+          "samples": 185,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "worst_completed_gap_ms": 8465,
+        "terminal": "false",
+        "requests": 14,
+        "end_ms": 112157,
+        "last_progress_ms": 112013,
+        "resumed_after_last_failure": true,
+        "unfinished_gap_lower_bound_ms": null,
+        "errors": 4,
+        "failed_clip_requests": 5,
+        "declared_waits_ms": [
+          2000,
+          5000
+        ],
+        "timeline": [
+          {
+            "fatal_ms": 47101,
+            "previous_default_clip": "65",
+            "next_request_ms": 2034,
+            "next_clip": 70,
+            "joint_after_ms": 8151,
+            "next_new_list_ms": 2024
+          },
+          {
+            "fatal_ms": 49504,
+            "previous_default_clip": "70",
+            "next_request_ms": 5062,
+            "next_clip": 70,
+            "joint_after_ms": 5748,
+            "next_new_list_ms": 12565
+          }
+        ],
+        "fourth_returns": false,
+        "attempt_changes": 2,
+        "miss_series": [
+          {
+            "ordinal": 1,
+            "failed": true
+          },
+          {
+            "ordinal": 2,
+            "failed": true
+          },
+          {
+            "ordinal": 3,
+            "failed": true
+          },
+          {
+            "ordinal": 4,
+            "failed": true
+          },
+          {
+            "ordinal": 5,
+            "failed": false
+          }
+        ]
+      },
+      {
+        "case": "ab-prior",
+        "quality": {
+          "samples": 46,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "original_ms": 207900,
+        "wait_ms": 1389,
+        "requests": 30,
+        "actions": [],
+        "position_delta_ms": -42551,
+        "marker_delta_ms": -42234.5
+      },
+      {
+        "case": "ab-prior",
+        "quality": {
+          "samples": 45,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "original_ms": 207813,
+        "wait_ms": 1412,
+        "requests": 28,
+        "actions": [],
+        "position_delta_ms": -42570,
+        "marker_delta_ms": -42272.62
+      },
+      {
+        "case": "ab-prior",
+        "quality": {
+          "samples": 47,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "original_ms": 207809,
+        "wait_ms": 1524,
+        "requests": 29,
+        "actions": [],
+        "position_delta_ms": -42245,
+        "marker_delta_ms": -42185.21
+      },
+      {
+        "case": "hole-exhausted",
+        "quality": {
+          "samples": 159,
+          "speed_errors": 0,
+          "unknown": 1,
+          "lower_or_other": 0,
+          "renderer_unknown": 1,
+          "renderer_other": 0,
+          "video_unknown": 1,
+          "audio_unknown": 1,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "worst_completed_gap_ms": 23747,
+        "terminal": "false",
+        "requests": 16,
+        "end_ms": 111720,
+        "last_progress_ms": 111584,
+        "resumed_after_last_failure": true,
+        "unfinished_gap_lower_bound_ms": null,
+        "errors": 6,
+        "failed_clip_requests": 6,
+        "declared_waits_ms": [
+          2000,
+          5000,
+          15000
+        ],
+        "timeline": [
+          {
+            "fatal_ms": 46769,
+            "previous_default_clip": "65",
+            "next_request_ms": 2039,
+            "next_clip": 70,
+            "joint_after_ms": 23476,
+            "next_new_list_ms": 2032
+          },
+          {
+            "fatal_ms": 49173,
+            "previous_default_clip": "70",
+            "next_request_ms": 5047,
+            "next_clip": 70,
+            "joint_after_ms": 21072,
+            "next_new_list_ms": 20424
+          },
+          {
+            "fatal_ms": 54584,
+            "previous_default_clip": "70",
+            "next_request_ms": 15020,
+            "next_clip": 75,
+            "joint_after_ms": 15661,
+            "next_new_list_ms": 15013
+          }
+        ],
+        "fourth_returns": false,
+        "attempt_changes": 3,
+        "miss_series": [
+          {
+            "ordinal": 1,
+            "failed": true
+          },
+          {
+            "ordinal": 2,
+            "failed": true
+          },
+          {
+            "ordinal": 3,
+            "failed": true
+          },
+          {
+            "ordinal": 4,
+            "failed": true
+          },
+          {
+            "ordinal": 5,
+            "failed": true
+          },
+          {
+            "ordinal": 6,
+            "failed": true
+          }
+        ]
+      }
+    ]
+  },
+  "C34": {
+    "revision": "32223f1a7953a63cfab6dc95e96215c6529a0a36",
+    "results": [
+      {
+        "case": "hole-exhausted",
+        "quality": {
+          "samples": 166,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "worst_completed_gap_ms": 18880,
+        "terminal": "false",
+        "requests": 15,
+        "end_ms": 113730,
+        "last_progress_ms": 113599,
+        "resumed_after_last_failure": true,
+        "unfinished_gap_lower_bound_ms": null,
+        "errors": 6,
+        "failed_clip_requests": 6,
+        "declared_waits_ms": [
+          2000,
+          5000,
+          10000
+        ],
+        "timeline": [
+          {
+            "fatal_ms": 48066,
+            "previous_default_clip": "65",
+            "next_request_ms": 2056,
+            "next_clip": 70,
+            "joint_after_ms": 18619,
+            "next_new_list_ms": 2044
+          },
+          {
+            "fatal_ms": 50490,
+            "previous_default_clip": "70",
+            "next_request_ms": 5076,
+            "next_clip": 70,
+            "joint_after_ms": 16195,
+            "next_new_list_ms": 15470
+          },
+          {
+            "fatal_ms": 55935,
+            "previous_default_clip": "70",
+            "next_request_ms": 10033,
+            "next_clip": 75,
+            "joint_after_ms": 10750,
+            "next_new_list_ms": 10025
+          }
+        ],
+        "fourth_returns": false,
+        "attempt_changes": 3,
+        "miss_series": [
+          {
+            "ordinal": 1,
+            "failed": true
+          },
+          {
+            "ordinal": 2,
+            "failed": true
+          },
+          {
+            "ordinal": 3,
+            "failed": true
+          },
+          {
+            "ordinal": 4,
+            "failed": true
+          },
+          {
+            "ordinal": 5,
+            "failed": true
+          },
+          {
+            "ordinal": 6,
+            "failed": true
+          }
+        ]
+      },
+      {
+        "case": "hole-fifth",
+        "quality": {
+          "samples": 187,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "worst_completed_gap_ms": 8618,
+        "terminal": "false",
+        "requests": 14,
+        "end_ms": 111666,
+        "last_progress_ms": 111537,
+        "resumed_after_last_failure": true,
+        "unfinished_gap_lower_bound_ms": null,
+        "errors": 4,
+        "failed_clip_requests": 5,
+        "declared_waits_ms": [
+          2000,
+          5000
+        ],
+        "timeline": [
+          {
+            "fatal_ms": 46676,
+            "previous_default_clip": "65",
+            "next_request_ms": 2048,
+            "next_clip": 70,
+            "joint_after_ms": 8434,
+            "next_new_list_ms": 2039
+          },
+          {
+            "fatal_ms": 49087,
+            "previous_default_clip": "70",
+            "next_request_ms": 5075,
+            "next_clip": 70,
+            "joint_after_ms": 6023,
+            "next_new_list_ms": 12605
+          }
+        ],
+        "fourth_returns": false,
+        "attempt_changes": 2,
+        "miss_series": [
+          {
+            "ordinal": 1,
+            "failed": true
+          },
+          {
+            "ordinal": 2,
+            "failed": true
+          },
+          {
+            "ordinal": 3,
+            "failed": true
+          },
+          {
+            "ordinal": 4,
+            "failed": true
+          },
+          {
+            "ordinal": 5,
+            "failed": false
+          }
+        ]
+      },
+      {
+        "case": "ab-prior",
+        "quality": {
+          "samples": 45,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "original_ms": 207849,
+        "wait_ms": 1484,
+        "requests": 19,
+        "actions": [
+          "prior_pair"
+        ],
+        "position_delta_ms": -3278,
+        "marker_delta_ms": -2935.96
+      },
+      {
+        "case": "ab-prior",
+        "quality": {
+          "samples": 44,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "original_ms": 207912,
+        "wait_ms": 1506,
+        "requests": 19,
+        "actions": [
+          "prior_pair"
+        ],
+        "position_delta_ms": -3653,
+        "marker_delta_ms": -3624.58
+      },
+      {
+        "case": "ab-prior",
+        "quality": {
+          "samples": 46,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "original_ms": 207870,
+        "wait_ms": 1690,
+        "requests": 19,
+        "actions": [
+          "prior_pair"
+        ],
+        "position_delta_ms": -3087,
+        "marker_delta_ms": -3040.38
+      },
+      {
+        "case": "hole-exhausted",
+        "quality": {
+          "samples": 171,
+          "speed_errors": 0,
+          "unknown": 0,
+          "lower_or_other": 0,
+          "renderer_unknown": 0,
+          "renderer_other": 0,
+          "video_unknown": 0,
+          "audio_unknown": 0,
+          "video_zero": 0
+        },
+        "after_snapshot": 0,
+        "worst_completed_gap_ms": 18781,
+        "terminal": "false",
+        "requests": 15,
+        "end_ms": 111534,
+        "last_progress_ms": 111391,
+        "resumed_after_last_failure": true,
+        "unfinished_gap_lower_bound_ms": null,
+        "errors": 6,
+        "failed_clip_requests": 6,
+        "declared_waits_ms": [
+          2000,
+          5000,
+          10000
+        ],
+        "timeline": [
+          {
+            "fatal_ms": 46347,
+            "previous_default_clip": "65",
+            "next_request_ms": 2036,
+            "next_clip": 70,
+            "joint_after_ms": 18474,
+            "next_new_list_ms": 2031
+          },
+          {
+            "fatal_ms": 48752,
+            "previous_default_clip": "70",
+            "next_request_ms": 5046,
+            "next_clip": 70,
+            "joint_after_ms": 16069,
+            "next_new_list_ms": 15425
+          },
+          {
+            "fatal_ms": 54164,
+            "previous_default_clip": "70",
+            "next_request_ms": 10034,
+            "next_clip": 75,
+            "joint_after_ms": 10657,
+            "next_new_list_ms": 10013
+          }
+        ],
+        "fourth_returns": false,
+        "attempt_changes": 3,
+        "miss_series": [
+          {
+            "ordinal": 1,
+            "failed": true
+          },
+          {
+            "ordinal": 2,
+            "failed": true
+          },
+          {
+            "ordinal": 3,
+            "failed": true
+          },
+          {
+            "ordinal": 4,
+            "failed": true
+          },
+          {
+            "ordinal": 5,
+            "failed": true
+          },
+          {
+            "ordinal": 6,
+            "failed": true
+          }
+        ]
+      }
+    ]
+  }
+}

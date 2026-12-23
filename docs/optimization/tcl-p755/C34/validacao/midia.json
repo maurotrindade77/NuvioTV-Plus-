@@ -1,0 +1,10 @@
+{
+  "timeline": "39c10e4017b6fabc386febb703b0d7f0ed3840a628af8f271c66e9db8b0765b1",
+  "clips": 120,
+  "markers": 8632,
+  "pts_error_90khz": {
+    "video": 1,
+    "audio": 0
+  },
+  "max_hz_error": 1
+}
