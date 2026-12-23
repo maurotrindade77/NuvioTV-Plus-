@@ -18,11 +18,11 @@ internal class LiveSegmentMiss private constructor(
     private fun same(other: LiveSegmentMiss) = fingerprint.contentEquals(other.fingerprint) &&
         sequence == other.sequence && targetMs == other.targetMs
 
-    fun redistributionAfter(previous: LiveSegmentMiss?): Long =
-        if (previous != null && same(previous) && first > previous.first && atDefault)
-            targetMs - 5_000L else 0L
+    fun advancedFrom(previous: LiveSegmentMiss?) =
+        previous != null && same(previous) && first > previous.first && atDefault
 
-    fun repeated(other: LiveSegmentMiss?) = other != null && same(other) && first == other.first && atDefault
+    fun stillDefault(other: LiveSegmentMiss?) = other != null && same(other) &&
+        first == other.first && atDefault && other.atDefault
 
     companion object {
         fun capture(manifest: HlsManifest, uri: String, defaultMs: Long): LiveSegmentMiss? {

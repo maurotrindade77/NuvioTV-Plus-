@@ -208,26 +208,25 @@ internal class PlaybackRecoveryIncident(
     fun serverWaitMs(now: Long): Long = session.serverWaitMs(now)
 
     private val firstMiss = failure.liveMiss
-    private var heldFor: LiveSegmentMiss? = null
-    private var shiftedMs = 0L
+    private var secondMiss: LiveSegmentMiss? = null
+    private var movedWait = false
 
-    // Keep the 2 s opportunity for a late segment. If the refreshed default still
-    // points at the exact same dead segment, give it one target duration instead
-    // of spending the next attempt at 5 s. The third wait returns that time only
-    // for a repeat in the same window. No fourth probe or speculative seek.
+    // Keep both early recovery opportunities (2 s and 5 s). Only after a third
+    // failure of that exact default segment, count the 5 s already waited toward
+    // the next 15 s publication interval. Repay the 5 s if another retry follows.
     private fun eligibleMiss() = failure.liveMiss?.takeIf {
         !paused && !session.userLiveDelay && failure.retryAfterMs == null &&
             failure.canRetryLiveSegment(2, true, session.continuity.continuousLive, resumePosition)
     }
 
-    private fun shift() = eligibleMiss()?.redistributionAfter(firstMiss) ?: 0L
+    private fun unchangedDefault() = secondMiss?.stillDefault(eligibleMiss()) == true
 
     fun delayMs(now: Long): Long = maxOf(
         when (attempts) {
             0 -> 2_000L
-            1 -> 5_000L + shift()
-            2 -> 15_000L - if (heldFor?.repeated(eligibleMiss()) == true) shiftedMs else 0L
-            3 -> 30_000L
+            1 -> 5_000L
+            2 -> if (unchangedDefault()) 10_000L else 15_000L
+            3 -> if (movedWait && unchangedDefault()) 35_000L else 30_000L
             else -> 60_000L
         },
         serverWaitMs(now),
@@ -236,8 +235,9 @@ internal class PlaybackRecoveryIncident(
 
     fun nextAttempt(): Int {
         if (attempts == 1) {
-            shiftedMs = shift()
-            heldFor = eligibleMiss()
+            secondMiss = eligibleMiss()?.takeIf { it.advancedFrom(firstMiss) }
+        } else if (attempts == 2) {
+            movedWait = unchangedDefault()
         }
         if (attempts < Int.MAX_VALUE) attempts++
         return attempts

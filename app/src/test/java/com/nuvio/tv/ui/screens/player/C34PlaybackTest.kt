@@ -125,16 +125,18 @@ class C34PlaybackTest {
                 liveMiss = checkNotNull(miss(30))),session)
     }
 
-    @Test fun giveTheRepeatedObjectOneTargetWithoutExtendingTheBudget() {
+    @Test fun keepFiveSecondReturnAndBoundTheCumulativeRetryBudget() {
         val i = incident()
         assertEquals(2000L,i.delayMs(0))
         i.nextAttempt()
         i.failure = i.failure.copy(liveMiss = checkNotNull(miss(35)))
-        assertEquals(15000L,i.delayMs(2000))
+        assertEquals(5000L,i.delayMs(2000))
         i.nextAttempt()
-        assertEquals(5000L,i.delayMs(17000))
+        assertEquals(10000L,i.delayMs(7000))
         i.nextAttempt()
-        assertEquals(30000L,i.delayMs(22000))
+        assertEquals(35000L,i.delayMs(17000))
+        i.nextAttempt()
+        assertEquals(60000L,i.delayMs(52000))
     }
 
     @Test fun ignoreUnchangedInitialWindowAndDifferentFailure() {
@@ -200,13 +202,32 @@ class C34PlaybackTest {
         assertNotNull(overlap.begin(url,188))
     }
 
-    @Test fun aDifferentObjectAfterTheLongerWaitKeepsTheFullBackoff() {
+    @Test fun aDifferentObjectAfterFiveSecondsKeepsTheFullBackoff() {
         val i = incident()
         i.nextAttempt()
         i.failure = i.failure.copy(liveMiss = miss(35))
-        assertEquals(15000L,i.delayMs(0))
+        assertEquals(5000L,i.delayMs(0))
         i.nextAttempt()
         i.failure = i.failure.copy(liveMiss = miss(40,resource = 75))
         assertEquals(15000L,i.delayMs(15000))
+    }
+
+    @Test fun onlyTheSameThirdFailureCanUseTimeAlreadyWaited() {
+        val i = incident()
+        i.nextAttempt()
+        i.failure = i.failure.copy(liveMiss = miss(35))
+        i.nextAttempt()
+        i.failure = i.failure.copy(liveMiss = miss(35,90090))
+        assertEquals(15000L, i.delayMs(7000))
+        i.failure = i.failure.copy(liveMiss = miss(35))
+        i.session.userLiveDelay = true
+        assertEquals(15000L, i.delayMs(7000))
+        i.session.userLiveDelay = false
+        i.failure = i.failure.copy(retryAfterMs = 0L)
+        assertEquals(15000L, i.delayMs(7000))
+        i.failure = i.failure.copy(retryAfterMs = null)
+        assertEquals(10000L, i.delayMs(7000))
+        i.deferForServer(7000, 23000)
+        assertEquals(23000L, i.delayMs(7000))
     }
 }
