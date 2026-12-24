@@ -1,0 +1,20 @@
+{
+  "tag": "tcl-p755-candidato-35",
+  "build_sha": "cae0959447d326d932924b979f5d958460738c4e",
+  "asset": "NuvioTV-Plus-TCL-P755-Candidato-35.apk",
+  "size": 72733169,
+  "sha256": "500c667606f4b4e07ec58e4fc2e51ce6a59000792c9c56edccb6ba0f34d49cc9",
+  "signing_run": 51654176838,
+  "release_id": 496537594,
+  "download": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-35/NuvioTV-Plus-TCL-P755-Candidato-35.apk",
+  "asset_id": 936405616,
+  "attachment_run": 51654337709,
+  "published_at": "2026-12-24T19:39:14Z",
+  "protected_signing": "tcl-signing-v3",
+  "environment": "tcl-p755-signing",
+  "public_bytes_match": true,
+  "verified_schemes": [
+    "v2",
+    "v3"
+  ]
+}
