@@ -365,7 +365,7 @@ jobs:
           ./gradlew --max-workers=2 -PtclUnsignedRelease=true :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
             --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
-            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*C26*' --tests '*C27*' --tests '*C28*' --tests '*C29*' --tests '*C30*' --tests '*C31*' --tests '*C32*' --tests '*C33*' --tests '*C34*' --tests '*SearchViewModel*' --tests '*MetaRepository*Test' --tests '*PlayerNextEpisodeRulesTest' --tests '*PostPlayResetRulesTest' --tests '*StillWatchingGatingTest' \
+            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*C26*' --tests '*C27*' --tests '*C28*' --tests '*C29*' --tests '*C30*' --tests '*C31*' --tests '*C32*' --tests '*C33*' --tests '*C34*' --tests '*C35*' --tests '*SearchViewModel*' --tests '*MetaRepository*Test' --tests '*PlayerNextEpisodeRulesTest' --tests '*PostPlayResetRulesTest' --tests '*StillWatchingGatingTest' \
             --tests '*SkipIntroVisibilityRulesTest' --tests '*MergeSkipIntervalsTest' --tests '*ManualSourceOrderTest' --tests '*HlsParameterSetInitTest' --tests '*MediaOriginPolicyTest' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
             --tests '*EpisodeRatingsRepositoryTest' --tests '*PlayerStartupPlaybackPolicyTest' \
             --tests '*ManifestPrefixDashTest' --tests '*MemoryBudget*' --stacktrace
@@ -396,10 +396,10 @@ jobs:
               names = ["C19PlaybackUsageTest", "C20PlaybackUsageTest", "CurrentStreamIndexTest",
                        "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
                        "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest", "C22PassiveTest", "ParallelRangeChunkLeaseTest"]
-              cases = sorted(file.stem for pattern in ("C2[456789]*Test.kt", "C3[01234]*Test.kt")
+              cases = sorted(file.stem for pattern in ("C2[456789]*Test.kt", "C3[012345]*Test.kt")
                              for file in Path("app/src/test").rglob(pattern))
-              if not {"C34PlaybackTest","C33OriginTest","C33SearchTrafficTest","C33StreamTrafficTest","C33LimitsTest","C32OrderTest","C32NextEpisodeTest","C32IntroTest","C32PlaybackTest","C32HandoffTest","C31PlaybackTest","C30PlaybackTest","C29PlaybackTest","C28IncidentTest","C28LogTest","C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
-                  raise SystemExit(f"{task}: missing C24–C34 test classes")
+              if not {"C35PlaybackTest","C34PlaybackTest","C33OriginTest","C33SearchTrafficTest","C33StreamTrafficTest","C33LimitsTest","C32OrderTest","C32NextEpisodeTest","C32IntroTest","C32PlaybackTest","C32HandoffTest","C31PlaybackTest","C30PlaybackTest","C29PlaybackTest","C28IncidentTest","C28LogTest","C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
+                  raise SystemExit(f"{task}: missing C24–C35 test classes")
               for name in names + cases:
                   source, = Path("app/src/test").rglob(name + ".kt")
                   expected = {method.strip(chr(96)) for method in

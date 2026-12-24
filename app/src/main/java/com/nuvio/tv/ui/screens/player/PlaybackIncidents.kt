@@ -40,8 +40,10 @@ internal class IncidentRecorder(private val session: String, private val save: (
     }
     private fun append(line: IncidentLine) {
         if (lines.size==96) {
-            val index=lines.indexOfFirst { it.ms<0 || it.fact.startsWith("S ") }
-            lines.removeAt(if (index>=0) index else 1)
+            // Drop routine samples first, retaining the original trigger and subsequent faults.
+            val index = lines.indexOfFirst { it.fact.startsWith("S ") }.takeIf { it >= 0 }
+                ?: lines.indexOfFirst { it.ms < 0 }.takeIf { it >= 0 } ?: 1
+            lines.removeAt(index)
         }
         lines.add(line.copy(ms=(line.ms-start).coerceAtMost(30000)))
     }
@@ -63,6 +65,7 @@ internal class IncidentRecorder(private val session: String, private val save: (
 
 /** A missing counter is unknown. Counter divergence is an observation, never a command. */
 internal class OutputProbe {
+    private fun advances(value: Int?, previous: Int?) = value != null && previous != null && value > previous
     private var last=-1L
     private var position=0L
     private var video: Int?=null
@@ -73,9 +76,10 @@ internal class OutputProbe {
     private var stage=0
     private var reported=false
     fun reset() { last=-1; stage=0; reported=false }
-    fun sample(now: Long,pos: Long,running: Boolean,v: Int?,a: Int?,clockStalled: Boolean?=null): String? {
+    fun sample(now: Long,pos: Long,running: Boolean,v: Int?,a: Int?,clockStalled: Boolean?=null,
+               liveHls: Boolean=false): String? {
         if (!running) { reset(); return null }
-        if (last<0 || now-last !in 0..2500 || pos<position-250 || v!=null && v<(video?:0) || a!=null && a<(audio?:0)) {
+        if (last<0 || now-last !in 0..2500 || (!liveHls && pos<position-250) || v!=null && v<(video?:0) || a!=null && a<(audio?:0)) {
             reset()
             clockSince=now
             audioSince=now
@@ -85,9 +89,12 @@ internal class OutputProbe {
         last=now
         if (v==null || video!=v) videoSince=now
         if (a==null || audio!=a) audioSince=now
+        // A sliding HLS window can clamp its relative position to zero for seconds.
+        // A new playlist alone never proves playout. Preserve the per-track warnings.
+        val outputProgress = liveHls && (advances(v, video) || advances(a, audio))
         audio=a
         video=v
-        if (pos>position+250) {
+        if (pos>position+250 || outputProgress) {
             position=pos
             clockSince=now
             stage=0
@@ -164,11 +171,11 @@ internal class PlaybackIncidents(private val c: PlayerRuntimeController) {
     fun action(value: TraceRecoveryAction, wait: Long?) {
         c.currentLog()?.action(value,wait)
         lastAction=value
-        signal("AUTO ${value.name} ${wait?:0}",value!=TraceRecoveryAction.STABLE_PROGRESS)
+        signal("AUTO ${value.name} ${wait?:0} bufferMs=${c._exoPlayer?.totalBufferedDuration ?: "?"}",value!=TraceRecoveryAction.STABLE_PROGRESS)
     }
-    fun error(e: PlaybackTraceFailure) {
+    fun error(e: PlaybackTraceFailure, ahead: Long?) {
         mediaResult(if(e.cause==TraceCause.TIMEOUT) ToolOutcome.TIMEOUT else ToolOutcome.FAILURE)
-        signal("${e.resource.name} ${e.cause.name} ${e.http?:0}",true)
+        signal("${e.resource.name} ${e.cause.name} ${e.http?:0} bufferMs=${ahead ?: "?"}",true)
     }
     fun sample(player: ExoPlayer?, pos: Long, playing: Boolean, buffering: Boolean) {
         val now=SystemClock.elapsedRealtime()
@@ -210,7 +217,9 @@ internal class PlaybackIncidents(private val c: PlayerRuntimeController) {
             if (valid && v && a) log.jointProgress(now)
             log.sample(now,player,state,pos,video,audio,c.playbackAnalyticsDiagnostics.completedBytes)
         }
-        val observation=probe.sample(now,pos,valid,video,audio,c.playbackAnalyticsDiagnostics.readyStall)
+        val liveHls = player?.isCurrentMediaItemLive == true &&
+            player.currentManifest is androidx.media3.exoplayer.hls.HlsManifest
+        val observation=probe.sample(now,pos,valid,video,audio,c.playbackAnalyticsDiagnostics.readyStall,liveHls)
         if (observation != null) {
             c.currentLog()?.observation(observation)
             signal(observation,observation=="CLOCK_5")

@@ -82,7 +82,9 @@ internal class AttemptAccumulator {
             AttemptEvent.SEEK -> if (e.metrics == null || e.metrics.endsWith("pending")) change(e.atMs,AttemptPhase.SEEKING)
             AttemptEvent.BUFFERING -> if (hasPlayed && phase != AttemptPhase.PAUSED && phase != AttemptPhase.SEEKING)
                 change(e.atMs,AttemptPhase.WAITING)
-            AttemptEvent.CONFIRM_SOURCE, AttemptEvent.REOPEN, AttemptEvent.RECOVERY ->
+            AttemptEvent.CONFIRM_SOURCE, AttemptEvent.REOPEN -> change(e.atMs,AttemptPhase.TRANSITION)
+            // Confirmation is an observation within the current phase, not another reopen.
+            AttemptEvent.RECOVERY -> if (e.recovery != TraceRecoveryAction.STABLE_PROGRESS)
                 change(e.atMs,AttemptPhase.TRANSITION)
             AttemptEvent.PLAYER_ERROR, AttemptEvent.MPV_END, AttemptEvent.END_OF_MEDIA, AttemptEvent.TERMINAL,
             AttemptEvent.SESSION_EXIT, AttemptEvent.CLOSED -> change(e.atMs,AttemptPhase.UNKNOWN)

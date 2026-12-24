@@ -325,7 +325,9 @@ internal class PlaybackAttemptRecord(
     private fun append(event: AttemptTimelineEvent) {
         aggregate.add(event)
         if (events.size == PlaybackAttemptHistory.MAX_EVENTS) {
-            events.removeAt(events.indexOfFirst { !it.kind.keep && it !== firstFailure })
+            val routine = events.indexOfFirst { !it.kind.keep && it.kind != AttemptEvent.RECOVERY &&
+                it.kind != AttemptEvent.LOAD_ERROR && it.kind != AttemptEvent.PLAYER_ERROR }
+            events.removeAt(if (routine >= 0) routine else events.indexOfFirst { !it.kind.keep && it !== firstFailure })
         }
         if (firstFailure == null && (event.kind == AttemptEvent.LOAD_ERROR || event.kind == AttemptEvent.PLAYER_ERROR)) {
             firstFailure = event

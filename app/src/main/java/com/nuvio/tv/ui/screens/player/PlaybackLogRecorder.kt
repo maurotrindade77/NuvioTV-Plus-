@@ -70,6 +70,8 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     private var marks = 0
     private var pendingSeek = false
     private var lastSample: Long? = null
+    private var windowSample: LogSample? = null
+    private var lastWindowNotice: Long? = null
     private var recovered = 0
     private var live = false
     private var protocol = UNKNOWN
@@ -124,6 +126,8 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         pendingSeek = false
         previousState = null
         firstPlay = false
+        windowSample = null
+        lastWindowNotice = null
         sequence = null
         window = UNKNOWN
         lastVariant = null
@@ -190,7 +194,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     }
 
     fun action(action: TraceRecoveryAction, wait: Long?) =
-        fact("AUTO ${action.name} waitMs=${wait.timeLog()}", action != TraceRecoveryAction.STABLE_PROGRESS)
+        fact("AUTO ${action.name} waitMs=${wait.timeLog()} bufferMs=${c._exoPlayer?.totalBufferedDuration.timeLog()}", action != TraceRecoveryAction.STABLE_PROGRESS)
 
     fun observation(value: String) {
         if (value.startsWith("SEEK ")) pendingSeek = true
@@ -206,7 +210,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
             }
         }
         fact((if (playerError) "PLAYER " else "LOAD ") + e.describe() +
-            " bufferMs=${ahead.timeLog()} $window", true)
+            " bufferMs=${ahead.timeLog()} phase=${if (firstPlay) "PLAYBACK" else "OPENING"} $window", true)
     }
 
     fun repair(action: String, value: Long) {
@@ -234,7 +238,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
 
     fun recovery404(attempt: Int, resource: RejectedMediaResource?, action: String) {
         if (action == "RENEW") pendingList = null
-        fact("HTTP 404 ${resource?.name ?: UNKNOWN} attempt=$attempt $action", true)
+        fact("HTTP 404 ${resource?.name ?: UNKNOWN} attempt=$attempt $action bufferMs=${c._exoPlayer?.totalBufferedDuration.timeLog()}", true)
     }
 
     fun handoff(status: String, requested: Long?, target: Long?,
@@ -376,8 +380,16 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
                 firstProgressFrom = null
             }
         }
-        history.sample(LogSample(now-start, attempt?.id ?: 0, state, position, player?.totalBufferedDuration,
-            video, sound, bytes, sequence, player?.isLoading), duringWait = bufferStart != null)
+        val sample = LogSample(now-start, attempt?.id ?: 0, state, position, player?.totalBufferedDuration,
+            video, sound, bytes, sequence, player?.isLoading)
+        val previous = windowSample
+        if (live && protocol == "HLS" && previous != null && sample.windowMovedWithOutput(previous) &&
+            lastWindowNotice?.let { now - it >= 60_000L } != false) {
+            fact("HLS WINDOW OUTPUT seq=$sequence posMs=$position bufferMs=${sample.ahead.timeLog()}", now = now)
+            lastWindowNotice = now
+        }
+        windowSample = sample
+        history.sample(sample, duringWait = bufferStart != null)
         val contextEnded = history.until >= 0 && lastSave-start < history.until && now-start >= history.until
         if (lastSave < 0 || now-lastSave >= 30_000 || contextEnded ||
             (history.until >= now-start && now-lastSave >= 5_000)) save(now)
@@ -440,7 +452,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         val device = "$model · API ${Build.VERSION.SDK_INT} · ${if (android.os.Process.is64Bit()) 64 else 32} bit"
         val duration = now - start
         val log = PlaybackLog(id, visit, BuildConfig.VERSION_NAME, device, started, duration,
-            if (live || c.livePlaybackLatched) "LIVE" else if (c.currentEpisode != null) "EP" else "VOD",
+            if (live || c.livePlaybackLatched || LivePlaybackUiPolicy.isLiveContentType(c.contentType)) "LIVE" else if (c.currentEpisode != null) "EP" else "VOD",
             protocol, end, rows, preparations, history.events(), history.samples(), history.omitted,
             buffers, waited, marks, recovered, observation.summary(now), "$videoDecoder · $audioDecoder", audio, subtitle,
             dropped, underruns, "manifest=$manifests media=$media init=$initializations drm=$keys other=$other $window",
@@ -468,3 +480,9 @@ internal fun PlayerRuntimeController.currentLog(): PlaybackLogRecorder? {
         !playerSettingsDataStore.tvTools.allowed(usageScope)) return null
     return PlaybackLogRecorder(this, visit.id).also { sessionLog = it }
 }
+
+internal fun LogSample.windowMovedWithOutput(previous: LogSample): Boolean =
+    attempt == previous.attempt && state == "PLAY" && previous.state == "PLAY" &&
+        at - previous.at in 1..2500 && position < previous.position - 250 &&
+        sequence != null && previous.sequence != null && sequence != previous.sequence &&
+        ((video ?: -1) > (previous.video ?: Int.MAX_VALUE) || (audio ?: -1) > (previous.audio ?: Int.MAX_VALUE))

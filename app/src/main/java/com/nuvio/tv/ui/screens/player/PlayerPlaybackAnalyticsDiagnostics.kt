@@ -52,6 +52,8 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
     private var firstFrameElapsedMs: Long? = null
     private var renderedFirstFrameCount: Int = 0
 
+    private var hlsVideoCount: Int? = null
+    private var hlsAudioCount: Int? = null
     private var lastPositionForStallMs: Long = -1L
     private var positionLastAdvancedAtMs: Long = sessionStartedAtElapsedMs
     private var positionStallActive: Boolean = false
@@ -137,6 +139,8 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
         bufferedPercentage = null
         firstFrameElapsedMs = null
         renderedFirstFrameCount = 0
+        hlsVideoCount = null
+        hlsAudioCount = null
         lastPositionForStallMs = -1L
         positionLastAdvancedAtMs = sessionStartedAtElapsedMs
         positionStallActive = false
@@ -220,6 +224,16 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
             player.playWhenReady &&
             player.isPlaying &&
             player.playbackState == Player.STATE_READY
+        val hls = (player as? androidx.media3.exoplayer.ExoPlayer)?.takeIf {
+            shouldDetectStall && it.isCurrentMediaItemLive &&
+                it.currentManifest is androidx.media3.exoplayer.hls.HlsManifest && !it.isTunnelingEnabled
+        }
+        val video = hls?.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount }
+        val audio = hls?.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount }
+        val outputAdvanced = (video != null && video > (hlsVideoCount ?: video)) ||
+            (audio != null && audio > (hlsAudioCount ?: audio))
+        hlsVideoCount = video
+        hlsAudioCount = audio
         if (!shouldDetectStall) {
             lastPositionForStallMs = position
             positionLastAdvancedAtMs = now
@@ -227,7 +241,7 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
             return
         }
 
-        if (lastPositionForStallMs < 0L || position > lastPositionForStallMs + POSITION_PROGRESS_EPSILON_MS) {
+        if (outputAdvanced || lastPositionForStallMs < 0L || position > lastPositionForStallMs + POSITION_PROGRESS_EPSILON_MS) {
             if (positionStallActive) {
                 record(
                     name = "position_stall_recovered",

@@ -80,6 +80,10 @@ internal class PlaybackContext {
     private val before = ArrayDeque<LogSample>()
     private val saved = ArrayDeque<LogSample>()
     private val events = ArrayDeque<LogFact>()
+    private val highlights = ArrayDeque<Long>()
+    private fun LogFact.critical() = detail == "USER MARK" || detail.startsWith("LOAD cause=") ||
+        detail.startsWith("PLAYER ") || detail.startsWith("AUTO ") || detail.startsWith("HTTP 404 ") ||
+        detail.startsWith("MEDIA HLS LOOKUP")
     var until = -1L
         private set
     var omitted = 0
@@ -89,12 +93,16 @@ internal class PlaybackContext {
 
     fun event(row: LogFact, incident: Boolean = false) {
         if (events.size == 96) {
-            // Prefer retaining the latest manual marks.
-            val i = events.indexOfFirst { it.detail != "USER MARK" }
+            val i = events.indexOfFirst { !it.critical() }.takeIf { it >= 0 }
+                ?: events.indexOfFirst { it.detail != "USER MARK" }
             events.removeAt(i.coerceAtLeast(0))
             omitted++
         }
         events.addLast(row)
+        if (row.critical()) {
+            if (highlights.size == 8) highlights.removeFirst()
+            highlights.addLast(row.at)
+        }
         if (incident) {
             before.filter { row.at - it.at in 0..30_000L }.forEach(::keep)
             until = maxOf(until, row.at + 30_000L)
@@ -104,7 +112,11 @@ internal class PlaybackContext {
     private fun keep(sample: LogSample) {
         if (sample.at <= (saved.lastOrNull()?.at ?: -1L)) return
         if (saved.size == 128) {
-            saved.removeFirst()
+            // Protect the closest samples on both sides of recent failures and recoveries.
+            val index = saved.indexOfFirst { sample ->
+                highlights.none { at -> sample.at - at in -2_000L..2_000L }
+            }
+            saved.removeAt(index.coerceAtLeast(0))
             omitted++
         }
         saved.addLast(sample)

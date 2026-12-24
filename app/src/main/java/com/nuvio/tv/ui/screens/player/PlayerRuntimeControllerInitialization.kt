@@ -1309,6 +1309,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (index !in 0 until timeline.windowCount) return
                         val manifest = timeline.getWindow(index, androidx.media3.common.Timeline.Window())
                             .manifest as? androidx.media3.exoplayer.hls.HlsManifest ?: return
+                        if (_exoPlayer === this@apply && playbackHttpConsent.isCurrent(exoAttempt)) {
+                            onAppliedLivePlaylist(manifest)
+                        }
                         val playlist = manifest.mediaPlaylist
                         val trace = observeLiveAttempt(this@apply, httpAttempt) ?: return
                         trace.appliedPlaylist(SystemClock.elapsedRealtime(), playlist.baseUri.hashCode(),
@@ -1760,7 +1763,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         val evidence = attemptDiagnostics.current(httpAttempt)?.playerFault(errorTime, error.errorCode, error, point)
                         evidence?.let {
                             currentLog()?.error(it, true, totalBufferedDuration)
-                            incidents.error(it)
+                            incidents.error(it, totalBufferedDuration)
                         }
                         if (trace != null && point != null && evidence != null) {
                             trace.playerError(errorTime, error.errorCode, evidence, point)
@@ -2360,6 +2363,13 @@ internal fun PlayerRuntimeController.initializePlayer(
                         finished: Boolean,
                     ) {
                         val record = loadRecord(load, finished) ?: return
+                        // Media3 flags a final loader rejection as wasCanceled. User cancellations
+                        // arrive separately via onLoadCanceled and carry no exception.
+                        if (finished && data.dataType == C.DATA_TYPE_MANIFEST && error != null) {
+                            error.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()?.let {
+                                onLivePlaylistRejected(it, load.uri.toString(), eventTime.totalBufferedDurationMs)
+                            }
+                        }
                         val trace = liveTrace()
                         val adaptive = trace != null || currentStreamMimeType in listOf(
                             MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS,
@@ -2376,7 +2386,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 log.error(evidence, false, eventTime.totalBufferedDurationMs)
                                 if (data.trackType == C.TRACK_TYPE_TEXT) log.observation("SUBTITLE LOAD ERROR")
                             }
-                            incidents.error(evidence)
+                            incidents.error(evidence, eventTime.totalBufferedDurationMs)
                         }
                         if (trace != null && point != null && evidence != null) {
                             trace.loadFault(eventTime.realtimeMs, evidence, load.loadDurationMs, error == null, point)

@@ -25,7 +25,8 @@ internal enum class TraceResource {
 }
 
 internal enum class TraceCause {
-    PLAYLIST_STUCK, PLAYLIST_RESET, BEHIND_WINDOW, TLS, TIMEOUT, CONNECTION, HTTP, SEGMENT_LOAD, UNKNOWN
+    PLAYLIST_STUCK, PLAYLIST_RESET, BEHIND_WINDOW, TLS, TIMEOUT, CONNECTION, HTTP, SEGMENT_LOAD, UNKNOWN,
+    DNS, REDIRECT_POLICY, NETWORK_POLICY, CONTENT_TYPE, MANIFEST_PARSE, MEDIA_PARSE, DECODER, AUDIO_OUTPUT, DRM
 }
 
 internal data class TraceLoad(val id: Long, val resource: TraceResource)
@@ -59,19 +60,34 @@ internal data class PlaybackTraceFailure(
     companion object {
         fun classify(error: Throwable, load: TraceLoad? = null): PlaybackTraceFailure {
             val status = error.findCause<InvalidResponseCodeException>()?.responseCode?.takeIf { it in 100..599 }
+            val code = (error as? PlaybackException)?.errorCode
             val cause = when {
                 error.findCause<HlsPlaylistTracker.PlaylistStuckException>() != null -> TraceCause.PLAYLIST_STUCK
                 error.findCause<HlsPlaylistTracker.PlaylistResetException>() != null -> TraceCause.PLAYLIST_RESET
                 (error as? PlaybackException)?.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> TraceCause.BEHIND_WINDOW
                 error.findCause<SSLException>() != null -> TraceCause.TLS
                 error.findCause<SocketTimeoutException>() != null -> TraceCause.TIMEOUT
-                error.findCause<UnknownHostException>() != null || error.findCause<SocketException>() != null -> TraceCause.CONNECTION
+                error.findCause<UnknownHostException>() != null -> TraceCause.DNS
+                error.findCause<com.nuvio.tv.core.network.MediaRedirectFailure>() != null -> TraceCause.REDIRECT_POLICY
                 status != null -> TraceCause.HTTP
+                code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> TraceCause.TIMEOUT
+                code == PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED ||
+                    code == PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> TraceCause.NETWORK_POLICY
+                code == PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE -> TraceCause.CONTENT_TYPE
+                code == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED ||
+                    code == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED -> TraceCause.MANIFEST_PARSE
+                code == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
+                    code == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> TraceCause.MEDIA_PARSE
+                code != null && code in 4000..4999 -> TraceCause.DECODER
+                code != null && code in 5000..5999 -> TraceCause.AUDIO_OUTPUT
+                code != null && code in 6000..6999 -> TraceCause.DRM
+                code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.findCause<SocketException>() != null -> TraceCause.CONNECTION
                 load?.resource == TraceResource.SEGMENT -> TraceCause.SEGMENT_LOAD
                 else -> TraceCause.UNKNOWN
             }
             val resource = load?.resource ?: when (cause) {
-                TraceCause.PLAYLIST_STUCK, TraceCause.PLAYLIST_RESET -> TraceResource.MANIFEST
+                TraceCause.PLAYLIST_STUCK, TraceCause.PLAYLIST_RESET, TraceCause.MANIFEST_PARSE -> TraceResource.MANIFEST
                 else -> TraceResource.UNKNOWN
             }
             return PlaybackTraceFailure(cause, resource, status, load?.id)
@@ -85,6 +101,7 @@ internal enum class TraceRecoveryAction(val label: String) {
     WAITING("waiting"),
     REOPEN("reopen"),
     RENEWED("renewed"),
+    FALLBACK("fallback"),
     TERMINAL("terminal"),
     STABLE_PROGRESS("stable_progress");
 
