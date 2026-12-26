@@ -1,0 +1,268 @@
+{
+  "C37": {
+    "ab-delayed": {
+      "verified": 12,
+      "position_delta_ms": {
+        "count": 12,
+        "low": 11.0,
+        "median": 359.5,
+        "high": 600.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "marker_delta_ms": {
+        "count": 12,
+        "low": 18.71,
+        "median": 464.625,
+        "high": 696.29,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "marker_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "tick_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      }
+    },
+    "ab-shared": {
+      "verified": 12,
+      "position_delta_ms": {
+        "count": 12,
+        "low": 13.0,
+        "median": 293.0,
+        "high": 631.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "marker_delta_ms": {
+        "count": 12,
+        "low": 8.71,
+        "median": 322.875,
+        "high": 656.79,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "marker_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "tick_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      }
+    },
+    "joint-healthy": {
+      "verified": 0,
+      "position_delta_ms": {
+        "count": 12,
+        "low": -42553.0,
+        "median": -42171.5,
+        "high": -41743.0,
+        "back_over_1s": 12,
+        "ahead_over_1s": 0
+      },
+      "marker_delta_ms": {
+        "count": 12,
+        "low": -42351.88,
+        "median": -42100.729999999996,
+        "high": -41569.79,
+        "back_over_1s": 12,
+        "ahead_over_1s": 0
+      },
+      "marker_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "tick_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      }
+    },
+    "ab-prior": {
+      "actions": [
+        "prior_pair"
+      ],
+      "original_ms": 207861,
+      "wait_ms": 1584,
+      "marker_delta_ms": -3406.75,
+      "marker_lag_ms": 0,
+      "position_delta_ms": -3637,
+      "tick_lag_ms": 0,
+      "requested_after_switch": [
+        55,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79
+      ]
+    }
+  },
+  "C38": {
+    "ab-delayed": {
+      "verified": 12,
+      "position_delta_ms": {
+        "count": 12,
+        "low": 8.0,
+        "median": 417.0,
+        "high": 725.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "marker_delta_ms": {
+        "count": 12,
+        "low": 17.54,
+        "median": 509.98,
+        "high": 880.71,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "marker_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "tick_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 169.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      }
+    },
+    "ab-shared": {
+      "verified": 12,
+      "position_delta_ms": {
+        "count": 12,
+        "low": 34.0,
+        "median": 363.5,
+        "high": 637.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "marker_delta_ms": {
+        "count": 12,
+        "low": 29.71,
+        "median": 383.91999999999996,
+        "high": 767.42,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "marker_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "tick_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      }
+    },
+    "joint-healthy": {
+      "verified": 0,
+      "position_delta_ms": {
+        "count": 12,
+        "low": -42472.0,
+        "median": -42064.0,
+        "high": -41530.0,
+        "back_over_1s": 12,
+        "ahead_over_1s": 0
+      },
+      "marker_delta_ms": {
+        "count": 12,
+        "low": -42412.88,
+        "median": -42011.475000000006,
+        "high": -41310.67,
+        "back_over_1s": 12,
+        "ahead_over_1s": 0
+      },
+      "marker_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      },
+      "tick_lag_ms": {
+        "count": 12,
+        "low": 0.0,
+        "median": 0.0,
+        "high": 0.0,
+        "back_over_1s": 0,
+        "ahead_over_1s": 0
+      }
+    },
+    "ab-prior": {
+      "actions": [
+        "prior_pair"
+      ],
+      "original_ms": 207858,
+      "wait_ms": 1843,
+      "marker_delta_ms": -3320.33,
+      "marker_lag_ms": 0,
+      "position_delta_ms": -3291,
+      "tick_lag_ms": 0,
+      "requested_after_switch": [
+        55,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79
+      ]
+    }
+  }
+}

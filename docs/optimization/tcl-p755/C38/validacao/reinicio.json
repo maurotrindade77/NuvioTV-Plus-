@@ -1,0 +1,104 @@
+[
+  {
+    "policy": "ALLOW",
+    "enabled": false,
+    "confirmed_ms": 7399,
+    "steps_ms": {
+      "ATTACH": 14063,
+      "LISTENER": 14488,
+      "APP": 20737,
+      "TEST": 20805
+    },
+    "finished_ms": 21474,
+    "same_process": true,
+    "previous_app_markers": 0,
+    "exit_reason": "NONE",
+    "run": 52010807261,
+    "revision": "205a830a2f65d0028758b182fef3280198244458"
+  },
+  {
+    "policy": "ALLOW",
+    "enabled": true,
+    "confirmed_ms": 7541,
+    "steps_ms": {
+      "ATTACH": 4808,
+      "LISTENER": 4968,
+      "APP": 6083,
+      "TEST": 6193
+    },
+    "finished_ms": 6554,
+    "same_process": true,
+    "previous_app_markers": 0,
+    "exit_reason": "NONE",
+    "run": 52010807261,
+    "revision": "205a830a2f65d0028758b182fef3280198244458"
+  },
+  {
+    "policy": "ASK",
+    "enabled": false,
+    "confirmed_ms": 6499,
+    "steps_ms": {
+      "ATTACH": 4688,
+      "LISTENER": 4775,
+      "APP": 5439,
+      "TEST": 5482
+    },
+    "finished_ms": 5687,
+    "same_process": true,
+    "previous_app_markers": 0,
+    "exit_reason": "NONE",
+    "run": 52010807261,
+    "revision": "205a830a2f65d0028758b182fef3280198244458"
+  },
+  {
+    "policy": "ASK",
+    "enabled": true,
+    "confirmed_ms": 7116,
+    "steps_ms": {
+      "ATTACH": 2977,
+      "LISTENER": 3058,
+      "APP": 3682,
+      "TEST": 3718
+    },
+    "finished_ms": 3973,
+    "same_process": true,
+    "previous_app_markers": 0,
+    "exit_reason": "NONE",
+    "run": 52010807261,
+    "revision": "205a830a2f65d0028758b182fef3280198244458"
+  },
+  {
+    "policy": "BLOCK",
+    "enabled": false,
+    "confirmed_ms": 7262,
+    "steps_ms": {
+      "ATTACH": 3097,
+      "LISTENER": 3174,
+      "APP": 3783,
+      "TEST": 3823
+    },
+    "finished_ms": 4025,
+    "same_process": true,
+    "previous_app_markers": 0,
+    "exit_reason": "NONE",
+    "run": 52010807261,
+    "revision": "205a830a2f65d0028758b182fef3280198244458"
+  },
+  {
+    "policy": "BLOCK",
+    "enabled": true,
+    "confirmed_ms": 7104,
+    "steps_ms": {
+      "ATTACH": 13113,
+      "LISTENER": 14011,
+      "APP": 18668,
+      "TEST": 18841
+    },
+    "finished_ms": 19630,
+    "same_process": true,
+    "previous_app_markers": 0,
+    "exit_reason": "NONE",
+    "run": 52010807261,
+    "revision": "205a830a2f65d0028758b182fef3280198244458"
+  }
+]

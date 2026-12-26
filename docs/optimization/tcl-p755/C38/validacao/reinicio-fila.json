@@ -1,0 +1,110 @@
+[
+  {
+    "policy": "ALLOW",
+    "enabled": false,
+    "confirmed_ms": 6879,
+    "steps_ms": {
+      "ATTACH": 2378,
+      "LISTENER": 2460,
+      "APP": 3370,
+      "TEST": 3476
+    },
+    "finished_ms": 3714,
+    "same_process": true,
+    "previous_app_markers": 1,
+    "exit_reason": "NONE",
+    "run": 52013814902,
+    "revision": "6cdcd2a5188aeb34283245cb11161c04c2559bb3",
+    "queue_ms": 15035
+  },
+  {
+    "policy": "ALLOW",
+    "enabled": true,
+    "confirmed_ms": 6747,
+    "steps_ms": {
+      "ATTACH": 1825,
+      "LISTENER": 1875,
+      "APP": 2424,
+      "TEST": 2470
+    },
+    "finished_ms": 2647,
+    "same_process": true,
+    "previous_app_markers": 1,
+    "exit_reason": "NONE",
+    "run": 52013814902,
+    "revision": "6cdcd2a5188aeb34283245cb11161c04c2559bb3",
+    "queue_ms": 9295
+  },
+  {
+    "policy": "ASK",
+    "enabled": false,
+    "confirmed_ms": 6077,
+    "steps_ms": {
+      "ATTACH": 2453,
+      "LISTENER": 2538,
+      "APP": 3462,
+      "TEST": 3505
+    },
+    "finished_ms": 3835,
+    "same_process": true,
+    "previous_app_markers": 1,
+    "exit_reason": "NONE",
+    "run": 52013814902,
+    "revision": "6cdcd2a5188aeb34283245cb11161c04c2559bb3",
+    "queue_ms": 12394
+  },
+  {
+    "policy": "ASK",
+    "enabled": true,
+    "confirmed_ms": 7465,
+    "steps_ms": {
+      "ATTACH": 14673,
+      "LISTENER": 15061,
+      "APP": 17714,
+      "TEST": 17766
+    },
+    "finished_ms": 18036,
+    "same_process": true,
+    "previous_app_markers": 1,
+    "exit_reason": "NONE",
+    "run": 52013814902,
+    "revision": "6cdcd2a5188aeb34283245cb11161c04c2559bb3",
+    "queue_ms": 18773
+  },
+  {
+    "policy": "BLOCK",
+    "enabled": false,
+    "confirmed_ms": 6874,
+    "steps_ms": {
+      "ATTACH": 2134,
+      "LISTENER": 2205,
+      "APP": 2823,
+      "TEST": 2867
+    },
+    "finished_ms": 3054,
+    "same_process": true,
+    "previous_app_markers": 1,
+    "exit_reason": "NONE",
+    "run": 52013814902,
+    "revision": "6cdcd2a5188aeb34283245cb11161c04c2559bb3",
+    "queue_ms": 11335
+  },
+  {
+    "policy": "BLOCK",
+    "enabled": true,
+    "confirmed_ms": 6802,
+    "steps_ms": {
+      "ATTACH": 1957,
+      "LISTENER": 2027,
+      "APP": 2787,
+      "TEST": 2823
+    },
+    "finished_ms": 2993,
+    "same_process": true,
+    "previous_app_markers": 1,
+    "exit_reason": "NONE",
+    "run": 52013814902,
+    "revision": "6cdcd2a5188aeb34283245cb11161c04c2559bb3",
+    "queue_ms": 12521
+  }
+]

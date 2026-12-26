@@ -1,0 +1,41 @@
+[
+  {
+    "case": "tcl-upgrade-BLOCK-false",
+    "run": 52010807261,
+    "attempt": 1,
+    "job": 160812854209,
+    "artifact": 17937109927,
+    "artifact_sha256": "8e834c6b2503eb012191f2c954831168f191233f1036085b2459593496852853",
+    "ready_ms": 6594,
+    "same_pid_ms": {
+      "am_proc_start": 1847,
+      "am_proc_bound": 1966,
+      "ATTACH": 19578,
+      "LISTENER": 20272,
+      "am_anr": 27295,
+      "am_kill": 28656,
+      "am_proc_died": 28745
+    },
+    "announced": false,
+    "exit_reason": "ANR"
+  },
+  {
+    "case": "tcl-upgrade-BLOCK-true",
+    "run": 52010807261,
+    "attempt": 1,
+    "job": 160812854259,
+    "artifact": 17938035536,
+    "artifact_sha256": "02b1801bc8f6fbf5460ae3db2916177b6076386cd0c235ddeb61e0103a5f7f9f",
+    "ready_ms": 6362,
+    "same_pid_ms": {
+      "am_proc_start": 1135,
+      "am_proc_bound": 1655,
+      "ATTACH": 19619,
+      "LISTENER": 19746,
+      "am_anr": 25711,
+      "am_proc_died": 31581
+    },
+    "announced": false,
+    "exit_reason": "CRASH_NATIVE"
+  }
+]
