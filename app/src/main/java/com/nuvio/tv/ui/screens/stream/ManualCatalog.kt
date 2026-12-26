@@ -59,12 +59,40 @@ internal data class SourceCard(
     )
 }
 
+private inline fun <T, K> List<T>.keepBrowsedRows(order: List<K>, key: (T) -> K): List<T> {
+    if (order.isEmpty()) return this
+    val remaining = associateByTo(LinkedHashMap(), key)
+    return buildList(size) {
+        for (id in order) remaining.remove(id)?.let { add(it) }
+        addAll(remaining.values)
+    }
+}
+
+internal data class StreamRow(val stream: Stream, val position: Int, val key: String)
+
+internal fun streamRows(streams: List<Stream>, order: List<String>): List<StreamRow> {
+    val seen = mutableMapOf<String, Int>()
+    return streams.mapIndexed { index, stream ->
+        val base = stream.stableKey(0)
+        val n = seen.getOrDefault(base, 0)
+        seen[base] = n + 1
+        StreamRow(stream, index, if (n == 0) base else stream.stableKey(n))
+    }.keepBrowsedRows(order) { it.key }
+}
+
 internal data class SourceView(
     val cards: List<SourceCard>,
     val counts: Map<SourceField, Map<String?,Int>>,
     val eligibleOrigins: Set<String>,
     val checkingOrigins: Set<String>
 ) {
+    // Keep the rows already being browsed in place. Only remember opaque IDs, never
+    // stale streams or their positions. The new batch owns eligibility and playback.
+    fun inNavigationOrder(order: List<Long>): SourceView {
+        if (order.isEmpty() || cards.isEmpty()) return this
+        return copy(cards = cards.keepBrowsedRows(order) { it.id })
+    }
+
     fun page(surface: SourceSurface, limit: Int, focus: Long?) =
         if (!surface.paged) cards else cards.take(maxOf(limit, ((cards.indexOfFirst { it.id == focus }.coerceAtLeast(0) / 100)+1)*100))
 

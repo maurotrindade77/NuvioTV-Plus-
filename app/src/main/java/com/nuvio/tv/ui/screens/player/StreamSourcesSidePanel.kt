@@ -147,15 +147,13 @@ internal fun StreamSourcesSidePanel(
         }
     }
 
-    val streamKeys = remember(uiState.sourceFilteredStreams) {
-        val seen = mutableMapOf<String, Int>()
-        uiState.sourceFilteredStreams.map { stream ->
-            val base = stream.stableKey(0)
-            val count = seen.getOrDefault(base, 0)
-            seen[base] = count + 1
-            stream.stableKey(count)
-        }
+    var navigationOrder by remember(uiState.sourceGeneration, uiState.sourceSelectedAddonFilter, uiState.sourceManualSelection) {
+        mutableStateOf(emptyList<String>())
     }
+    val rows = remember(uiState.sourceFilteredStreams, navigationOrder) {
+        com.nuvio.tv.ui.screens.stream.streamRows(uiState.sourceFilteredStreams, navigationOrder)
+    }
+    val streamKeys = remember(rows) { rows.map { it.key } }
     val firstStreamKey = streamKeys.firstOrNull()
     val currentStreamIndex = remember(
         uiState.sourceFilteredStreams,
@@ -179,7 +177,7 @@ internal fun StreamSourcesSidePanel(
         )
     }
     // The panel opens on the stream playing now, falling back to the first result.
-    val currentStreamKey = streamKeys.getOrNull(currentStreamIndex)
+    val currentStreamKey = rows.firstOrNull { it.position == currentStreamIndex }?.key
     val streamFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     streamFocusRequesters.keys.retainAll(streamKeys.toSet())
     streamKeys.forEach { key ->
@@ -522,6 +520,15 @@ internal fun StreamSourcesSidePanel(
                         modifier = Modifier
                             .fillMaxHeight()
                             .onFocusChanged { listHasFocus = it.hasFocus }
+                            .onPreviewKeyEvent { event ->
+                                if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                                    (event.key == Key.DirectionDown || event.key == Key.DirectionUp || event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                                    userMovedFromFirstResult = true
+                                    if (navigationOrder.isNotEmpty() || uiState.isLoadingSourceStreams ||
+                                        uiState.sourceChips.any { it.status == SourceChipStatus.LOADING }) navigationOrder = streamKeys
+                                }
+                                false
+                            }
                             .onKeyEvent { event ->
                                 if (event.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
 
@@ -530,11 +537,6 @@ internal fun StreamSourcesSidePanel(
                                     val now = android.os.SystemClock.uptimeMillis()
                                     if (now - lastKeyRepeatDispatchRef.get() < 112L) return@onKeyEvent true
                                     lastKeyRepeatDispatchRef.set(now)
-                                }
-
-                                // Up counts too: the list can open on the playing stream, not the top.
-                                if (event.key == Key.DirectionDown || event.key == Key.DirectionUp) {
-                                    userMovedFromFirstResult = true
                                 }
 
                                 if (orderedAddonNames.isEmpty()) return@onKeyEvent false
@@ -581,9 +583,8 @@ internal fun StreamSourcesSidePanel(
                                 }
                             }
                     ) {
-                        itemsIndexed(uiState.sourceFilteredStreams, key = { index, _ ->
-                            streamKeys[index]
-                        }) { index, stream ->
+                        itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
+                            val stream = row.stream
                             StreamItem(
                                 stream = stream,
                                 focusRequester = if (index == 0) {
@@ -591,7 +592,7 @@ internal fun StreamSourcesSidePanel(
                                 } else {
                                     streamFocusRequesters.getValue(streamKeys[index])
                                 },
-                                isCurrentStream = index == currentStreamIndex,
+                                isCurrentStream = row.position == currentStreamIndex,
                                 showFileSizeBadges = uiState.showFileSizeBadges,
                                 showAddonLogo = uiState.showAddonLogo,
                                 badgePlacement = uiState.streamBadgePlacement,

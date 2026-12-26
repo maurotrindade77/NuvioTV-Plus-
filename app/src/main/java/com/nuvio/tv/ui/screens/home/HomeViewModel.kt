@@ -326,6 +326,7 @@ class HomeViewModel @Inject constructor(
     internal val cwPipelineRefreshTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     /** Tracks the active CW pipeline coroutine so it can be cancelled on profile switch. */
     internal var cwPipelineJob: Job? = null
+    internal var cwSnapshotRestoreJob: Job? = null
     internal val fullyWatchedSeriesIds get() = watchedSeriesStateHolder
     internal var tmdbEnrichFocusJob: Job? = null
     internal var pendingTmdbEnrichItemId: String? = null
@@ -446,7 +447,7 @@ class HomeViewModel @Inject constructor(
                     cwPendingRewatchCloseContentIds.clear()
                     cwOptimisticRewatchRuns.value = emptyMap()
                     _uiState.update {
-                        it.copy(layoutPreferencesReady = false, continueWatchingItems = emptyList())
+                        it.copy(layoutPreferencesReady = false, continueWatchingItems = emptyList(), upcomingItems = emptyList())
                     }
                     clearFocusState()
                     _gridFocusState.value = HomeScreenFocusState()
@@ -765,8 +766,8 @@ class HomeViewModel @Inject constructor(
                         cwLastProcessedNextUpContentIds.clear()
                         // Clear disk cache for current profile.
                         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { cwEnrichmentCache.saveNextUpSnapshot(emptyList(), force = true) }
-                            runCatching { cwEnrichmentCache.saveInProgressSnapshot(emptyList(), force = true) }
+                            runCatching { cwEnrichmentCache.saveNextUpSnapshot(emptyList(), force = true, profileId = currentProfileId) }
+                            runCatching { cwEnrichmentCache.saveInProgressSnapshot(emptyList(), force = true, profileId = currentProfileId) }
                         }
                         // Reload CW from fresh source.
                         loadContinueWatching()
@@ -820,10 +821,12 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun loadContinueWatching() {
-        // Immediately restore last known CW from disk cache for instant display.
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val cachedInProgress = runCatching { cwEnrichmentCache.getInProgressSnapshot() }.getOrDefault(emptyList())
-            val cachedNextUp = runCatching { cwEnrichmentCache.getNextUpSnapshot() }.getOrDefault(emptyList())
+        // A delayed disk read must never replace a newer emission or follow a profile switch.
+        cwSnapshotRestoreJob?.cancel()
+        val profileId = profileManager.activeProfileId.value
+        cwSnapshotRestoreJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val cachedInProgress = cwEnrichmentCache.getInProgressSnapshot(profileId)
+            val cachedNextUp = cwEnrichmentCache.getNextUpSnapshot(profileId)
             if (cachedInProgress.isEmpty() && cachedNextUp.isEmpty()) return@launch
             val dismissedNextUp = traktSettingsDataStore.dismissedNextUpKeys.first()
             // Render cached items immediately — don't wait for Trakt/allProgress.
@@ -898,8 +901,12 @@ class HomeViewModel @Inject constructor(
             )
             if (items.isNotEmpty()) {
                 val (mainItems, upcomingOnly) = splitUpcomingItems(items, sortMode)
-                _uiState.update { it.copy(continueWatchingItems = mainItems, upcomingItems = upcomingOnly) }
-                _initialCwResolved.value = true
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                    if (profileManager.activeProfileId.value == profileId && !_initialCwResolved.value) {
+                        _uiState.update { it.copy(continueWatchingItems = mainItems, upcomingItems = upcomingOnly) }
+                        _initialCwResolved.value = true
+                    }
+                }
             }
         }
         loadContinueWatchingPipeline()

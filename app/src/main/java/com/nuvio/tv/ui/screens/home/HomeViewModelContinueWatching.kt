@@ -295,7 +295,14 @@ private fun Flow<ContinueWatchingSettingsSnapshot>.holdWhilePlayerOpen(): Flow<C
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 internal fun HomeViewModel.loadContinueWatchingPipeline() {
     cwPipelineJob?.cancel()
+    val pipelineProfileId = profileManager.activeProfileId.value
     cwPipelineJob = viewModelScope.launch {
+        // Resolve the provider before emitting the initial state. Bound the wait by
+        // the previous debounce so slow/offline providers cannot block local data.
+        kotlinx.coroutines.withTimeoutOrNull(CW_PROGRESS_DEBOUNCE_MS) {
+            watchProgressRepository.awaitInitialProgressSource()
+        }
+        var firstSnapshot = true
         combine(
             combine(
                 watchProgressRepository.allProgress,
@@ -341,10 +348,15 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 hasLoadedRemoteProgress = hasLoadedRemoteProgress,
                 rewatchRuns = rewatchRuns
             )
-        }.debounce(CW_PROGRESS_DEBOUNCE_MS).holdWhilePlayerOpen().collectLatest { snapshot ->
+        }.debounce {
+            if (firstSnapshot) {
+                firstSnapshot = false
+                0L
+            } else CW_PROGRESS_DEBOUNCE_MS
+        }.holdWhilePlayerOpen().collectLatest { snapshot ->
+            if (profileManager.activeProfileId.value != pipelineProfileId) return@collectLatest
             cwLastCycleStartedAtMs = System.currentTimeMillis()
             val debug = CwDebugSession()
-            val pipelineProfileId = profileManager.activeProfileId.value
             try {
                 debug.markPhase("filter-snapshot")
                 val cycleStartMs = SystemClock.elapsedRealtime()
@@ -415,15 +427,15 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 // Load cached CW snapshots for instant render before Trakt responds
                 val (cachedNextUp, cachedInProgress) = coroutineScope {
                     val nextUpDeferred = async(Dispatchers.IO) {
-                        runCatching { cwEnrichmentCache.getNextUpSnapshot() }.getOrDefault(emptyList())
+                        runCatching { cwEnrichmentCache.getNextUpSnapshot(pipelineProfileId) }.getOrDefault(emptyList())
                     }
                     val inProgressDeferred = async(Dispatchers.IO) {
-                        runCatching { cwEnrichmentCache.getInProgressSnapshot() }.getOrDefault(emptyList())
+                        runCatching { cwEnrichmentCache.getInProgressSnapshot(pipelineProfileId) }.getOrDefault(emptyList())
                     }
                     nextUpDeferred.await() to inProgressDeferred.await()
                 }
                 if (cwNoNextUpSeedsProfileId != pipelineProfileId) {
-                    val storedNoNextUp = runCatching { cwEnrichmentCache.getNoNextUpSeeds() }.getOrDefault(emptyMap())
+                    val storedNoNextUp = runCatching { cwEnrichmentCache.getNoNextUpSeeds(pipelineProfileId) }.getOrDefault(emptyMap())
                     cwNoNextUpSeeds.clear()
                     cwNoNextUpSeeds.putAll(storedNoNextUp)
                     cwNoNextUpSeedsProfileId = pipelineProfileId
@@ -631,6 +643,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     )
                     val (mainItems, upcomingOnly) = splitUpcomingItems(initialItems, continueWatchingSortMode)
 
+                    cwSnapshotRestoreJob?.cancel()
                     _uiState.update { state ->
                         val holdForRewatchClose = shouldHoldContinueWatchingDuringRewatchClose(
                             currentMain = state.continueWatchingItems,
@@ -678,7 +691,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             }
                             runCatching {
                                 if (profileManager.activeProfileId.value == pipelineProfileId) {
-                                    cwEnrichmentCache.saveInProgressSnapshot(ipSnap)
+                                    cwEnrichmentCache.saveInProgressSnapshot(ipSnap, profileId = pipelineProfileId)
                                 }
                             }
                         }
@@ -1177,6 +1190,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 )
                 val (normalMain, normalUpcoming) = splitUpcomingItems(normalItems, continueWatchingSortMode)
 
+                if (snapshot.hasLoadedRemoteProgress) cwSnapshotRestoreJob?.cancel()
                 _uiState.update { state ->
                     // Don't overwrite cached CW with empty data while sources are still loading.
                     // Once remote progress is confirmed loaded (Nuvio Sync completed or Trakt
@@ -1269,8 +1283,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                         )
                     }
                     if (profileManager.activeProfileId.value == pipelineProfileId) {
-                        runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnap, force = true) }
-                        runCatching { cwEnrichmentCache.saveInProgressSnapshot(ipSnap, force = true) }
+                        runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnap, force = true, profileId = pipelineProfileId) }
+                        runCatching { cwEnrichmentCache.saveInProgressSnapshot(ipSnap, force = true, profileId = pipelineProfileId) }
                     }
                 }
 
@@ -1478,6 +1492,7 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
     onPartialUpdate: suspend (List<ContinueWatchingItem.NextUp>) -> Unit = {}
 ): List<ContinueWatchingItem.NextUp> = coroutineScope {
     // Move seed filtering/grouping/sorting off the main thread.
+    val seedProfile = cwNoNextUpSeedsProfileId
     val noNextUpBefore = cwNoNextUpSeeds.toMap()
     val skippedNoNextUpIds = mutableSetOf<String>()
     val (latestCompletedBySeries, inProgressIds) = withContext(Dispatchers.Default) {
@@ -1663,9 +1678,10 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
     val persistNowMs = System.currentTimeMillis()
     cwNoNextUpSeeds.entries.removeIf { it.value <= persistNowMs }
     val noNextUpAfter = cwNoNextUpSeeds.toMap()
-    if (noNextUpAfter != noNextUpBefore && cwNoNextUpSeedsProfileId == profileManager.activeProfileId.value) {
+    if (noNextUpAfter != noNextUpBefore && seedProfile != null &&
+        seedProfile == cwNoNextUpSeedsProfileId && seedProfile == profileManager.activeProfileId.value) {
         withContext(NonCancellable) {
-            runCatching { cwEnrichmentCache.saveNoNextUpSeeds(noNextUpAfter) }
+            runCatching { cwEnrichmentCache.saveNoNextUpSeeds(noNextUpAfter, seedProfile) }
         }
     }
 
@@ -2802,10 +2818,10 @@ private fun HomeViewModel.persistLocalContinueWatchingMetadata(
         }
 
         if (nextUpSnapshot.isNotEmpty()) {
-            runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnapshot, force = true) }
+            runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnapshot, force = true, profileId = pipelineProfileId) }
         }
         if (inProgressSnapshot.isNotEmpty()) {
-            runCatching { cwEnrichmentCache.saveInProgressSnapshot(inProgressSnapshot, force = true) }
+            runCatching { cwEnrichmentCache.saveInProgressSnapshot(inProgressSnapshot, force = true, profileId = pipelineProfileId) }
         }
         val persistable = localItems.filter { it.hasRenderableMetadata() }
         if (persistable.isEmpty()) return@launch

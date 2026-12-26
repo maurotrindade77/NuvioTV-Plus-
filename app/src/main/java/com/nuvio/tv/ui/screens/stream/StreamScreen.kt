@@ -499,6 +499,7 @@ fun StreamScreen(
                     isLoading = uiState.isLoading,
                     resumeText = resumeText,
                     error = uiState.error,
+                    generation = uiState.sourceGeneration,
                     browser = uiState.takeIf { isManualVod(it.contentType,it.isEpisode,it.channelRoute) },
                     valid = { generation, stream ->
                         val now = viewModel.uiState.value
@@ -851,6 +852,7 @@ internal fun RightStreamSection(
     onExpandStreams: () -> Unit = {},
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
+    generation: Long = 0L,
     browser: StreamScreenUiState? = null,
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
@@ -1084,6 +1086,8 @@ internal fun RightStreamSection(
                         else -> {
                             StreamsList(
                                 streams = streams,
+                                generation = generation,
+                                searching = sourceChips.any { it.status == SourceChipStatus.LOADING },
                                 sharedStream = sharedStream,
                                 partySource = partySource,
                                 onSharedStreamSelected = onSharedStreamSelected,
@@ -1207,6 +1211,8 @@ private fun EmptyState(filtered: Boolean = false) {
 @Composable
 private fun StreamsList(
     streams: List<Stream>,
+    generation: Long,
+    searching: Boolean,
     sharedStream: SharedStream?,
     partySource: PartySource?,
     onSharedStreamSelected: (Stream) -> Unit,
@@ -1234,15 +1240,11 @@ private fun StreamsList(
     val lastKeyRepeatDispatchRef = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     val restoreFocusRequester = remember { FocusRequester() }
     val streamListState = rememberLazyListState()
-    val streamKeys = remember(streams) {
-        val seen = mutableMapOf<String, Int>()
-        streams.map { stream ->
-            val base = stream.stableKey(0)
-            val occurrence = seen.getOrDefault(base, 0)
-            seen[base] = occurrence + 1
-            stream.stableKey(occurrence)
-        }
+    var navigationOrder by remember(generation, selectedAddonFilter, manualSelection) {
+        mutableStateOf(emptyList<String>())
     }
+    val rows = remember(streams, navigationOrder) { streamRows(streams, navigationOrder) }
+    val streamKeys = remember(rows) { rows.map { it.key } }
     val firstStreamKey = streamKeys.firstOrNull()
     val streamFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     remember(streamKeys) {
@@ -1334,6 +1336,12 @@ private fun StreamsList(
                 listHasFocus = it.hasFocus
                 onFocusChanged(listHasFocus)
             }
+            .onPreviewKeyEvent { event ->
+                if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+                    (event.key == Key.DirectionUp || event.key == Key.DirectionDown || event.key == Key.DirectionCenter || event.key == Key.Enter) &&
+                    (searching || navigationOrder.isNotEmpty())) navigationOrder = streamKeys
+                false
+            }
             .onKeyEvent { event ->
                 if (event.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
 
@@ -1400,14 +1408,13 @@ private fun StreamsList(
                 }
             }
         }
-        itemsIndexed(streams, key = { index, _ ->
-            streamKeys[index]
-        }) { index, stream ->
+        itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
+            val stream = row.stream
             Column(
                 modifier = Modifier.padding(vertical = NuvioTheme.spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
             ) {
-                StreamProviderHeader(streamProviderHeader(stream, streams.getOrNull(index - 1)))
+                StreamProviderHeader(streamProviderHeader(stream, rows.getOrNull(index - 1)?.stream))
                 val isPartySource = partySource?.matches(stream) == true
                 StreamCard(
                     stream = stream,
@@ -1416,7 +1423,7 @@ private fun StreamsList(
                     badgePlacement = badgePlacement,
                     reserveBadgeSpace = hasBadgeRules && stream.badges.isEmpty(),
                     label = partySourceLabel.takeIf { isPartySource },
-                    onClick = { onStreamSelected(stream, index) },
+                    onClick = { onStreamSelected(stream, row.position) },
                     focusRequester = when {
                         shouldRestoreFocusedStream && index == restoreIndex.coerceIn(0, (streams.lastIndex).coerceAtLeast(0)) -> restoreFocusRequester
                         else -> streamFocusRequesters.getOrPut(streamKeys[index]) { FocusRequester() }

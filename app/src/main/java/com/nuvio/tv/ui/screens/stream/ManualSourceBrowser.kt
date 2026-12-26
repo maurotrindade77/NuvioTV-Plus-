@@ -222,12 +222,17 @@ internal fun ManualSourceBrowser(
     val installations = remember(statuses, installationOrder) {
         statuses.map { it.key }.ifEmpty { installationOrder }
     }
-    val view = remember(input,criteria,installations) {
+    val projection = remember(input,criteria,installations) {
         val before = if (observer == null) 0L else System.nanoTime()
         catalog.project(input,criteria,installations).also {
             observer?.projected(input.size,catalog.classified,System.nanoTime()-before)
         }
     }
+    var navigationOrder by remember(profile,surface,generation,criteria) { mutableStateOf(emptyList<Long>()) }
+    val view = remember(projection,navigationOrder) { projection.inNavigationOrder(navigationOrder) }
+    val searching = loading || statuses.any { it.status == OriginStatus.SEARCHING } ||
+        chips.any { it.status == SourceChipStatus.LOADING }
+    val navigableIds by remember(view) { lazy { view.cards.map { it.id } } }
     val origins = remember(statuses,input,chips,installations) {
         val origins = manualOrigins(statuses,catalog.cards,chips)
         val rank = installations.withIndex().associate { it.value to it.index }
@@ -262,11 +267,18 @@ internal fun ManualSourceBrowser(
     var lastOk by remember { mutableLongStateOf(-1000L) }
     var pressed by remember { mutableStateOf<Triple<Long,Long,Stream>?>(null) }
 
+    // Auto-focus must follow installation order until the first real input.
+    // Keep this order through the final batch, even after the loading flag drops.
+    fun beginNavigation() {
+        if (searching || navigationOrder.isNotEmpty()) navigationOrder = navigableIds
+    }
     fun move(id: Long?) {
+        beginNavigation()
         requested = id
         ticket++
     }
     fun top() {
+        navigationOrder = emptyList()
         pressed = null
         requested = null
         focus = null
@@ -436,7 +448,10 @@ internal fun ManualSourceBrowser(
                 ticket++
             }
             if (it.key == Key.DirectionDown) observer?.input()
-            moved = true
+            when (it.key) {
+                Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight,
+                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> moved = true
+            }
         }
         false
     },verticalArrangement=Arrangement.spacedBy(if (surface == SourceSurface.INITIAL) 3.dp else 5.dp)) {
@@ -524,7 +539,10 @@ internal fun ManualSourceBrowser(
                         val down = event.type == KeyEventType.KeyDown
                         when (event.key) {
                             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                                if (down && event.nativeKeyEvent.repeatCount == 0) pressed = Triple(card.id, generation, card.stream)
+                                if (down && event.nativeKeyEvent.repeatCount == 0) {
+                                    beginNavigation()
+                                    pressed = Triple(card.id, generation, card.stream)
+                                }
                                 if (!down) {
                                     val token = pressed
                                     pressed = null
@@ -541,6 +559,7 @@ internal fun ManualSourceBrowser(
                                         .firstOrNull { view.cards[it].eligible }
                                     if (next != null) move(view.cards[next].id)
                                     else if (step < 0) more.requestFocus()
+                                    else beginNavigation()
                                 }
                                 true
                             }

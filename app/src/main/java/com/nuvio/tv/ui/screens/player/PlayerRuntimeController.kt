@@ -185,6 +185,7 @@ class PlayerRuntimeController(
     internal val usageMeter = playerSettingsDataStore.usageMeter
     internal val safeChannelTitle get() = liveVisit?.safeTitle
     internal val usageScope = playerSettingsDataStore.captureLiveScope(profileId)
+    internal val diagnosticEpoch = playerSettingsDataStore.diagnosticEpoch(profileId)
     internal var usageVisit: com.nuvio.tv.data.local.UsageVisit? = null
     internal var usageVideo: Triple<String?, Int?, Int?>? = null
     private val visitScope = liveVisit?.let { playerSettingsDataStore.captureLiveScope(profileId) }
@@ -320,7 +321,7 @@ class PlayerRuntimeController(
         markPlaybackAttempt(AttemptEvent.SESSION_EXIT)
         leavePartyPlayback()
         livePlaybackTrace.finishSession(android.os.SystemClock.elapsedRealtime())?.let {
-            playerSettingsDataStore.saveLivePlaybackSession(profileId, it)
+            playerSettingsDataStore.saveLivePlaybackSession(usageScope, diagnosticEpoch, it)
         }
         // Cache counters only reach the card on a natural finish, so capture them when the user exits too.
         val diagnostics = lastPlaybackDiagnosticsForReport
@@ -339,7 +340,7 @@ class PlayerRuntimeController(
             )
             lastPlaybackDiagnosticsForReport = updated
             scope.launch {
-                runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(updated) }
+                runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(usageScope, diagnosticEpoch, updated) }
             }
         }
         mediaSourceFactory.logVodCacheStats()
@@ -963,7 +964,7 @@ class PlayerRuntimeController(
         markPlaybackAttempt(AttemptEvent.SESSION_EXIT)
         playerSession.close()
         livePlaybackTrace.finishSession(android.os.SystemClock.elapsedRealtime())?.let {
-            playerSettingsDataStore.saveLivePlaybackSession(profileId, it)
+            playerSettingsDataStore.saveLivePlaybackSession(usageScope, diagnosticEpoch, it)
         }
         stopServerPlayback()
         cancelStreamFallback()

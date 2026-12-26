@@ -31,4 +31,10 @@
     <string name="plus_save_error">Could not save</string>
     <string name="plus_search">Search settings</string>
     <string name="plus_no_results">No results</string>
+    <string name="plus_reset_diagnostics">Clear diagnostics</string>
+    <string name="plus_reset_summary">Remove local records for this profile before a new test.</string>
+    <string name="plus_reset_confirm">Delete incidents, add-on responses, attempts, live sessions and playback logs? Progress, usage and settings will be kept.</string>
+    <string name="plus_reset_pending">Clearing diagnostics…</string>
+    <string name="plus_reset_done">Diagnostics cleared. You can start your test.</string>
+    <string name="plus_reset_error">Could not finish clearing diagnostics. Try again.</string>
 </resources>

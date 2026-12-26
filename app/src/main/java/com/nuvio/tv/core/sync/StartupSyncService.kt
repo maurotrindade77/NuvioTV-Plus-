@@ -74,7 +74,20 @@ class StartupSyncService @Inject constructor(
     private val cwEnrichmentCache: com.nuvio.tv.data.local.ContinueWatchingEnrichmentCache
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var startupPullJob: Job? = null
+    @Volatile private var startupPullJob: Job? = null
+    private val watchRefresh = WatchRefreshScheduler(scope, SystemClock::elapsedRealtime, activeKey = {
+        val account = authManager.authState.value as? AuthState.FullAccount
+        if (account != null && profileManager.activeProfileReady.value && startupPullJob?.isActive != true)
+            pullKey(account.userId) else null
+    }) {
+        try {
+            pullPeriodicWatchState()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Watch refresh failed", error)
+        }
+    }
     private var activityPullJob: Job? = null
     private var periodicSurfacePullJob: Job? = null
     private val pluginStartupRefreshStarted = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -131,6 +144,7 @@ class StartupSyncService @Inject constructor(
                     is AuthState.SignedOut -> {
                         startupPullJob?.cancel()
                         startupPullJob = null
+                        watchRefresh.cancel()
                         activityPullJob?.cancel()
                         activityPullJob = null
                         foregroundPanelPullJob?.cancel()
@@ -159,7 +173,8 @@ class StartupSyncService @Inject constructor(
         periodicSurfacePullJob = scope.launch {
             while (true) {
                 delay(PERIODIC_SURFACE_PULL_INTERVAL_MS)
-                scheduleActivityPull(reason = "periodic")
+                watchRefresh.request()
+                scheduleLibraryPull(reason = "periodic")
             }
         }
     }
@@ -185,8 +200,11 @@ class StartupSyncService @Inject constructor(
         }
     }
 
+    fun requestHomeWatchSync() = watchRefresh.request()
+
     fun requestForegroundSync() {
-        scheduleActivityPull(
+        watchRefresh.request()
+        scheduleLibraryPull(
             reason = "foreground",
             delayMs = FOREGROUND_ACTIVITY_PULL_DELAY_MS,
             minIntervalMs = FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS
@@ -196,7 +214,8 @@ class StartupSyncService @Inject constructor(
 
     /** In-app navigation never resumes the activity, so it asks for the same throttled pull. */
     fun requestNavigationSync() {
-        scheduleActivityPull(
+        watchRefresh.request(afterNavigation = true)
+        scheduleLibraryPull(
             reason = "navigation",
             delayMs = FOREGROUND_ACTIVITY_PULL_DELAY_MS,
             minIntervalMs = FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS
@@ -370,7 +389,7 @@ class StartupSyncService @Inject constructor(
         }
     }
 
-    private fun scheduleActivityPull(
+    private fun scheduleLibraryPull(
         reason: String,
         delayMs: Long = 0L,
         minIntervalMs: Long = 0L
@@ -387,11 +406,7 @@ class StartupSyncService @Inject constructor(
             if (pullKey(currentState.userId) != key || startupPullJob?.isActive == true) return@launch
             val profileId = profileManager.activeProfileId.value
             Log.d(TAG, "Activity sync started profile=$profileId reason=$reason")
-            val succeeded = coroutineScope {
-                val watchState = async { pullPeriodicWatchState() }
-                val library = async { pullPeriodicLibrary() }
-                watchState.await() && library.await()
-            }
+            val succeeded = pullPeriodicLibrary()
             if (succeeded) {
                 activityPullFreshness = SurfacePullFreshness(
                     key = key,
@@ -414,13 +429,15 @@ class StartupSyncService @Inject constructor(
         )
 
         if (shouldUseSupabaseWatchProgressSync) {
-            val watchedItemsSucceeded = pullWatchedItemsDelta(profileId)
-            val watchProgressSucceeded = syncWatchProgressDelta(
-                profileId = profileId,
-                pushUnsynced = true,
-                failureMessage = "Periodic watch progress pull failed"
-            ).isSuccess
-            return watchedItemsSucceeded && watchProgressSucceeded
+            return coroutineScope {
+                val watched = async { pullWatchedItemsDelta(profileId) }
+                val progress = syncWatchProgressDelta(
+                    profileId = profileId,
+                    pushUnsynced = true,
+                    failureMessage = "Periodic watch progress pull failed"
+                )
+                watched.await() && progress.isSuccess
+            }
         } else {
             watchProgressRepository.hasCompletedInitialPull = true
             watchProgressRepository.hasCompletedInitialWatchedItemsPull = true
@@ -473,6 +490,7 @@ class StartupSyncService @Inject constructor(
             }
             return false
         }
+        watchRefresh.cancel()
         activityPullJob?.cancel()
         activityPullJob = null
 
@@ -486,6 +504,7 @@ class StartupSyncService @Inject constructor(
                     includeProfileSettings = includeProfileSettings
                 )
                 if (result.isSuccess) {
+                    watchRefresh.startupCompleted(key)
                     lastPulledKey = key
                     lastPulledIncludedProfileSettings = includeProfileSettings
                     lastPulledAtMs = SystemClock.elapsedRealtime()
@@ -587,7 +606,7 @@ class StartupSyncService @Inject constructor(
     ): Result<Unit> {
         try {
             Log.d(TAG, "Running warm remote sync for profile $profileId")
-            pullBroadRemoteData(profileId, includeProfileSettings) {
+            pullBroadRemoteData(profileId, includeProfileSettings, waitForAddons = false) {
                 val shouldUseSupabaseWatchProgressSync = watchProgressSyncService.shouldUseSupabaseWatchProgressSync(profileId)
                 Log.d(
                     TAG,
@@ -620,6 +639,7 @@ class StartupSyncService @Inject constructor(
     private suspend fun pullBroadRemoteData(
         profileId: Int,
         includeProfileSettings: Boolean,
+        waitForAddons: Boolean = true,
         pullWatchState: suspend () -> Unit
     ) {
         profileSyncService.pullFromRemote().getOrElse { throw it }
@@ -683,12 +703,11 @@ class StartupSyncService @Inject constructor(
                 }
             }
 
-            // Watch state needs the provider credentials pulled above and the addon list,
-            // which Continue Watching resolves meta through. It does not wait for the
-            // library or catalog pulls.
+            // A warm delta already has the local installations for metadata. Never
+            // block progress on a slow manifest refresh after credentials are ready.
             val watchStateJob = async {
-                addonJob.await()
-                pullWatchState()
+                if (waitForAddons) addonJob.await()
+                if (profileManager.activeProfileId.value == profileId) pullWatchState()
             }
 
             val collectionJob = async {
@@ -913,15 +932,15 @@ class StartupSyncService @Inject constructor(
             if (syncResult.deletedEntries > 0) {
                 val currentContentIds = watchProgressPreferences.getAllRawEntries(profileId)
                     .values.mapTo(mutableSetOf()) { it.contentId }
-                val cachedInProgress = cwEnrichmentCache.getInProgressSnapshot()
-                val cachedNextUp = cwEnrichmentCache.getNextUpSnapshot()
+                val cachedInProgress = cwEnrichmentCache.getInProgressSnapshot(profileId)
+                val cachedNextUp = cwEnrichmentCache.getNextUpSnapshot(profileId)
                 val filteredInProgress = cachedInProgress.filter { it.contentId in currentContentIds }
                 val filteredNextUp = cachedNextUp.filter { it.contentId in currentContentIds }
                 if (filteredInProgress.size != cachedInProgress.size) {
-                    cwEnrichmentCache.saveInProgressSnapshot(filteredInProgress, force = true)
+                    cwEnrichmentCache.saveInProgressSnapshot(filteredInProgress, force = true, profileId = profileId)
                 }
                 if (filteredNextUp.size != cachedNextUp.size) {
-                    cwEnrichmentCache.saveNextUpSnapshot(filteredNextUp, force = true)
+                    cwEnrichmentCache.saveNextUpSnapshot(filteredNextUp, force = true, profileId = profileId)
                 }
             }
             if (pushUnsynced && syncResult.preservedLocalItems) {

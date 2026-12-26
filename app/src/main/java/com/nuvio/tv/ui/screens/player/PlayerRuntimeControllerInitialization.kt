@@ -1621,7 +1621,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 val endDiagnostics = currentDiagnostics
                                 lastPlaybackDiagnosticsForReport = endDiagnostics
                                 scope.launch {
-                                    runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(endDiagnostics) }
+                                    runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(usageScope, diagnosticEpoch, endDiagnostics) }
                                 }
                             }
                             // Marks watched + auto-play next only for real episode finishes;
@@ -2048,7 +2048,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         )
                         scope.launch {
                             runCatching {
-                                playerSettingsDataStore.setLastPlaybackDiagnostics(errorDiagnostics)
+                                playerSettingsDataStore.setLastPlaybackDiagnostics(usageScope, diagnosticEpoch, errorDiagnostics)
                             }
                         }
 
@@ -2433,7 +2433,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 httpStatus = null
             )
             scope.launch {
-                runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(diagnostics) }
+                runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(usageScope, diagnosticEpoch, diagnostics) }
             }
             _uiState.update {
                 it.copy(
@@ -3346,7 +3346,7 @@ private fun PlayerRuntimeController.recordFirstFrameDiagnostics(
     lastPlaybackDiagnosticsForReport = finalDiagnostics
     scope.launch {
         runCatching {
-            playerSettingsDataStore.setLastPlaybackDiagnostics(finalDiagnostics)
+            playerSettingsDataStore.setLastPlaybackDiagnostics(usageScope, diagnosticEpoch, finalDiagnostics)
         }
     }
     return finalDiagnostics

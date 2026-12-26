@@ -31,4 +31,10 @@
     <string name="plus_save_error">Não foi possível salvar</string>
     <string name="plus_search">Pesquisar ajustes</string>
     <string name="plus_no_results">Nenhum resultado</string>
+    <string name="plus_reset_diagnostics">Limpar diagnósticos</string>
+    <string name="plus_reset_summary">Apaga os registros locais deste perfil para um novo teste.</string>
+    <string name="plus_reset_confirm">Apagar incidentes, respostas de add-ons, tentativas, sessões ao vivo e logs de reprodução? Progresso, consumo e ajustes serão mantidos.</string>
+    <string name="plus_reset_pending">Limpando diagnósticos…</string>
+    <string name="plus_reset_done">Diagnósticos limpos. Você já pode iniciar o teste.</string>
+    <string name="plus_reset_error">A limpeza ficou incompleta. Tente novamente.</string>
 </resources>

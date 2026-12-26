@@ -50,6 +50,10 @@ private fun PlayerToolSettingsForOwner(model: PlaybackSettingsViewModel, owner: 
     val coroutine = rememberCoroutineScope()
     val request = remember { FocusRequester() }
     var reader by remember { mutableStateOf<Boolean?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
+    var resetResult by remember { mutableIntStateOf(0) }
+    val resetButton = remember { FocusRequester() }
     var savingRecording by remember { mutableStateOf(false) }
     var failedRecording by remember { mutableStateOf(false) }
     var failedClear by remember { mutableStateOf<Boolean?>(null) }
@@ -87,6 +91,17 @@ private fun PlayerToolSettingsForOwner(model: PlaybackSettingsViewModel, owner: 
                             }
                         }
                     }, enabled = usage, modifier = Modifier)
+            }
+            item(key = "reset-diagnostics") {
+                SettingsActionRow(stringResource(R.string.plus_reset_diagnostics),
+                    stringResource(when {
+                        resetting -> R.string.plus_reset_pending
+                        resetResult != 0 -> resetResult
+                        else -> R.string.plus_reset_summary
+                    }),
+                    onClick = {
+                        if (!resetting && model.currentUsageOwner(owner)) confirmReset = true
+                    }, modifier = Modifier.focusRequester(resetButton))
             }
             for (issues in listOf(true,false)) {
                 val title = if (issues) R.string.plus_incidents else R.string.plus_addons
@@ -156,6 +171,33 @@ private fun PlayerToolSettingsForOwner(model: PlaybackSettingsViewModel, owner: 
             }
         }
         LaunchedEffect(Unit) { request.requestFocusAfterFrames() }
+    }
+    if (confirmReset) {
+        val cancel = remember { FocusRequester() }
+        fun dismiss() {
+            confirmReset = false
+            coroutine.launch { resetButton.requestFocusAfterFrames() }
+        }
+        NuvioDialog(onDismiss = ::dismiss, title = stringResource(R.string.plus_reset_diagnostics),
+            subtitle = stringResource(R.string.plus_reset_confirm)) {
+            SettingsActionRow(stringResource(R.string.usage_back), null,
+                onClick = ::dismiss, modifier = Modifier.focusRequester(cancel))
+            SettingsActionRow(stringResource(R.string.plus_reset_diagnostics), null, onClick = {
+                if (!resetting && model.currentUsageOwner(owner)) {
+                    resetting = true
+                    val saved = model.clearDiagnostics(owner)
+                    coroutine.launch {
+                        try {
+                            resetResult = if (saved.await()) R.string.plus_reset_done else R.string.plus_reset_error
+                        } finally {
+                            resetting = false
+                        }
+                    }
+                }
+                dismiss()
+            })
+            LaunchedEffect(Unit) { cancel.requestFocusAfterFrames() }
+        }
     }
     if (reader == true) {
         var index by remember { mutableIntStateOf(0) }

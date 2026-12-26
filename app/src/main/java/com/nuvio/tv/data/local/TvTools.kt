@@ -191,6 +191,23 @@ internal class TvTools(private val factory: ProfileDataStoreFactory, private val
         if (current(owner)) PlaybackLogHistory.read(raw, System.currentTimeMillis()) else emptyList()
     }
 
+    // Invalidate callbacks captured before the reset. Both keys share one
+    // DataStore transaction. Keep the recording flag and shortcut preferences.
+    suspend fun clearDiagnostics(owner: LiveScope, active: () -> Boolean): Boolean {
+        if (!current(owner) || !active()) return false
+        epoch.incrementAndGet()
+        logEpoch.incrementAndGet()
+        var cleared = false
+        store(owner).edit { prefs ->
+            if (current(owner) && active()) {
+                prefs.remove(key(owner))
+                prefs.remove(logKey(owner))
+                cleared = true
+            }
+        }
+        return cleared && current(owner) && active()
+    }
+
     fun clearLogs(owner: LiveScope): Deferred<Boolean> {
         if (!current(owner)) return CompletableDeferred(false)
         logEpoch.incrementAndGet()

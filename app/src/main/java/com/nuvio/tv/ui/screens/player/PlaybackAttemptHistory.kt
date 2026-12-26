@@ -66,6 +66,12 @@ internal class PlaybackAttemptHistory(private val clock: () -> Long) {
         return profiles[profileId]?.asReversed()?.map { it.snapshot(now) }.orEmpty()
     }
 
+    @Synchronized
+    fun clear(profileId: Int) {
+        // Detach the records. A late event can only update the detached instance.
+        profiles.remove(profileId)
+    }
+
     /** Only the transient attempt index knows which local row belongs to a session. */
     @Synchronized
     fun correlation(profileId: Int, item: String): Pair<String,Long?>? {

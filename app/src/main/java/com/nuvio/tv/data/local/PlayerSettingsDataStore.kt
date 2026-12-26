@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineStart
 import kotlin.math.roundToInt
 import javax.inject.Inject
@@ -2148,8 +2149,43 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setBufferBudgetManaged(enabled: Boolean) {
         store().edit { it[bufferBudgetManagedKey] = enabled }
     }
-    suspend fun setLastPlaybackDiagnostics(diagnostics: LastPlaybackDiagnostics) {
-        store().edit { it[lastPlaybackDiagnosticsKey] = diagnostics.toJson() }
+    // A player may finish writing after the user has already started a new test.
+    private val diagnosticEpochs = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+    internal fun diagnosticEpoch(profile: Int) = diagnosticEpochs[profile] ?: 0L
+
+    internal suspend fun setLastPlaybackDiagnostics(owner: LiveScope, epoch: Long, diagnostics: LastPlaybackDiagnostics) {
+        if (!currentUsageOwner(owner)) return
+        store(owner.profile).edit {
+            if (currentUsageOwner(owner) && diagnosticEpoch(owner.profile) == epoch) {
+                it[lastPlaybackDiagnosticsKey] = diagnostics.toJson()
+            }
+        }
+    }
+
+    // Finish on the store's scope even if the settings dialog is dismissed.
+    // These are separate stores. Never report success for a partial reset.
+    internal fun clearDiagnostics(owner: LiveScope, clearAttempts: (Int) -> Unit) = ioScope.async {
+        fun active() = currentUsageOwner(owner)
+        if (!active()) return@async false
+        try {
+            diagnosticEpochs.merge(owner.profile, 1L, Long::plus)
+            if (!tvTools.clearDiagnostics(owner, ::active)) return@async false
+            var cleared = false
+            store(owner.profile).edit { prefs ->
+                if (active()) {
+                    LivePlaybackSessions.clear(prefs)
+                    prefs.remove(lastPlaybackDiagnosticsKey)
+                    cleared = true
+                }
+            }
+            if (!cleared || !active()) return@async false
+            clearAttempts(owner.profile)
+            true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
     }
 
     internal val tvTools get() = factory.tvTools
@@ -2176,11 +2212,16 @@ class PlayerSettingsDataStore @Inject constructor(
         }
     }
 
-    internal fun saveLivePlaybackSession(profileId: Int, session: SavedLivePlaybackSession) {
+    internal fun saveLivePlaybackSession(owner: LiveScope, epoch: Long, session: SavedLivePlaybackSession) {
         // Queue the store update before the playback scope is disposed on exit.
         ioScope.launch(start = CoroutineStart.UNDISPATCHED) {
             runCatching {
-                store(profileId).edit { LivePlaybackSessions.save(it, session) }
+                if (!currentUsageOwner(owner)) return@launch
+                store(owner.profile).edit {
+                    if (currentUsageOwner(owner) && diagnosticEpoch(owner.profile) == epoch) {
+                        LivePlaybackSessions.save(it, session)
+                    }
+                }
             }
         }
     }

@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.flowOf
  * Repository for managing watch progress data.
  */
 interface WatchProgressRepository {
+    /** Distinguish the initial placeholder from an explicitly selected local source. */
+    suspend fun awaitInitialProgressSource()
+
     
     /**
      * Get all watch progress items sorted by last watched (most recent first)

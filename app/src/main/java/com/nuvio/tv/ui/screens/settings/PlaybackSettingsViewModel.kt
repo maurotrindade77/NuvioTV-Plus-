@@ -58,6 +58,9 @@ class PlaybackSettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     internal fun currentUsageOwner(scope: com.nuvio.tv.data.local.LiveScope) = playerSettingsDataStore.currentUsageOwner(scope)
+    internal fun clearDiagnostics(owner: com.nuvio.tv.data.local.LiveScope) =
+        playerSettingsDataStore.clearDiagnostics(owner, com.nuvio.tv.ui.screens.player.recentPlaybackAttempts::clear)
+
     internal val usageMeter = playerSettingsDataStore.usageMeter
     internal val tools = playerSettingsDataStore.tvTools
     internal val toolOrigins = addonRepository.getInstalledAddons().map { list ->

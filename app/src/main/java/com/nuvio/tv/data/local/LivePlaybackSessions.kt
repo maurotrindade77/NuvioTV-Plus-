@@ -43,6 +43,11 @@ internal object LivePlaybackSessions {
         ))
     }
 
+    fun clear(prefs: MutablePreferences) {
+        prefs.remove(historyKey)
+        prefs.remove(legacyKey)
+    }
+
     fun save(prefs: MutablePreferences, completed: SavedLivePlaybackSession) {
         if (!completed.closed) return
         val current = read(prefs)
