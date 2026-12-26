@@ -136,7 +136,9 @@ internal class HlsLiveOverlap {
     class Proof internal constructor(val passive: Boolean = false,
                                      internal val reverse: HlsReverseOverlap? = null,
                                      private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
-        val startup = HlsProofStart().also { if (passive) it.release() }
+        // The forward passive reader never arms this gate. Only an already
+        // loading, unambiguous reverse group on a manual switch can do so.
+        val startup = if (passive) HlsProofStart(800L, 400L) else HlsProofStart()
         @Volatile var onMatch: (() -> Unit)? = null
         @Volatile private var match: Match? = null
         @Volatile private var ambiguous = false
@@ -213,9 +215,9 @@ internal class HlsLiveOverlap {
             val candidate = proof.begin(id, length, current.mediaPlaylist)
             if (candidate != null) return candidate
             val reverse = proof.reverse?.begin(current.mediaPlaylist, id, length,
-                active = { incoming === proof }, notify = { proof.onMatch?.invoke() })
+                active = { incoming === proof }, notify = { proof.onMatch?.invoke() ?: proof.startup.release() })
             if (reverse != null) {
-                return Reader(listOf(length), reverse = reverse) {
+                return Reader(listOf(length), watch = reverse.watch, reverse = reverse) {
                     if (live) store(Part(id, length, it.single()))
                     reverse.complete()
                 }

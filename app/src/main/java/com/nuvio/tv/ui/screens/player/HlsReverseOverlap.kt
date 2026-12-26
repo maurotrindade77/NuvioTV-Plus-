@@ -19,6 +19,8 @@ internal class HlsReverseOverlap(
     private var next = 0
     private var remaining = source.length
     private val digest by lazy { MessageDigest.getInstance("SHA-256") }
+    @Volatile var manualStart: HlsProofStart? = null
+    private var watch: HlsProofStart.Transfer? = null
     private var busy = false
     @Volatile private var verified: Plan? = null
     @Volatile var status = "NONE"
@@ -69,16 +71,21 @@ internal class HlsReverseOverlap(
         }
         val group = reading ?: return null
         if (busy || group.ids.getOrNull(next) != id) {
-            if (busy || next != 0) status = "INTERRUPTED"
+            if (busy || next != 0) {
+                status = "INTERRUPTED"
+                watch?.finished = true
+            }
             return null
         }
         if (length > remaining || group != plan(p)) {
             status = "CHANGED"
+            watch?.finished = true
             return null
         }
+        if (next == 0) watch = manualStart?.watch()
         status = "PARTIAL"
         busy = true
-        return Transfer(digest) {
+        return Transfer(digest, watch) {
             synchronized(this) {
                 if (!active() || !busy || status != "PARTIAL") return@synchronized
                 busy = false
@@ -89,13 +96,17 @@ internal class HlsReverseOverlap(
                         verified = group
                         status = "MATCH"
                         notify()
-                    } else status = "MISMATCH"
+                    } else {
+                        status = "MISMATCH"
+                        watch?.finished = true
+                    }
                 }
             }
         }
     }
 
-    class Transfer(private val digest: MessageDigest, val complete: () -> Unit) {
+    class Transfer(private val digest: MessageDigest, val watch: HlsProofStart.Transfer?,
+                   val complete: () -> Unit) {
         fun update(data: ByteArray, offset: Int, count: Int) = digest.update(data, offset, count)
     }
 

@@ -13,7 +13,7 @@ import androidx.media3.exoplayer.trackselection.ExoTrackSelection
  * loader can arm it, after identifying a plausible block with a safe tail.
  * No waits in the loader/UI, additional reads, retained payload or late seek.
  */
-internal class HlsProofStart {
+internal class HlsProofStart(private val limitMs: Long = 4200L, private val stallMs: Long = 2050L) {
     internal class Transfer {
         @Volatile var bytes = 0L
         @Volatile var finished = false
@@ -44,7 +44,7 @@ internal class HlsProofStart {
                 progressAt = now
                 observed = bytes
             }
-            if (now - since < 4200L && now - progressAt < 2050L) {
+            if (now - since < limitMs && now - progressAt < stallMs) {
                 if (bytes - observed >= 64 * 1024L) {
                     progressAt = now
                     observed = bytes

@@ -92,6 +92,25 @@ class C39PlaybackTest {
         assertEquals(HlsSourceHandoff.Reason.SHORT_TAIL,h.decide(28000,p,21021).reason)
     }
 
+    @Test fun reverseWaitIsBoundedAndNeverRestarts() {
+        val start = HlsProofStart(800,400)
+        val watch = checkNotNull(start.watch())
+        assertTrue(start.defer(1000))
+        for (t in listOf(1250L,1500L,1750L)) {
+            watch.bytes += 65536
+            assertTrue(start.defer(t))
+        }
+        assertFalse(start.defer(1800))
+        assertNull(start.watch())
+        val stopped = HlsProofStart(800,400)
+        checkNotNull(stopped.watch())
+        assertTrue(stopped.defer(1000))
+        assertFalse(stopped.defer(1400))
+        val idle = HlsProofStart(800,400)
+        assertFalse(idle.defer(1))
+        assertNull(idle.watch())
+    }
+
     @Test fun onlyHealthyLiveChangeNeedsConfirmation() {
         val target = Stream("B",null,null,"https://example.org/b",null,null,null,null,null,"Fixture",null)
         val playing = PlayerUiState(currentStreamUrl="https://example.org/a",isLive=true,isPlaying=true,isBuffering=false)

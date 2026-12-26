@@ -1079,7 +1079,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     .setTrackSelector(trackSelector!!)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(playerDataSourceFactory, effectiveExtractorsFactory))
                     .setRenderersFactory(renderersFactory)
-                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null || liveHandoff.proof.passive) loadControl
+                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null ||
+                            liveHandoff.proof.passive && liveHandoff.returnOption == null) loadControl
                         else HlsStartControl(loadControl, liveHandoff.proof.startup))
                     .setReleaseTimeoutMs(PLAYER_RELEASE_TIMEOUT_MS)
                     .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
@@ -1107,7 +1108,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     httpAccess = exoAttempt.access)
                 ExoPlayer.Builder(context)
                     .setBandwidthMeter(bandwidthMeter)
-                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null || liveHandoff.proof.passive) loadControl
+                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null ||
+                            liveHandoff.proof.passive && liveHandoff.returnOption == null) loadControl
                         else HlsStartControl(loadControl, liveHandoff.proof.startup))
                     .setTrackSelector(trackSelector!!)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(playerDataSourceFactory, effectiveExtractorsFactory))
@@ -1240,6 +1242,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                     recordLoadingDiagnosticEvent("hls_choice", "buffering", detail = transfer.summary(list))
                 }
                 liveHandoff?.proof?.let { proof ->
+                    if (!tunnelingActive && liveHandoff.returnOption != null) {
+                        proof.reverse?.manualStart = proof.startup
+                    }
                     val application = android.os.Handler(applicationLooper)
                     proof.onMatch = {
                         if (!application.post {
@@ -1749,7 +1754,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                         cancelFirstFrameWatchdog()
                         // A rendered frame during initial buffering can belong to
                         // the provisional live point. Keep only an existing cover.
-                        provisionalFrame = liveHandoff?.proof?.passive == false && !isTunneledPlayback &&
+                        val checkingGroup = liveHandoff?.proof?.reverse?.status.let { it == "PARTIAL" || it == "MATCH" }
+                        provisionalFrame = (liveHandoff?.proof?.passive == false || checkingGroup) && !isTunneledPlayback &&
                             !isPlaying && playWhenReady && !userPausedManually &&
                             _uiState.value.showLoadingOverlay && commandSerial == switchCommand
                         if (!provisionalFrame) finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
