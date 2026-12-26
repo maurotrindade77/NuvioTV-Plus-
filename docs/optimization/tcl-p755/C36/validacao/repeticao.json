@@ -1,0 +1,140 @@
+{
+  "initial_run": 51881058350,
+  "initial_revision": "a1cee98ec6ef0026c0f2326f107c755c4348a0be",
+  "final_run": 51886172862,
+  "final_revision": "e83b2ca55729b12136fc481686995fc6bca2b6ef",
+  "android_suite": [
+    {
+      "test": "finishedHttpWarningRenewsThroughInstalledAddonAndKeepsTheChannelBudget",
+      "sha256": "c13136ef0993aebf270ddba7cc838490b47b4d379be923cfa67f80d39c10c014",
+      "cases": 84,
+      "failure": null
+    },
+    {
+      "test": "finishedHttpWarningRenewsThroughInstalledAddonAndKeepsTheChannelBudget",
+      "sha256": "49f4f2625627e64c2fe53eb69d766bad519c77fe5669a3881830aed60945ee4d",
+      "cases": 84,
+      "failure": "java.lang.IllegalStateException: No persisted visit for the playing origin after 12 s"
+    },
+    {
+      "test": "finishedHttpWarningRenewsThroughInstalledAddonAndKeepsTheChannelBudget",
+      "sha256": "762c4d5d4d2d4e889f8df0e0fe19cf22a95c1cbaad655311577941bd5090f4c0",
+      "cases": 84,
+      "failure": null
+    }
+  ],
+  "initial": {
+    "total": 36,
+    "delta_ms": 16.0,
+    "slower": 18,
+    "C35": {
+      "hole-absent": {
+        "first_fatal_to_pair_ms": 18655,
+        "waits": [
+          2000,
+          5000,
+          10000
+        ]
+      },
+      "persistent": {
+        "first_fatal_to_pair_ms": 23600,
+        "waits": [
+          2000,
+          5000,
+          15000
+        ]
+      },
+      "hole-exhausted": {
+        "first_fatal_to_pair_ms": 23275,
+        "waits": [
+          2000,
+          5000,
+          15000
+        ]
+      }
+    },
+    "C36": {
+      "hole-absent": {
+        "first_fatal_to_pair_ms": 23424,
+        "waits": [
+          2000,
+          5000,
+          15000
+        ]
+      },
+      "persistent": {
+        "first_fatal_to_pair_ms": 23718,
+        "waits": [
+          2000,
+          5000,
+          15000
+        ]
+      },
+      "hole-exhausted": {
+        "first_fatal_to_pair_ms": 18138,
+        "waits": [
+          2000,
+          5000,
+          10000
+        ]
+      }
+    }
+  },
+  "final": {
+    "total": 36,
+    "delta_ms": -14.0,
+    "slower": 17,
+    "C35": {
+      "hole-absent": {
+        "first_fatal_to_pair_ms": 23503,
+        "waits": [
+          2000,
+          5000,
+          15000
+        ]
+      },
+      "persistent": {
+        "first_fatal_to_pair_ms": 23686,
+        "waits": [
+          2000,
+          5000,
+          15000
+        ]
+      },
+      "hole-exhausted": {
+        "first_fatal_to_pair_ms": 18628,
+        "waits": [
+          2000,
+          5000,
+          10000
+        ]
+      }
+    },
+    "C36": {
+      "hole-absent": {
+        "first_fatal_to_pair_ms": 18469,
+        "waits": [
+          2000,
+          5000,
+          10000
+        ]
+      },
+      "persistent": {
+        "first_fatal_to_pair_ms": 18190,
+        "waits": [
+          2000,
+          5000,
+          10000
+        ]
+      },
+      "hole-exhausted": {
+        "first_fatal_to_pair_ms": 18649,
+        "waits": [
+          2000,
+          5000,
+          10000
+        ]
+      }
+    }
+  }
+}

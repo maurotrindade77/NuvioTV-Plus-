@@ -1,0 +1,150 @@
+{
+  "tcl-repair-A/repair-A": {
+    "samples": 2042,
+    "speed_errors": 0,
+    "unknown": 1,
+    "lower_or_other": 0,
+    "renderer_unknown": 1,
+    "renderer_other": 0,
+    "video_unknown": 1,
+    "audio_unknown": 1,
+    "video_zero": 0,
+    "incomplete_input": [
+      "persistent"
+    ]
+  },
+  "tcl-repair-A-long/repair-A-long": {
+    "samples": 1688,
+    "speed_errors": 0,
+    "unknown": 1,
+    "lower_or_other": 0,
+    "renderer_unknown": 1,
+    "renderer_other": 0,
+    "video_unknown": 1,
+    "audio_unknown": 1,
+    "video_zero": 0,
+    "incomplete_input": [
+      "hole-gap"
+    ]
+  },
+  "tcl-repair-ACCA/repair-A-p0": {
+    "samples": 387,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-ACCA/repair-A-p3": {
+    "samples": 382,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-ACCA/repair-C-p1": {
+    "samples": 385,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-ACCA/repair-C-p2": {
+    "samples": 386,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-C/repair-C": {
+    "samples": 2252,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-C-long/repair-C-long": {
+    "samples": 1750,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-CAAC/repair-A-p1": {
+    "samples": 359,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-CAAC/repair-A-p2": {
+    "samples": 362,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-CAAC/repair-C-p0": {
+    "samples": 354,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  },
+  "tcl-repair-CAAC/repair-C-p3": {
+    "samples": 366,
+    "speed_errors": 0,
+    "unknown": 0,
+    "lower_or_other": 0,
+    "renderer_unknown": 0,
+    "renderer_other": 0,
+    "video_unknown": 0,
+    "audio_unknown": 0,
+    "video_zero": 0,
+    "incomplete_input": []
+  }
+}

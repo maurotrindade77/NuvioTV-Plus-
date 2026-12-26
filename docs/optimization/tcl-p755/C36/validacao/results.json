@@ -1,0 +1,300 @@
+{
+  "revision": "e83b2ca55729b12136fc481686995fc6bca2b6ef",
+  "control": "cae0959447d326d932924b979f5d958460738c4e",
+  "build_run": 51886157299,
+  "migration_revision": "e83b2ca55729b12136fc481686995fc6bca2b6ef",
+  "migration_run": 51886172862,
+  "github_jvm": {
+    "testFullDebugUnitTest": {
+      "C36": [
+        "firstFrameAndSustainedClockRequiredEvenWithDataAvailable",
+        "noFrameWhileLoadingHonorsStartupDeadline",
+        "partialOutputAndSlowDownloadsOfferChoiceInsteadOfDestructiveRetry",
+        "readyAtZeroBeforeOrAfterFrameSchedulesOneRetryDecision",
+        "realControllerRecoversSameSourceOnceAndOffersChoiceIfStillStuck",
+        "resumeBeforeAndAfterFirstFrameTimeout",
+        "seeksAndSchedulingGapsCannotActAsStallsOrProgress",
+        "sourceBudgetSurvivesReprepareAndResetsOnReplacement",
+        "tinyPositionChangesCannotCertifyPlayback"
+      ],
+      "C35": [
+        "actualControllerUsesOneLookupAndDoesNotStopTheLiveReserve",
+        "alternateMustBeAnIdentifiableDirectFreshSibling",
+        "expiryCancellationAndUrlHistoryVetoFallback",
+        "liveFreezeStillEscalatesAndAudioAloneDoesNotProveVideo",
+        "playlistAdvanceIsNotEvidenceOfPlayoutByItself",
+        "preparedRepliesStillRespectServerWaitAndDoNotRefundTheLookup",
+        "preserveFailureAndRecoveryAcrossTwoFullWindowsWithinExistingLimits",
+        "reserveDefersLookupAndAvoidsNearEmptyPreflight",
+        "slidingWindowReplayFromP755SeparatesOutputFromClock",
+        "stableProgressDoesNotChargeTheNext517SecondsToTransition",
+        "stableSignalDoesNotForceAPausedClockIntoPlaying",
+        "tryOriginalOnceThenOneFallbackOnlyWithFreshEvidence",
+        "typedOpeningFailuresNeverIncludeExceptionText"
+      ],
+      "C34": [
+        "aDifferentObjectAfterFiveSecondsKeepsTheFullBackoff",
+        "appliedWindowMustConfirmTheReaderHint",
+        "delayedTimelineStillMapsTheOriginalC33Scene",
+        "elapsedWaitNeverOverridesServerOrUser",
+        "ignoreUnchangedInitialWindowAndDifferentFailure",
+        "keepFiveSecondReturnAndBoundTheCumulativeRetryBudget",
+        "manualDelayEnablesTheFirstBodyBeforeAnyDiscontinuityCallback",
+        "neverJumpBy42SecondsOnAnUnrelatedWindow",
+        "noAdmissionAfterCancellation",
+        "noAdmissionForChangedBody",
+        "noChangeForVodPausesAndRetryAfter",
+        "onlyTheSameThirdFailureCanUseTimeAlreadyWaited",
+        "requireSafeTailAndContinuousClearMedia",
+        "singleReusedOrMisorderedObjectsAreInsufficient",
+        "verifiedPreviousPairCanAvoidADistantDefaultWithoutSkippingContent"
+      ],
+      "C33": [
+        "C33LimitsTest.delayedRedirectDoesNotContactTarget",
+        "C33LimitsTest.fourthWaitsForHeadersThenFifthWaitsForWindowAndCanCancel",
+        "C33LimitsTest.preciseDeadlineAndNoExtensionFromLocalRejections",
+        "C33LimitsTest.redirectedRequestAlsoChecksDestinationCooldown",
+        "C33OriginTest.date503",
+        "C33OriginTest.firstCatalog",
+        "C33OriginTest.seconds429",
+        "C33SearchTrafficTest.cacheAndRefresh",
+        "C33SearchTrafficTest.channelMetaFallback",
+        "C33SearchTrafficTest.duplicateSearchNoStore",
+        "C33SearchTrafficTest.duplicateSearchThrottled",
+        "C33SearchTrafficTest.duplicateSearchUnavailable",
+        "C33SearchTrafficTest.lookupAndOtherResources",
+        "C33SearchTrafficTest.oneRequestPerCatalogAndTerm",
+        "C33SearchTrafficTest.onlyCompatibleInstallationAndPrefixReceiveMeta",
+        "C33SearchTrafficTest.searchCacheable",
+        "C33SearchTrafficTest.separateLiveStreamOrigin",
+        "C33SearchTrafficTest.simultaneousFailuresDoNotStartANewPass",
+        "C33SearchTrafficTest.streamCooldown",
+        "C33SearchTrafficTest.typingQuickly",
+        "C33StreamTrafficTest.repeatedLookups"
+      ],
+      "tests": 4213,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 4212,
+      "ignored": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "C32": [
+        "aDuplicateManifestTransferDoesNotAdvanceTheWindowClock",
+        "cancelledLookupCannotDeliverAfterNewEpisode",
+        "failureIsNotAConfirmedMiss",
+        "heldPickerWinsOverCountdownAndNaturalCompletion",
+        "lateIntroBoundaryResumeAndChapters",
+        "partialDimensionsAreUnknownEvenWhenRendererRemainsFullHd",
+        "reachableStartUnknownDurationAndMinuteLimit",
+        "realIdentityAndAbsoluteNumbering",
+        "realRetrofitContractAgainstLocalFixture",
+        "reasonDoesNotOverrideVerifiedSceneOrIntentionalDelay",
+        "recapAndMovieUseTheirOwnRules",
+        "repeatedObjectsAndConflictingEditorialClocksNeverProveTheScene",
+        "sixPositionsAndPostCredits",
+        "threeSurfacesAndReversedBatches",
+        "tiesMissingSlotsAndUnavailableFirstDoNotReorderTheRest",
+        "unavailableStaleOrRestrictedCannotOpen",
+        "unlinkedWindowsRejectEvenWhenSyntheticSceneFits"
+      ],
+      "xml_sha256": "444c8d6a0395c4630016c179b0621d001dba668156ec58396650415e3ce1fd60"
+    },
+    "testFullReleaseUnitTest": {
+      "C36": [
+        "firstFrameAndSustainedClockRequiredEvenWithDataAvailable",
+        "noFrameWhileLoadingHonorsStartupDeadline",
+        "partialOutputAndSlowDownloadsOfferChoiceInsteadOfDestructiveRetry",
+        "readyAtZeroBeforeOrAfterFrameSchedulesOneRetryDecision",
+        "realControllerRecoversSameSourceOnceAndOffersChoiceIfStillStuck",
+        "resumeBeforeAndAfterFirstFrameTimeout",
+        "seeksAndSchedulingGapsCannotActAsStallsOrProgress",
+        "sourceBudgetSurvivesReprepareAndResetsOnReplacement",
+        "tinyPositionChangesCannotCertifyPlayback"
+      ],
+      "C35": [
+        "actualControllerUsesOneLookupAndDoesNotStopTheLiveReserve",
+        "alternateMustBeAnIdentifiableDirectFreshSibling",
+        "expiryCancellationAndUrlHistoryVetoFallback",
+        "liveFreezeStillEscalatesAndAudioAloneDoesNotProveVideo",
+        "playlistAdvanceIsNotEvidenceOfPlayoutByItself",
+        "preparedRepliesStillRespectServerWaitAndDoNotRefundTheLookup",
+        "preserveFailureAndRecoveryAcrossTwoFullWindowsWithinExistingLimits",
+        "reserveDefersLookupAndAvoidsNearEmptyPreflight",
+        "slidingWindowReplayFromP755SeparatesOutputFromClock",
+        "stableProgressDoesNotChargeTheNext517SecondsToTransition",
+        "stableSignalDoesNotForceAPausedClockIntoPlaying",
+        "tryOriginalOnceThenOneFallbackOnlyWithFreshEvidence",
+        "typedOpeningFailuresNeverIncludeExceptionText"
+      ],
+      "C34": [
+        "aDifferentObjectAfterFiveSecondsKeepsTheFullBackoff",
+        "appliedWindowMustConfirmTheReaderHint",
+        "delayedTimelineStillMapsTheOriginalC33Scene",
+        "elapsedWaitNeverOverridesServerOrUser",
+        "ignoreUnchangedInitialWindowAndDifferentFailure",
+        "keepFiveSecondReturnAndBoundTheCumulativeRetryBudget",
+        "manualDelayEnablesTheFirstBodyBeforeAnyDiscontinuityCallback",
+        "neverJumpBy42SecondsOnAnUnrelatedWindow",
+        "noAdmissionAfterCancellation",
+        "noAdmissionForChangedBody",
+        "noChangeForVodPausesAndRetryAfter",
+        "onlyTheSameThirdFailureCanUseTimeAlreadyWaited",
+        "requireSafeTailAndContinuousClearMedia",
+        "singleReusedOrMisorderedObjectsAreInsufficient",
+        "verifiedPreviousPairCanAvoidADistantDefaultWithoutSkippingContent"
+      ],
+      "C33": [
+        "C33LimitsTest.delayedRedirectDoesNotContactTarget",
+        "C33LimitsTest.fourthWaitsForHeadersThenFifthWaitsForWindowAndCanCancel",
+        "C33LimitsTest.preciseDeadlineAndNoExtensionFromLocalRejections",
+        "C33LimitsTest.redirectedRequestAlsoChecksDestinationCooldown",
+        "C33OriginTest.date503",
+        "C33OriginTest.firstCatalog",
+        "C33OriginTest.seconds429",
+        "C33SearchTrafficTest.cacheAndRefresh",
+        "C33SearchTrafficTest.channelMetaFallback",
+        "C33SearchTrafficTest.duplicateSearchNoStore",
+        "C33SearchTrafficTest.duplicateSearchThrottled",
+        "C33SearchTrafficTest.duplicateSearchUnavailable",
+        "C33SearchTrafficTest.lookupAndOtherResources",
+        "C33SearchTrafficTest.oneRequestPerCatalogAndTerm",
+        "C33SearchTrafficTest.onlyCompatibleInstallationAndPrefixReceiveMeta",
+        "C33SearchTrafficTest.searchCacheable",
+        "C33SearchTrafficTest.separateLiveStreamOrigin",
+        "C33SearchTrafficTest.simultaneousFailuresDoNotStartANewPass",
+        "C33SearchTrafficTest.streamCooldown",
+        "C33SearchTrafficTest.typingQuickly",
+        "C33StreamTrafficTest.repeatedLookups"
+      ],
+      "tests": 821,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 821,
+      "ignored": [],
+      "C32": [
+        "aDuplicateManifestTransferDoesNotAdvanceTheWindowClock",
+        "cancelledLookupCannotDeliverAfterNewEpisode",
+        "failureIsNotAConfirmedMiss",
+        "heldPickerWinsOverCountdownAndNaturalCompletion",
+        "lateIntroBoundaryResumeAndChapters",
+        "partialDimensionsAreUnknownEvenWhenRendererRemainsFullHd",
+        "reachableStartUnknownDurationAndMinuteLimit",
+        "realIdentityAndAbsoluteNumbering",
+        "realRetrofitContractAgainstLocalFixture",
+        "reasonDoesNotOverrideVerifiedSceneOrIntentionalDelay",
+        "recapAndMovieUseTheirOwnRules",
+        "repeatedObjectsAndConflictingEditorialClocksNeverProveTheScene",
+        "sixPositionsAndPostCredits",
+        "threeSurfacesAndReversedBatches",
+        "tiesMissingSlotsAndUnavailableFirstDoNotReorderTheRest",
+        "unavailableStaleOrRestrictedCannotOpen",
+        "unlinkedWindowsRejectEvenWhenSyntheticSceneFits"
+      ],
+      "xml_sha256": "d8237f88f4f564702afe3a8146ed991b61f1d550e42cd0de64a6406856eb0b23"
+    }
+  },
+  "migration_full_debug_x86_64": [
+    {
+      "policy": "BLOCK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "4cff4950041396fc22490e14f43ca12d016e6244e434194f3f4719b9546acc24",
+      "candidate_debug": "81890807404acfa5eef943ad4fadf372de77930e1fb9eda5b6510e760eec534f"
+    },
+    {
+      "policy": "BLOCK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "5c1ce0f323540d3637089f80273013426964af40fbed6de4bb3f6e9e91877fdb",
+      "candidate_debug": "bf730e8dc13f11b726182401a9477e74d36eaffc286fc257586da66ab98a20ad"
+    },
+    {
+      "policy": "ASK",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "8d786776b31058e5d1710da6da573f90970cfb0a13433b25389a8d7e16571319",
+      "candidate_debug": "3a9c95480d94aa379bf55a091b75d6a68b4ea75df6b6dc4706377b5338651a24"
+    },
+    {
+      "policy": "ASK",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "f4c548e222c10f6f0ada150b393c942b79b77bec3f6170b6818e908f2e5d6fb0",
+      "candidate_debug": "9756fd61d61e00a811c65621cb677ac052635a6ef715fe926591137bdc80a6e9"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "aa0cf511eebccac5dce4a3cd4f7b5b80c4349911fcc6f0e59912b9a59cc55b82",
+      "candidate_debug": "e5ff8f77f248439ade734d74b3e788a3f0a48f6ee8f9c192a9336c23e728e95b"
+    },
+    {
+      "policy": "ALLOW",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "976ac445637a767c6fe8dbc4f24da7f0301e474a769cd3f4324fe17f09267b77",
+      "candidate_debug": "bbdc293af2b6b4211c8ce72704b8b0b909070b26b46b0d6c9c482ff4225d1ce6"
+    }
+  ],
+  "physical_c36": false,
+  "android_tv": {
+    "panel-large-1080": {
+      "passed": 1,
+      "xml_sha256": "5997299b8318895e5a1965eced3ba90addf452d9d538810ec402720518d234d7"
+    },
+    "panel-large-720": {
+      "passed": 1,
+      "xml_sha256": "32dbd6df4df970efb8ad07cd027fd2a1a08074f921c60bbdddb393699d0a586f"
+    },
+    "panel1080": {
+      "passed": 4,
+      "xml_sha256": "4378b86eac6556a68cbd276f5b275e8d10fccd7e4a0ab2584e0cd75a4a8fc3de"
+    },
+    "panel720": {
+      "passed": 1,
+      "xml_sha256": "f6cf475a28183a1aef4c9aacf355d310420550f5dfb741291749e9affb45ddac"
+    },
+    "suite": {
+      "passed": 84,
+      "xml_sha256": "762c4d5d4d2d4e889f8df0e0fe19cf22a95c1cbaad655311577941bd5090f4c0"
+    },
+    "toggle-C": {
+      "passed": 1,
+      "xml_sha256": "da33df838b81fcf06866416f127eea56fcd367cb9ed59e584c4c4aef632afbe4"
+    }
+  }
+}
