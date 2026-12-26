@@ -2028,7 +2028,7 @@
     <!-- PostPlayOverlay -->
     <string name="next_episode_label">Próximo Episódio</string>
     <string name="next_episode_finding_source">Buscando fonte…</string>
-    <string name="next_episode_playing_via">Reproduzindo: %1$s em %2$ds</string>
+    <string name="next_episode_playing_via">Fonte selecionada • %1$s • Abrindo em %2$ds</string>
     <string name="next_episode_play">Reproduzir</string>
     <string name="player_next_episode_prompt_title">Continuar assistindo?</string>
     <string name="player_next_episode_prompt_message">Deseja reproduzir o próximo episódio?</string>

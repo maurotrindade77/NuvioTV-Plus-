@@ -73,6 +73,10 @@ internal fun PlayerRuntimeController.offerVodChoice(reason: String) {
 
 internal fun PlayerRuntimeController.chooseVodWait(intent: RecoveryIntent?, retry: Boolean, sources: Boolean) {
     if (intent == null || intent !== vodChoiceIntent || !intent.valid()) return
+    if (intent === playbackRecoverySession.episode.choice) {
+        chooseEpisodeWait(intent, retry, sources)
+        return
+    }
     val p = _exoPlayer ?: return
     if (p.playbackState != Player.STATE_BUFFERING || p.playerError != null ||
         p.playbackSuppressionReason != 0 || !p.playWhenReady || pendingPreviewSeekPosition != null) return

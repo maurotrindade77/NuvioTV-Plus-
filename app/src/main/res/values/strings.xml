@@ -2140,7 +2140,7 @@
     <!-- PostPlayOverlay -->
     <string name="next_episode_label">Next Episode</string>
     <string name="next_episode_finding_source">Finding source…</string>
-    <string name="next_episode_playing_via">Playing via %1$s in %2$ds</string>
+    <string name="next_episode_playing_via">Source selected • %1$s • Opening in %2$ds</string>
     <string name="next_episode_play">Play</string>
     <string name="player_next_episode_prompt_title">Continue watching?</string>
     <string name="player_next_episode_prompt_message">Do you want to play the next episode?</string>

@@ -1796,6 +1796,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
     val playbackUrl = currentStreamUrl
     val playbackHeaders = currentHeaders
     restartSourceFallback(playbackUrl, autoSelection)
+    playbackRecoverySession.episode.transition = true
     val targetVideoId = targetVideo?.id ?: _uiState.value.episodeStreamsForVideoId ?: currentVideoId
     // Do not persist an episode switch under the outgoing episode's reuse key.
     if (targetVideoId == currentVideoId) {
@@ -1825,6 +1826,7 @@ internal fun PlayerRuntimeController.switchToEpisodeStream(
 
     _uiState.update {
         it.clearFrameRateDetection().copy(
+            isPlaying = false,
             isBuffering = true,
             error = null,
             currentSeason = currentSeason,

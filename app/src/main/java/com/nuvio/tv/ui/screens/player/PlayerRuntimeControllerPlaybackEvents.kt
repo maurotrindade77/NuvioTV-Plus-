@@ -1774,6 +1774,17 @@ fun PlayerRuntimeController.onEvent(
                 schedulePauseOverlay()
                 if (usingMpv || player != null) publishPartyPlayback(paused = true)
             } else if (!paused && (!activeIntent || userPausedManually)) {
+                // A user resume may arrive after the one-shot first-frame timer fired.
+                // Do not rely on another READY transition if this episode is already ready.
+                val resumeReadyEpisode = userPausedManually && !usingMpv && !hasRenderedFirstFrame &&
+                    incident == null && !isInBackground && !isReleasingPlayer && !isPartySynced && currentEpisode != null &&
+                    currentStreamHasVideoTrack && pendingPreviewSeekPosition == null &&
+                    _uiState.value.pendingSeekPosition == null && _uiState.value.error == null &&
+                    player != null && player.playbackState == Player.STATE_READY &&
+                    !player.playWhenReady && !player.isPlayingAd && player.playerError == null &&
+                    exoHttpAttempt?.let { playbackHttpConsent.isCurrent(it) } != false &&
+                    player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+                    player.duration > 0 && !player.isCurrentMediaItemLive && !player.isCurrentMediaItemDynamic
                 userPausedManually = false
                 cancelPauseOverlay()
                 if (usingMpv) {
@@ -1782,7 +1793,8 @@ fun PlayerRuntimeController.onEvent(
                     startWatchProgressSaving()
                     scheduleHideControls()
                     emitScrobbleStart()
-                } else if (player != null && (hasRenderedFirstFrame || incident?.ready == true)) {
+                } else if (player != null && (hasRenderedFirstFrame || incident?.ready == true || resumeReadyEpisode)) {
+                    if (resumeReadyEpisode) shouldEnforceAutoplayOnFirstReady = false
                     player.play()
                     maybeScheduleStallWatchdog()
                 } else {

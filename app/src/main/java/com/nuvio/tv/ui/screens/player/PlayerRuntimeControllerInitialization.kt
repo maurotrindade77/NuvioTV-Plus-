@@ -1286,6 +1286,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.mark(currentStreamUrl, "prepare")
                 observeLiveAttempt(this, httpAttempt)
                 prepare()
+                watchEpisodeOpening(this, exoAttempt)
 
                 val windowRecovery = LiveWindowPlaybackRecovery(
                     scope, this, isCurrent = {

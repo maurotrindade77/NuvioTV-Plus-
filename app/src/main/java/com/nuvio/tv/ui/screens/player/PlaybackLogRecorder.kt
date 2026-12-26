@@ -198,7 +198,9 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
 
     fun observation(value: String) {
         if (value.startsWith("SEEK ")) pendingSeek = true
-        fact(value, value == "CLOCK_5" || value.endsWith("_UNCERTAIN"))
+        fact(value, value == "CLOCK_5" || value.endsWith("_UNCERTAIN") ||
+            value.startsWith("EPISODE CLOCK_WAIT ") || value.startsWith("EPISODE SAME_SOURCE ") ||
+            value.startsWith("EPISODE CHOICE "))
     }
 
     fun error(e: PlaybackTraceFailure, playerError: Boolean, ahead: Long?) {
