@@ -1,0 +1,43 @@
+{
+  "checked": {
+    "C36": 36,
+    "C37": 36
+  },
+  "differences": [
+    {
+      "version": "C36",
+      "order": "CAAC",
+      "leg": 2,
+      "case": "ab-shared",
+      "result_ms": 27577,
+      "removal_ms": 27715,
+      "gets_at_result": 20,
+      "gets_final": 21,
+      "extra": [
+        {
+          "sportGet": "27580",
+          "clip": "80",
+          "step": "1",
+          "route": "0",
+          "ageMs": "-3003",
+          "first": "59",
+          "reserve": "14929",
+          "fail": "false"
+        }
+      ],
+      "tasks_after_removal": [
+        {
+          "sportTask": "27872",
+          "type": "1",
+          "status": "null",
+          "error": "HttpDataSourceException",
+          "id": "83",
+          "duration": "180",
+          "reserve": "0",
+          "cancelled": "false"
+        }
+      ],
+      "log_sha256": "9fffe277e06148a3954185748efc5ae2285cbd8a4ba80ecabbb712ffdb4be9ab"
+    }
+  ]
+}

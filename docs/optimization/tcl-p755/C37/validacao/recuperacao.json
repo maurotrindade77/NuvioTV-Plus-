@@ -1,0 +1,767 @@
+{
+  "synthetic_fixed_window_no_io_costs": [
+    {
+      "object_ms": 4000,
+      "successor_ms": 11000,
+      "c33_ms": 5000,
+      "prototype_ms": 15000,
+      "c34_ms": 5000
+    },
+    {
+      "object_ms": 9000,
+      "successor_ms": 11000,
+      "c33_ms": 20000,
+      "prototype_ms": 15000,
+      "c34_ms": 15000
+    },
+    {
+      "object_ms": 18000,
+      "successor_ms": 11000,
+      "c33_ms": 20000,
+      "prototype_ms": 15000,
+      "c34_ms": 15000
+    },
+    {
+      "object_ms": 30000,
+      "successor_ms": 16000,
+      "c33_ms": 20000,
+      "prototype_ms": 20000,
+      "c34_ms": 50000
+    },
+    {
+      "object_ms": 30000,
+      "successor_ms": 25000,
+      "c33_ms": 50000,
+      "prototype_ms": 50000,
+      "c34_ms": 50000
+    }
+  ],
+  "C36": {
+    "late:production": {
+      "worst_completed_gap_ms": 223,
+      "terminal": "false",
+      "requests": 11,
+      "end_ms": 97566,
+      "last_progress_ms": 97435,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 4,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "ab-delayed-late:production": {
+      "worst_completed_gap_ms": 1370,
+      "terminal": "false",
+      "requests": 32,
+      "end_ms": 97457,
+      "last_progress_ms": 97323,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 4,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 1
+    },
+    "late:hold": {
+      "worst_completed_gap_ms": 196,
+      "terminal": "false",
+      "requests": 5,
+      "end_ms": 40695,
+      "last_progress_ms": 34060,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 2,
+      "failed_clip_requests": 2,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "movie:retryAfter": {
+      "worst_completed_gap_ms": 235,
+      "terminal": "false",
+      "requests": 12,
+      "end_ms": 88580,
+      "last_progress_ms": 88445,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 2,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "single:production": {
+      "worst_completed_gap_ms": 283,
+      "terminal": "false",
+      "requests": 15,
+      "end_ms": 151629,
+      "last_progress_ms": 151471,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 2,
+      "failed_clip_requests": 2,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "single:pause": {
+      "worst_completed_gap_ms": 360,
+      "terminal": "false",
+      "requests": 4,
+      "end_ms": 39164,
+      "last_progress_ms": 32425,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 1,
+      "failed_clip_requests": 1,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "persistent:production": {
+      "worst_completed_gap_ms": 18914,
+      "terminal": "false",
+      "requests": 13,
+      "end_ms": 97659,
+      "last_progress_ms": 97522,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 7,
+      "failed_clip_requests": 5,
+      "declared_waits_ms": [
+        2000,
+        5000,
+        10000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 46815,
+          "previous_default_clip": "65",
+          "next_request_ms": 2030,
+          "next_clip": 70,
+          "joint_after_ms": 18559,
+          "next_new_list_ms": 2022
+        },
+        {
+          "fatal_ms": 49215,
+          "previous_default_clip": "70",
+          "next_request_ms": 5068,
+          "next_clip": 70,
+          "joint_after_ms": 16159,
+          "next_new_list_ms": 15448
+        },
+        {
+          "fatal_ms": 54648,
+          "previous_default_clip": "70",
+          "next_request_ms": 10025,
+          "next_clip": 75,
+          "joint_after_ms": 10726,
+          "next_new_list_ms": 10015
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 3
+    },
+    "movie:production": {
+      "worst_completed_gap_ms": 245,
+      "terminal": "false",
+      "requests": 12,
+      "end_ms": 88632,
+      "last_progress_ms": 88480,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 1,
+      "failed_clip_requests": 2,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "series:production": {
+      "worst_completed_gap_ms": 258,
+      "terminal": "false",
+      "requests": 11,
+      "end_ms": 88520,
+      "last_progress_ms": 88383,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 1,
+      "failed_clip_requests": 2,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "hole-absent:production": {
+      "worst_completed_gap_ms": 18881,
+      "terminal": "false",
+      "requests": 13,
+      "end_ms": 106565,
+      "last_progress_ms": 106421,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 5,
+      "failed_clip_requests": 5,
+      "declared_waits_ms": [
+        2000,
+        5000,
+        10000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 46951,
+          "previous_default_clip": "65",
+          "next_request_ms": 2030,
+          "next_clip": 70,
+          "joint_after_ms": 18534,
+          "next_new_list_ms": 2026
+        },
+        {
+          "fatal_ms": 49344,
+          "previous_default_clip": "70",
+          "next_request_ms": 5054,
+          "next_clip": 70,
+          "joint_after_ms": 16141,
+          "next_new_list_ms": 15440
+        },
+        {
+          "fatal_ms": 54762,
+          "previous_default_clip": "70",
+          "next_request_ms": 10030,
+          "next_clip": 75,
+          "joint_after_ms": 10723,
+          "next_new_list_ms": 10022
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 3
+    },
+    "hole-return:production": {
+      "worst_completed_gap_ms": 243,
+      "terminal": "false",
+      "requests": 11,
+      "end_ms": 88649,
+      "last_progress_ms": 88494,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 3,
+      "failed_clip_requests": 4,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": true,
+      "attempt_changes": 0
+    },
+    "hole-fourth:production": {
+      "worst_completed_gap_ms": 2817,
+      "terminal": "false",
+      "requests": 12,
+      "end_ms": 88492,
+      "last_progress_ms": 88363,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 3,
+      "failed_clip_requests": 4,
+      "declared_waits_ms": [
+        2000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 46513,
+          "previous_default_clip": "65",
+          "next_request_ms": 2033,
+          "next_clip": 70,
+          "joint_after_ms": 2475,
+          "next_new_list_ms": 2025
+        }
+      ],
+      "fourth_returns": true,
+      "attempt_changes": 1
+    }
+  },
+  "C36-long": {
+    "hole-third:production": {
+      "worst_completed_gap_ms": 315,
+      "terminal": "false",
+      "requests": 11,
+      "end_ms": 88576,
+      "last_progress_ms": 88450,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 2,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "hole-exhausted:production": {
+      "worst_completed_gap_ms": 19008,
+      "terminal": "false",
+      "requests": 16,
+      "end_ms": 111635,
+      "last_progress_ms": 111478,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 6,
+      "failed_clip_requests": 6,
+      "declared_waits_ms": [
+        2000,
+        5000,
+        10000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 46704,
+          "previous_default_clip": "65",
+          "next_request_ms": 2035,
+          "next_clip": 70,
+          "joint_after_ms": 18676,
+          "next_new_list_ms": 2030
+        },
+        {
+          "fatal_ms": 49107,
+          "previous_default_clip": "70",
+          "next_request_ms": 5062,
+          "next_clip": 70,
+          "joint_after_ms": 16273,
+          "next_new_list_ms": 15447
+        },
+        {
+          "fatal_ms": 54535,
+          "previous_default_clip": "70",
+          "next_request_ms": 10034,
+          "next_clip": 75,
+          "joint_after_ms": 10845,
+          "next_new_list_ms": 10019
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 3
+    },
+    "hole-gap:production": {
+      "worst_completed_gap_ms": 3030,
+      "terminal": "false",
+      "requests": 11,
+      "end_ms": 88550,
+      "last_progress_ms": 88422,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 3,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [
+        2000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 47026,
+          "previous_default_clip": "65",
+          "next_request_ms": 2039,
+          "next_clip": 75,
+          "joint_after_ms": 2666,
+          "next_new_list_ms": 2025
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 1
+    },
+    "hole-falsegap:production": {
+      "worst_completed_gap_ms": 2985,
+      "terminal": "false",
+      "requests": 10,
+      "end_ms": 88775,
+      "last_progress_ms": 88650,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 3,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [
+        2000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 47178,
+          "previous_default_clip": "65",
+          "next_request_ms": 2031,
+          "next_clip": 75,
+          "joint_after_ms": 2624,
+          "next_new_list_ms": 2024
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 1
+    }
+  },
+  "C37": {
+    "late:production": {
+      "worst_completed_gap_ms": 203,
+      "terminal": "false",
+      "requests": 12,
+      "end_ms": 97647,
+      "last_progress_ms": 97515,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 4,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "ab-delayed-late:production": {
+      "worst_completed_gap_ms": 1206,
+      "terminal": "false",
+      "requests": 33,
+      "end_ms": 97643,
+      "last_progress_ms": 97506,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 4,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 1
+    },
+    "late:hold": {
+      "worst_completed_gap_ms": 448,
+      "terminal": "false",
+      "requests": 5,
+      "end_ms": 40719,
+      "last_progress_ms": 34011,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 2,
+      "failed_clip_requests": 2,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "movie:retryAfter": {
+      "worst_completed_gap_ms": 270,
+      "terminal": "false",
+      "requests": 13,
+      "end_ms": 88731,
+      "last_progress_ms": 88590,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 2,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "single:production": {
+      "worst_completed_gap_ms": 218,
+      "terminal": "false",
+      "requests": 15,
+      "end_ms": 151783,
+      "last_progress_ms": 151657,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 2,
+      "failed_clip_requests": 2,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "single:pause": {
+      "worst_completed_gap_ms": 264,
+      "terminal": "false",
+      "requests": 4,
+      "end_ms": 38747,
+      "last_progress_ms": 32019,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 1,
+      "failed_clip_requests": 1,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "persistent:production": {
+      "worst_completed_gap_ms": 18657,
+      "terminal": "false",
+      "requests": 14,
+      "end_ms": 98296,
+      "last_progress_ms": 98149,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 7,
+      "failed_clip_requests": 5,
+      "declared_waits_ms": [
+        2000,
+        5000,
+        10000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 47701,
+          "previous_default_clip": "65",
+          "next_request_ms": 2029,
+          "next_clip": 70,
+          "joint_after_ms": 18429,
+          "next_new_list_ms": 2023
+        },
+        {
+          "fatal_ms": 50098,
+          "previous_default_clip": "70",
+          "next_request_ms": 5052,
+          "next_clip": 70,
+          "joint_after_ms": 16032,
+          "next_new_list_ms": 15440
+        },
+        {
+          "fatal_ms": 55519,
+          "previous_default_clip": "70",
+          "next_request_ms": 10025,
+          "next_clip": 75,
+          "joint_after_ms": 10611,
+          "next_new_list_ms": 10019
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 3
+    },
+    "movie:production": {
+      "worst_completed_gap_ms": 218,
+      "terminal": "false",
+      "requests": 11,
+      "end_ms": 88915,
+      "last_progress_ms": 88774,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 1,
+      "failed_clip_requests": 2,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "series:production": {
+      "worst_completed_gap_ms": 244,
+      "terminal": "false",
+      "requests": 11,
+      "end_ms": 88848,
+      "last_progress_ms": 88718,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 1,
+      "failed_clip_requests": 2,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "hole-absent:production": {
+      "worst_completed_gap_ms": 18838,
+      "terminal": "false",
+      "requests": 13,
+      "end_ms": 106672,
+      "last_progress_ms": 106538,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 5,
+      "failed_clip_requests": 5,
+      "declared_waits_ms": [
+        2000,
+        5000,
+        10000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 46484,
+          "previous_default_clip": "65",
+          "next_request_ms": 2033,
+          "next_clip": 70,
+          "joint_after_ms": 18492,
+          "next_new_list_ms": 2026
+        },
+        {
+          "fatal_ms": 48882,
+          "previous_default_clip": "70",
+          "next_request_ms": 5036,
+          "next_clip": 70,
+          "joint_after_ms": 16094,
+          "next_new_list_ms": 15420
+        },
+        {
+          "fatal_ms": 54286,
+          "previous_default_clip": "70",
+          "next_request_ms": 10024,
+          "next_clip": 75,
+          "joint_after_ms": 10690,
+          "next_new_list_ms": 10016
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 3
+    },
+    "hole-return:production": {
+      "worst_completed_gap_ms": 182,
+      "terminal": "false",
+      "requests": 12,
+      "end_ms": 88549,
+      "last_progress_ms": 88417,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 3,
+      "failed_clip_requests": 4,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": true,
+      "attempt_changes": 0
+    },
+    "hole-fourth:production": {
+      "worst_completed_gap_ms": 2763,
+      "terminal": "false",
+      "requests": 12,
+      "end_ms": 88735,
+      "last_progress_ms": 88603,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 3,
+      "failed_clip_requests": 4,
+      "declared_waits_ms": [
+        2000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 46461,
+          "previous_default_clip": "65",
+          "next_request_ms": 2042,
+          "next_clip": 70,
+          "joint_after_ms": 2446,
+          "next_new_list_ms": 2032
+        }
+      ],
+      "fourth_returns": true,
+      "attempt_changes": 1
+    }
+  },
+  "C37-long": {
+    "hole-third:production": {
+      "worst_completed_gap_ms": 583,
+      "terminal": "false",
+      "requests": 10,
+      "end_ms": 89030,
+      "last_progress_ms": 88850,
+      "resumed_after_last_failure": null,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 2,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [],
+      "timeline": [],
+      "fourth_returns": false,
+      "attempt_changes": 0
+    },
+    "hole-exhausted:production": {
+      "worst_completed_gap_ms": 24334,
+      "terminal": "false",
+      "requests": 15,
+      "end_ms": 112315,
+      "last_progress_ms": 112143,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 6,
+      "failed_clip_requests": 6,
+      "declared_waits_ms": [
+        2000,
+        5000,
+        15000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 65425,
+          "previous_default_clip": "75",
+          "next_request_ms": 2037,
+          "next_clip": 75,
+          "joint_after_ms": 24051,
+          "next_new_list_ms": 22880
+        },
+        {
+          "fatal_ms": 67829,
+          "previous_default_clip": "75",
+          "next_request_ms": 5078,
+          "next_clip": 75,
+          "joint_after_ms": 21647,
+          "next_new_list_ms": 20476
+        },
+        {
+          "fatal_ms": 73285,
+          "previous_default_clip": "75",
+          "next_request_ms": 15028,
+          "next_clip": 80,
+          "joint_after_ms": 16191,
+          "next_new_list_ms": 15020
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 3
+    },
+    "hole-gap:production": {
+      "worst_completed_gap_ms": 3371,
+      "terminal": "false",
+      "requests": 11,
+      "end_ms": 88765,
+      "last_progress_ms": 88639,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 3,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [
+        2000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 64706,
+          "previous_default_clip": "null",
+          "next_request_ms": 2088,
+          "next_clip": 80,
+          "joint_after_ms": 3129,
+          "next_new_list_ms": 17134
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 1
+    },
+    "hole-falsegap:production": {
+      "worst_completed_gap_ms": 3107,
+      "terminal": "false",
+      "requests": 10,
+      "end_ms": 89224,
+      "last_progress_ms": 89085,
+      "resumed_after_last_failure": true,
+      "unfinished_gap_lower_bound_ms": null,
+      "errors": 3,
+      "failed_clip_requests": 3,
+      "declared_waits_ms": [
+        2000
+      ],
+      "timeline": [
+        {
+          "fatal_ms": 65539,
+          "previous_default_clip": "null",
+          "next_request_ms": 2050,
+          "next_clip": 80,
+          "joint_after_ms": 2971,
+          "next_new_list_ms": 9568
+        }
+      ],
+      "fourth_returns": false,
+      "attempt_changes": 1
+    }
+  }
+}

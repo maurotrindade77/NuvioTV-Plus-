@@ -1,0 +1,165 @@
+{
+  "runtime": "Robolectric, pt-BR",
+  "first_batch": 6,
+  "late_batch": 140,
+  "keys_after_batch": [
+    "none",
+    "up",
+    "up",
+    "down",
+    "ok"
+  ],
+  "shared_build": "ceaf900788c90564e65680aa4271ff47bb003069",
+  "variants": {
+    "C36": {
+      "revision": "e83b2ca55729b12136fc481686995fc6bca2b6ef",
+      "sources_sha256": {
+        "ManualSourceBrowser.kt": "b80229be52a4d13004d96363a27c7591fd2164081c8626e15d6686df00888e30",
+        "ManualCatalog.kt": "952977501680d0e11c5ac196c6c765c3c6d0c9f106a0a2120a048224d337bd86"
+      },
+      "samples": [
+        {
+          "api": 35,
+          "surface": "CURRENT",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-card-139",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 35,
+          "surface": "EPISODE",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-card-139",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 35,
+          "surface": "INITIAL",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-card-139",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 36,
+          "surface": "CURRENT",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-card-139",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 36,
+          "surface": "EPISODE",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-card-139",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 36,
+          "surface": "INITIAL",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-card-139",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        }
+      ]
+    },
+    "C37": {
+      "revision": "ceaf900788c90564e65680aa4271ff47bb003069",
+      "sources_sha256": {
+        "ManualSourceBrowser.kt": "4084eee8815ddaf5b070be9ca84699d102e1d692574befc9c10b7362ab896f6f",
+        "ManualCatalog.kt": "f82d3509010d78c91182976444c03a8e4154dacbdce4d4f3c62c2109b9024ce5"
+      },
+      "samples": [
+        {
+          "api": 35,
+          "surface": "CURRENT",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-more",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 35,
+          "surface": "EPISODE",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-more",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 35,
+          "surface": "INITIAL",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-more",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 36,
+          "surface": "CURRENT",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-more",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 36,
+          "surface": "EPISODE",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-more",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        },
+        {
+          "api": 36,
+          "surface": "INITIAL",
+          "focus": [
+            "manual-card-141",
+            "manual-card-140",
+            "manual-more",
+            "manual-card-140"
+          ],
+          "selected_index": 140
+        }
+      ]
+    }
+  }
+}
