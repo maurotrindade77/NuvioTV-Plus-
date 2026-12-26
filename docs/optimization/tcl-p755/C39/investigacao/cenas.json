@@ -1,0 +1,85 @@
+{
+  "ida_min_mediana_max_ms": {
+    "cmd_jump": [
+      -42412.88,
+      -42011.475,
+      -41310.67
+    ],
+    "default_jump": [
+      -42725.0,
+      -42304.0,
+      -41945.0
+    ],
+    "joint": [
+      1297.0,
+      1475.0,
+      1801.0
+    ],
+    "equiv_tail": [
+      2320.0,
+      2741.0,
+      3100.0
+    ],
+    "best_safe_exact_jump": [
+      -29180.0,
+      -28759.0,
+      -28400.0
+    ],
+    "first_refresh": [
+      8012.0,
+      8131.0,
+      8349.0
+    ],
+    "segundo_bloco_suficiente": 12
+  },
+  "publicacoes": {
+    "C37_joint-healthy": [
+      {
+        "espera_ms": 8028,
+        "fixa_ms": 17581,
+        "movel_ms": 9553
+      },
+      {
+        "espera_ms": 23078,
+        "fixa_ms": 32596,
+        "movel_ms": 9518
+      }
+    ],
+    "C37_aba": [
+      {
+        "espera_ms": 7874,
+        "fixa_ms": 17691,
+        "movel_ms": 9817
+      },
+      {
+        "espera_ms": 22892,
+        "fixa_ms": 32706,
+        "movel_ms": 9814
+      }
+    ],
+    "C38_joint-healthy": [
+      {
+        "espera_ms": 7934,
+        "fixa_ms": 17971,
+        "movel_ms": 10037
+      },
+      {
+        "espera_ms": 22977,
+        "fixa_ms": 32986,
+        "movel_ms": 10009
+      }
+    ],
+    "C38_aba": [
+      {
+        "espera_ms": 7771,
+        "fixa_ms": 17974,
+        "movel_ms": 10203
+      },
+      {
+        "espera_ms": 22819,
+        "fixa_ms": 32989,
+        "movel_ms": 10170
+      }
+    ]
+  }
+}
