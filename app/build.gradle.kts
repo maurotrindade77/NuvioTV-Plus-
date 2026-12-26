@@ -125,6 +125,10 @@ tasks.matching { it.name in setOf("validateSigningFullRelease", "packageFullRele
 
 if (tclUnsignedRelease) {
     tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+        // The full JVM suite can exhaust the default test worker heap during
+        // audio/subtitle alignment. This does not change the APK or the Gradle daemon.
+        maxHeapSize = "1536m"
+        jvmArgs("-XX:+ExitOnOutOfMemoryError")
         testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
