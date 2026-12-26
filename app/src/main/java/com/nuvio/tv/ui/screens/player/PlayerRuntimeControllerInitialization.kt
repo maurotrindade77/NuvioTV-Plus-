@@ -1237,6 +1237,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     playbackRecoverySession.userLiveDelay = transfer.intentionalDelay
                     if (currentPosition != verified) seekTo(verified)
                     recordLoadingDiagnosticEvent("hls_handoff", if (exact != null) "verified" else "prior_pair")
+                    recordLoadingDiagnosticEvent("hls_choice", "buffering", detail = transfer.summary(list))
                 }
                 liveHandoff?.proof?.let { proof ->
                     val application = android.os.Handler(applicationLooper)
@@ -1577,6 +1578,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 val position = if (transfer != null && isCurrentMediaItemLive && isCurrentMediaItemDynamic) {
                                     val list = (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist
                                     val decision = transfer.decide(requested, list, HlsSourceHandoff.defaultPosition(this@apply))
+                                    recordLoadingDiagnosticEvent("hls_choice", decision.reason.name, detail = transfer.summary(list))
                                     if (decision.basis != HlsSourceHandoff.Basis.OVERRIDE) {
                                         playbackRecoverySession.userLiveDelay = transfer.intentionalDelay && decision.target != null
                                     }

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
@@ -140,6 +141,37 @@ class StreamSourcesPanelRemoteTest {
         compose.runOnIdle { assertEquals(0, clicked.size) }
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(listOf(first), clicked) }
+    }
+
+    @Test fun liveChangeDefaultsToStayingAndNeedsAnExplicitSwitch() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val first = source("First 720p", "")
+        val other = source("Second 1080p", "")
+        val state = PlayerUiState(contentType = "channel", isLive = true, isPlaying = true,
+            isBuffering = false, showSourcesPanel = true, currentVideoId = "live",
+            currentStreamUrl = first.url, currentStreamAddonName = first.addonName,
+            sourceAllStreams = listOf(first, other), sourceAvailableAddons = listOf("Fixture"))
+        val filters = ManualStreamFilters()
+        val selected = mutableListOf<Stream>()
+        var closed = 0
+        compose.setContent {
+            NuvioTheme {
+                StreamSourcesSidePanel(uiState = filters.projectPlayerSources(state), currentFilename = null,
+                    streamsFocusRequester = remember { FocusRequester() },
+                    onClose = { closed++ }, onReload = {}, onAddonFilterSelected = {},
+                    onManualFilterSelected = {}, onClearFilters = {}, onStreamSelected = { selected.add(it) },
+                    modifier = Modifier.fillMaxSize())
+            }
+        }
+        compose.onNodeWithText("Second 1080p").performClick()
+        val stay = compose.onNodeWithText(context.getString(R.string.live_change_stay))
+        stay.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(1,closed); assertTrue(selected.isEmpty()) }
+        compose.onNodeWithText("Second 1080p").performClick()
+        stay.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText(context.getString(R.string.live_change_accept))
+            .assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(listOf(other),selected) }
     }
 
     private fun source(name: String, description: String) = Stream(

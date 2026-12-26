@@ -36,3 +36,7 @@ internal fun PlayerRuntimeController.warnLiveSwitch(option: LiveSourceReturn?) {
         _uiState.update { it.copy(showStreamSourceIndicator = false) }
     }
 }
+
+internal fun PlayerUiState.confirmLiveChange(stream: Stream): Boolean =
+    isLive && isPlaying && !isBuffering && error == null &&
+        !currentStreamUrl.isNullOrBlank() && currentStreamUrl != stream.getStreamUrl()

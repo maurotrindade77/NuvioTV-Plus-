@@ -110,7 +110,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
+        if (BuildConfig.DEBUG) android.util.Log.i("C38Boot", "CREATE")
         MemoryBudget.init(this)
+        if (BuildConfig.DEBUG) android.util.Log.i("C38Boot", "BUDGET")
         super.onCreate()
         if (BuildConfig.DEBUG) android.util.Log.i("C38Boot", "APP")
         if (BuildConfig.FLAVOR == "full") CoroutineScope(Dispatchers.IO).launch {

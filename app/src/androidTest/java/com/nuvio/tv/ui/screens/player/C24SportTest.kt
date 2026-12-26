@@ -206,6 +206,14 @@ internal class SportServer(val case: String, val direct: Boolean, val retryAfter
             val length=if(b) "15.015" else "3.003"
             return response.setBody(buildString {
                 append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${step*3}\n#EXT-X-MEDIA-SEQUENCE:${first/step}\n")
+                if (case.startsWith("ba-")) {
+                    // Same TS in both feeds. A starts by loading the block B was
+                    // showing. The negative control advertises an incorrect clock.
+                    val skew = if (case == "ba-clock" && !b) 3003L else 0L
+                    val stamp = java.time.Instant.ofEpochMilli(1767225600000L + first*3003L + skew)
+                    append("#EXT-X-PROGRAM-DATE-TIME:$stamp\n")
+                    if (!b) append("#EXT-X-START:TIME-OFFSET=${(55-first)*3.003}\n")
+                }
                 if (b && suggestion) append(study.start(first,age))
                 repeat(count) {
                     val clip=first+step*it
@@ -353,7 +361,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
         val cases=C28Study.cases(trial) ?: C27Study.cases(trial) ?: when {
             short -> listOf("direct")
             trial.endsWith("-audit-full") -> listOf("hole-exhausted", "hole-fifth",
-                "ab-prior", "ab-prior", "ab-prior", "hole-exhausted")
+                "ab-prior", "ab-prior", "ab-prior", "hole-exhausted", "ba-proof", "ba-clock")
             trial.endsWith("-long-full") -> listOf("window-ok", "window-list", "window-body",
                 "joint-healthy", "ba", "aba", "ab-delayed-pause", "ab-slow",
                 "hole-third", "hole-exhausted", "hole-gap", "hole-falsegap")
@@ -431,6 +439,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 }
                 val budget=when {
                     short -> 5500L
+                    case.startsWith("ba-") -> 24000L
                     server.windowControl -> 46000L
                     extended && case=="aba" -> 143000L
                     extended && !server.study.hole -> 82000L
@@ -558,11 +567,11 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             record("sportResume=$t")
                         }
                         val back=case.startsWith("aba") && did && !second && elapsed>(if (extended) 74000 else 17500)
-                        val go=!server.windowControl && (!direct || case=="ba") && !did && elapsed>6000 &&
+                        val go=!server.windowControl && (!direct || case.startsWith("ba")) && !did && elapsed>6000 &&
                             (case!="ab-prior" || seq*step*3003L+position>=207800L) &&
                             (case!="ab-delayed-pause" || resumed)
                         if((go || back) && p.isPlaying && seq>=0) {
-                            val b=!back && case!="ba"
+                            val b=!back && !case.startsWith("ba")
                             val absolute=seq*step*3003L+position
                             val target=absolute-server.origin(b)*3003L
                             val extent=if (b && (case=="ab-shared" || case=="ab-prior")) 90090L else if(b) 150150L else 60060L
@@ -607,7 +616,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 }
                 main {
                     val t=server.age
-                    c.loadingDiagnosticEvents.filter { it.phase=="hls_handoff" || it.phase=="hls_segment_404" ||
+                    c.loadingDiagnosticEvents.filter { it.phase=="hls_choice" || it.phase=="hls_handoff" || it.phase=="hls_segment_404" ||
                         (it.phase=="network_recovery" && it.message=="waiting") }
                         .forEach { record("sportAction=${it.elapsedMs} phase=${it.phase} event=${it.message} detail=${it.detail}") }
                     record("sportResult=$case policy=$method t=$t elapsed=${t-start} last=$lastPair worstGap=$gap bothMs=$timePlaying measured=$monitored errors=${events.errors} fatals=${events.fatal} injections=${server.failures.get()} first404=${server.firstError} manifestsDelayed=${server.timeouts.get()} requests=${server.requests.get()} routes=${server.changes.get()} attemptsChanged=$changes observedRetries=${server.attempts.get()} terminal=$endState did=$did second=$second explicit=$explicit command=$clicked ${probe.result()}")
@@ -617,7 +626,7 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 server.awaitServerIdle()
                 record("sportPost=$case requests=${server.requests.get()} retries=${server.attempts.get()}")
                 check(server.requests.get()>0)
-                if (case=="ab-prior" && !short) {
+                if ((case=="ab-prior" || case.startsWith("ba-")) && !short) {
                     check(did && firstBoth && !endState && lastPair>switchTime && events.fatal==0)
                 }
                 if ("-p" in trial && series=="repair" && !short) {

@@ -2135,7 +2135,9 @@ fun PlayerScreen(
                     onClearFilters = { viewModel.onEvent(PlayerEvent.OnClearSourceFilters) },
                     onStreamSelected = { stream ->
                         val now = viewModel.uiState.value
-                        if (now.sourceGeneration == uiState.sourceGeneration &&
+                        if (now.showSourcesPanel && now.sourceGeneration == uiState.sourceGeneration &&
+                            now.selectorProfile == uiState.selectorProfile && now.currentVideoId == uiState.currentVideoId &&
+                            now.currentStreamUrl == uiState.currentStreamUrl &&
                             now.sourceAllStreams.any { it === stream }) {
                             viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(stream))
                         }

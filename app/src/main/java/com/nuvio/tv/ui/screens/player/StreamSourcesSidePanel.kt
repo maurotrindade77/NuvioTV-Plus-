@@ -110,6 +110,42 @@ internal fun StreamSourcesSidePanel(
         }
         return
     }
+    // Only intercept an explicit choice in this panel. Automatic repair, autoplay
+    // and VOD must never have to answer a dialog.
+    var proposed by remember(uiState.selectorProfile, uiState.currentVideoId, uiState.sourceGeneration,
+        uiState.currentStreamUrl, uiState.showSourcesPanel) { mutableStateOf<Stream?>(null) }
+    fun choose(stream: Stream) {
+        if (uiState.confirmLiveChange(stream)) proposed = stream else onStreamSelected(stream)
+    }
+    proposed?.let { target ->
+        val valid = uiState.sourceAllStreams.any { it === target }
+        if (!valid) {
+            LaunchedEffect(target) { proposed = null }
+        } else {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { proposed = null }) {
+                val stay = remember { FocusRequester() }
+                Column(Modifier.width(440.dp).clip(RoundedCornerShape(20.dp))
+                    .background(NuvioTheme.colors.BackgroundElevated).padding(28.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Text(stringResource(R.string.live_change_title), style = MaterialTheme.typography.headlineSmall,
+                        color = NuvioTheme.colors.TextPrimary)
+                    Text(stringResource(R.string.live_change_warning), style = MaterialTheme.typography.bodyLarge,
+                        color = NuvioTheme.colors.TextSecondary)
+                    DialogButton(stringResource(R.string.live_change_stay), {
+                        proposed = null
+                        onClose()
+                    }, isPrimary = true, modifier = Modifier.focusRequester(stay))
+                    DialogButton(stringResource(R.string.live_change_accept), {
+                        if (proposed === target) {
+                            proposed = null
+                            onStreamSelected(target)
+                        }
+                    }, isPrimary = false)
+                }
+                LaunchedEffect(Unit) { stay.requestFocus() }
+            }
+        }
+    }
     val isRtl = isRtlLayout()
     val streamListState = rememberLazyListState()
     var userMovedFromFirstResult by remember { mutableStateOf(false) }
@@ -334,7 +370,7 @@ internal fun StreamSourcesSidePanel(
                 uiState.liveSourceReturn?.resolve(uiState)?.let { source ->
                     DialogButton(
                         text = stringResource(R.string.live_return_source),
-                        onClick = { onStreamSelected(source) },
+                        onClick = { choose(source) },
                         isPrimary = false,
                         modifier = Modifier.onFocusChanged {
                             returnHasFocus = it.isFocused
@@ -608,7 +644,7 @@ internal fun StreamSourcesSidePanel(
                                 showFileSizeBadges = uiState.showFileSizeBadges,
                                 showAddonLogo = uiState.showAddonLogo,
                                 badgePlacement = uiState.streamBadgePlacement,
-                                onClick = { onStreamSelected(stream) },
+                                onClick = { choose(stream) },
                                 onFocusChanged = { focused ->
                                     if (focused) {
                                         focusedStreamKey = streamKeys[index]

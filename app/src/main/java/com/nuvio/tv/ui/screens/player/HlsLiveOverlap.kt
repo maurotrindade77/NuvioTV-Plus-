@@ -82,8 +82,12 @@ internal class HlsLiveOverlap {
         if (parts.count { it.hash.contentEquals(current.hash) } != 1) return null
         // At the live edge we never infer a missing prefix. Only complete context
         // from the natural loads on both sides can establish the current scene.
-        if (passive && (known[index - 1] == null || known[index + 1] == null)) return null
-        return Proof(passive) { id, length ->
+        val context = known[index - 1] != null && known[index + 1] != null
+        val start = p.segments[index].relativeStartTimeUs
+        val reverse = if (passive) HlsReverseOverlap(current, timeUs - start,
+            if (p.hasProgramDateTime) p.startTimeUs + start else null) else null
+        return Proof(passive, reverse) select@{ id, length ->
+            if (passive && !context) return@select null
             // Require a unique byte partition, the current scene, and context on both sides.
             val candidates = mutableListOf<Pair<List<Part>, Long>>()
             for (start in span.first until index) {
@@ -129,11 +133,15 @@ internal class HlsLiveOverlap {
         }
     }
 
-    class Proof internal constructor(val passive: Boolean = false, private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
+    class Proof internal constructor(val passive: Boolean = false,
+                                     internal val reverse: HlsReverseOverlap? = null,
+                                     private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
         val startup = HlsProofStart().also { if (passive) it.release() }
         @Volatile var onMatch: (() -> Unit)? = null
         @Volatile private var match: Match? = null
         @Volatile private var ambiguous = false
+        @Volatile var unsupportedVariants = false
+        @Volatile var shortCandidate = false
 
         internal fun begin(id: RepairSegment, length: Long, window: HlsMediaPlaylist? = null): Reader? {
             val (group, offsetUs) = select(id, length) ?: return null
@@ -141,7 +149,10 @@ internal class HlsLiveOverlap {
             val sizes = group.map { it.length }
             val segment = window?.segments?.getOrNull((id.sequence - window.mediaSequence).toInt())
             if (passive && (window == null || segment == null ||
-                    !safeTail(window, segment.relativeStartTimeUs + offsetUs))) return null
+                    !safeTail(window, segment.relativeStartTimeUs + offsetUs))) {
+                if (window != null && segment != null) shortCandidate = true
+                return null
+            }
             val watch = if (!passive && window != null && segment != null && onMatch != null &&
                 safeTail(window, segment.relativeStartTimeUs + offsetUs)) startup.watch() else null
             return Reader(sizes, length - sizes.sum(), watch) { hashes ->
@@ -158,7 +169,8 @@ internal class HlsLiveOverlap {
         }
 
         fun destination(p: HlsMediaPlaylist, old: HlsMediaPlaylist, position: Long): Long? {
-            val evidence = match ?: return null
+            val evidence = match ?: return if (!ambiguous) reverse?.destination(p) else null
+            if (reverse?.status == "MATCH") return null
             if (ambiguous || !continuous(p) || (!passive && p.durationUs <= old.durationUs) ||
                 p.discontinuitySequence != old.discontinuitySequence || p.protectionSchemes != null) return null
             val index = p.segments.indices.singleOrNull { identity(p, it) == evidence.id } ?: return null
@@ -193,10 +205,22 @@ internal class HlsLiveOverlap {
         }
         if (proof == null && length > MAX_PART_BYTES) return null
         val current = playlist ?: return null
-        val id = current.repairSegment(url) ?: return null
+        val id = current.repairSegment(url) ?: run {
+            if (current.multivariantPlaylist.variants.size != 1) proof?.unsupportedVariants = true
+            return null
+        }
         if (proof != null) {
             val candidate = proof.begin(id, length, current.mediaPlaylist)
-            if (candidate != null || !live) return candidate
+            if (candidate != null) return candidate
+            val reverse = proof.reverse?.begin(current.mediaPlaylist, id, length,
+                active = { incoming === proof }, notify = { proof.onMatch?.invoke() })
+            if (reverse != null) {
+                return Reader(listOf(length), reverse = reverse) {
+                    if (live) store(Part(id, length, it.single()))
+                    reverse.complete()
+                }
+            }
+            if (!live) return null
         }
         if (length > MAX_PART_BYTES) return null
         return Reader(listOf(length)) { store(Part(id, length, it.single())) }
@@ -206,6 +230,7 @@ internal class HlsLiveOverlap {
      * redirect, encrypted stream or an aborted load cannot create a completed match. */
     class Reader internal constructor(private val sizes: List<Long>, private var skip: Long = 0,
                                       private val watch: HlsProofStart.Transfer? = null,
+                                      private val reverse: HlsReverseOverlap.Transfer? = null,
                                       private val accept: (List<ByteArray>) -> Unit) {
         private val digest = MessageDigest.getInstance("SHA-256")
         private val hashes = mutableListOf<ByteArray>()
@@ -229,6 +254,7 @@ internal class HlsLiveOverlap {
                 }
                 val take = minOf(remaining, (end - at).toLong()).toInt()
                 digest.update(bytes, at, take)
+                reverse?.update(bytes, at, take)
                 at += take
                 remaining -= take
                 if (remaining == 0L) {
@@ -247,11 +273,11 @@ internal class HlsLiveOverlap {
         private const val MAX_PARTS = 24
         private const val MAX_PART_BYTES = 2L * 1024 * 1024
         private const val MAX_BYTES = 8 * MAX_PART_BYTES
-        private fun continuous(p: HlsMediaPlaylist) = !p.hasEndTag && p.targetDurationUs in 1..60_000_000L &&
+        internal fun continuous(p: HlsMediaPlaylist) = !p.hasEndTag && p.targetDurationUs in 1..60_000_000L &&
             p.segments.size in 3..256 && p.trailingParts.isEmpty() && p.segments.all {
                 !it.hasGapTag && it.relativeDiscontinuitySequence == 0 && it.durationUs in 1..60_000_000L
             }
-        private fun identity(p: HlsMediaPlaylist, i: Int) = RepairSegment(
+        internal fun identity(p: HlsMediaPlaylist, i: Int) = RepairSegment(
             p.baseUri, p.mediaSequence + i, p.discontinuitySequence, p.segments[i].durationUs,
             UriUtil.resolve(p.baseUri, p.segments[i].url))
         fun safeTail(p: HlsMediaPlaylist, t: Long) = p.targetDurationUs in 1..60_000_000L &&

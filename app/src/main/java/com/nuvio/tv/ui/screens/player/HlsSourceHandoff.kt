@@ -24,7 +24,14 @@ internal class HlsSourceHandoff private constructor(
             proof.passive -> "PASSIVE"
             else -> "DELAYED"
         }
-        return "window/targetMs from=${previous.window()} to=${next.window()} mode=$mode"
+        val observation = when {
+            proof == null -> "NO_CAPTURE"
+            proof.unsupportedVariants -> "MULTIVARIANT"
+            proof.shortCandidate -> "SHORT_CANDIDATE"
+            else -> "OBSERVED"
+        }
+        return "window/targetMs from=${previous.window()} to=${next.window()} mode=$mode" +
+            " evidence=$observation reverse=${proof?.reverse?.status ?: "NONE"}"
     }
 
     fun original(requested: Long?) = position == requested
@@ -62,7 +69,7 @@ internal class HlsSourceHandoff private constructor(
             val margin = point?.takeIf { it in 0..duration }?.let { duration - it }
             return Decision(basis, target, reason, margin)
         }
-        val mapped = sharedPosition(previous, next, position) ?: proof?.destination(next, previous, position)
+        val mapped = sharedPosition(previous, next, position, includeShort = true) ?: proof?.destination(next, previous, position)
         if (mapped != null) {
             if (!HlsLiveOverlap.safeTail(next, mapped * 1000)) {
                 return selected(Basis.DEFAULT, null, Reason.SHORT_TAIL)
@@ -212,7 +219,7 @@ internal class HlsSourceHandoff private constructor(
             return mapped / 1000
         }
 
-        fun sharedPosition(old: HlsMediaPlaylist, next: HlsMediaPlaylist, position: Long): Long? {
+        fun sharedPosition(old: HlsMediaPlaylist, next: HlsMediaPlaylist, position: Long, includeShort: Boolean = false): Long? {
             if (old.hasEndTag || next.hasEndTag || old.segments.size !in 2..256 ||
                 next.segments.size !in 2..256 || position !in 0 until old.durationUs / 1000) return null
             val time = position * 1000
@@ -242,7 +249,7 @@ internal class HlsSourceHandoff private constructor(
             }
             if (!neighbor) return null
             val target = to.relativeStartTimeUs + (time - from.relativeStartTimeUs)
-            if (target < 0 || target >= next.durationUs - next.targetDurationUs) return null
+            if (target < 0 || target >= next.durationUs || !includeShort && target >= next.durationUs - next.targetDurationUs) return null
             if (old.hasProgramDateTime && next.hasProgramDateTime &&
                 old.startTimeUs + time != next.startTimeUs + target) return null
             return target / 1000

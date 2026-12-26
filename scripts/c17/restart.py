@@ -87,7 +87,7 @@ def log_lines(raw):
 def events(raw):
     found = []
     for stamp, pid, tag, body in log_lines(raw):
-        if tag == 'C38Boot' and body in ('STOP','START','END','ATTACH','APP','LISTENER','TEST'):
+        if tag == 'C38Boot' and body in ('STOP','START','END','ATTACH','CREATE','BUDGET','APP','LISTENER','TEST'):
             event = body
         elif tag in ('am_proc_start','am_proc_bound','am_proc_died','am_kill','am_crash','am_anr'):
             cols = body.strip('[]').split(',')

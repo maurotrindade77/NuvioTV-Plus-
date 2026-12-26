@@ -3506,4 +3506,8 @@
     <string name="live_scene_return_hint">A cena pode mudar. Para voltar, abra Fontes.</string>
     <string name="live_scene_unconfirmed">A cena pode mudar nesta fonte.</string>
     <string name="live_return_source">Voltar à fonte anterior</string>
+    <string name="live_change_title">Mudar de fonte em direto?</string>
+    <string name="live_change_warning">A nova fonte pode repetir ou saltar parte da transmissão. Pode continuar a ver aqui.</string>
+    <string name="live_change_stay">Manter fonte atual</string>
+    <string name="live_change_accept">Mudar de fonte</string>
 </resources>

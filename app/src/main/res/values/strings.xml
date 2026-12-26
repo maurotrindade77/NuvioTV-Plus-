@@ -3687,4 +3687,8 @@
     <string name="live_scene_return_hint">The scene may change. Open Sources to go back.</string>
     <string name="live_scene_unconfirmed">The scene may change on this source.</string>
     <string name="live_return_source">Previous source</string>
+    <string name="live_change_title">Switch live source?</string>
+    <string name="live_change_warning">The new source may repeat a scene or skip ahead. You can keep watching here.</string>
+    <string name="live_change_stay">Keep watching</string>
+    <string name="live_change_accept">Switch source</string>
 </resources>
