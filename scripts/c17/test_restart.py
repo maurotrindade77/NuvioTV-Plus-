@@ -1,5 +1,5 @@
 import unittest
-from restart import APP, RUNNER, classify, events, ready_sample
+from restart import APP, RUNNER, classify, events, ready_sample, wait_broadcasts
 
 OLD = '00000000-0000-0000-0000-000000000001'
 NEW = '00000000-0000-0000-0000-000000000002'
@@ -42,6 +42,22 @@ class RestartTest(unittest.TestCase):
     def exit(self,code,pid=4501,stamp='500',name=APP):
         return (f'ApplicationExitInfo #0:\n timestamp=2024-10-27 03:33:20.{stamp} pid={pid} realUid=10400 user=0\n'
                 f' process={name} reason={code} (name) subreason=0 (unknown) status=0\n')
+
+    def test_idle_must_be_confirmed(self):
+        def completed(cmd, timeout):
+            self.assertEqual(('cmd activity wait-for-broadcast-idle', 60), (cmd,timeout))
+            return 'Waiting...\nAll broadcast queues are idle!'
+        self.assertTrue(wait_broadcasts(completed))
+        for message in ('', 'Unknown command', 'All broadcast queues are idle!\nError'):
+            self.assertFalse(wait_broadcasts(lambda *_: message))
+
+    def test_native_signal_only_for_unique_exit(self):
+        details = {}
+        native = self.exit(5).replace('status=0','status=11 description=private')
+        self.assertEqual('UNRESOLVED',classify(self.logs,native+self.exit(6),'+0000',True,details))
+        self.assertEqual({}, details)
+        self.assertEqual('CRASH_NATIVE',classify(self.logs,native,'+0000',True,details))
+        self.assertEqual(dict(status=11,subreason=0), details)
 
     def test_exit_types(self):
         self.assertEqual(7,len(self.logs))

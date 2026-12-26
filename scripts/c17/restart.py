@@ -42,7 +42,22 @@ def ready_sample(read, old, package):
     return 'ready', (boot, user)
 
 
+def wait_broadcasts(read):
+    # On API 36 a completed boot does not imply boot broadcasts have drained.
+    # Keep raw command output on the device side of the evidence filter.
+    result = read('cmd activity wait-for-broadcast-idle', 60)
+    return result.splitlines()[-1:] == ['All broadcast queues are idle!']
+
+
 def wait_ready(out, old, package):
+    entered = time.monotonic()
+    idle = wait_broadcasts(shell)
+    (out/'broadcasts.json').write_text(json.dumps(dict(
+        idle=idle, elapsed_ms=round((time.monotonic()-entered)*1000)))+'\n')
+    if not idle:
+        raise SystemExit('Android TV broadcast queues did not confirm idle after reboot')
+    # Re-check the user, both packages and the runner after waiting. The stability
+    # interval starts here, independently of how long the system queue took.
     begin = time.monotonic()
     deadline = begin + 60
     previous = None
@@ -81,7 +96,7 @@ def events(raw):
     return found
 
 
-def classify(history, dump, zone, same_boot):
+def classify(history, dump, zone, same_boot, details=None):
     starts = [t for t,_,event in history if event=='START']
     ends = [t for t,_,event in history if event=='END']
     if not same_boot or len(starts)!=1 or len(ends)!=1 or starts[0]>=ends[0]:
@@ -102,8 +117,14 @@ def classify(history, dump, zone, same_boot):
             continue
         code = int(info[4])
         if starts[0]<=round(timestamp.timestamp()*1000)<=ends[0] and code in REASONS:
-            matches.append(REASONS[code])
-    return matches[0] if len(matches)==1 else 'UNRESOLVED'
+            meta = re.search(r' subreason=(\d+) [^\n]*? status=(-?\d+)\b',entry)
+            matches.append((REASONS[code], meta))
+    if len(matches)!=1:
+        return 'UNRESOLVED'
+    cause, meta = matches[0]
+    if details is not None and meta:
+        details.update(subreason=int(meta[1]), status=int(meta[2]))
+    return cause
 
 
 def collect(out, expected, status):
@@ -112,9 +133,10 @@ def collect(out, expected, status):
     same = shell('cat /proc/sys/kernel/random/boot_id') == expected and bool(expected)
     msg = (out/'instrument.txt').read_text(errors='replace')
     passed = status==0 and 'OK (1 test)' in msg and 'INSTRUMENTATION_CODE: -1' in msg
-    cause = 'NONE' if passed else classify(history, shell('dumpsys activity exit-info '+APP,12),shell('date +%z'),same)
+    details = {}
+    cause = 'NONE' if passed else classify(history, shell('dumpsys activity exit-info '+APP,12),shell('date +%z'),same,details)
     info = dict(same_boot=same, adb_status=status, events_ms_pid=history,
-                announced='INSTRUMENTATION_STATUS_CODE: 1' in msg, passed=passed, exit_reason=cause)
+                announced='INSTRUMENTATION_STATUS_CODE: 1' in msg, passed=passed, exit_reason=cause, exit_details=details)
     (out/'restart.json').write_text(json.dumps(info,indent=2)+'\n')
     if not passed or not same:
         raise SystemExit('Restart failed. See filtered restart.json and instrument.txt')
