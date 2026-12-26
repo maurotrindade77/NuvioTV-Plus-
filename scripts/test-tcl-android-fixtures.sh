@@ -310,6 +310,7 @@ fi
 
 tests=(
     com.nuvio.tv.ui.screens.player.C32RemoteTest
+    com.nuvio.tv.ui.screens.player.SourceNavigationDuringSearchTest
     com.nuvio.tv.ui.screens.player.C32PlaybackRouteTest
     com.nuvio.tv.ui.screens.stream.C23SourceCardTest
     com.nuvio.tv.ui.screens.player.C22LocalToolsTest
