@@ -359,13 +359,14 @@ jobs:
       - name: Run the TCL JVM tests
         if: env.TCL_UNSIGNED_RELEASE == 'true'
         run: |
+          python3 -B scripts/c17/test_restart.py
           python3 -B docs/optimization/tcl-p755/C28/lab/continuidade.py
           # Keep the two large Kotlin compilations out of each other's memory budget.
           ./gradlew --max-workers=2 -PtclUnsignedRelease=true :app:testFullDebugUnitTest --stacktrace
           ./gradlew --max-workers=2 -PtclUnsignedRelease=true :app:testFullReleaseUnitTest --tests '*Playback*' --tests '*StreamSearchSessionCacheTest' \
             --tests '*StreamRepositoryPluginIsolationTest' --tests '*StreamFallbackSessionTest' \
             --tests '*UsenetFallbackPageTest' --tests '*ManualStreamFiltersTest' --tests '*CloudflareDns*' \
-            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*C26*' --tests '*C27*' --tests '*C28*' --tests '*C29*' --tests '*C30*' --tests '*C31*' --tests '*C32*' --tests '*C33*' --tests '*C34*' --tests '*C35*' --tests '*C36*' --tests '*SearchViewModel*' --tests '*MetaRepository*Test' --tests '*PlayerNextEpisodeRulesTest' --tests '*PostPlayResetRulesTest' --tests '*StillWatchingGatingTest' \
+            --tests '*ParallelRange*' --tests '*CurrentStreamIndexTest' --tests '*C21*' --tests '*C22*' --tests '*C24*' --tests '*C25*' --tests '*C26*' --tests '*C27*' --tests '*C28*' --tests '*C29*' --tests '*C30*' --tests '*C31*' --tests '*C32*' --tests '*C33*' --tests '*C34*' --tests '*C35*' --tests '*C36*' --tests '*C38*' --tests '*SearchViewModel*' --tests '*MetaRepository*Test' --tests '*PlayerNextEpisodeRulesTest' --tests '*PostPlayResetRulesTest' --tests '*StillWatchingGatingTest' \
             --tests '*SkipIntroVisibilityRulesTest' --tests '*MergeSkipIntervalsTest' --tests '*ManualSourceOrderTest' --tests '*HlsParameterSetInitTest' --tests '*MediaOriginPolicyTest' --tests '*PlayerSourcePanelProjectionTest' --tests '*EpisodeRatingsAlignmentTest' \
             --tests '*WatchRefreshSchedulerTest' --tests '*ProfileCacheTest' --tests '*ProfileDiagnosticsResetTest' \
             --tests '*NavigationOrderTest' --tests '*TrackingSource*Test' \
@@ -400,10 +401,10 @@ jobs:
                        "WatchRefreshSchedulerTest", "TrackingSourceMemoryTest", "TrackingSourcePendingMarksTest", "TrackingSourcesTest",
                        "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
                        "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest", "C22PassiveTest", "ParallelRangeChunkLeaseTest"]
-              cases = sorted(file.stem for pattern in ("C2[456789]*Test.kt", "C3[0123456]*Test.kt")
+              cases = sorted(file.stem for pattern in ("C2[456789]*Test.kt", "C3[012345678]*Test.kt")
                              for file in Path("app/src/test").rglob(pattern))
-              if not {"C36PlaybackTest","C35PlaybackTest","C34PlaybackTest","C33OriginTest","C33SearchTrafficTest","C33StreamTrafficTest","C33LimitsTest","C32OrderTest","C32NextEpisodeTest","C32IntroTest","C32PlaybackTest","C32HandoffTest","C31PlaybackTest","C30PlaybackTest","C29PlaybackTest","C28IncidentTest","C28LogTest","C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
-                  raise SystemExit(f"{task}: missing C24–C36 test classes")
+              if not {"C38HandoffTest","C36PlaybackTest","C35PlaybackTest","C34PlaybackTest","C33OriginTest","C33SearchTrafficTest","C33StreamTrafficTest","C33LimitsTest","C32OrderTest","C32NextEpisodeTest","C32IntroTest","C32PlaybackTest","C32HandoffTest","C31PlaybackTest","C30PlaybackTest","C29PlaybackTest","C28IncidentTest","C28LogTest","C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
+                  raise SystemExit(f"{task}: missing C24–C38 test classes")
               for name in names + cases:
                   source, = Path("app/src/test").rglob(name + ".kt")
                   expected = {method.strip(chr(96)) for method in

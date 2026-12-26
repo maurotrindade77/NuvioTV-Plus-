@@ -3503,4 +3503,7 @@
     <string name="stream_resume_from_percent">Retomar a partir de %1$d%%</string>
     <string name="player_source_stalled">A reprodução parou. A restabelecer ligação…</string>
     <string name="player_source_ended_unexpectedly">A fonte terminou inesperadamente. Tente recarregar ou escolher outra fonte.</string>
+    <string name="live_scene_return_hint">A cena pode mudar. Para voltar, abra Fontes.</string>
+    <string name="live_scene_unconfirmed">A cena pode mudar nesta fonte.</string>
+    <string name="live_return_source">Voltar à fonte anterior</string>
 </resources>

@@ -940,6 +940,7 @@ private fun PlayerRuntimeController.openExternalStreamInBrowser(
 internal fun PlayerRuntimeController.switchToSourceStream(
     stream: Stream,
     renewalResume: RenewalResume? = null,
+    manual: Boolean = false,
 ) {
     if (resolveUsenetForSwitch(stream, fromEpisodePanel = false)) return
     sourceStreamsScope?.cancel()
@@ -957,7 +958,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
             val prepared = prepareServerStream(stream)
             debridResolveJob = null
             if (prepared != null) {
-                switchToSourceStream(prepared)
+                switchToSourceStream(prepared, manual = manual)
             } else {
                 _uiState.update { it.copy(isLoadingSourceStreams = false) }
             }
@@ -972,7 +973,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
             val resolved = resolveYouTubeStream(stream)
             debridResolveJob = null
             if (resolved != null) {
-                switchToSourceStream(resolved)
+                switchToSourceStream(resolved, manual = manual)
             } else {
                 _uiState.update {
                     it.copy(
@@ -992,7 +993,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
             val resolved = resolveDirectDebridStreamIfNeeded(stream, currentSeason, currentEpisode)
             debridResolveJob = null
             if (resolved != null && !resolved.getStreamUrl().isNullOrBlank()) {
-                switchToSourceStream(resolved)
+                switchToSourceStream(resolved, manual = manual)
             } else if (resolved != null) {
                 switchToTorrentSourceStream(resolved)
             } else {
@@ -1016,7 +1017,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
                 val resolved = resolveDirectDebridStreamIfNeeded(stream, currentSeason, currentEpisode)
                 if (resolved != null && !resolved.getStreamUrl().isNullOrBlank()) {
                     debridResolveJob = null
-                    switchToSourceStream(resolved)
+                    switchToSourceStream(resolved, manual = manual)
                 } else {
                     debridResolveJob = null
                     _uiState.update {
@@ -1047,6 +1048,9 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         _exoPlayer?.let { HlsSourceHandoff.capture(it, resumePositionMs, playbackRecoverySession.userLiveDelay || userPausedManually,
             exoHttpAttempt?.hls?.repair?.overlap) }
     } else null
+    if (liveHandoff != null && manual && currentStreamUrl != url) {
+        liveHandoff.returnOption = LiveSourceReturn(_uiState.value)
+    }
     flushPlaybackSnapshotForSwitchOrExit()
 
     val newHeaders = PlayerMediaSourceFactory.sanitizeHeaders(

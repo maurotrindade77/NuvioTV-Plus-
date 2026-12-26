@@ -10,14 +10,27 @@ import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
  * Never identify content from MEDIA-SEQUENCE or wall-clock stamps across providers. */
 internal class HlsSourceHandoff private constructor(
     private val position: Long,
-    private val previous: HlsMediaPlaylist,
+    private val previous: HlsMediaPlaylist?,
     private val followingLive: Boolean,
     private val deliberate: Boolean,
     val proof: HlsLiveOverlap.Proof?,
 ) {
+    var returnOption: LiveSourceReturn? = null
+
+    fun summary(next: HlsMediaPlaylist?): String {
+        fun HlsMediaPlaylist?.window() = this?.let { "${it.durationUs / 1000}/${it.targetDurationUs / 1000}" } ?: "-"
+        val mode = when {
+            proof == null -> "PLAYLIST"
+            proof.passive -> "PASSIVE"
+            else -> "DELAYED"
+        }
+        return "window/targetMs from=${previous.window()} to=${next.window()} mode=$mode"
+    }
+
     fun original(requested: Long?) = position == requested
 
     fun verified(requested: Long, next: HlsMediaPlaylist): Long? {
+        val previous = previous ?: return null
         if (requested != position || next.hasEndTag) return null
         val target = sharedPosition(previous, next, position) ?: proof?.destination(next, previous, position)
         return target?.takeIf { HlsLiveOverlap.safeTail(next, it * 1000) }
@@ -37,8 +50,10 @@ internal class HlsSourceHandoff private constructor(
 
     fun decide(requested: Long, next: HlsMediaPlaylist?, defaultMs: Long? = null): Decision {
         if (requested != position) return Decision(Basis.OVERRIDE, requested, Reason.REQUEST_CHANGED, null)
-        if (next == null) return Decision(Basis.OVERRIDE, requested, Reason.NO_PLAYLIST, null)
-        if (next.hasEndTag) return Decision(Basis.OVERRIDE, requested, Reason.FINITE, null)
+        if (next?.hasEndTag == true) return Decision(Basis.OVERRIDE, requested, Reason.FINITE, null)
+
+        val previous = previous
+        if (next == null || previous == null) return Decision(Basis.DEFAULT, null, Reason.NO_PLAYLIST, null)
 
         // Margin refers to the point actually selected, never to an assumed equivalent scene.
         fun selected(basis: Basis, target: Long?, reason: Reason): Decision {
@@ -48,7 +63,12 @@ internal class HlsSourceHandoff private constructor(
             return Decision(basis, target, reason, margin)
         }
         val mapped = sharedPosition(previous, next, position) ?: proof?.destination(next, previous, position)
-        if (mapped != null) return selected(Basis.VERIFIED, mapped, Reason.MATCH)
+        if (mapped != null) {
+            if (!HlsLiveOverlap.safeTail(next, mapped * 1000)) {
+                return selected(Basis.DEFAULT, null, Reason.SHORT_TAIL)
+            }
+            return selected(Basis.VERIFIED, mapped, Reason.MATCH)
+        }
         if (followingLive) {
             val prior = priorBoundary(requested, next, defaultMs)
             return if (prior == null) selected(Basis.DEFAULT, null, Reason.LIVE_UNMATCHED)
@@ -67,6 +87,7 @@ internal class HlsSourceHandoff private constructor(
     // Only replay a known previous boundary. Never project an offset through an
     // unknown cut, jump ahead of the last scene, or override a user's live delay.
     fun priorBoundary(requested: Long, next: HlsMediaPlaylist, defaultMs: Long?): Long? {
+        val previous = previous ?: return null
         if (!followingLive || deliberate || requested != position || defaultMs == null || defaultMs < 0 ||
             previous.hasEndTag || next.hasEndTag || previous.segments.size !in 3..256 ||
             next.segments.size !in 3..256 || previous.trailingParts.isNotEmpty() || next.trailingParts.isNotEmpty() ||
@@ -114,14 +135,17 @@ internal class HlsSourceHandoff private constructor(
 
         fun capture(player: Player, position: Long, deliberate: Boolean, overlap: HlsLiveOverlap? = null): HlsSourceHandoff? {
             if (!player.isCurrentMediaItemLive || !player.isCurrentMediaItemDynamic || position <= 0) return null
-            val manifest = player.currentManifest as? HlsManifest ?: return null
+            val manifest = player.currentManifest
+                ?: return HlsSourceHandoff(position, null, false, deliberate, null)
+            if (manifest !is HlsManifest) return null
             val p = manifest.mediaPlaylist
             val timeline = player.currentTimeline
             val index = player.currentMediaItemIndex
-            if (p.hasEndTag || index !in 0 until timeline.windowCount) return null
+            if (p.hasEndTag) return null
+            if (index !in 0 until timeline.windowCount) return HlsSourceHandoff(position, null, false, deliberate, null)
             val default = timeline.getWindow(index,Timeline.Window()).defaultPositionMs
             return HlsSourceHandoff(position,p,followsLive(position,default,p.targetDurationUs,deliberate),deliberate,
-                if (deliberate) overlap?.capture(manifest, position) else null)
+                overlap?.capture(manifest, position, passive = !deliberate))
         }
 
         // A refresh can move the recommended point by one segment while playing normally.

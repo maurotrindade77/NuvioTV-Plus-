@@ -3536,4 +3536,7 @@
     <string name="dns_media_init">Inicialização</string>
     <string name="dns_media_file">Mídia</string>
     <string name="dns_media_help">Os tempos de DNS partem da abertura de cada tentativa. A duração inclui a espera vista pelo player e pode envolver fila, consulta compartilhada ou cache local. Uma mudança pode aguardar reinício. O modo e o tempo não comprovam consulta externa, servidor usado, acerto de cache ou provedor final do Android. Uma consulta posterior pode fazer parte da recuperação.</string>
+    <string name="live_scene_return_hint">A cena pode mudar. Para voltar, abra Fontes.</string>
+    <string name="live_scene_unconfirmed">A cena pode mudar nesta fonte.</string>
+    <string name="live_return_source">Voltar à fonte anterior</string>
 </resources>

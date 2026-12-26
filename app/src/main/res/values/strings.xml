@@ -3684,4 +3684,7 @@
     <string name="dns_media_init">Initialization</string>
     <string name="dns_media_file">Media</string>
     <string name="dns_media_help">DNS times are relative to the opening of each attempt. The duration includes waits seen by the player, including queuing, shared work or local cache. The active setting may differ from a pending change. Neither a setting nor a measured time proves an external query, a specific server, cache hit or final Android provider. A later lookup may belong to recovery.</string>
+    <string name="live_scene_return_hint">The scene may change. Open Sources to go back.</string>
+    <string name="live_scene_unconfirmed">The scene may change on this source.</string>
+    <string name="live_return_source">Previous source</string>
 </resources>

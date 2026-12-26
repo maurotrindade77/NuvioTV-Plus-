@@ -112,6 +112,36 @@ class StreamSourcesPanelRemoteTest {
         compose.runOnIdle { assertEquals(0, externalActions) }
     }
 
+    @Test fun liveReturnUsesThePreviousSourceOnExplicitConfirmationOnly() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val first = source("A", "")
+        val second = source("B", "")
+        val from = PlayerUiState(contentType = "channel", isLive = true, currentVideoId = "live",
+            currentStreamUrl = first.url, currentStreamAddonName = first.addonName,
+            sourceAllStreams = listOf(first, second), sourceAvailableAddons = listOf("Fixture"))
+        val to = from.copy(currentStreamUrl = second.url, liveSourceReturn = LiveSourceReturn(from))
+        val clicked = mutableListOf<Stream>()
+        val filters = ManualStreamFilters()
+        compose.setContent {
+            NuvioTheme {
+                StreamSourcesSidePanel(
+                    uiState = filters.projectPlayerSources(to),
+                    currentFilename = null, streamsFocusRequester = remember { FocusRequester() },
+                    onClose = {}, onReload = {}, onAddonFilterSelected = {}, onManualFilterSelected = {},
+                    onClearFilters = {}, onStreamSelected = { clicked.add(it) }, modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.sources_close))
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.onNodeWithText(context.getString(R.string.live_return_source)).assertIsFocused()
+        compose.runOnIdle { assertEquals(0, clicked.size) }
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(listOf(first), clicked) }
+    }
+
     private fun source(name: String, description: String) = Stream(
         name, null, description, "https://fixture.invalid/${name.replace(' ', '-')}",
         null, null, null, null, null, "Fixture", null,

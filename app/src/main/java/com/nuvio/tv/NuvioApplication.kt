@@ -102,6 +102,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     }
 
     override fun attachBaseContext(base: Context) {
+        if (BuildConfig.DEBUG) android.util.Log.i("C38Boot", "ATTACH")
         super.attachBaseContext(base)
         AppDns.initialize(base)
     }
@@ -111,6 +112,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
         MemoryBudget.init(this)
         super.onCreate()
+        if (BuildConfig.DEBUG) android.util.Log.i("C38Boot", "APP")
         if (BuildConfig.FLAVOR == "full") CoroutineScope(Dispatchers.IO).launch {
             runCatching { profileStores.get().usageMeter }
         }

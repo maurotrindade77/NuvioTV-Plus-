@@ -2276,7 +2276,7 @@ fun PlayerRuntimeController.onEvent(
             newPlaybackCommand(replace = true)
             markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)
             beginStreamFallbackSession(event.stream, _uiState.value.sourceFallbackCandidates())
-            switchToSourceStream(event.stream)
+            switchToSourceStream(event.stream, manual = true)
         }
         PlayerEvent.OnDismissTransientOverlay -> {
             _uiState.update {

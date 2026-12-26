@@ -11,8 +11,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * A switch can regroup the SAME transport stream into longer segments. During deliberate
- * time shifting remember only digests of completed clear TS loads. No parallel requests,
+ * A switch can regroup the SAME transport stream into longer segments. For live switches
+ * remember only digests of completed clear TS loads. Passive observation never delays start. No parallel requests,
  * retained media, decoder, cross-session cache or guessing from filenames / MEDIA-SEQUENCE.
  */
 internal class HlsLiveOverlap {
@@ -21,6 +21,8 @@ internal class HlsLiveOverlap {
     private val parts = ArrayDeque<Part>()
     @Volatile private var playlist: HlsManifest? = null
     @Volatile private var enabled = false
+    @Volatile private var live = false
+    fun observeLive() { live = true }
     @Volatile private var incoming: Proof? = null
     private val firstManifest = CountDownLatch(1)
 
@@ -33,10 +35,10 @@ internal class HlsLiveOverlap {
     // application looper can otherwise miss the first TS body. This is ONLY a reader
     // hint. Handoff still requires the actual applied playlist, byte match and safe tail.
     fun observeFirstTimeline(child: MediaSource): MediaSource {
-        if (incoming == null) return child
+        if (incoming == null && !live) return child
         return object : WrappingMediaSource(child) {
             override fun onChildSourceInfoRefreshed(newTimeline: Timeline) {
-                if (incoming != null && playlist == null && newTimeline.windowCount == 1) {
+                if ((incoming != null || live) && playlist == null && newTimeline.windowCount == 1) {
                     val manifest = newTimeline.getWindow(0, Timeline.Window()).manifest as? HlsManifest
                     if (manifest != null) preview(manifest)
                 }
@@ -46,7 +48,7 @@ internal class HlsLiveOverlap {
     }
 
     @Synchronized internal fun preview(manifest: HlsManifest) {
-        if (incoming != null && firstManifest.count != 0L && continuous(manifest.mediaPlaylist)) {
+        if ((incoming != null || live) && firstManifest.count != 0L && continuous(manifest.mediaPlaylist)) {
             playlist = manifest
             firstManifest.countDown()
         }
@@ -66,9 +68,9 @@ internal class HlsLiveOverlap {
         parts.addLast(part)
     }
 
-    @Synchronized fun capture(manifest: HlsManifest, positionMs: Long): Proof? {
+    @Synchronized fun capture(manifest: HlsManifest, positionMs: Long, passive: Boolean = false): Proof? {
         val p = manifest.mediaPlaylist
-        if (!enabled || !continuous(p) || positionMs !in 0 until p.durationUs / 1000) return null
+        if ((!enabled && !live) || !continuous(p) || positionMs !in 0 until p.durationUs / 1000) return null
         val timeUs = positionMs * 1000
         val index = p.segments.indexOfLast { it.relativeStartTimeUs <= timeUs }
         val span = maxOf(0, index - 7)..minOf(p.segments.lastIndex, index + 7)
@@ -77,8 +79,11 @@ internal class HlsLiveOverlap {
             parts.singleOrNull { it.id == key }
         }
         val current = known[index] ?: return null
-        if (known.values.count { it?.hash?.contentEquals(current.hash) == true } != 1) return null
-        return Proof { id, length ->
+        if (parts.count { it.hash.contentEquals(current.hash) } != 1) return null
+        // At the live edge we never infer a missing prefix. Only complete context
+        // from the natural loads on both sides can establish the current scene.
+        if (passive && (known[index - 1] == null || known[index + 1] == null)) return null
+        return Proof(passive) { id, length ->
             // Require a unique byte partition, the current scene, and context on both sides.
             val candidates = mutableListOf<Pair<List<Part>, Long>>()
             for (start in span.first until index) {
@@ -97,7 +102,7 @@ internal class HlsLiveOverlap {
                     }
                 }
             }
-            if (candidates.isEmpty()) {
+            if (!passive && candidates.isEmpty()) {
                 // A seek in A can start one part into the larger block from B. Anchor
                 // backwards from its end. The unseen prefix must be exactly one whole
                 // published interval. No scene inside that prefix can be selected.
@@ -124,8 +129,8 @@ internal class HlsLiveOverlap {
         }
     }
 
-    class Proof internal constructor(private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
-        val startup = HlsProofStart()
+    class Proof internal constructor(val passive: Boolean = false, private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
+        val startup = HlsProofStart().also { if (passive) it.release() }
         @Volatile var onMatch: (() -> Unit)? = null
         @Volatile private var match: Match? = null
         @Volatile private var ambiguous = false
@@ -135,7 +140,9 @@ internal class HlsLiveOverlap {
             if (id.durationUs - offsetUs < 3_000_000) return null
             val sizes = group.map { it.length }
             val segment = window?.segments?.getOrNull((id.sequence - window.mediaSequence).toInt())
-            val watch = if (window != null && segment != null && onMatch != null &&
+            if (passive && (window == null || segment == null ||
+                    !safeTail(window, segment.relativeStartTimeUs + offsetUs))) return null
+            val watch = if (!passive && window != null && segment != null && onMatch != null &&
                 safeTail(window, segment.relativeStartTimeUs + offsetUs)) startup.watch() else null
             return Reader(sizes, length - sizes.sum(), watch) { hashes ->
                 if (group.indices.all { hashes[it].contentEquals(group[it].hash) }) {
@@ -152,9 +159,15 @@ internal class HlsLiveOverlap {
 
         fun destination(p: HlsMediaPlaylist, old: HlsMediaPlaylist, position: Long): Long? {
             val evidence = match ?: return null
-            if (ambiguous || !continuous(p) || p.durationUs <= old.durationUs) return null
+            if (ambiguous || !continuous(p) || (!passive && p.durationUs <= old.durationUs) ||
+                p.discontinuitySequence != old.discontinuitySequence || p.protectionSchemes != null) return null
             val index = p.segments.indices.singleOrNull { identity(p, it) == evidence.id } ?: return null
-            val t = p.segments[index].relativeStartTimeUs + evidence.offsetUs
+            val segment = p.segments[index]
+            if (segment.parts.isNotEmpty() || segment.initializationSegment != null ||
+                segment.fullSegmentEncryptionKeyUri != null || segment.drmInitData != null ||
+                segment.byteRangeLength != -1L ||
+                p.segments.count { UriUtil.resolve(p.baseUri, it.url) == evidence.id.resource } != 1) return null
+            val t = segment.relativeStartTimeUs + evidence.offsetUs
             if (!safeTail(p, t) || old.hasProgramDateTime && p.hasProgramDateTime &&
                 kotlin.math.abs(old.startTimeUs + position * 1000 - (p.startTimeUs + t)) > 1000) return null
             return t / 1000
@@ -163,11 +176,11 @@ internal class HlsLiveOverlap {
 
     fun begin(url: String, length: Long): Reader? {
         val proof = incoming
-        if (!enabled && proof == null || length !in 188L..MAX_BYTES || length % 188 != 0L) return null
+        if (!enabled && !live && proof == null || length !in 188L..MAX_BYTES || length % 188 != 0L) return null
         // The TS loader can open B before the application thread receives B's first
         // timeline. Only this loader may wait, only once and only with proof from A.
         // Never hold a monitor, read ahead, reopen the object or block the player UI.
-        if (proof != null && playlist == null) {
+        if (proof != null && !proof.passive && playlist == null) {
             try {
                 if (!firstManifest.await(100, TimeUnit.MILLISECONDS)) return null
             } catch (_: InterruptedException) {
@@ -178,11 +191,15 @@ internal class HlsLiveOverlap {
             }
             if (incoming !== proof) return null
         }
+        if (proof == null && length > MAX_PART_BYTES) return null
         val current = playlist ?: return null
         val id = current.repairSegment(url) ?: return null
-        return if (proof != null) proof.begin(id, length, current.mediaPlaylist)
-        else if (length <= MAX_PART_BYTES) Reader(listOf(length)) { store(Part(id, length, it.single())) }
-        else null
+        if (proof != null) {
+            val candidate = proof.begin(id, length, current.mediaPlaylist)
+            if (candidate != null || !live) return candidate
+        }
+        if (length > MAX_PART_BYTES) return null
+        return Reader(listOf(length)) { store(Part(id, length, it.single())) }
     }
 
     /** Hash exactly the declared partition as the normal loader reads. A short read, range,

@@ -186,6 +186,7 @@ internal fun StreamSourcesSidePanel(
     var firstCardHasFocus by remember(firstStreamKey) { mutableStateOf(false) }
 
     var focusedStreamKey by remember { mutableStateOf<String?>(null) }
+    var returnHasFocus by remember { mutableStateOf(false) }
     var closeButtonHasFocus by remember { mutableStateOf(false) }
     var chipsHasFocus by remember { mutableStateOf(false) }
     var filtersHaveFocus by remember { mutableStateOf(false) }
@@ -200,7 +201,7 @@ internal fun StreamSourcesSidePanel(
         if (newIndex < firstVisible || newIndex > lastVisible) {
             streamListState.scrollToItem(newIndex)
         }
-        if (closeButtonHasFocus || chipsHasFocus || filtersHaveFocus) return@LaunchedEffect
+        if (returnHasFocus || closeButtonHasFocus || chipsHasFocus || filtersHaveFocus) return@LaunchedEffect
         val requester = if (key == firstStreamKey) {
             streamsFocusRequester
         } else {
@@ -330,6 +331,17 @@ internal fun StreamSourcesSidePanel(
                     color = NuvioTheme.colors.TextPrimary
                 )
 
+                uiState.liveSourceReturn?.resolve(uiState)?.let { source ->
+                    DialogButton(
+                        text = stringResource(R.string.live_return_source),
+                        onClick = { onStreamSelected(source) },
+                        isPrimary = false,
+                        modifier = Modifier.onFocusChanged {
+                            returnHasFocus = it.isFocused
+                            if (it.isFocused) userMovedFromFirstResult = true
+                        }
+                    )
+                }
                 DialogButton(
                     text = stringResource(R.string.sources_close),
                     onClick = onClose,

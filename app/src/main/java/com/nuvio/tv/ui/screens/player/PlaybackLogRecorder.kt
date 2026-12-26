@@ -244,10 +244,12 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     }
 
     fun handoff(status: String, requested: Long?, target: Long?,
-                reason: HlsSourceHandoff.Reason? = null, marginMs: Long? = null) {
+                reason: HlsSourceHandoff.Reason? = null, marginMs: Long? = null,
+                context: String? = null) {
         targetSequence = sequence
         appliedTarget = target.takeIf { status == "VERIFIED" }
         handoffTarget = target
+        if (context != null) fact("SOURCE HLS $context bufferMs=${c._exoPlayer?.totalBufferedDuration.timeLog()}", true)
         val timeline = playerTimelineDefault(status)
         val detail = if (reason == null) "" else " reason=$reason selectedTailMs=${marginMs.timeLog()}"
         fact("SOURCE $status requestedMs=${requested.timeLog()} targetMs=${target.timeLog()}$timeline$detail $window", true)

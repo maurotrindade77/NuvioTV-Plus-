@@ -43,9 +43,10 @@ for phase in seed update reopen restart; do
         test "$boot_id" != "$("${adb[@]}" shell cat /proc/sys/kernel/random/boot_id)"
         "${adb[@]}" shell input keyevent KEYCODE_WAKEUP
         "${adb[@]}" shell wm dismiss-keyguard
-        # Allow the TV launcher to settle. Verify both installed APKs and persisted
-        # data below, without depending on optional user-service shell commands.
-        sleep 6
+        python3 "$root/scripts/c17/restart.py" ready "$out" "$boot_id" "$test_id" "${adb[@]}"
+        new_boot=$("${adb[@]}" shell cat /proc/sys/kernel/random/boot_id)
+        test "$new_boot" != "$boot_id"
+        "${adb[@]}" shell log -t C38Boot STOP
     fi
     "${adb[@]}" shell am force-stop "$app_id"
     if [[ "$phase" == seed || "$phase" == update ]]; then
@@ -54,15 +55,28 @@ for phase in seed update reopen restart; do
     fi
     verify_device "$app_id" "$app"
     verify_device "$test_id" "$test_apk"
-    "${adb[@]}" logcat -c
-    "${adb[@]}" shell am instrument -w -r -e class "$package.C20UpgradeFixture" \
+    listener=()
+    if [[ "$phase" == restart ]]; then
+        listener=(-e listener "$package.C38UpgradeListener")
+        "${adb[@]}" shell log -t C38Boot START
+    else
+        "${adb[@]}" logcat -c
+    fi
+    # Preserve the original exit status, even when ADB itself goes away.
+    status=0
+    timeout 120 "${adb[@]}" shell am instrument -w -r -e class "$package.C20UpgradeFixture" "${listener[@]}" \
         -e http "$mode" -e phase "$phase" -e state "$enabled" "$test_id/androidx.test.runner.AndroidJUnitRunner" \
-        | tee "$out/instrument.txt"
-    "${adb[@]}" logcat -d -v brief -s C18Lab:I > "$out/observations.txt"
-    if ! grep -F 'OK (1 test)' "$out/instrument.txt"; then
+        | tee "$out/instrument.txt" || status=$?
+    if [[ "$phase" == restart ]]; then
+        timeout 8 "${adb[@]}" shell log -t C38Boot END || status=$?
+        if ! grep -qF 'OK (1 test)' "$out/instrument.txt"; then sleep 2; fi
+        python3 "$root/scripts/c17/restart.py" collect "$out" "$new_boot" "$status" "${adb[@]}" || status=1
+    fi
+    timeout 10 "${adb[@]}" logcat -d -v brief -s C18Lab:I > "$out/observations.txt" || status=1
+    if [[ "$status" != 0 ]] || ! grep -F 'OK (1 test)' "$out/instrument.txt"; then
         # On a disposable TV, preserve exception classes and stack frames only.
         # An instrumentation process can die before it emits a C18Lab line.
-        "${adb[@]}" logcat -b crash -d -v raw -s AndroidRuntime:E |
+        timeout 10 "${adb[@]}" logcat -b crash -d -v raw -s AndroidRuntime:E |
             sed -nE '/^[[:space:]]*at [a-zA-Z0-9_.]+/p; s/^((Caused by: )?[[:alnum:]_.$]+(Exception|Error)).*/\1/p' \
             > "$out/crash-frames.txt" || true
         exit 1

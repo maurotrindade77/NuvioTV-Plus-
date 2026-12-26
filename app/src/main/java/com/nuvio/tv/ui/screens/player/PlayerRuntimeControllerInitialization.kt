@@ -1079,7 +1079,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     .setTrackSelector(trackSelector!!)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(playerDataSourceFactory, effectiveExtractorsFactory))
                     .setRenderersFactory(renderersFactory)
-                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null) loadControl
+                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null || liveHandoff.proof.passive) loadControl
                         else HlsStartControl(loadControl, liveHandoff.proof.startup))
                     .setReleaseTimeoutMs(PLAYER_RELEASE_TIMEOUT_MS)
                     .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
@@ -1107,7 +1107,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     httpAccess = exoAttempt.access)
                 ExoPlayer.Builder(context)
                     .setBandwidthMeter(bandwidthMeter)
-                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null) loadControl
+                    .setLoadControl(if (tunnelingActive || liveHandoff?.proof == null || liveHandoff.proof.passive) loadControl
                         else HlsStartControl(loadControl, liveHandoff.proof.startup))
                     .setTrackSelector(trackSelector!!)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(playerDataSourceFactory, effectiveExtractorsFactory))
@@ -1205,6 +1205,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                         recordLoadingDiagnosticEvent("hls_segment_404", action, detail = "ms=$elapsed")
                     }
                 }
+                if (LivePlaybackUiPolicy.isLiveContentType(contentType)) {
+                    exoAttempt.hls?.repair?.overlap?.observeLive()
+                }
                 if (liveHandoff != null) currentLog()?.handoff("BEGIN", _uiState.value.pendingSeekPosition, null)
                 var handoff = liveHandoff
                 var provisionalFrame = false
@@ -1229,7 +1232,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                     _uiState.update { it.copy(pendingSeekPosition = null) }
                     currentLog()?.handoff(if (exact != null) "VERIFIED" else "PRIOR_BOUNDARY", requested, verified,
                         if (exact != null) HlsSourceHandoff.Reason.MATCH else HlsSourceHandoff.Reason.PRIOR_PAIR,
-                        list.durationUs / 1000 - verified)
+                        list.durationUs / 1000 - verified, transfer.summary(list) + " phase=BUFFERING")
+                    if (exact == null) warnLiveSwitch(transfer.returnOption)
                     playbackRecoverySession.userLiveDelay = transfer.intentionalDelay
                     if (currentPosition != verified) seekTo(verified)
                     recordLoadingDiagnosticEvent("hls_handoff", if (exact != null) "verified" else "prior_pair")
@@ -1577,7 +1581,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                                         playbackRecoverySession.userLiveDelay = transfer.intentionalDelay && decision.target != null
                                     }
                                     currentLog()?.handoff(decision.basis.name, requested, decision.target,
-                                        decision.reason, decision.marginMs)
+                                        decision.reason, decision.marginMs, transfer.summary(list) + " phase=READY")
+                                    if (decision.basis != HlsSourceHandoff.Basis.VERIFIED &&
+                                        decision.basis != HlsSourceHandoff.Basis.OVERRIDE) {
+                                        warnLiveSwitch(transfer.returnOption)
+                                    }
                                     decision.target
                                 } else requested
                                 _uiState.update { it.copy(pendingSeekPosition = null) }
@@ -1739,7 +1747,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         cancelFirstFrameWatchdog()
                         // A rendered frame during initial buffering can belong to
                         // the provisional live point. Keep only an existing cover.
-                        provisionalFrame = liveHandoff?.proof != null && !isTunneledPlayback &&
+                        provisionalFrame = liveHandoff?.proof?.passive == false && !isTunneledPlayback &&
                             !isPlaying && playWhenReady && !userPausedManually &&
                             _uiState.value.showLoadingOverlay && commandSerial == switchCommand
                         if (!provisionalFrame) finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
