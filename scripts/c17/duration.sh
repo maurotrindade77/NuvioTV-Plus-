@@ -10,8 +10,17 @@ fi
 if [[ "$TCL_LAB_STAGE" == paired || "$TCL_LAB_STAGE" == repair ]]; then
     [[ "$TCL_ANDROID_FIXTURES_ONLY" == true && "$GITHUB_ACTIONS" == true && "${adb[2]}" == emulator-5554 ]]
     # No injected playback commands. Prevent the TV fixture from sleeping during long runs.
-    "${adb[@]}" shell svc power stayon true
-    "${adb[@]}" shell settings put system screen_off_timeout 7200000
+    # After boot, adb can reconnect even after the ABI check. Retry just
+    # these idempotent setup commands, never a timed trial or a playback error.
+    for wake_try in {1..6}; do
+        if "${adb[@]}" shell svc power stayon true &&
+           "${adb[@]}" shell settings put system screen_off_timeout 7200000; then
+            break
+        fi
+        [[ $wake_try -lt 6 ]] || exit 1
+        echo "TV display setup incomplete ($wake_try/6), retrying before measurement" >&2
+        sleep 3
+    done
     if [[ "$C17_LAB" == repair-A ]]; then TCL_LAB_STAGE=repair; fi
 fi
 if [[ "$C17_LAB" == repair-ACCA || "$C17_LAB" == repair-CAAC ]]; then
