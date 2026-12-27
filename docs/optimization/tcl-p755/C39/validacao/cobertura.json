@@ -1,0 +1,18 @@
+{
+  "FullDebug": {
+    "C38": 4226,
+    "C39": 4231,
+    "preserved": 4226,
+    "added": 5,
+    "previous_xml": "b0d4079078e83d32fdc79b0726d635c35b72ed1c78436f2c6d6f146cc25a975d",
+    "candidate_xml": "a2130da748380a9f9b5d820a1c04cee13ed4db9991d0ef4e4946211f224c1bb0"
+  },
+  "FullRelease": {
+    "C38": 849,
+    "C39": 854,
+    "preserved": 849,
+    "added": 5,
+    "previous_xml": "e45ff8af512bab10ed507458cdd2541dd45897bde1aac3b4ce2b0460424a0c60",
+    "candidate_xml": "4cae3f52eaef9bad86c8b82a32c487ac2c253b6f592cb1dc211e5b9963f11b68"
+  }
+}

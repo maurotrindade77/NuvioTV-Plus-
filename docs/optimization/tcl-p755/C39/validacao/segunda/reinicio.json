@@ -1,0 +1,116 @@
+[
+  {
+    "case": "tcl-upgrade-ALLOW-false",
+    "queue_ms": 18660,
+    "pid": 2650,
+    "prior_app": 1,
+    "phases_ms": {
+      "am_proc_start": 1404,
+      "am_proc_bound": 1595,
+      "ATTACH": 7899,
+      "LISTENER": 8203,
+      "CREATE": 8213,
+      "BUDGET": 8229,
+      "APP": 11030,
+      "TEST": 11100
+    },
+    "bound_to_attach_ms": 6304,
+    "incidents": {},
+    "exit_reason": "NONE"
+  },
+  {
+    "case": "tcl-upgrade-ALLOW-true",
+    "queue_ms": 14377,
+    "pid": 2692,
+    "prior_app": 1,
+    "phases_ms": {
+      "am_proc_start": 241,
+      "am_proc_bound": 287,
+      "ATTACH": 2230,
+      "LISTENER": 2353,
+      "CREATE": 2354,
+      "BUDGET": 2366,
+      "APP": 3330,
+      "TEST": 3393
+    },
+    "bound_to_attach_ms": 1943,
+    "incidents": {},
+    "exit_reason": "NONE"
+  },
+  {
+    "case": "tcl-upgrade-ASK-false",
+    "queue_ms": 9471,
+    "pid": 2629,
+    "prior_app": 0,
+    "phases_ms": {
+      "am_proc_start": 254,
+      "am_proc_bound": 308,
+      "ATTACH": 2237,
+      "LISTENER": 2335,
+      "CREATE": 2336,
+      "BUDGET": 2346,
+      "APP": 2893,
+      "TEST": 2950
+    },
+    "bound_to_attach_ms": 1929,
+    "incidents": {},
+    "exit_reason": "NONE"
+  },
+  {
+    "case": "tcl-upgrade-ASK-true",
+    "queue_ms": 10969,
+    "pid": 2665,
+    "prior_app": 1,
+    "phases_ms": {
+      "am_proc_start": 210,
+      "am_proc_bound": 252,
+      "ATTACH": 1751,
+      "LISTENER": 1818,
+      "CREATE": 1819,
+      "BUDGET": 1825,
+      "APP": 2414,
+      "TEST": 2447
+    },
+    "bound_to_attach_ms": 1499,
+    "incidents": {},
+    "exit_reason": "NONE"
+  },
+  {
+    "case": "tcl-upgrade-BLOCK-false",
+    "queue_ms": 11958,
+    "pid": 2650,
+    "prior_app": 1,
+    "phases_ms": {
+      "am_proc_start": 258,
+      "am_proc_bound": 311,
+      "ATTACH": 2431,
+      "LISTENER": 2513,
+      "CREATE": 2514,
+      "BUDGET": 2521,
+      "APP": 3209,
+      "TEST": 3256
+    },
+    "bound_to_attach_ms": 2120,
+    "incidents": {},
+    "exit_reason": "NONE"
+  },
+  {
+    "case": "tcl-upgrade-BLOCK-true",
+    "queue_ms": 10483,
+    "pid": 2682,
+    "prior_app": 1,
+    "phases_ms": {
+      "am_proc_start": 272,
+      "am_proc_bound": 330,
+      "ATTACH": 2264,
+      "LISTENER": 2349,
+      "CREATE": 2350,
+      "BUDGET": 2357,
+      "APP": 3172,
+      "TEST": 3211
+    },
+    "bound_to_attach_ms": 1934,
+    "incidents": {},
+    "exit_reason": "NONE"
+  }
+]

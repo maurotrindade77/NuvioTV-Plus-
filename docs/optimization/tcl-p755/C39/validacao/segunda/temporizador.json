@@ -1,0 +1,37 @@
+{
+  "revision": "b27d18f646157665d4fd23ec7197a988c13797d9",
+  "run": 52030730675,
+  "headers": [
+    "header-1080-1.0-A",
+    "header-1080-1.25-A",
+    "header-720-1.0-A",
+    "header-720-1.25-A",
+    "header-1080-1.0-C",
+    "header-1080-1.25-C",
+    "header-720-1.0-C",
+    "header-720-1.25-C"
+  ],
+  "timers": [
+    {
+      "scale": "0",
+      "pid": 5149,
+      "idle_ms": 66,
+      "test_ms": 9303,
+      "incidents": {}
+    },
+    {
+      "scale": "0.5",
+      "pid": 5260,
+      "idle_ms": 64,
+      "test_ms": 8612,
+      "incidents": {}
+    },
+    {
+      "scale": "1",
+      "pid": 5373,
+      "idle_ms": 52,
+      "test_ms": 9066,
+      "incidents": {}
+    }
+  ]
+}

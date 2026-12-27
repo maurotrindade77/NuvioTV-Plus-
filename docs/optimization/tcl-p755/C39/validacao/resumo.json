@@ -1,0 +1,95 @@
+{
+  "groups": {
+    "C38": {
+      "ab-delayed": {
+        "n": 24,
+        "verified": 23,
+        "median_marker_ms": 291.355,
+        "ahead_over_1s": 1,
+        "back_over_1s": 1
+      },
+      "ab-shared": {
+        "n": 24,
+        "verified": 24,
+        "median_marker_ms": 385.145,
+        "ahead_over_1s": 1,
+        "back_over_1s": 0
+      },
+      "joint-healthy": {
+        "n": 24,
+        "verified": 0,
+        "median_marker_ms": -41982.815,
+        "ahead_over_1s": 0,
+        "back_over_1s": 24
+      }
+    },
+    "C39": {
+      "ab-delayed": {
+        "n": 24,
+        "verified": 24,
+        "median_marker_ms": 465.625,
+        "ahead_over_1s": 2,
+        "back_over_1s": 0
+      },
+      "ab-shared": {
+        "n": 24,
+        "verified": 24,
+        "median_marker_ms": 431.855,
+        "ahead_over_1s": 1,
+        "back_over_1s": 0
+      },
+      "joint-healthy": {
+        "n": 24,
+        "verified": 0,
+        "median_marker_ms": -41860.895,
+        "ahead_over_1s": 0,
+        "back_over_1s": 24
+      }
+    }
+  },
+  "runs": {
+    "primeira": {
+      "switches": 98,
+      "returns_ms": {
+        "ba-proof": 370.62,
+        "ba-clock": -6427.88
+      },
+      "quality": {
+        "samples": 12057,
+        "speed_errors": 0,
+        "unknown": 3,
+        "lower_or_other": 0,
+        "renderer_unknown": 3,
+        "renderer_other": 0,
+        "video_unknown": 3,
+        "audio_unknown": 2,
+        "video_zero": 0
+      },
+      "migrations": 6,
+      "max_bound_to_attach_ms": 9061
+    },
+    "segunda": {
+      "switches": 98,
+      "returns_ms": {
+        "ba-proof": 32.42,
+        "ba-clock": -6224.58
+      },
+      "quality": {
+        "samples": 12451,
+        "speed_errors": 0,
+        "unknown": 0,
+        "lower_or_other": 0,
+        "renderer_unknown": 0,
+        "renderer_other": 0,
+        "video_unknown": 0,
+        "audio_unknown": 0,
+        "video_zero": 0
+      },
+      "migrations": 6,
+      "max_bound_to_attach_ms": 6304
+    }
+  },
+  "pairs": 72,
+  "median_difference_ms": 47.0,
+  "slower": 38
+}

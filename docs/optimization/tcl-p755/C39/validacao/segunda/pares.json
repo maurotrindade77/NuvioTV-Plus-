@@ -1,0 +1,660 @@
+{
+  "ab-delayed": {
+    "c38": {
+      "n": 12,
+      "min": 1139,
+      "median": 2481.5,
+      "max": 4209
+    },
+    "c39": {
+      "n": 12,
+      "min": 1230,
+      "median": 1943.0,
+      "max": 3926
+    },
+    "delta": {
+      "n": 12,
+      "min": -1982,
+      "median": -10.0,
+      "max": 211
+    },
+    "drop_difference": {
+      "n": 12,
+      "min": -10,
+      "median": 1.0,
+      "max": 8
+    },
+    "n_slower": 5,
+    "ACCA": {
+      "n": 6,
+      "min": -317,
+      "median": 116.0,
+      "max": 211
+    },
+    "CAAC": {
+      "n": 6,
+      "min": -1982,
+      "median": -68.0,
+      "max": 110
+    },
+    "C38": {
+      "player_seen_ms": {
+        "n": 12,
+        "min": 525,
+        "median": 1401.5,
+        "max": 2570
+      },
+      "video_ms": null,
+      "audio_ms": null,
+      "first_frame_ms": {
+        "n": 11,
+        "min": 837,
+        "median": 2355,
+        "max": 3873
+      },
+      "audio_clock_ms": {
+        "n": 11,
+        "min": 1207,
+        "median": 2815,
+        "max": 4200
+      },
+      "joint_ms": {
+        "n": 12,
+        "min": 1139,
+        "median": 2481.5,
+        "max": 4209
+      },
+      "position_delta_ms": {
+        "n": 12,
+        "min": -8769,
+        "median": 384.0,
+        "max": 1341
+      },
+      "tick_lag_ms": {
+        "n": 12,
+        "min": 0,
+        "median": 0.0,
+        "max": 0
+      },
+      "drop_peak": {
+        "n": 12,
+        "min": 0,
+        "median": 12.0,
+        "max": 27
+      },
+      "segment_gets": {
+        "n": 12,
+        "min": 22,
+        "median": 25.0,
+        "max": 26
+      },
+      "verified": 11,
+      "visual_samples": 12
+    },
+    "C39": {
+      "player_seen_ms": {
+        "n": 12,
+        "min": 550,
+        "median": 927.5,
+        "max": 2433
+      },
+      "video_ms": {
+        "n": 2,
+        "min": 1093,
+        "median": 1293.0,
+        "max": 1493
+      },
+      "audio_ms": {
+        "n": 3,
+        "min": 649,
+        "median": 1167,
+        "max": 1513
+      },
+      "first_frame_ms": {
+        "n": 12,
+        "min": 881,
+        "median": 1305.5,
+        "max": 3075
+      },
+      "audio_clock_ms": {
+        "n": 12,
+        "min": 1089,
+        "median": 2094.0,
+        "max": 3266
+      },
+      "joint_ms": {
+        "n": 12,
+        "min": 1230,
+        "median": 1943.0,
+        "max": 3926
+      },
+      "position_delta_ms": {
+        "n": 12,
+        "min": 112,
+        "median": 463.0,
+        "max": 1224
+      },
+      "tick_lag_ms": {
+        "n": 12,
+        "min": 0,
+        "median": 0.0,
+        "max": 0
+      },
+      "drop_peak": {
+        "n": 12,
+        "min": 1,
+        "median": 8.0,
+        "max": 26
+      },
+      "segment_gets": {
+        "n": 12,
+        "min": 20,
+        "median": 24.0,
+        "max": 26
+      },
+      "verified": 12,
+      "visual_samples": 12
+    }
+  },
+  "joint-healthy": {
+    "c38": {
+      "n": 12,
+      "min": 1046,
+      "median": 1659.5,
+      "max": 3004
+    },
+    "c39": {
+      "n": 12,
+      "min": 1000,
+      "median": 1781.5,
+      "max": 2741
+    },
+    "delta": {
+      "n": 12,
+      "min": -545,
+      "median": 68.5,
+      "max": 601
+    },
+    "drop_difference": {
+      "n": 12,
+      "min": -36,
+      "median": -1.0,
+      "max": 19
+    },
+    "n_slower": 7,
+    "ACCA": {
+      "n": 6,
+      "min": -545,
+      "median": 48.5,
+      "max": 360
+    },
+    "CAAC": {
+      "n": 6,
+      "min": -263,
+      "median": 68.5,
+      "max": 601
+    },
+    "C38": {
+      "player_seen_ms": {
+        "n": 12,
+        "min": 433,
+        "median": 630.0,
+        "max": 2764
+      },
+      "video_ms": {
+        "n": 9,
+        "min": 542,
+        "median": 614,
+        "max": 1117
+      },
+      "audio_ms": {
+        "n": 11,
+        "min": 542,
+        "median": 703,
+        "max": 1620
+      },
+      "first_frame_ms": {
+        "n": 11,
+        "min": 706,
+        "median": 813,
+        "max": 1707
+      },
+      "audio_clock_ms": {
+        "n": 11,
+        "min": 1108,
+        "median": 1555,
+        "max": 2742
+      },
+      "joint_ms": {
+        "n": 12,
+        "min": 1046,
+        "median": 1659.5,
+        "max": 3004
+      },
+      "position_delta_ms": {
+        "n": 12,
+        "min": -42453,
+        "median": -41869.0,
+        "max": -41122
+      },
+      "tick_lag_ms": {
+        "n": 12,
+        "min": 0,
+        "median": 0.0,
+        "max": 0
+      },
+      "drop_peak": {
+        "n": 12,
+        "min": 0,
+        "median": 10.5,
+        "max": 47
+      },
+      "segment_gets": {
+        "n": 12,
+        "min": 9,
+        "median": 10.0,
+        "max": 11
+      },
+      "verified": 0,
+      "visual_samples": 12
+    },
+    "C39": {
+      "player_seen_ms": {
+        "n": 12,
+        "min": 388,
+        "median": 631.5,
+        "max": 2741
+      },
+      "video_ms": {
+        "n": 9,
+        "min": 530,
+        "median": 666,
+        "max": 1478
+      },
+      "audio_ms": {
+        "n": 10,
+        "min": 587,
+        "median": 708.0,
+        "max": 1637
+      },
+      "first_frame_ms": {
+        "n": 11,
+        "min": 700,
+        "median": 866,
+        "max": 1763
+      },
+      "audio_clock_ms": {
+        "n": 11,
+        "min": 1034,
+        "median": 1608,
+        "max": 2627
+      },
+      "joint_ms": {
+        "n": 12,
+        "min": 1000,
+        "median": 1781.5,
+        "max": 2741
+      },
+      "position_delta_ms": {
+        "n": 12,
+        "min": -42277,
+        "median": -41929.5,
+        "max": -40363
+      },
+      "tick_lag_ms": {
+        "n": 12,
+        "min": 0,
+        "median": 0.0,
+        "max": 0
+      },
+      "drop_peak": {
+        "n": 12,
+        "min": 0,
+        "median": 6.5,
+        "max": 39
+      },
+      "segment_gets": {
+        "n": 12,
+        "min": 9,
+        "median": 9.0,
+        "max": 10
+      },
+      "verified": 0,
+      "visual_samples": 12
+    }
+  },
+  "ab-shared": {
+    "c38": {
+      "n": 12,
+      "min": 1129,
+      "median": 2064.0,
+      "max": 3231
+    },
+    "c39": {
+      "n": 12,
+      "min": 1100,
+      "median": 1989.0,
+      "max": 3498
+    },
+    "delta": {
+      "n": 12,
+      "min": -1008,
+      "median": -135.0,
+      "max": 622
+    },
+    "drop_difference": {
+      "n": 12,
+      "min": -13,
+      "median": -0.5,
+      "max": 15
+    },
+    "n_slower": 4,
+    "ACCA": {
+      "n": 6,
+      "min": -442,
+      "median": -190.0,
+      "max": 333
+    },
+    "CAAC": {
+      "n": 6,
+      "min": -1008,
+      "median": -39.0,
+      "max": 622
+    },
+    "C38": {
+      "player_seen_ms": {
+        "n": 12,
+        "min": 398,
+        "median": 792.0,
+        "max": 1410
+      },
+      "video_ms": {
+        "n": 2,
+        "min": 415,
+        "median": 913.5,
+        "max": 1412
+      },
+      "audio_ms": {
+        "n": 7,
+        "min": 496,
+        "median": 618,
+        "max": 1512
+      },
+      "first_frame_ms": {
+        "n": 12,
+        "min": 815,
+        "median": 1321.0,
+        "max": 2562
+      },
+      "audio_clock_ms": {
+        "n": 12,
+        "min": 1204,
+        "median": 1883.0,
+        "max": 3159
+      },
+      "joint_ms": {
+        "n": 12,
+        "min": 1129,
+        "median": 2064.0,
+        "max": 3231
+      },
+      "position_delta_ms": {
+        "n": 12,
+        "min": 0,
+        "median": 460.0,
+        "max": 1057
+      },
+      "tick_lag_ms": {
+        "n": 12,
+        "min": 0,
+        "median": 0.0,
+        "max": 438
+      },
+      "drop_peak": {
+        "n": 12,
+        "min": 1,
+        "median": 11.5,
+        "max": 37
+      },
+      "segment_gets": {
+        "n": 12,
+        "min": 18,
+        "median": 19.0,
+        "max": 20
+      },
+      "verified": 12,
+      "visual_samples": 12
+    },
+    "C39": {
+      "player_seen_ms": {
+        "n": 12,
+        "min": 449,
+        "median": 747.0,
+        "max": 1365
+      },
+      "video_ms": {
+        "n": 2,
+        "min": 469,
+        "median": 1237.5,
+        "max": 2006
+      },
+      "audio_ms": {
+        "n": 4,
+        "min": 472,
+        "median": 711.0,
+        "max": 2087
+      },
+      "first_frame_ms": {
+        "n": 12,
+        "min": 708,
+        "median": 1413.0,
+        "max": 2404
+      },
+      "audio_clock_ms": {
+        "n": 12,
+        "min": 1061,
+        "median": 1808.0,
+        "max": 3234
+      },
+      "joint_ms": {
+        "n": 12,
+        "min": 1100,
+        "median": 1989.0,
+        "max": 3498
+      },
+      "position_delta_ms": {
+        "n": 12,
+        "min": 121,
+        "median": 361.0,
+        "max": 1471
+      },
+      "tick_lag_ms": {
+        "n": 12,
+        "min": 0,
+        "median": 0.0,
+        "max": 0
+      },
+      "drop_peak": {
+        "n": 12,
+        "min": 0,
+        "median": 10.5,
+        "max": 41
+      },
+      "segment_gets": {
+        "n": 12,
+        "min": 17,
+        "median": 18.0,
+        "max": 21
+      },
+      "verified": 12,
+      "visual_samples": 12
+    }
+  },
+  "total": {
+    "c38": {
+      "n": 36,
+      "min": 1046,
+      "median": 1883.0,
+      "max": 4209
+    },
+    "c39": {
+      "n": 36,
+      "min": 1000,
+      "median": 1879.5,
+      "max": 3926
+    },
+    "delta": {
+      "n": 36,
+      "min": -1982,
+      "median": -22.0,
+      "max": 622
+    },
+    "drop_difference": {
+      "n": 36,
+      "min": -36,
+      "median": -0.5,
+      "max": 19
+    },
+    "n_slower": 16,
+    "ACCA": {
+      "n": 18,
+      "min": -545,
+      "median": -33.0,
+      "max": 360
+    },
+    "CAAC": {
+      "n": 18,
+      "min": -1982,
+      "median": -10.0,
+      "max": 622
+    },
+    "C38": {
+      "player_seen_ms": {
+        "n": 36,
+        "min": 398,
+        "median": 779.0,
+        "max": 2764
+      },
+      "video_ms": {
+        "n": 11,
+        "min": 415,
+        "median": 614,
+        "max": 1412
+      },
+      "audio_ms": {
+        "n": 18,
+        "min": 496,
+        "median": 686.5,
+        "max": 1620
+      },
+      "first_frame_ms": {
+        "n": 34,
+        "min": 706,
+        "median": 1115.5,
+        "max": 3873
+      },
+      "audio_clock_ms": {
+        "n": 34,
+        "min": 1108,
+        "median": 1772.5,
+        "max": 4200
+      },
+      "joint_ms": {
+        "n": 36,
+        "min": 1046,
+        "median": 1883.0,
+        "max": 4209
+      },
+      "position_delta_ms": {
+        "n": 36,
+        "min": -42453,
+        "median": 159.0,
+        "max": 1341
+      },
+      "tick_lag_ms": {
+        "n": 36,
+        "min": 0,
+        "median": 0.0,
+        "max": 438
+      },
+      "drop_peak": {
+        "n": 36,
+        "min": 0,
+        "median": 12.0,
+        "max": 47
+      },
+      "segment_gets": {
+        "n": 36,
+        "min": 9,
+        "median": 19.0,
+        "max": 26
+      },
+      "verified": 23,
+      "visual_samples": 36
+    },
+    "C39": {
+      "player_seen_ms": {
+        "n": 36,
+        "min": 388,
+        "median": 794.5,
+        "max": 2741
+      },
+      "video_ms": {
+        "n": 13,
+        "min": 469,
+        "median": 705,
+        "max": 2006
+      },
+      "audio_ms": {
+        "n": 17,
+        "min": 472,
+        "median": 717,
+        "max": 2087
+      },
+      "first_frame_ms": {
+        "n": 35,
+        "min": 700,
+        "median": 1253,
+        "max": 3075
+      },
+      "audio_clock_ms": {
+        "n": 35,
+        "min": 1034,
+        "median": 1746,
+        "max": 3266
+      },
+      "joint_ms": {
+        "n": 36,
+        "min": 1000,
+        "median": 1879.5,
+        "max": 3926
+      },
+      "position_delta_ms": {
+        "n": 36,
+        "min": -42277,
+        "median": 233.5,
+        "max": 1471
+      },
+      "tick_lag_ms": {
+        "n": 36,
+        "min": 0,
+        "median": 0.0,
+        "max": 0
+      },
+      "drop_peak": {
+        "n": 36,
+        "min": 0,
+        "median": 7.0,
+        "max": 41
+      },
+      "segment_gets": {
+        "n": 36,
+        "min": 9,
+        "median": 18.0,
+        "max": 26
+      },
+      "verified": 24,
+      "visual_samples": 36
+    }
+  }
+}
