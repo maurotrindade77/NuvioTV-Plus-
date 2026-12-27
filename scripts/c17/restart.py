@@ -49,13 +49,17 @@ def wait_broadcasts(read):
     return result.splitlines()[-1:] == ['All broadcast queues are idle!']
 
 
-def wait_ready(out, old, package):
+def confirm_idle(out):
     entered = time.monotonic()
     idle = wait_broadcasts(shell)
     (out/'broadcasts.json').write_text(json.dumps(dict(
         idle=idle, elapsed_ms=round((time.monotonic()-entered)*1000)))+'\n')
     if not idle:
-        raise SystemExit('Android TV broadcast queues did not confirm idle after reboot')
+        raise SystemExit('Android TV broadcast queues did not confirm idle')
+
+
+def wait_ready(out, old, package):
+    confirm_idle(out)
     # Re-check the user, both packages and the runner after waiting. The stability
     # interval starts here, independently of how long the system queue took.
     begin = time.monotonic()
@@ -222,11 +226,16 @@ def collect(out, expected, status):
                 announced='INSTRUMENTATION_STATUS_CODE: 1' in msg, passed=passed, exit_reason=cause, exit_details=details)
     (out/'restart.json').write_text(json.dumps(info,indent=2)+'\n')
     if not passed or not same:
-        raise SystemExit('Restart failed. See filtered restart.json and instrument.txt')
+        raise SystemExit('Instrumentation failed. See filtered restart.json and instrument.txt')
 
 
 if __name__=='__main__':
-    mode, folder, arg, package, *ADB = sys.argv[1:]
+    mode, folder, *args = sys.argv[1:]
+    if mode == 'idle':
+        ADB = args
+        confirm_idle(Path(folder))
+        sys.exit(0)
+    arg, package, *ADB = args
     if mode=='ready':
         wait_ready(Path(folder),arg,package)
     elif mode=='collect':

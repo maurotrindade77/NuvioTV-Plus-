@@ -143,6 +143,20 @@ class RestartTest(unittest.TestCase):
             self.assertEqual('STARTUP', result['incidents']['anr'][0]['category'])
             self.assertEqual(6, result['incidents']['native']['signal'])
 
+    def test_idle_before_timer_requires_confirmation_and_filters_output(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            for text, ok in [("private", False), ("private\nAll broadcast queues are idle!", True)]:
+                with patch.object(restart, 'shell', return_value=text):
+                    if ok:
+                        restart.confirm_idle(out)
+                    else:
+                        with self.assertRaises(SystemExit):
+                            restart.confirm_idle(out)
+                saved = json.loads((out/'broadcasts.json').read_text())
+                self.assertEqual({'idle', 'elapsed_ms'}, set(saved))
+                self.assertEqual(ok, saved['idle'])
+
     def test_exit_types(self):
         self.assertEqual(7,len(self.logs))
         for code,name in [(3,'LOW_MEMORY'),(4,'CRASH'),(5,'CRASH_NATIVE'),(6,'ANR')]:

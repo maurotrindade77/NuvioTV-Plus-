@@ -126,8 +126,20 @@ check_header() {
     if [[ "$edition" == C ]]; then
         for scale in 0 0.5 1; do
             "${adb[@]}" shell settings put global animator_duration_scale "$scale"
-            "${adb[@]}" shell am instrument -w -r -e class "$package.C32SkipTimerTest" \
-                "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/timer-$scale.txt"
+            # On the disposable TV the font, size and density resets are asynchronous.
+            # Drain pending broadcasts before opening the next instrumentation window.
+            local timer="$out/timer-$scale" boot_id status=0
+            mkdir -p "$timer"
+            python3 "$root/scripts/c17/restart.py" idle "$timer" "${adb[@]}"
+            boot_id=$("${adb[@]}" shell cat /proc/sys/kernel/random/boot_id)
+            "${adb[@]}" logcat -b main -b events -b system -b crash -c
+            "${adb[@]}" shell log -t C38Boot START
+            timeout 120 "${adb[@]}" shell am instrument -w -r -e class "$package.C32SkipTimerTest" \
+                -e listener "$package.C38UpgradeListener" "$test_id/androidx.test.runner.AndroidJUnitRunner" \
+                | tee "$out/timer-$scale.txt" "$timer/instrument.txt" || status=$?
+            timeout 8 "${adb[@]}" shell log -t C38Boot END || status=$?
+            if ! grep -qF 'OK (1 test)' "$timer/instrument.txt"; then sleep 2; fi
+            python3 "$root/scripts/c17/restart.py" collect "$timer" "$boot_id" "$status" "${adb[@]}"
             grep -F 'OK (1 test)' "$out/timer-$scale.txt"
         done
     fi
