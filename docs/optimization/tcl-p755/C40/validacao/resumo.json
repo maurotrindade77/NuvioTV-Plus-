@@ -1,0 +1,106 @@
+{
+  "groups": {
+    "C39": {
+      "ab-delayed": {
+        "n": 24,
+        "verified": 24,
+        "median_marker_ms": 482.46,
+        "ahead_over_1s": 2,
+        "back_over_1s": 0
+      },
+      "ab-shared": {
+        "n": 24,
+        "verified": 24,
+        "median_marker_ms": 350.96,
+        "ahead_over_1s": 0,
+        "back_over_1s": 0
+      },
+      "joint-healthy": {
+        "n": 24,
+        "verified": 0,
+        "median_marker_ms": -41943.665,
+        "ahead_over_1s": 0,
+        "back_over_1s": 24
+      }
+    },
+    "C40": {
+      "ab-delayed": {
+        "n": 24,
+        "verified": 24,
+        "median_marker_ms": 561.875,
+        "ahead_over_1s": 4,
+        "back_over_1s": 0
+      },
+      "ab-shared": {
+        "n": 24,
+        "verified": 24,
+        "median_marker_ms": 395.605,
+        "ahead_over_1s": 0,
+        "back_over_1s": 0
+      },
+      "joint-healthy": {
+        "n": 24,
+        "verified": 0,
+        "median_marker_ms": -41888.625,
+        "ahead_over_1s": 0,
+        "back_over_1s": 24
+      }
+    }
+  },
+  "runs": {
+    "primeira": {
+      "switches": 98,
+      "returns_ms": {
+        "ba-proof": 223.5,
+        "ba-clock": -5502.5
+      },
+      "quality": {
+        "samples": 12233,
+        "speed_errors": 0,
+        "unknown": 1,
+        "lower_or_other": 0,
+        "renderer_unknown": 1,
+        "renderer_other": 0,
+        "video_unknown": 1,
+        "audio_unknown": 1,
+        "video_zero": 0
+      },
+      "startup": {},
+      "migrations": 6,
+      "max_bound_to_attach_ms": 2203
+    },
+    "segunda": {
+      "switches": 98,
+      "returns_ms": {
+        "ba-proof": 409.17,
+        "ba-clock": -5944.58
+      },
+      "quality": {
+        "samples": 12197,
+        "speed_errors": 0,
+        "unknown": 0,
+        "lower_or_other": 0,
+        "renderer_unknown": 0,
+        "renderer_other": 0,
+        "video_unknown": 0,
+        "audio_unknown": 0,
+        "video_zero": 0
+      },
+      "startup": {
+        "tcl-upgrade-ASK-false": {
+          "startup_extensions": [
+            {
+              "ms": 15669,
+              "extra_ms": 8017
+            }
+          ]
+        }
+      },
+      "migrations": 6,
+      "max_bound_to_attach_ms": 10739
+    }
+  },
+  "pairs": 72,
+  "median_difference_ms": 21.0,
+  "slower": 38
+}

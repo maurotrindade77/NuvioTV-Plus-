@@ -1,0 +1,16 @@
+case,status,eligible,calls,server,elapsed_ms,bytes
+off,SKIPPED,false,0,0,0,0
+cold,UNIQUE,true,8,8,1491,1261410
+warm,UNIQUE,true,8,8,480,1261410
+warm2,UNIQUE,true,8,8,538,1261410
+warm3,UNIQUE,true,8,8,354,1261410
+duplicate,AMBIGUOUS,false,9,9,350,1262914
+mutable,UNIQUE,false,8,8,348,1261410
+redirect,REFUSED,false,1,1,16,0
+unauthorized,REFUSED,false,1,1,44,0
+retry,REFUSED,false,1,1,160,0
+private,REFUSED,false,1,1,134,0
+range200,NO_CLOCK,false,2,2,154,494
+cancel,CANCELLED,false,2,2,121,494
+slow,EXPIRED,false,3,3,1605,1998
+warm4,UNIQUE,true,8,8,462,1261410

@@ -1,0 +1,51 @@
+{
+  "revision": "c5101ec5405fea6d6cb7f1e4f5c04f574ca1e66f",
+  "run": 52056010042,
+  "headers": [
+    "header-1080-1.0-A",
+    "header-1080-1.25-A",
+    "header-720-1.0-A",
+    "header-720-1.25-A",
+    "header-1080-1.0-C",
+    "header-1080-1.25-C",
+    "header-720-1.0-C",
+    "header-720-1.25-C"
+  ],
+  "timers": [
+    {
+      "scale": "0",
+      "pid": 5704,
+      "idle_ms": 26,
+      "test_ms": 19838,
+      "incidents": {}
+    },
+    {
+      "scale": "0.5",
+      "pid": 5815,
+      "idle_ms": 36,
+      "test_ms": 21988,
+      "incidents": {
+        "startup_extensions": [
+          {
+            "ms": 16123,
+            "extra_ms": 6557
+          }
+        ]
+      }
+    },
+    {
+      "scale": "1",
+      "pid": 5942,
+      "idle_ms": 44,
+      "test_ms": 22135,
+      "incidents": {
+        "startup_extensions": [
+          {
+            "ms": 16601,
+            "extra_ms": 7335
+          }
+        ]
+      }
+    }
+  ]
+}
