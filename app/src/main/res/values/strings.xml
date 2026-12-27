@@ -3689,6 +3689,11 @@
     <string name="live_skip_repeat">Skip repeated footage</string>
     <string name="live_skip_repeat_hint">Open Sources to skip repeated footage.</string>
     <string name="live_return_source">Previous source</string>
+    <string name="live_checked_switch">Check before switching</string>
+    <string name="live_checked_wait">Checking the scene. If the check fails, the current source keeps playing.</string>
+    <string name="live_checked_cancel">Cancel check</string>
+    <string name="live_checked_expired">The check expired. Check again or stay here to avoid a possible jump.</string>
+    <string name="live_checked_kept">Could not verify a safe position. Kept the current source. Switching manually may skip or repeat part of the program.</string>
     <string name="live_change_title">Switch live source?</string>
     <string name="live_checking">Checking the scene while this source keeps playing. Switching may repeat or skip a scene.</string>
     <string name="live_short">Too little live video is available after this scene. Switching may replay part of the broadcast.</string>

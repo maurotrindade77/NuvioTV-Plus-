@@ -91,11 +91,13 @@ internal class HlsReverseOverlap(
         cancelled = true
         if (admission == "READING") admission = "INTERRUPTED"
     }
-    fun suggest(proof: HlsSceneAudit.Evidence, until: Long) {
+    fun suggest(proof: HlsSceneAudit.Evidence, until: Long): Boolean {
         if (proof.source.same(HlsSceneAudit.Origin(source,offsetUs,programStartUs))) {
             suggestion = proof
             deadline = until
+            return true
         }
+        return false
     }
 
     private fun plan(p: HlsMediaPlaylist): Plan? {

@@ -27,8 +27,11 @@ internal class HlsSourceHandoff private constructor(
             !HlsSceneAudit.selected(manifest) || !HlsSceneAudit.eligible(p) || !HlsSceneAudit.eligible(old) ||
             p.discontinuitySequence != old.discontinuitySequence || currentMs !in 0 until p.durationUs / 1000)
             return null
-        val shared = sharedPosition(old,p,position)?.takeIf { at ->
-            captured?.let { overlap.uniqueBody(p,at,it.part) } == true
+        val shared = sharedPosition(old,p,position,includeShort = true)?.let { at ->
+            val scene = captured ?: return@let null
+            if (!overlap.uniqueBody(p,at,scene.part)) return@let null
+            val segment = p.segments.lastOrNull { it.relativeStartTimeUs <= at * 1000 } ?: return@let null
+            HlsLiveOverlap.safeReplayPoint(p,segment.relativeStartTimeUs,at * 1000)
         }
         val target = shared ?: proof?.repeated(p,old,position) ?: return null
         return target.takeIf { it - currentMs >= 2000L && HlsLiveOverlap.safeTail(p,it*1000) }

@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.player
 import android.net.Uri
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import com.nuvio.tv.core.network.bindMediaOrigin
 import com.nuvio.tv.ui.screens.player.HlsSceneAudit.Status
 import okhttp3.Call
@@ -30,6 +31,9 @@ internal class HlsSceneProbe(private val root: HttpUrl, base: OkHttpClient,
     var immutable = true
         private set
     var publication: HlsMediaPlaylist? = null
+        private set
+
+    var master = false
         private set
 
     private val client = base.newBuilder().bindMediaOrigin(root,emptyMap())
@@ -99,9 +103,22 @@ internal class HlsSceneProbe(private val root: HttpUrl, base: OkHttpClient,
             else -> Status.REFUSED
         })
         return try {
+            val parser = HlsPlaylistParser()
             val raw = fetch(root,false,true) ?: return refused()
-            val p = HlsPlaylistParser().parse(Uri.parse(root.toString()),raw.inputStream()) as? HlsMediaPlaylist
-                ?: return HlsSceneAudit.Result(Status.VARIANT)
+            val first = parser.parse(Uri.parse(root.toString()),raw.inputStream())
+            val p = when (first) {
+                is HlsMediaPlaylist -> first
+                is HlsMultivariantPlaylist -> {
+                    // One hop only. Never pick an arbitrary ABR rendition or inherit
+                    // credentials. The child consumes the same byte/call/time budget.
+                    master = true
+                    val child = singleChild(root, first) ?: return HlsSceneAudit.Result(Status.VARIANT)
+                    val body = fetch(child,false,true) ?: return refused()
+                    parser.parse(Uri.parse(child.toString()),body.inputStream()) as? HlsMediaPlaylist
+                        ?: return HlsSceneAudit.Result(Status.VARIANT)
+                }
+                else -> return refused()
+            }
             publication = p
             val result = HlsSceneAudit.check(from,p,p.segments.size-3,::active) { id, prefix ->
                 val url = id.resource.toHttpUrlOrNull() ?: return@check null
@@ -120,6 +137,19 @@ internal class HlsSceneProbe(private val root: HttpUrl, base: OkHttpClient,
         const val MAX_MS = 1600L
         const val MAX_BYTES = 2 * 1024 * 1024
         const val MAX_CALLS = 12 // playlist + anchor + at most eight parts + two exclusions
+        // Leave the original short startup interval available to the normal
+        // loader. Never turn this reserve into an extension of the audit.
+        fun canCommit(until: Long, now: Long) =
+            now >= 0 && until > now && until - now in 800L..MAX_MS
+
+        fun singleChild(root: HttpUrl, master: HlsMultivariantPlaylist): HttpUrl? {
+            if (master.audios.isNotEmpty() || master.videos.isNotEmpty() ||
+                master.subtitles.isNotEmpty() || master.sessionKeyDrmInitData.isNotEmpty() ||
+                master.variableDefinitions.isNotEmpty()) return null
+            val child = master.variants.singleOrNull()?.url?.toString()?.toHttpUrlOrNull() ?: return null
+            return child.takeIf { it != root && allowed(root,it) && it.encodedPath.endsWith(".m3u8",true) }
+        }
+
         fun allowed(origin: HttpUrl, url: HttpUrl) = origin.isHttps && url.isHttps &&
             url.host == origin.host && url.port == origin.port &&
             listOf(origin,url).all { it.username.isEmpty() && it.password.isEmpty() &&

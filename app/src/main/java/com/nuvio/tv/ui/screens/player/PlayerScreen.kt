@@ -2143,6 +2143,7 @@ fun PlayerScreen(
                         }
                     },
                     review = viewModel.controller::reviewLiveScene,
+                    onCheckedSwitch = viewModel.controller::switchCheckedLiveSource,
                     onSkipLiveRepeat = viewModel.controller::skipLiveRepeat,
                     onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
                     modifier = Modifier.align(Alignment.CenterEnd)

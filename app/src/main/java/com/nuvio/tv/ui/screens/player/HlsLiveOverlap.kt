@@ -251,10 +251,11 @@ internal class HlsLiveOverlap {
                 p.discontinuitySequence != old.discontinuitySequence) return null
             val i = p.segments.indices.singleOrNull { identity(p,it) == evidence.id } ?: return null
             if (p.segments.count { it.durationUs == evidence.id.durationUs } != 1) return null
-            val at = p.segments[i].relativeStartTimeUs + evidence.offsetUs
-            if (!safeTail(p,at) || old.hasProgramDateTime && p.hasProgramDateTime &&
+            val start = p.segments[i].relativeStartTimeUs
+            val at = start + evidence.offsetUs
+            if (old.hasProgramDateTime && p.hasProgramDateTime &&
                 kotlin.math.abs(old.startTimeUs + position*1000 - p.startTimeUs - at) > 1000) return null
-            return at / 1000
+            return safeReplayPoint(p, start, at)
         }
 
         internal fun begin(id: RepairSegment, length: Long, window: HlsMediaPlaylist? = null): Reader? {
@@ -447,6 +448,17 @@ internal class HlsLiveOverlap {
         internal fun identity(p: HlsMediaPlaylist, i: Int) = RepairSegment(
             p.baseUri, p.mediaSequence + i, p.discontinuitySequence, p.segments[i].durationUs,
             UriUtil.resolve(p.baseUri, p.segments[i].url))
+        // Explicit repeat skip only. Never jump out of the proven body, past
+        // the original scene or into the live safety margin. Round down so
+        // converting to player milliseconds cannot move the target forward.
+        fun safeReplayPoint(p: HlsMediaPlaylist, startUs: Long, sceneUs: Long): Long? {
+            if (!continuous(p) || sceneUs !in startUs until p.durationUs) return null
+            val body = p.segments.singleOrNull { it.relativeStartTimeUs == startUs } ?: return null
+            if (sceneUs - startUs >= body.durationUs) return null
+            val ms = minOf(sceneUs, p.durationUs - (2 * p.targetDurationUs + 1_500_000L)) / 1000
+            return ms.takeIf { it * 1000 >= startUs && safeTail(p,it * 1000) }
+        }
+
         fun safeTail(p: HlsMediaPlaylist, t: Long) = p.targetDurationUs in 1..60_000_000L &&
             t >= 0 && p.durationUs - t >= 2 * p.targetDurationUs + 1_500_000L
     }

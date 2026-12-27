@@ -3541,6 +3541,11 @@
     <string name="live_skip_repeat">Pular trecho repetido</string>
     <string name="live_skip_repeat_hint">Para pular o trecho repetido, abra Fontes.</string>
     <string name="live_return_source">Voltar à fonte anterior</string>
+    <string name="live_checked_switch">Verificar antes de trocar</string>
+    <string name="live_checked_wait">Verificando a cena. Se a verificação falhar, a fonte atual continuará tocando.</string>
+    <string name="live_checked_cancel">Cancelar verificação</string>
+    <string name="live_checked_expired">A verificação expirou. Verifique de novo ou mantenha a fonte atual para evitar um possível salto.</string>
+    <string name="live_checked_kept">Não foi possível confirmar uma posição segura. Mantive a fonte atual. A troca manual pode pular ou repetir uma cena.</string>
     <string name="live_change_title">Trocar de fonte ao vivo?</string>
     <string name="live_checking">Verificando a cena sem interromper a fonte atual. A troca pode repetir ou pular uma cena.</string>
     <string name="live_short">Há pouca transmissão disponível após esta cena. A troca pode repetir um trecho.</string>

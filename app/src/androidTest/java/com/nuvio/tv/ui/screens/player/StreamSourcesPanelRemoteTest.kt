@@ -184,6 +184,51 @@ class StreamSourcesPanelRemoteTest {
         compose.runOnIdle { assertEquals(listOf(other),selected) }
     }
 
+    @Test fun checkedChoiceRefreshesExpiredEvidenceOnceAndStaysOnFailure() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val first = source("First 720p", "")
+        val other = source("Second 1080p", "")
+        val state = PlayerUiState(contentType = "channel", isLive = true, isPlaying = true,
+            isBuffering = false, showSourcesPanel = true, currentVideoId = "live",
+            currentStreamUrl = first.url, currentStreamAddonName = first.addonName,
+            sourceAllStreams = listOf(first,other), sourceAvailableAddons = listOf("Fixture"))
+        val filters = ManualStreamFilters()
+        var reviews = 0
+        var selected = 0
+        compose.setContent {
+            NuvioTheme {
+                StreamSourcesSidePanel(uiState = filters.projectPlayerSources(state), currentFilename = null,
+                    streamsFocusRequester = remember { FocusRequester() },
+                    onClose = {}, onReload = {}, onAddonFilterSelected = {},
+                    onManualFilterSelected = {}, onClearFilters = {}, onStreamSelected = { selected++ },
+                    onCheckedSwitch = { selected++; true },
+                    review = { _, update ->
+                        update(HlsSceneAudit.Status.CHECKING)
+                        reviews++
+                        update(if (reviews == 1) HlsSceneAudit.Status.EXPIRED else HlsSceneAudit.Status.AMBIGUOUS)
+                    }, modifier = Modifier.fillMaxSize())
+            }
+        }
+        compose.onNodeWithText("Second 1080p").performSemanticsAction(SemanticsActions.RequestFocus)
+            .assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        fun waitFor(id: Int) = compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(context.getString(id)).fetchSemanticsNodes().size == 1
+        }
+        waitFor(R.string.live_checked_expired)
+        val stay = compose.onNodeWithText(context.getString(R.string.live_change_stay))
+        stay.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText(context.getString(R.string.live_change_accept))
+            .assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText(context.getString(R.string.live_checked_switch))
+            .assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        waitFor(R.string.live_checked_kept)
+        stay.assertIsFocused()
+        compose.runOnIdle {
+            assertEquals(2,reviews)
+            assertEquals(0,selected)
+        }
+    }
+
     private fun source(name: String, description: String) = Stream(
         name, null, description, "https://fixture.invalid/${name.replace(' ', '-')}",
         null, null, null, null, null, "Fixture", null,

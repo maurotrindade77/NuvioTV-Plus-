@@ -2274,11 +2274,7 @@ fun PlayerRuntimeController.onEvent(
         }
         is PlayerEvent.OnSourceStreamSelected -> {
             val offer = liveSceneOffer?.takeIf { it.stream === event.stream && it.valid() }
-            liveSceneOffer = null
-            newPlaybackCommand(replace = true)
-            markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)
-            beginStreamFallbackSession(event.stream, _uiState.value.sourceFallbackCandidates())
-            switchToSourceStream(event.stream, manual = true, review = offer)
+            commitLiveSelection(event.stream,offer)
         }
         PlayerEvent.OnDismissTransientOverlay -> {
             _uiState.update {

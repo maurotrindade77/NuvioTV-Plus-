@@ -942,6 +942,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     renewalResume: RenewalResume? = null,
     manual: Boolean = false,
     review: LiveSceneOffer? = null,
+    checked: CheckedLiveSwitch? = null,
 ) {
     if (resolveUsenetForSwitch(stream, fromEpisodePanel = false)) return
     sourceStreamsScope?.cancel()
@@ -1042,16 +1043,16 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
 
-    val resumePositionMs = if (renewalResume == null) currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
+    val resumePositionMs = checked?.positionMs ?: if (renewalResume == null) currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
         else renewalResume.position ?: 0L
-    val liveHandoff = if (com.nuvio.tv.BuildConfig.FLAVOR == "full" && renewalResume == null &&
+    val liveHandoff = checked?.transfer ?: if (com.nuvio.tv.BuildConfig.FLAVOR == "full" && renewalResume == null &&
         streamFallbackResumePosition == null && LivePlaybackUiPolicy.isLiveContentType(contentType)) {
         _exoPlayer?.let { HlsSourceHandoff.capture(it, resumePositionMs, playbackRecoverySession.userLiveDelay || userPausedManually,
             exoHttpAttempt?.hls?.repair?.overlap) }
     } else null
     if (liveHandoff != null && manual && currentStreamUrl != url) {
         liveHandoff.returnOption = LiveSourceReturn(_uiState.value)
-        if (review != null && review.stream === stream && stream.url == url) {
+        if (checked == null && review != null && review.stream === stream && stream.url == url) {
             liveHandoff.proof?.reverse?.suggest(review.proof, review.until)
         }
     }

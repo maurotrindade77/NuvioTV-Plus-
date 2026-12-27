@@ -83,6 +83,7 @@ internal fun StreamSourcesSidePanel(
     onStreamSelected: (Stream) -> Unit,
     onExpandStreams: () -> Unit = {},
     onSkipLiveRepeat: () -> Unit = {},
+    onCheckedSwitch: ((Stream) -> Boolean)? = null,
     review: (suspend (Stream, (HlsSceneAudit.Status) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -126,7 +127,31 @@ internal fun StreamSourcesSidePanel(
             LaunchedEffect(target) { proposed = null }
         } else {
             var status by remember(target) { mutableStateOf(HlsSceneAudit.Status.UNAVAILABLE) }
-            LaunchedEffect(target) { review?.invoke(target) { status = it } }
+            // A checked choice waits only on the dialog. The original source
+            // keeps playing. No timer, retry or stale callback may choose for us.
+            var round by remember(target) { mutableStateOf(0) }
+            var waiting by remember(target) { mutableStateOf(false) }
+            var kept by remember(target) { mutableStateOf(false) }
+            fun finishChecked(result: HlsSceneAudit.Status) {
+                if (!waiting || proposed !== target || result == HlsSceneAudit.Status.CHECKING) return
+                waiting = false
+                if (result == HlsSceneAudit.Status.UNIQUE && onCheckedSwitch?.invoke(target) == true) {
+                    proposed = null
+                } else {
+                    kept = true
+                }
+            }
+            val launchRound = round
+            LaunchedEffect(target,launchRound) {
+                review?.invoke(target) { result ->
+                    if (round == launchRound && proposed === target) {
+                        status = result
+                        finishChecked(result)
+                    }
+                }
+                if (round == launchRound && proposed === target && waiting)
+                    finishChecked(HlsSceneAudit.Status.UNAVAILABLE)
+            }
             androidx.compose.ui.window.Dialog(onDismissRequest = { proposed = null }) {
                 val stay = remember { FocusRequester() }
                 Column(Modifier.width(440.dp).clip(RoundedCornerShape(20.dp))
@@ -134,7 +159,10 @@ internal fun StreamSourcesSidePanel(
                     verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Text(stringResource(R.string.live_change_title), style = MaterialTheme.typography.headlineSmall,
                         color = NuvioTheme.colors.TextPrimary)
-                    Text(stringResource(when (status) {
+                    Text(stringResource(if (kept) R.string.live_checked_kept
+                        else if (waiting) R.string.live_checked_wait
+                        else when (status) {
+                        HlsSceneAudit.Status.EXPIRED -> R.string.live_checked_expired
                         HlsSceneAudit.Status.CHECKING -> R.string.live_checking
                         HlsSceneAudit.Status.SHORT_TAIL -> R.string.live_short
                         HlsSceneAudit.Status.UNIQUE -> R.string.live_candidate
@@ -152,8 +180,28 @@ internal fun StreamSourcesSidePanel(
                             onStreamSelected(target)
                         }
                     }, isPrimary = false)
+                    if (onCheckedSwitch != null && review != null && !kept && !uiState.tunnelingEnabled) {
+                        DialogButton(stringResource(if (waiting) R.string.live_checked_cancel else R.string.live_checked_switch), {
+                            if (waiting) {
+                                waiting = false
+                                proposed = null
+                            } else if (proposed === target) {
+                                waiting = true
+                                when (status) {
+                                    HlsSceneAudit.Status.CHECKING -> Unit
+                                    // One fresh, explicit request after a lapse. The old
+                                    // proof is gone. Never reset its clock or poll the server.
+                                    HlsSceneAudit.Status.EXPIRED -> {
+                                        status = HlsSceneAudit.Status.CHECKING
+                                        round++
+                                    }
+                                    else -> finishChecked(status)
+                                }
+                            }
+                        }, isPrimary = false)
+                    }
                 }
-                LaunchedEffect(Unit) { stay.requestFocus() }
+                LaunchedEffect(kept) { stay.requestFocus() }
             }
         }
     }

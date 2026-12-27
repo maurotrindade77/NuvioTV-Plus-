@@ -3508,6 +3508,11 @@
     <string name="live_skip_repeat">Saltar trecho repetido</string>
     <string name="live_skip_repeat_hint">Para saltar o trecho repetido, abra Fontes.</string>
     <string name="live_return_source">Voltar à fonte anterior</string>
+    <string name="live_checked_switch">Verificar antes de mudar</string>
+    <string name="live_checked_wait">A verificar a cena. Se a verificação falhar, a fonte atual continuará a reproduzir.</string>
+    <string name="live_checked_cancel">Cancelar verificação</string>
+    <string name="live_checked_expired">A verificação expirou. Volte a verificar ou mantenha a fonte atual para evitar um possível salto.</string>
+    <string name="live_checked_kept">Não foi possível confirmar uma posição segura. Mantive a fonte atual. A mudança manual pode saltar ou repetir uma cena.</string>
     <string name="live_change_title">Mudar de fonte em direto?</string>
     <string name="live_checking">A verificar a cena sem interromper a fonte atual. A mudança pode repetir ou saltar uma cena.</string>
     <string name="live_short">Há pouca transmissão disponível após esta cena. A mudança pode repetir um excerto.</string>
