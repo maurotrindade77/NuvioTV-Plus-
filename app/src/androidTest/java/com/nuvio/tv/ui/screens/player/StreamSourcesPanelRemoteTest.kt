@@ -24,7 +24,6 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
@@ -163,11 +162,22 @@ class StreamSourcesPanelRemoteTest {
                     modifier = Modifier.fillMaxSize())
             }
         }
-        compose.onNodeWithText("Second 1080p").performClick()
-        val stay = compose.onNodeWithText(context.getString(R.string.live_change_stay))
+        val label = context.getString(R.string.live_change_stay)
+        fun openFromRemote() {
+            compose.onNodeWithText("Second 1080p")
+                .performSemanticsAction(SemanticsActions.RequestFocus)
+                .assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+            // The TV dialog is hosted in a separate Android window. Never assign focus to its buttons here.
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText(label).fetchSemanticsNodes().size == 1
+            }
+            compose.runOnIdle { assertTrue(selected.isEmpty()) }
+        }
+        openFromRemote()
+        val stay = compose.onNodeWithText(label)
         stay.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.runOnIdle { assertEquals(1,closed); assertTrue(selected.isEmpty()) }
-        compose.onNodeWithText("Second 1080p").performClick()
+        openFromRemote()
         stay.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithText(context.getString(R.string.live_change_accept))
             .assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
