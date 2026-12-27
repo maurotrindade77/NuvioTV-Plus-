@@ -30,6 +30,7 @@ internal fun PlayerRuntimeController.newPlaybackCommand(seek: Long? = null, repl
     exoHttpAttempt?.hls?.repair?.invalidate()
     exoHttpAttempt?.sceneProbe?.cancel()
     liveSceneOffer = null
+    clearLiveRepeat()
     exoHttpAttempt?.hls?.repair?.overlap?.cancelStart()
     cancelLiveLookup()
     playbackRecovery?.apply {

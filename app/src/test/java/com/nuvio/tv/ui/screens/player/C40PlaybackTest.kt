@@ -27,7 +27,7 @@ class C40PlaybackTest {
     private fun packet(header: String) = ByteArray(188) { -1 }.also { bytes ->
         header.split(' ').forEachIndexed { i, h -> bytes[i] = h.toInt(16).toByte() }
     }
-    private fun clip(i: Int): ByteArray {
+    internal fun clip(i: Int): ByteArray {
         val pat = packet("47 40 00 10 00 00 b0 0d 00 01 c1 00 00 00 01 f0 00 2a b1 04 b2")
         val pmt = packet("47 50 00 10 00 02 b0 17 00 01 c1 00 00 e1 00 f0 00 1b e1 00 f0 00 0f e1 01 f0 00 2f 44 b9 9b")
         val audio = packet("47 41 01 10 00 00 01 c0")

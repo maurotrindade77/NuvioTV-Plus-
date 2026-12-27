@@ -13,6 +13,7 @@ internal class HlsReverseOverlap(
     private val source: HlsLiveOverlap.Part,
     private val offsetUs: Long,
     private val programStartUs: Long?,
+    private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() },
 ) {
     private data class Plan(val ids: List<RepairSegment>, val startUs: Long)
     private var reading: Plan? = null
@@ -26,10 +27,70 @@ internal class HlsReverseOverlap(
     @Volatile var status = "NONE"
         private set
 
-    // A preflight can narrow the search only on an unchanged, immutable publication.
+    // A preflight may narrow an immutable publication or its revalidated sliding window.
     // The actual player must still load the entire group in order and verify its SHA-256.
     private var suggestion: HlsSceneAudit.Evidence? = null
     private var deadline = 0L
+    // Immutable Media3 snapshots, accessed only on the playback thread.
+    private var checkedWindow: HlsMediaPlaylist? = null
+    @Volatile var admission = "NONE"
+        private set
+    @Volatile var admittedMs: Long? = null
+        private set
+    @Volatile private var cancelled = false
+    @Volatile var rebased = false
+        private set
+    val claimed get() = admission != "NONE" && admission != "STALE" && admission != "EXPIRED_BEFORE_OPEN"
+    fun cancel() { cancelled = true }
+
+    // Only a manual switch with an immutable, unique preflight may override
+    // the first read. Never initiate a transfer on a later refresh.
+    fun firstReadUs(p: HlsMediaPlaylist): Long? {
+        if (suggestion == null || manualStart == null || cancelled || admission != "NONE") return null
+        val group = plan(p)
+        if (group == null) {
+            cancelled = true
+            admission = if (expired()) "EXPIRED_BEFORE_OPEN" else "STALE"
+            return null
+        }
+        checkedWindow = p
+        admission = "READING"
+        return group.startUs
+    }
+
+    private fun expired() = now() >= deadline
+
+    /** Playback thread, before either renderer has received a sample. */
+    fun resolveUs(p: HlsMediaPlaylist?, fallbackUs: Long): Long? {
+        if (admission != "READING") return null
+        val reason = when {
+            cancelled -> "CANCELLED"
+            expired() -> "EXPIRED"
+            p == null || (p !== checkedWindow && plan(p) == null) -> "CHANGED"
+            status in TERMINAL && status != "MATCH" -> status
+            status != "MATCH" -> {
+                checkedWindow = p
+                return null
+            }
+            else -> {
+                val target = destination(p)
+                if (target != null && !expired() && !cancelled) {
+                    admittedMs = target
+                    admission = "CONFIRMED"
+                    return target * 1000
+                }
+                "REJECTED"
+            }
+        }
+        cancelled = true
+        admission = reason
+        return fallbackUs
+    }
+
+    fun interrupt() {
+        cancelled = true
+        if (admission == "READING") admission = "INTERRUPTED"
+    }
     fun suggest(proof: HlsSceneAudit.Evidence, until: Long) {
         if (proof.source.same(HlsSceneAudit.Origin(source,offsetUs,programStartUs))) {
             suggestion = proof
@@ -45,10 +106,12 @@ internal class HlsReverseOverlap(
         val ids = p.segments.indices.map { HlsLiveOverlap.identity(p, it) }
         if (ids.map { it.resource }.toSet().size != ids.size) return null
         suggestion?.let { evidence ->
-            if (android.os.SystemClock.elapsedRealtime() >= deadline ||
-                !evidence.current(p,HlsSceneAudit.Origin(source,offsetUs,programStartUs)) ||
-                !evidence.safe(p,offsetUs)) return null
-            return Plan(ids.slice(evidence.group),p.segments[evidence.group.first].relativeStartTimeUs)
+            if (expired() || cancelled) return null
+            val range = evidence.revalidate(p,HlsSceneAudit.Origin(source,offsetUs,programStartUs)) ?: return null
+            val start = p.segments[range.first].relativeStartTimeUs
+            if (!HlsLiveOverlap.safeTail(p,start+offsetUs)) return null
+            if (range != evidence.group) rebased = true
+            return Plan(ids.slice(range),start)
         }
         var result: Plan? = null
         for (i in ids.indices) {
@@ -72,7 +135,7 @@ internal class HlsReverseOverlap(
     // Called on the loader thread. Each transfer must finish before its successor.
     @Synchronized fun begin(p: HlsMediaPlaylist, id: RepairSegment, length: Long,
                             active: () -> Boolean, notify: () -> Unit): Transfer? {
-        if (id.durationUs >= source.id.durationUs || status in TERMINAL) return null
+        if (cancelled || id.durationUs >= source.id.durationUs || status in TERMINAL) return null
         if (reading == null) {
             val candidate = plan(p)
             if (candidate == null) {
@@ -94,17 +157,17 @@ internal class HlsReverseOverlap(
             }
             return null
         }
-        if (length > remaining || group != plan(p)) {
+        if (length > remaining || group.ids != plan(p)?.ids) {
             status = "CHANGED"
             watch?.finished = true
             return null
         }
-        if (next == 0) watch = manualStart?.watch()
+        if (next == 0 && !claimed) watch = manualStart?.watch()
         status = "PARTIAL"
         busy = true
         return Transfer(digest, watch) {
             synchronized(this) {
-                if (!active() || !busy || status != "PARTIAL") return@synchronized
+                if (cancelled || !active() || !busy || status != "PARTIAL") return@synchronized
                 busy = false
                 remaining -= length
                 next++

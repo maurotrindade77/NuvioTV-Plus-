@@ -3,6 +3,8 @@ package com.nuvio.tv.ui.screens.player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UriUtil
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MediaPeriod
+import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.source.WrappingMediaSource
 import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
@@ -26,40 +28,95 @@ internal class HlsLiveOverlap {
     @Volatile private var incoming: Proof? = null
     private val firstManifest = CountDownLatch(1)
 
+    private var revisions = 0
+    private var completed = 0
+    private var discarded = 0
+    private var captureState = "NONE"
+    private var generation = 0L
+
+    @Synchronized fun summary() =
+        "revisions=$revisions bodies=$completed rejected=$discarded capture=$captureState"
+
     @Synchronized fun applied(manifest: HlsManifest?) {
         val before = playlist
+        if (before != null && manifest != null &&
+            before.mediaPlaylist.baseUri == manifest.mediaPlaylist.baseUri &&
+            before.mediaPlaylist.discontinuitySequence == manifest.mediaPlaylist.discontinuitySequence &&
+            before.mediaPlaylist.mediaSequence > manifest.mediaPlaylist.mediaSequence) return
+        publish(manifest)
+    }
+
+    private fun publish(manifest: HlsManifest?) {
+        val before = playlist
+        if (before === manifest) return
+        revisions++
         if (before != null && (manifest == null || before.mediaPlaylist.baseUri != manifest.mediaPlaylist.baseUri ||
                 before.mediaPlaylist.discontinuitySequence != manifest.mediaPlaylist.discontinuitySequence)) {
             parts.clear()
+            generation++
         }
         playlist = manifest?.takeIf { continuous(it.mediaPlaylist) }
+        if (manifest != null && playlist == null) {
+            parts.clear()
+            generation++
+        }
         if (manifest != null) firstManifest.countDown()
     }
 
-    // Observe the existing Media3 timeline before it can start a media period. A busy
-    // application looper can otherwise miss the first TS body. This is ONLY a reader
-    // hint. Handoff still requires the actual applied playlist, byte match and safe tail.
+    // On the playback thread Media3 publishes the playlist before the next
+    // load. The application callback may arrive after the whole TS body.
+    // Only a matching applied identity can later supply a capture.
     fun observeFirstTimeline(child: MediaSource): MediaSource {
         if (incoming == null && !live) return child
         return object : WrappingMediaSource(child) {
+            private var window: HlsReturnWindow? = null
+            private var first = true
+            private var period: HlsReturnPeriod? = null
+
             override fun onChildSourceInfoRefreshed(newTimeline: Timeline) {
-                if ((incoming != null || live) && playlist == null && newTimeline.windowCount == 1) {
-                    val manifest = newTimeline.getWindow(0, Timeline.Window()).manifest as? HlsManifest
-                    if (manifest != null) preview(manifest)
-                }
+                val w = if (newTimeline.windowCount == 1)
+                    newTimeline.getWindow(0, Timeline.Window()) else null
+                val manifest = w?.manifest as? HlsManifest
+                if (manifest != null) preview(manifest) else applied(null)
+                window = if (newTimeline.periodCount == 1 && w != null) HlsReturnWindow.read(w) else null
+                period?.refresh(window)
                 super.onChildSourceInfoRefreshed(newTimeline)
+            }
+
+            override fun createPeriod(id: MediaSource.MediaPeriodId, allocator: Allocator, startPositionUs: Long): MediaPeriod {
+                val current = window
+                val reverse = incoming?.reverse
+                val initial = first
+                first = false
+                if (initial && !id.isAd && reverse != null && current?.playlist != null &&
+                    startPositionUs == current.offsetUs + current.defaultUs) {
+                    val start = reverse.firstReadUs(current.playlist)
+                    if (start != null) {
+                        val at = current.offsetUs + start
+                        return HlsReturnPeriod(super.createPeriod(id,allocator,at),reverse,at,current)
+                            .also { period = it }
+                    }
+                }
+                return super.createPeriod(id,allocator,startPositionUs)
+            }
+
+            override fun releasePeriod(mediaPeriod: MediaPeriod) {
+                if (mediaPeriod === period) {
+                    period = null
+                    super.releasePeriod(mediaPeriod.child)
+                } else super.releasePeriod(mediaPeriod)
             }
         }
     }
 
     @Synchronized internal fun preview(manifest: HlsManifest) {
-        if ((incoming != null || live) && firstManifest.count != 0L && continuous(manifest.mediaPlaylist)) {
-            playlist = manifest
-            firstManifest.countDown()
-        }
+        if (incoming != null || live) publish(manifest)
     }
 
-    fun cancelStart() { incoming?.startup?.release() }
+    fun cancelStart() {
+        incoming?.reverse?.cancel()
+        incoming?.startup?.release()
+    }
     fun timeShifted() { enabled = true }
     fun expect(proof: Proof?) {
         if (incoming !== proof) incoming?.startup?.release()
@@ -67,12 +124,27 @@ internal class HlsLiveOverlap {
         if (proof == null) firstManifest.countDown()
     }
 
-    @Synchronized private fun store(part: Part) {
-        val current = playlist?.mediaPlaylist ?: return
-        if (part.id.playlist != current.baseUri || part.id.discontinuity != current.discontinuitySequence) return
+    @Synchronized private fun store(part: Part, opened: Long) {
+        val current = playlist?.mediaPlaylist
+        val index = if (current == null) -1L else part.id.sequence - current.mediaSequence
+        if (generation != opened || current == null || index !in 0L until current.segments.size.toLong() ||
+            identity(current,index.toInt()) != part.id) {
+            reject("CHANGED")
+            return
+        }
+        completed++
+        captureState = "BOUND"
         parts.removeAll { it.id == part.id }
         if (parts.size == MAX_PARTS) parts.removeFirst()
         parts.addLast(part)
+    }
+
+    @Synchronized fun uniqueBody(p: HlsMediaPlaylist, targetMs: Long, source: Part): Boolean {
+        val i = p.segments.indexOfLast { it.relativeStartTimeUs <= targetMs * 1000 }
+        if (i < 0) return false
+        val id = identity(p,i)
+        val match = parts.singleOrNull { it.hash.contentEquals(source.hash) } ?: return false
+        return match.id == id && match.length == source.length && source.id.resource == id.resource
     }
 
     @Synchronized fun origin(manifest: HlsManifest, positionMs: Long): HlsSceneAudit.Origin? {
@@ -168,6 +240,22 @@ internal class HlsLiveOverlap {
         @Volatile private var ambiguous = false
         @Volatile var unsupportedVariants = false
         @Volatile var shortCandidate = false
+        @Volatile private var deferred: Match? = null
+
+        // A short tail may become safe later. This match can never drive
+        // destination() or notify the startup gate. Require a complete partition,
+        // no competing interval, and a fresh, explicit command to use it.
+        fun repeated(p: HlsMediaPlaylist, old: HlsMediaPlaylist, position: Long): Long? {
+            val evidence = deferred ?: return null
+            if (ambiguous || unsupportedVariants || match != null || !HlsSceneAudit.eligible(p) ||
+                p.discontinuitySequence != old.discontinuitySequence) return null
+            val i = p.segments.indices.singleOrNull { identity(p,it) == evidence.id } ?: return null
+            if (p.segments.count { it.durationUs == evidence.id.durationUs } != 1) return null
+            val at = p.segments[i].relativeStartTimeUs + evidence.offsetUs
+            if (!safeTail(p,at) || old.hasProgramDateTime && p.hasProgramDateTime &&
+                kotlin.math.abs(old.startTimeUs + position*1000 - p.startTimeUs - at) > 1000) return null
+            return at / 1000
+        }
 
         internal fun begin(id: RepairSegment, length: Long, window: HlsMediaPlaylist? = null): Reader? {
             val (group, offsetUs) = select(id, length) ?: return null
@@ -176,8 +264,16 @@ internal class HlsLiveOverlap {
             val segment = window?.segments?.getOrNull((id.sequence - window.mediaSequence).toInt())
             if (passive && (window == null || segment == null ||
                     !safeTail(window, segment.relativeStartTimeUs + offsetUs))) {
-                if (window != null && segment != null) shortCandidate = true
-                return null
+                if (window == null || segment == null) return null
+                shortCandidate = true
+                if (length != sizes.sum() || !HlsSceneAudit.eligible(window)) return null
+                return Reader(sizes) { hashes ->
+                    if (group.indices.all { hashes[it].contentEquals(group[it].hash) }) synchronized(this) {
+                        val found = Match(id,offsetUs)
+                        if (deferred != null && deferred != found) ambiguous = true
+                        deferred = found
+                    }
+                }
             }
             val watch = if (!passive && window != null && segment != null && onMatch != null &&
                 safeTail(window, segment.relativeStartTimeUs + offsetUs)) startup.watch() else null
@@ -212,6 +308,11 @@ internal class HlsLiveOverlap {
         }
     }
 
+    @Synchronized private fun reject(reason: String) {
+        discarded++
+        captureState = reason
+    }
+
     fun begin(url: String, length: Long): Reader? {
         val proof = incoming
         if (!enabled && !live && proof == null || length !in 188L..MAX_BYTES || length % 188 != 0L) return null
@@ -230,15 +331,26 @@ internal class HlsLiveOverlap {
             if (incoming !== proof) return null
         }
         if (proof == null && length > MAX_PART_BYTES) return null
-        val current = playlist ?: return null
+        val (current, opened) = synchronized(this) {
+            val known = playlist
+            if (known == null) {
+                reject("NO_WINDOW")
+                return null
+            }
+            captureState = "OPEN"
+            known to generation
+        }
         val id = current.repairSegment(url) ?: run {
-            if (current.multivariantPlaylist.variants.size <= 1) return null
+            if (current.multivariantPlaylist.variants.size <= 1) {
+                reject("UNBOUND")
+                return null
+            }
             proof?.unsupportedVariants = true
             val p = current.mediaPlaylist
             if (!live || length > MAX_PART_BYTES || !HlsSceneAudit.selected(current) ||
                 !HlsSceneAudit.eligible(p)) return null
             val index = p.segments.indices.singleOrNull { identity(p,it).resource == url } ?: return null
-            return observe(identity(p,index),length)
+            return observe(identity(p,index),length,opened)
         }
         if (proof != null) {
             val candidate = proof.begin(id, length, current.mediaPlaylist)
@@ -247,20 +359,20 @@ internal class HlsLiveOverlap {
                 active = { incoming === proof }, notify = { proof.onMatch?.invoke() ?: proof.startup.release() })
             if (reverse != null) {
                 return Reader(listOf(length), watch = reverse.watch, reverse = reverse) {
-                    if (live) store(Part(id, length, it.single()))
+                    if (live) store(Part(id, length, it.single()),opened)
                     reverse.complete()
                 }
             }
             if (!live) return null
         }
         if (length > MAX_PART_BYTES) return null
-        return observe(id,length)
+        return observe(id,length,opened)
     }
 
-    private fun observe(id: RepairSegment, length: Long): Reader {
+    private fun observe(id: RepairSegment, length: Long, opened: Long): Reader {
         var stamp: Long? = null
-        return Reader(listOf(length), clock = { stamp = it }) {
-            store(Part(id,length,it.single(),stamp))
+        return Reader(listOf(length), clock = { stamp = it }, incomplete = { reject("TRUNCATED") }) {
+            store(Part(id,length,it.single(),stamp),opened)
         }
     }
 
@@ -270,6 +382,7 @@ internal class HlsLiveOverlap {
                                       private val watch: HlsProofStart.Transfer? = null,
                                       private val reverse: HlsReverseOverlap.Transfer? = null,
                                       clock: ((Long?) -> Unit)? = null,
+                                      private val incomplete: (() -> Unit)? = null,
                                       private val accept: (List<ByteArray>) -> Unit) {
         private var prefix = if (clock != null && sizes.single() >= TsVideoClock.PREFIX)
             ByteArray(TsVideoClock.PREFIX) else null
@@ -279,7 +392,10 @@ internal class HlsLiveOverlap {
         private var remaining = sizes.first()
         private var invalid = false
         fun closed() {
-            if (hashes.size != sizes.size) watch?.finished = true
+            if (hashes.size != sizes.size) {
+                watch?.finished = true
+                incomplete?.invoke()
+            }
         }
 
         fun read(bytes: ByteArray, offset: Int, count: Int) {

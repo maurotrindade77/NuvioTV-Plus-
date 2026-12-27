@@ -82,6 +82,7 @@ internal fun StreamSourcesSidePanel(
     onClearFilters: () -> Unit,
     onStreamSelected: (Stream) -> Unit,
     onExpandStreams: () -> Unit = {},
+    onSkipLiveRepeat: () -> Unit = {},
     review: (suspend (Stream, (HlsSceneAudit.Status) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -409,6 +410,14 @@ internal fun StreamSourcesSidePanel(
             }
 
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+
+            if (uiState.canSkipLiveRepeat) {
+                DialogButton(stringResource(R.string.live_skip_repeat), onSkipLiveRepeat,
+                    isPrimary = true, modifier = Modifier.onFocusChanged {
+                        if (it.isFocused) userMovedFromFirstResult = true
+                    })
+                Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+            }
 
             // Current content info
             val context = LocalContext.current

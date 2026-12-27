@@ -17,6 +17,23 @@ internal class HlsSourceHandoff private constructor(
 ) {
     var returnOption: LiveSourceReturn? = null
 
+    private var captured: HlsSceneAudit.Origin? = null
+    private var stats: String = ""
+
+    fun repeatedTarget(manifest: HlsManifest, overlap: HlsLiveOverlap, currentMs: Long): Long? {
+        val old = previous ?: return null
+        val p = manifest.mediaPlaylist
+        if (deliberate || returnOption == null || manifest.multivariantPlaylist.variants.size != 1 ||
+            !HlsSceneAudit.selected(manifest) || !HlsSceneAudit.eligible(p) || !HlsSceneAudit.eligible(old) ||
+            p.discontinuitySequence != old.discontinuitySequence || currentMs !in 0 until p.durationUs / 1000)
+            return null
+        val shared = sharedPosition(old,p,position)?.takeIf { at ->
+            captured?.let { overlap.uniqueBody(p,at,it.part) } == true
+        }
+        val target = shared ?: proof?.repeated(p,old,position) ?: return null
+        return target.takeIf { it - currentMs >= 2000L && HlsLiveOverlap.safeTail(p,it*1000) }
+    }
+
     fun summary(next: HlsMediaPlaylist?): String {
         fun HlsMediaPlaylist?.window() = this?.let { "${it.durationUs / 1000}/${it.targetDurationUs / 1000}" } ?: "-"
         val mode = when {
@@ -31,7 +48,8 @@ internal class HlsSourceHandoff private constructor(
             else -> "OBSERVED"
         }
         return "window/targetMs from=${previous.window()} to=${next.window()} mode=$mode" +
-            " evidence=$observation reverse=${proof?.reverse?.status ?: "NONE"}"
+            " evidence=$observation reverse=${proof?.reverse?.status ?: "NONE"}" +
+            " open=${proof?.reverse?.admission ?: "NONE"} slide=${proof?.reverse?.rebased == true} $stats"
     }
 
     fun original(requested: Long?) = position == requested
@@ -152,7 +170,11 @@ internal class HlsSourceHandoff private constructor(
             if (index !in 0 until timeline.windowCount) return HlsSourceHandoff(position, null, false, deliberate, null)
             val default = timeline.getWindow(index,Timeline.Window()).defaultPositionMs
             return HlsSourceHandoff(position,p,followsLive(position,default,p.targetDurationUs,deliberate),deliberate,
-                overlap?.capture(manifest, position, passive = !deliberate))
+                overlap?.capture(manifest, position, passive = !deliberate)).also {
+                it.stats = overlap?.summary().orEmpty()
+                if (!deliberate && manifest.multivariantPlaylist.variants.size == 1)
+                    it.captured = overlap?.origin(manifest,position)
+            }
         }
 
         // A refresh can move the recommended point by one segment while playing normally.

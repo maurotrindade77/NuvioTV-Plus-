@@ -1240,6 +1240,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                 }
                 fun alignBeforeReady() {
                     val transfer = handoff ?: return
+                    // A guarded period handles its own discontinuity before either renderer reads.
+                    if (transfer.proof?.reverse?.claimed == true) return
                     if (commandSerial != switchCommand || _exoPlayer !== this || isReleasingPlayer ||
                         !playbackHttpConsent.isCurrent(exoAttempt) || isInBackground ||
                         playbackState != Player.STATE_BUFFERING || !isCurrentMediaItemLive ||
@@ -1592,6 +1594,25 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                             if (isCurrentAttempt()) currentLog()?.phase(SourceTiming.Phase.READY)
                             tryApplyPendingResumeProgress(this@apply)
+                            val guarded = handoff
+                            val admission = guarded?.proof?.reverse
+                            if (guarded != null && admission?.claimed == true && commandSerial == switchCommand &&
+                                guarded.original(_uiState.value.pendingSeekPosition)) {
+                                val requested = _uiState.value.pendingSeekPosition
+                                val list = (currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.mediaPlaylist
+                                val target = admission.admittedMs
+                                val result = if (target != null) "VERIFIED" else "DEFAULT"
+                                val detail = guarded.summary(list)
+                                // The period has already moved. Never issue a second seek at READY.
+                                _uiState.update { it.copy(pendingSeekPosition = null) }
+                                consumeHandoff()
+                                playbackRecoverySession.userLiveDelay = false
+                                currentLog()?.handoff(result,requested,target,
+                                    if (target != null) HlsSourceHandoff.Reason.MATCH else HlsSourceHandoff.Reason.LIVE_UNMATCHED,
+                                    list?.let { it.durationUs / 1000 - currentPosition }, "$detail phase=PERIOD")
+                                recordLoadingDiagnosticEvent("hls_choice",admission.admission,detail = detail)
+                                if (target == null) warnLiveSwitch(guarded.returnOption)
+                            }
                             val transfer = handoff?.takeIf { commandSerial == switchCommand }
                             if (transfer == null && handoff != null) {
                                 currentLog()?.handoff("CANCELLED", null, null, HlsSourceHandoff.Reason.REQUEST_CHANGED)
@@ -1613,6 +1634,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     if (decision.basis != HlsSourceHandoff.Basis.VERIFIED &&
                                         decision.basis != HlsSourceHandoff.Basis.OVERRIDE) {
                                         warnLiveSwitch(transfer.returnOption)
+                                        if (decision.target == null && transfer.returnOption != null &&
+                                            !transfer.intentionalDelay && transfer.proof?.passive == true) {
+                                            watchLiveRepeat(transfer, exoAttempt)
+                                        }
                                     }
                                     decision.target
                                 } else requested

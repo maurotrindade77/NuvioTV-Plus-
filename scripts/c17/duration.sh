@@ -204,3 +204,10 @@ report "$C17_LAB verified at code $code."
 if [[ "$C17_LAB" == repair-A-long || "$C17_LAB" == repair-C-long ]]; then
     check_header
 fi
+
+# Run separately, after the timed measurements, with the verified fixture files.
+if [[ "$C17_LAB" == repair-C-audit ]]; then
+    timeout 120 "${adb[@]}" shell am instrument -w -r -e class "$package.C41ReturnAndroidTest" \
+        "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/c41-return.txt"
+    grep -F 'OK (1 test)' "$out/c41-return.txt"
+fi

@@ -297,6 +297,7 @@ class PlayerRuntimeController(
     internal var lastExoSeekAtMs: Long? = null
     internal var playbackRecovery: PlaybackRecoveryIncident? = null
     internal var liveSceneOffer: LiveSceneOffer? = null
+    internal var liveRepeat: LiveRepeat? = null
     internal var commandSerial = 0L
     internal var sourceRenewalJob: Job? = null
 

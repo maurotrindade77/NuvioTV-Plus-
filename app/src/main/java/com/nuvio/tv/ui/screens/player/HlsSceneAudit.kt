@@ -23,12 +23,45 @@ internal object HlsSceneAudit {
         private val window: List<RepairSegment>,
         private val targetUs: Long,
         private val dateUs: Long?,
-        val group: IntRange
+        val group: IntRange,
+        // Only negative evidence. Each of these immutable segments contains a
+        // packet absent from the source, so no matching group can include it.
+        private val exclusions: Set<RepairSegment> = emptySet()
     ) {
         fun current(p: HlsMediaPlaylist, from: Origin): Boolean =
             source.same(from) && from.offsetUs in 0 until source.part.id.durationUs &&
                 targetUs == p.targetDurationUs && dateUs == p.startTimeUs.takeIf { p.hasProgramDateTime } &&
                 eligible(p) && window == ids(p)
+
+        /** Accept an exact publication or a suffix-preserving slide. The old
+         * audit excluded every old alternative. EVERY newly possible group
+         * must be excluded too, including overlapping partitions. */
+        fun revalidate(p: HlsMediaPlaylist, from: Origin): IntRange? {
+            if (current(p, from)) return group
+            if (!source.same(from) || from.offsetUs !in 0 until source.part.id.durationUs ||
+                !eligible(p) || p.targetDurationUs != targetUs || p.segments.size != window.size ||
+                p.hasProgramDateTime != (dateUs != null)) return null
+            val shift = window.indexOf(HlsLiveOverlap.identity(p, 0))
+            if (shift !in 1..group.first) return null
+            val next = ids(p)
+            val retained = window.size - shift
+            if (next.take(retained) != window.drop(shift) ||
+                next.map { it.resource }.toSet().size != next.size ||
+                next.drop(retained).any { id -> window.any { it.resource == id.resource } }) return null
+            if (dateUs != null && p.startTimeUs != dateUs + window.take(shift).sumOf { it.durationUs })
+                return null
+            for (i in next.indices) {
+                var duration = 0L
+                var excluded = false
+                for (j in i..next.lastIndex) {
+                    duration += next[j].durationUs
+                    excluded = excluded || next[j] in exclusions
+                    if (duration == source.part.id.durationUs && j >= retained && !excluded) return null
+                    if (duration >= source.part.id.durationUs) break
+                }
+            }
+            return group.first - shift..group.last - shift
+        }
 
         fun safe(p: HlsMediaPlaylist, offsetUs: Long) =
             HlsLiveOverlap.safeTail(p, p.segments[group.first].relativeStartTimeUs + offsetUs)
@@ -140,7 +173,10 @@ internal object HlsSceneAudit {
             if (!active()) return Result(Status.CANCELLED)
             val remaining = groups.filter { it != group && possible(it) }
             if (remaining.isEmpty()) {
-                val proof = Evidence(from,ids,p.targetDurationUs,p.startTimeUs.takeIf { p.hasProgramDateTime },group)
+                val exclusions = known.filterValues { head -> head.any { sorted.binarySearch(it) < 0 } }
+                    .keys.mapTo(mutableSetOf()) { ids[it] }
+                val proof = Evidence(from,ids,p.targetDurationUs,p.startTimeUs.takeIf { p.hasProgramDateTime },
+                    group,exclusions)
                 return if (proof.safe(p,from.offsetUs)) Result(Status.UNIQUE,proof) else Result(Status.SHORT_TAIL)
             }
             if (step == 2) return Result(Status.AMBIGUOUS)

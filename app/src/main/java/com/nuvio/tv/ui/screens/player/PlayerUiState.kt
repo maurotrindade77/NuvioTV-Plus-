@@ -197,6 +197,7 @@ data class PlayerUiState(
     // Stream sources side panel (for switching streams during playback)
     val showSourcesPanel: Boolean = false,
     val liveSourceReturn: LiveSourceReturn? = null,
+    val canSkipLiveRepeat: Boolean = false,
     val isLoadingSourceStreams: Boolean = false,
     val sourceStreamsError: String? = null,
     val sourceAllStreams: List<Stream> = emptyList(),
