@@ -1,0 +1,217 @@
+{
+  "controle41.csv": {
+    "rows": 32,
+    "counts": {
+      "EXPIRED": 1,
+      "CONFIRMED": 26,
+      "MISMATCH": 4,
+      "NO_CAPTURE": 1
+    },
+    "max_review_bytes": 1262914,
+    "max_review_calls": 9,
+    "modes": {
+      "cold": {
+        "status": {
+          "EXPIRED": 1,
+          "CONFIRMED": 3
+        },
+        "median_ms": 779.5
+      },
+      "warm": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 316.5
+      },
+      "warm2": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 256.5
+      },
+      "delay": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 309.0
+      },
+      "delay2": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 230.5
+      },
+      "publication": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 238.0
+      },
+      "corrupt": {
+        "status": {
+          "MISMATCH": 4
+        },
+        "median_ms": 224.5
+      },
+      "nocapture": {
+        "status": {
+          "CONFIRMED": 3,
+          "NO_CAPTURE": 1
+        },
+        "median_ms": 252.0
+      }
+    }
+  },
+  "candidata42.csv": {
+    "rows": 32,
+    "counts": {
+      "EXPIRED_BEFORE_OPEN": 1,
+      "CONFIRMED": 26,
+      "MISMATCH": 4,
+      "NO_CAPTURE": 1
+    },
+    "max_review_bytes": 1262914,
+    "max_review_calls": 9,
+    "modes": {
+      "cold": {
+        "status": {
+          "EXPIRED_BEFORE_OPEN": 1,
+          "CONFIRMED": 3
+        },
+        "median_ms": 689.5
+      },
+      "warm": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 369.5
+      },
+      "warm2": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 336.5
+      },
+      "delay": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 255.5
+      },
+      "delay2": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 267.5
+      },
+      "publication": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 214.5
+      },
+      "corrupt": {
+        "status": {
+          "MISMATCH": 4
+        },
+        "median_ms": 263.5
+      },
+      "nocapture": {
+        "status": {
+          "CONFIRMED": 3,
+          "NO_CAPTURE": 1
+        },
+        "median_ms": 160.5
+      }
+    }
+  },
+  "resultados.csv": {
+    "rows": 48,
+    "counts": {
+      "EXPIRED": 1,
+      "KEEP_TIME": 10,
+      "CONFIRMED": 13,
+      "VARIANT": 16,
+      "KEEP_MUTABLE": 4,
+      "MISMATCH": 4
+    },
+    "max_review_bytes": 1262968,
+    "max_review_calls": 10,
+    "modes": {
+      "cold": {
+        "status": {
+          "EXPIRED": 1,
+          "KEEP_TIME": 2,
+          "CONFIRMED": 1
+        },
+        "median_ms": 820.5
+      },
+      "direct": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 454.0
+      },
+      "master": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 504.0
+      },
+      "publication": {
+        "status": {
+          "CONFIRMED": 4
+        },
+        "median_ms": 351.5
+      },
+      "multi": {
+        "status": {
+          "VARIANT": 4
+        },
+        "median_ms": 52.5
+      },
+      "other-origin": {
+        "status": {
+          "VARIANT": 4
+        },
+        "median_ms": 32.5
+      },
+      "query": {
+        "status": {
+          "VARIANT": 4
+        },
+        "median_ms": 18.0
+      },
+      "loop": {
+        "status": {
+          "VARIANT": 4
+        },
+        "median_ms": 48.5
+      },
+      "late": {
+        "status": {
+          "KEEP_TIME": 4
+        },
+        "median_ms": 319.5
+      },
+      "insufficient": {
+        "status": {
+          "KEEP_TIME": 4
+        },
+        "median_ms": 231.0
+      },
+      "mutable": {
+        "status": {
+          "KEEP_MUTABLE": 4
+        },
+        "median_ms": 210.5
+      },
+      "corrupt": {
+        "status": {
+          "MISMATCH": 4
+        },
+        "median_ms": 267.5
+      }
+    }
+  }
+}
