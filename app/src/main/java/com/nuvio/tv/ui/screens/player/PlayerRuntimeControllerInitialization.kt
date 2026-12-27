@@ -1214,6 +1214,25 @@ internal fun PlayerRuntimeController.initializePlayer(
                 var handoff = liveHandoff
                 var provisionalFrame = false
                 val switchCommand = commandSerial
+                val cover = if (liveHandoff?.returnOption != null && !tunnelingActive &&
+                    _uiState.value.showLoadingOverlay && !userPausedManually) LiveFrameGate() else null
+                fun uncover(abort: Boolean = false) {
+                    if (cover == null || _exoPlayer !== this || isReleasingPlayer ||
+                        !playbackHttpConsent.isCurrent(exoAttempt)) return
+                    val interrupted = abort || commandSerial != switchCommand ||
+                        userPausedManually || isInBackground || playerError != null
+                    if (cover.release(isPlaying, interrupted)) {
+                        currentLog()?.phase(if (interrupted) SourceTiming.Phase.EXPIRE else SourceTiming.Phase.UNCOVER)
+                        if (provisionalFrame) {
+                            provisionalFrame = false
+                            finishExoFirstFrameLoading(this, "first_frame_rendered")
+                        }
+                    }
+                }
+                fun decided(seeking: Boolean) {
+                    cover?.decide(if (seeking) SystemClock.elapsedRealtime() else null)
+                    if (seeking) currentLog()?.phase(SourceTiming.Phase.ALIGN)
+                }
                 fun consumeHandoff() {
                     handoff?.proof?.onMatch = null
                     exoAttempt.hls?.repair?.overlap?.expect(null)
@@ -1237,6 +1256,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         list.durationUs / 1000 - verified, transfer.summary(list) + " phase=BUFFERING")
                     if (exact == null) warnLiveSwitch(transfer.returnOption)
                     playbackRecoverySession.userLiveDelay = transfer.intentionalDelay
+                    decided(currentPosition != verified)
                     if (currentPosition != verified) seekTo(verified)
                     recordLoadingDiagnosticEvent("hls_handoff", if (exact != null) "verified" else "prior_pair")
                     recordLoadingDiagnosticEvent("hls_choice", "buffering", detail = transfer.summary(list))
@@ -1570,6 +1590,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 }
                                 PlayerStartupPlaybackPolicy.ReadyAction.None -> Unit
                             }
+                            if (isCurrentAttempt()) currentLog()?.phase(SourceTiming.Phase.READY)
                             tryApplyPendingResumeProgress(this@apply)
                             val transfer = handoff?.takeIf { commandSerial == switchCommand }
                             if (transfer == null && handoff != null) {
@@ -1597,6 +1618,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 } else requested
                                 _uiState.update { it.copy(pendingSeekPosition = null) }
                                 if (position == null) return@let
+                                if (transfer != null) decided(true)
                                 seekTo(position)
                                 if (NuvioExoPlayerPerformanceHelper.enabled) {
                                     seekBufferingUiDeferred = true
@@ -1611,6 +1633,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 }
                             }
                             tryAutoSelectPreferredSubtitleFromAvailableTracks()
+                            cover?.decide(null)
+                            uncover()
                             if (!NuvioExoPlayerPerformanceHelper.shouldGuardTrackRebuild() || !hasRenderedFirstFrame) {
                                 trackSelectionParameters = trackSelectionParameters.buildUpon().build()
                             }
@@ -1652,6 +1676,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
 
                     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                        if (!playWhenReady && isCurrentAttempt()) uncover(abort = true)
                         if (!playWhenReady && provisionalFrame && isCurrentAttempt()) {
                             liveHandoff?.proof?.startup?.release()
                             provisionalFrame = false
@@ -1663,7 +1688,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (!isPlaying) exoAttempt.hls?.repair?.invalidate()
                         if (!isCurrentAttempt()) return
                         usagePlaying(isPlaying, isCurrentMediaItemLive)
-                        if (isPlaying && provisionalFrame && handoff == null) {
+                        if (isPlaying) {
+                            currentLog()?.phase(SourceTiming.Phase.PLAY)
+                            uncover()
+                        }
+                        if (cover == null && isPlaying && provisionalFrame && handoff == null) {
                             provisionalFrame = false
                             finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
                         }
@@ -1755,9 +1784,18 @@ internal fun PlayerRuntimeController.initializePlayer(
                         // A rendered frame during initial buffering can belong to
                         // the provisional live point. Keep only an existing cover.
                         val checkingGroup = liveHandoff?.proof?.reverse?.status.let { it == "PARTIAL" || it == "MATCH" }
-                        provisionalFrame = (liveHandoff?.proof?.passive == false || checkingGroup) && !isTunneledPlayback &&
-                            !isPlaying && playWhenReady && !userPausedManually &&
+                        val hold = if (cover != null) !cover.open else
+                            (liveHandoff?.proof?.passive == false || checkingGroup) && !isTunneledPlayback && !isPlaying
+                        provisionalFrame = hold &&
+                            playWhenReady && !userPausedManually &&
                             _uiState.value.showLoadingOverlay && commandSerial == switchCommand
+                        if (cover != null && isFirstFrame && provisionalFrame) {
+                            // Never hold the cover indefinitely on devices missing a post-seek callback.
+                            scope.launch {
+                                delay(2200)
+                                uncover(abort = true)
+                            }
+                        }
                         if (!provisionalFrame) finishExoFirstFrameLoading(this@apply, "first_frame_rendered")
 
                         if (isFirstFrame) {
@@ -2161,6 +2199,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                         playbackAnalyticsDiagnostics.onRenderedFirstFrame(eventTime)
                         event(AttemptEvent.FIRST_FRAME, eventTime)
                         if (currentRecord() != null) currentLog()?.phase(SourceTiming.Phase.FRAME)
+                        if (cover != null && _exoPlayer === this@apply && playbackHttpConsent.isCurrent(exoAttempt)) {
+                            if (cover.rendered(renderTimeMs)) currentLog()?.phase(SourceTiming.Phase.OUTPUT)
+                            uncover()
+                        }
                         liveTrace()?.firstFrame(SystemClock.elapsedRealtime())
                     }
 

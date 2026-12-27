@@ -26,6 +26,17 @@ internal class HlsReverseOverlap(
     @Volatile var status = "NONE"
         private set
 
+    // A preflight can narrow the search only on an unchanged, immutable publication.
+    // The actual player must still load the entire group in order and verify its SHA-256.
+    private var suggestion: HlsSceneAudit.Evidence? = null
+    private var deadline = 0L
+    fun suggest(proof: HlsSceneAudit.Evidence, until: Long) {
+        if (proof.source.same(HlsSceneAudit.Origin(source,offsetUs,programStartUs))) {
+            suggestion = proof
+            deadline = until
+        }
+    }
+
     private fun plan(p: HlsMediaPlaylist): Plan? {
         if (!HlsLiveOverlap.continuous(p) || p.discontinuitySequence != source.id.discontinuity ||
             p.partTargetDurationUs != C.TIME_UNSET || p.protectionSchemes != null ||
@@ -33,6 +44,12 @@ internal class HlsReverseOverlap(
                 it.fullSegmentEncryptionKeyUri != null || it.drmInitData != null }) return null
         val ids = p.segments.indices.map { HlsLiveOverlap.identity(p, it) }
         if (ids.map { it.resource }.toSet().size != ids.size) return null
+        suggestion?.let { evidence ->
+            if (android.os.SystemClock.elapsedRealtime() >= deadline ||
+                !evidence.current(p,HlsSceneAudit.Origin(source,offsetUs,programStartUs)) ||
+                !evidence.safe(p,offsetUs)) return null
+            return Plan(ids.slice(evidence.group),p.segments[evidence.group.first].relativeStartTimeUs)
+        }
         var result: Plan? = null
         for (i in ids.indices) {
             val start = p.segments[i].relativeStartTimeUs

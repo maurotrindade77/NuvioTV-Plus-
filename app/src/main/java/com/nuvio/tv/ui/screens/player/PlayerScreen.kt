@@ -2142,6 +2142,7 @@ fun PlayerScreen(
                             viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(stream))
                         }
                     },
+                    review = viewModel.controller::reviewLiveScene,
                     onExpandStreams = { viewModel.controller.expandSourceFilteredStreamsIfNeeded() },
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )

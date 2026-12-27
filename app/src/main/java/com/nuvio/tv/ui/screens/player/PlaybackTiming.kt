@@ -4,7 +4,7 @@ import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 
 /** Application-thread timestamps, captured only while the local playback log is enabled. */
 internal class SourceTiming(val from: Long, val start: Long) {
-    enum class Phase { RELEASE, MANIFEST, MEDIA, VIDEO, AUDIO, FRAME, CLOCK, PAIR }
+    enum class Phase { RELEASE, MANIFEST, MEDIA, VIDEO, AUDIO, FRAME, CLOCK, READY, ALIGN, OUTPUT, PLAY, UNCOVER, EXPIRE, PAIR }
     private val elapsed = LongArray(Phase.entries.size) { -1 }
     private var to: Long? = null
 

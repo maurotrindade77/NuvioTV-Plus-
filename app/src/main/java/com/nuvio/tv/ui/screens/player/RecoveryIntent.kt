@@ -28,6 +28,8 @@ internal class RecoveryIntent(private val controller: PlayerRuntimeController) {
 
 internal fun PlayerRuntimeController.newPlaybackCommand(seek: Long? = null, replace: Boolean = false) {
     exoHttpAttempt?.hls?.repair?.invalidate()
+    exoHttpAttempt?.sceneProbe?.cancel()
+    liveSceneOffer = null
     exoHttpAttempt?.hls?.repair?.overlap?.cancelStart()
     cancelLiveLookup()
     playbackRecovery?.apply {

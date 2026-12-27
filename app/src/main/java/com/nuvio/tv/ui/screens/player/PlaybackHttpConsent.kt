@@ -19,6 +19,7 @@ internal class PlaybackHttpAttempt(
     connectionTrace: (() -> MediaConnectionTrace?)? = null,
 ) {
     val reads = VodReadProgress()
+    internal var sceneProbe: HlsSceneProbe? = null
     var hls: HlsRepairObserver? = null
     private val transportOwner = permit ?: MediaHttpPermit()
     var access = MediaHttpAccess(
@@ -36,6 +37,8 @@ internal class PlaybackHttpAttempt(
 
     fun cancelTransport() {
         transportCancelled = true
+        sceneProbe?.cancel()
+        sceneProbe = null
         hls?.repair?.overlap?.cancelStart()
         hls?.repair?.invalidate()
         transportOwner.revoke()

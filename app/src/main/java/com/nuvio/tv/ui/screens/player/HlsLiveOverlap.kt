@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  * retained media, decoder, cross-session cache or guessing from filenames / MEDIA-SEQUENCE.
  */
 internal class HlsLiveOverlap {
-    internal data class Part(val id: RepairSegment, val length: Long, val hash: ByteArray)
+    internal data class Part(val id: RepairSegment, val length: Long, val hash: ByteArray, val pts: Long? = null)
     private data class Match(val id: RepairSegment, val offsetUs: Long)
     private val parts = ArrayDeque<Part>()
     @Volatile private var playlist: HlsManifest? = null
@@ -27,6 +27,11 @@ internal class HlsLiveOverlap {
     private val firstManifest = CountDownLatch(1)
 
     @Synchronized fun applied(manifest: HlsManifest?) {
+        val before = playlist
+        if (before != null && (manifest == null || before.mediaPlaylist.baseUri != manifest.mediaPlaylist.baseUri ||
+                before.mediaPlaylist.discontinuitySequence != manifest.mediaPlaylist.discontinuitySequence)) {
+            parts.clear()
+        }
         playlist = manifest?.takeIf { continuous(it.mediaPlaylist) }
         if (manifest != null) firstManifest.countDown()
     }
@@ -63,9 +68,25 @@ internal class HlsLiveOverlap {
     }
 
     @Synchronized private fun store(part: Part) {
+        val current = playlist?.mediaPlaylist ?: return
+        if (part.id.playlist != current.baseUri || part.id.discontinuity != current.discontinuitySequence) return
         parts.removeAll { it.id == part.id }
         if (parts.size == MAX_PARTS) parts.removeFirst()
         parts.addLast(part)
+    }
+
+    @Synchronized fun origin(manifest: HlsManifest, positionMs: Long): HlsSceneAudit.Origin? {
+        val p = manifest.mediaPlaylist
+        if (!live || !HlsSceneAudit.selected(manifest) || !HlsSceneAudit.eligible(p) ||
+            positionMs !in 0 until p.durationUs / 1000) return null
+        val i = p.segments.indexOfLast { it.relativeStartTimeUs <= positionMs * 1000 }
+        if (i < 0) return null
+        val id = identity(p,i)
+        val part = parts.singleOrNull { it.id == id } ?: return null
+        if (parts.count { it.hash.contentEquals(part.hash) } != 1) return null
+        val start = p.segments[i].relativeStartTimeUs
+        return HlsSceneAudit.Origin(part,positionMs * 1000 - start,
+            if (p.hasProgramDateTime) p.startTimeUs + start else null)
     }
 
     @Synchronized fun capture(manifest: HlsManifest, positionMs: Long, passive: Boolean = false): Proof? {
@@ -79,6 +100,9 @@ internal class HlsLiveOverlap {
             parts.singleOrNull { it.id == key }
         }
         val current = known[index] ?: return null
+        // Multi-rendition observations may inform the dialog only. A different rendition
+        // may be chosen before the next player opens. Never authorize a seek from it.
+        if (manifest.multivariantPlaylist.variants.size != 1) return null
         if (parts.count { it.hash.contentEquals(current.hash) } != 1) return null
         // At the live edge we never infer a missing prefix. Only complete context
         // from the natural loads on both sides can establish the current scene.
@@ -208,8 +232,13 @@ internal class HlsLiveOverlap {
         if (proof == null && length > MAX_PART_BYTES) return null
         val current = playlist ?: return null
         val id = current.repairSegment(url) ?: run {
-            if (current.multivariantPlaylist.variants.size != 1) proof?.unsupportedVariants = true
-            return null
+            if (current.multivariantPlaylist.variants.size <= 1) return null
+            proof?.unsupportedVariants = true
+            val p = current.mediaPlaylist
+            if (!live || length > MAX_PART_BYTES || !HlsSceneAudit.selected(current) ||
+                !HlsSceneAudit.eligible(p)) return null
+            val index = p.segments.indices.singleOrNull { identity(p,it).resource == url } ?: return null
+            return observe(identity(p,index),length)
         }
         if (proof != null) {
             val candidate = proof.begin(id, length, current.mediaPlaylist)
@@ -225,7 +254,14 @@ internal class HlsLiveOverlap {
             if (!live) return null
         }
         if (length > MAX_PART_BYTES) return null
-        return Reader(listOf(length)) { store(Part(id, length, it.single())) }
+        return observe(id,length)
+    }
+
+    private fun observe(id: RepairSegment, length: Long): Reader {
+        var stamp: Long? = null
+        return Reader(listOf(length), clock = { stamp = it }) {
+            store(Part(id,length,it.single(),stamp))
+        }
     }
 
     /** Hash exactly the declared partition as the normal loader reads. A short read, range,
@@ -233,7 +269,11 @@ internal class HlsLiveOverlap {
     class Reader internal constructor(private val sizes: List<Long>, private var skip: Long = 0,
                                       private val watch: HlsProofStart.Transfer? = null,
                                       private val reverse: HlsReverseOverlap.Transfer? = null,
+                                      clock: ((Long?) -> Unit)? = null,
                                       private val accept: (List<ByteArray>) -> Unit) {
+        private var prefix = if (clock != null && sizes.single() >= TsVideoClock.PREFIX)
+            ByteArray(TsVideoClock.PREFIX) else null
+        private val onClock = clock
         private val digest = MessageDigest.getInstance("SHA-256")
         private val hashes = mutableListOf<ByteArray>()
         private var remaining = sizes.first()
@@ -255,6 +295,15 @@ internal class HlsLiveOverlap {
                     return
                 }
                 val take = minOf(remaining, (end - at).toLong()).toInt()
+                prefix?.let { head ->
+                    val pos = (sizes.first() - remaining).toInt()
+                    val n = minOf(take,head.size-pos)
+                    bytes.copyInto(head,pos,at,at+n)
+                    if (pos+n == head.size) {
+                        onClock?.invoke(TsVideoClock.first(head))
+                        prefix = null
+                    }
+                }
                 digest.update(bytes, at, take)
                 reverse?.update(bytes, at, take)
                 at += take

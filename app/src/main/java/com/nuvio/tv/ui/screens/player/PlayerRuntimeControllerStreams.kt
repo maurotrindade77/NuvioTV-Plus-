@@ -941,6 +941,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     stream: Stream,
     renewalResume: RenewalResume? = null,
     manual: Boolean = false,
+    review: LiveSceneOffer? = null,
 ) {
     if (resolveUsenetForSwitch(stream, fromEpisodePanel = false)) return
     sourceStreamsScope?.cancel()
@@ -1050,6 +1051,9 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     } else null
     if (liveHandoff != null && manual && currentStreamUrl != url) {
         liveHandoff.returnOption = LiveSourceReturn(_uiState.value)
+        if (review != null && review.stream === stream && stream.url == url) {
+            liveHandoff.proof?.reverse?.suggest(review.proof, review.until)
+        }
     }
     flushPlaybackSnapshotForSwitchOrExit()
 

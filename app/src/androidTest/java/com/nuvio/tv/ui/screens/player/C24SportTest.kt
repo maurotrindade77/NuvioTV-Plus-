@@ -304,10 +304,13 @@ private class SportEvents(private val server: SportServer) : AnalyticsListener {
         record("sportDecoder=${server.age} kind=audio initMs=$initializationDurationMs")
     }
     override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
-        record("sportFrame=${server.age}")
+        record("sportFrame=${server.age} callbackMs=${now()} renderMs=$renderTimeMs pos=${eventTime.eventPlaybackPositionMs}")
+    }
+    override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
+        record("sportPlaying=${server.age} active=$isPlaying callbackMs=${now()}")
     }
     override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
-        record("sportClock=${server.age}")
+        record("sportClock=${server.age} callbackMs=${now()}")
     }
     var underruns=0
     override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int,
@@ -461,6 +464,8 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                 }
                 var stop=false
                 var switchTime = -1L
+                var lastScreen = -1L
+                val sampleDisplay = trial.startsWith("repair-") && "-p" in trial && case == "ab-delayed"
                 while(!stop && server.age-start < budget) {
                     main {
                         val t=server.age
@@ -487,6 +492,9 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                             lastAttempt=id
                             frames=0; audio=0; first=false; firstAudio=false; firstBoth=false
                             record("sportAttempt=$t id=$id generation=$generation")
+                        }
+                        if (sampleDisplay && switchTime >= 0 && t - switchTime < 4500) {
+                            record("sportCover=$t id=$id loading=${c.uiState.value.showLoadingOverlay} playing=${p.isPlaying} state=${p.playbackState}")
                         }
                         probe.sample(c,generation,id,t)
                         val position=p.currentPosition
@@ -607,6 +615,12 @@ internal class SportStudy(private val host: ProductionPlaybackRecoveryTest, priv
                         if(clicked && t-event>6500) stop=true
                         if(c.uiState.value.error!=null) { endState=true; stop=true }
                         monitored=t
+                    }
+                    // Disposable synthetic display only. Both builds have identical sampling.
+                    if (sampleDisplay && switchTime >= 0 && server.age - switchTime in 600L..4400L &&
+                        server.age - lastScreen >= 200L) {
+                        lastScreen = server.age
+                        server.study.display(server)
                     }
                     if (server.study.screen && (switchTime<0L && server.age-start>4800L ||
                         switchTime>=0 && server.age-switchTime<5500)) {

@@ -3507,6 +3507,10 @@
     <string name="live_scene_unconfirmed">A cena pode mudar nesta fonte.</string>
     <string name="live_return_source">Voltar à fonte anterior</string>
     <string name="live_change_title">Mudar de fonte em direto?</string>
+    <string name="live_checking">A verificar a cena sem interromper a fonte atual. A mudança pode repetir ou saltar uma cena.</string>
+    <string name="live_short">Há pouca transmissão disponível após esta cena. A mudança pode repetir um excerto.</string>
+    <string name="live_candidate">Foi encontrada a mesma cena. O leitor ainda tem de confirmar a posição na mudança.</string>
+    <string name="live_ambiguous">Há mais de uma posição possível. A mudança pode repetir ou saltar uma cena.</string>
     <string name="live_change_warning">A nova fonte pode repetir ou saltar parte da transmissão. Pode continuar a ver aqui.</string>
     <string name="live_change_stay">Manter fonte atual</string>
     <string name="live_change_accept">Mudar de fonte</string>

@@ -82,6 +82,7 @@ internal fun StreamSourcesSidePanel(
     onClearFilters: () -> Unit,
     onStreamSelected: (Stream) -> Unit,
     onExpandStreams: () -> Unit = {},
+    review: (suspend (Stream, (HlsSceneAudit.Status) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (com.nuvio.tv.ui.screens.stream.isManualVod(uiState.contentType,uiState.currentEpisode != null,
@@ -118,10 +119,13 @@ internal fun StreamSourcesSidePanel(
         if (uiState.confirmLiveChange(stream)) proposed = stream else onStreamSelected(stream)
     }
     proposed?.let { target ->
-        val valid = uiState.sourceAllStreams.any { it === target }
+        val valid = uiState.sourceAllStreams.singleOrNull { it.getStreamUrl() == target.getStreamUrl() } === target &&
+            uiState.confirmLiveChange(target) && !uiState.isRenewingPlaybackSource
         if (!valid) {
             LaunchedEffect(target) { proposed = null }
         } else {
+            var status by remember(target) { mutableStateOf(HlsSceneAudit.Status.UNAVAILABLE) }
+            LaunchedEffect(target) { review?.invoke(target) { status = it } }
             androidx.compose.ui.window.Dialog(onDismissRequest = { proposed = null }) {
                 val stay = remember { FocusRequester() }
                 Column(Modifier.width(440.dp).clip(RoundedCornerShape(20.dp))
@@ -129,7 +133,13 @@ internal fun StreamSourcesSidePanel(
                     verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Text(stringResource(R.string.live_change_title), style = MaterialTheme.typography.headlineSmall,
                         color = NuvioTheme.colors.TextPrimary)
-                    Text(stringResource(R.string.live_change_warning), style = MaterialTheme.typography.bodyLarge,
+                    Text(stringResource(when (status) {
+                        HlsSceneAudit.Status.CHECKING -> R.string.live_checking
+                        HlsSceneAudit.Status.SHORT_TAIL -> R.string.live_short
+                        HlsSceneAudit.Status.UNIQUE -> R.string.live_candidate
+                        HlsSceneAudit.Status.AMBIGUOUS -> R.string.live_ambiguous
+                        else -> R.string.live_change_warning
+                    }), style = MaterialTheme.typography.bodyLarge,
                         color = NuvioTheme.colors.TextSecondary)
                     DialogButton(stringResource(R.string.live_change_stay), {
                         proposed = null

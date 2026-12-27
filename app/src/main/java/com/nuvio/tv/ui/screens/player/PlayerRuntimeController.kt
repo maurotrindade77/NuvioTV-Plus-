@@ -296,6 +296,7 @@ class PlayerRuntimeController(
     internal val playbackRecoverySession = PlaybackRecoverySession()
     internal var lastExoSeekAtMs: Long? = null
     internal var playbackRecovery: PlaybackRecoveryIncident? = null
+    internal var liveSceneOffer: LiveSceneOffer? = null
     internal var commandSerial = 0L
     internal var sourceRenewalJob: Job? = null
 

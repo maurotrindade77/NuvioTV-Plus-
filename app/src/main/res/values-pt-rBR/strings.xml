@@ -3540,6 +3540,10 @@
     <string name="live_scene_unconfirmed">A cena pode mudar nesta fonte.</string>
     <string name="live_return_source">Voltar à fonte anterior</string>
     <string name="live_change_title">Trocar de fonte ao vivo?</string>
+    <string name="live_checking">Verificando a cena sem interromper a fonte atual. A troca pode repetir ou pular uma cena.</string>
+    <string name="live_short">Há pouca transmissão disponível após esta cena. A troca pode repetir um trecho.</string>
+    <string name="live_candidate">Encontrei a mesma cena. O player ainda precisa confirmar a posição na troca.</string>
+    <string name="live_ambiguous">Há mais de uma posição possível. A troca pode repetir ou pular uma cena.</string>
     <string name="live_change_warning">A nova fonte pode repetir ou pular parte da transmissão. Você pode continuar assistindo aqui.</string>
     <string name="live_change_stay">Manter fonte atual</string>
     <string name="live_change_accept">Trocar de fonte</string>
