@@ -16,8 +16,11 @@ class C42PlaybackTest {
     @Before fun before() = fixture.installUriFixture()
     @After fun after() = fixture.removeUriFixture()
 
+    // The host Android stub returns false for TextUtils.isEmpty(null).
+    // Declare CODECS as in C40. The real parser also sees playlists without
+    // CODECS in the loopback HTTPS test with the Android runtime classes.
     private fun child(path: String, extra: String = ""): String? {
-        val text = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=123456\n$path\n$extra"
+        val text = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=123456,CODECS=\"avc1.42e01e,mp4a.40.2\"\n$path\n$extra"
         val m = HlsPlaylistParser().parse(Uri.parse(root.toString()), text.byteInputStream())
         return HlsSceneProbe.singleChild(root,m as HlsMultivariantPlaylist)?.toString()
     }
@@ -27,7 +30,7 @@ class C42PlaybackTest {
     }
 
     @Test fun noAdaptiveGuessOrRecursiveMaster() {
-        assertNull(child("a.m3u8","#EXT-X-STREAM-INF:BANDWIDTH=234567\nb.m3u8\n"))
+        assertNull(child("a.m3u8","#EXT-X-STREAM-INF:BANDWIDTH=234567,CODECS=\"avc1.42e01e,mp4a.40.2\"\nb.m3u8\n"))
         assertNull(child("main.m3u8"))
         assertNull(child("not-playlist.ts"))
     }
