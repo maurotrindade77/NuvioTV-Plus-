@@ -22,3 +22,5 @@ Mantidos os limites de consulta, o buffer, a memória nativa, o DNS, a recupera�
 - Rodar `:app:testFullDebugUnitTest` e `:app:testFullReleaseUnitTest` com as classes C40PlaybackTest e C41PlaybackTest.
 - No laboratório Android, `repair-C-audit` executa também C41ReturnAndroidTest, isolado depois das medições, com TS locais. Espera 55 a 59 nas primeiras cinco cargas. O alvo é 15.322 ms. Ao expirar na quinta carga o destino deve ser o padrão ao vivo.
 - Na P755 física, comparar ida, volta e ida seguida de volta com a mesma programação. Registrar o primeiro áudio e a primeira imagem, além do motivo da decisão. Repetir após pausa e busca manual. O diagnóstico interno por si só não comprova a cena exibida.
+
+[Resultados da C41 e limitações](../RELATORIO-TCL-P755-C41.md) · [Dados e reprodução](validacao/README.md)
