@@ -1980,10 +1980,11 @@ async function addAddon() {
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
     url = 'https://' + url;
   }
-  if (url.endsWith('/manifest.json')) {
-    url = url.replace(/\/manifest\.json$/, '');
-  }
-  url = url.replace(/\/+$/, '');
+  // Only normalize the path. Configuration parameters can be case and slash sensitive.
+  const queryIndex = url.indexOf('?');
+  const path = queryIndex < 0 ? url : url.substring(0, queryIndex);
+  const query = queryIndex < 0 ? '' : url.substring(queryIndex);
+  url = path.replace(/\/manifest\.json$/i, '').replace(/\/+$/, '') + query;
 
   if (addons.some(function(a) { return a.url === url; })) {
     errorEl.textContent = '${context.getString(R.string.web_error_addon_exists).replace("'", "\\'")}';

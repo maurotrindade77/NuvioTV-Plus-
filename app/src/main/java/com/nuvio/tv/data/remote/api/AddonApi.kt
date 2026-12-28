@@ -16,6 +16,12 @@ interface AddonApi {
     suspend fun getManifest(@Url manifestUrl: String): Response<AddonManifestDto>
 
     @GET
+    suspend fun getObservedManifest(
+        @Url manifestUrl: String,
+        @retrofit2.http.Tag dispatch: com.nuvio.tv.core.network.ManifestDispatch
+    ): Response<AddonManifestDto>
+
+    @GET
     suspend fun getCatalog(@Url catalogUrl: String): Response<CatalogResponseDto>
 
     @GET

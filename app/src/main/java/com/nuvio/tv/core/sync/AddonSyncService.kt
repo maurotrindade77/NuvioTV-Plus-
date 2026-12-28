@@ -132,7 +132,7 @@ class AddonSyncService @Inject constructor(
     }
 
     private fun canonicalizeUrl(url: String): String {
-        val trimmed = url.trim().trimEnd('/')
+        val trimmed = url.trim()
         val queryStart = trimmed.indexOf('?')
         val path = if (queryStart >= 0) trimmed.substring(0, queryStart) else trimmed
         val query = if (queryStart >= 0) trimmed.substring(queryStart) else ""

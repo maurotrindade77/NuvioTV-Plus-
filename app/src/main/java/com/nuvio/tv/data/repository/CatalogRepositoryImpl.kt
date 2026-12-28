@@ -65,7 +65,7 @@ class CatalogRepositoryImpl @Inject constructor(
         val url = buildCatalogUrl(addonBaseUrl, type, catalogId, skip, extraArgs)
         Log.d(
             TAG,
-            "Fetching catalog addonId=$addonId addonName=$addonName type=$type catalogId=$catalogId skip=$skip skipStep=$skipStep supportsSkip=$supportsSkip url=$url"
+            "Fetching catalog offset=$skip"
         )
 
         when (val result = safeApiCall(context) {
@@ -87,7 +87,7 @@ class CatalogRepositoryImpl @Inject constructor(
                     )
                 Log.d(
                     TAG,
-                    "Catalog fetch success addonId=$addonId type=$type catalogId=$catalogId items=${items.size}"
+                    "Catalog received items=${items.size}"
                 )
 
                 val catalogRow = CatalogRow(
@@ -112,7 +112,7 @@ class CatalogRepositoryImpl @Inject constructor(
             is NetworkResult.Error -> {
                 Log.w(
                     TAG,
-                    "Catalog fetch failed addonId=$addonId type=$type catalogId=$catalogId code=${result.code} message=${result.message} url=$url"
+                    "Catalog request failed code=${result.code}"
                 )
                 emit(result)
             }

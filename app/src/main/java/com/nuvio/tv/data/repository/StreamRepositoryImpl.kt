@@ -384,7 +384,7 @@ class StreamRepositoryImpl @Inject constructor(
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
                             complete(addonKey, if (e is java.net.SocketTimeoutException) OriginStatus.TIMEOUT else OriginStatus.FAILED)
-                            Log.e(TAG, "Addon ${addon.name} failed: ${e.message}")
+                            Log.e(TAG, "Addon ${addon.name} failed: ${e.javaClass.simpleName}")
                             attemptedFailures += StreamAttemptFailure(
                                 addonName = addon.displayName,
                                 kind = StreamFailureKind.REQUEST_FAILED,
@@ -470,7 +470,7 @@ class StreamRepositoryImpl @Inject constructor(
                         }
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
-                        Log.e(TAG, "Plugin execution failed: ${e.message}")
+                        Log.e(TAG, "Plugin execution failed: ${e.javaClass.simpleName}")
                     } finally {
                         if (completedJobs.incrementAndGet() >= totalJobs) {
                             resultChannel.close()
@@ -504,7 +504,7 @@ class StreamRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            Log.e(TAG, "Failed to fetch streams: ${e.message}", e)
+            Log.e(TAG, "Failed to fetch streams: ${e.javaClass.simpleName}")
             emit(NetworkResult.Error(e.message ?: context.getString(com.nuvio.tv.R.string.stream_error_fetch_failed)))
         }
     }
@@ -682,7 +682,7 @@ class StreamRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            Log.e(TAG, "Failed to stream plugins: ${e.message}", e)
+            Log.e(TAG, "Failed to stream plugins: ${e.javaClass.simpleName}")
         }
     }
 
@@ -844,7 +844,7 @@ class StreamRepositoryImpl @Inject constructor(
             AddonSourceRenewal(
                 streams = sources,
                 httpStatus = response.code(),
-                retryAfterMs = if (response.code() in setOf(429, 503)) sourceRetryAfterMs(response.headers()["Retry-After"]) else null,
+                retryAfterMs = if (response.code() in setOf(429, 502, 503)) sourceRetryAfterMs(response.headers()["Retry-After"]) else null,
                 networkResponse = fresh,
                 retryable = response.code() in setOf(408, 429) ||
                     (response.code() in 500..599 && response.code() !in setOf(501, 505)),
@@ -910,7 +910,7 @@ class StreamRepositoryImpl @Inject constructor(
     }
 
     private fun addonStreamUrl(addon: Addon, type: String, videoId: String): String {
-        val cleanBaseUrl = addon.baseUrl.trimEnd('/')
+        val cleanBaseUrl = addon.baseUrl
         val basePath = cleanBaseUrl.substringBefore('?').trimEnd('/')
         val query = cleanBaseUrl.substringAfter('?', "").takeIf(String::isNotEmpty)?.let { "?$it" }.orEmpty()
         return "$basePath/stream/${encodePathSegment(type)}/${encodePathSegment(videoId)}.json$query"
@@ -959,7 +959,7 @@ class StreamRepositoryImpl @Inject constructor(
         if (!addon.supportsResource("meta", type, metaId)) return emptyList()
         val encodedMetaId = encodePathSegment(metaId)
         val metaUrl = "$basePath/meta/$encodedType/$encodedMetaId.json$baseQuery"
-        Log.d(TAG, "Fetching inline streams via meta type=$type metaId=$metaId videoId=$videoId url=$metaUrl")
+        Log.d(TAG, "Fetching inline streams via metadata")
         return try {
             when (val result = safeApiCall(context) { api.getMeta(metaUrl) }) {
                 is NetworkResult.Success -> {
@@ -968,14 +968,14 @@ class StreamRepositoryImpl @Inject constructor(
                     val streams = matchingVideo?.streams
                         ?.mapNotNull { it.toDomain(addon.displayName, addon.logo) }
                         ?: emptyList()
-                    Log.d(TAG, "Inline streams from meta: addon=${addon.displayName} videoId=$videoId found=${streams.size}")
+                    Log.d(TAG, "Inline streams from meta: found=${streams.size}")
                     streams
                 }
                 else -> emptyList()
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            Log.w(TAG, "Failed to fetch inline streams from meta for ${addon.displayName}: ${e.message}")
+            Log.w(TAG, "Failed to fetch inline streams from meta : ${e.javaClass.simpleName}")
             emptyList()
         }
     }

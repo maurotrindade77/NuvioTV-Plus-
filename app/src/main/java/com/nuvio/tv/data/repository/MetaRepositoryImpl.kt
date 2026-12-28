@@ -330,7 +330,7 @@ class MetaRepositoryImpl @Inject constructor(
                 }
 
                 val url = buildMetaUrl(addon.baseUrl, candidateType, id)
-                Log.d(TAG, "Trying meta addonId=${addon.id} addonName=${addon.name} type=$candidateType")
+                Log.d(TAG, "Trying meta ")
                 loopAddonNames += addon.displayName
                 attempted++
                 try {
@@ -356,7 +356,7 @@ class MetaRepositoryImpl @Inject constructor(
                             val ttlMs = parseMaxAgeMs(response.headers()["Cache-Control"])
                             val cached = CachedMeta(meta, System.currentTimeMillis() + ttlMs)
                             metaCache[addonKey] = cached
-                            Log.d(TAG, "Meta fetch success addonId=${addon.id} type=$candidateType id=$id ttl=${ttlMs}ms")
+                            Log.d(TAG, "Meta fetch success  ttl=${ttlMs}ms")
                             val preferred = partial
                             val complete = if (preferred == null) cached.takeUnless { meta.needsEpisodes }
                                 else preferred.completeEpisodesFrom(cached)
@@ -368,7 +368,7 @@ class MetaRepositoryImpl @Inject constructor(
                             incompleteProviders += addonIdentity
                             continue
                         }
-                        Log.d(TAG, "Meta response was null addonId=${addon.id} type=$candidateType id=$id")
+                        Log.d(TAG, "Meta response was null ")
                         loopFailures += buildMissingMetaFailure(addon)
                     } else {
                         loopFailures += MetaAttemptFailure(
@@ -381,7 +381,7 @@ class MetaRepositoryImpl @Inject constructor(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.d(TAG, "Meta fetch failed addonId=${addon.id} type=$candidateType id=$id: ${e.message}")
+                    Log.d(TAG, "Meta fetch failed : ${e.message}")
                     loopFailures += MetaAttemptFailure(
                         addonName = addon.displayName,
                         kind = MetaFailureKind.REQUEST_FAILED,
@@ -466,7 +466,7 @@ class MetaRepositoryImpl @Inject constructor(
         val url = buildMetaUrl(addon.baseUrl, candidateType, id)
         Log.d(
             TAG,
-            "Trying primary meta addonId=${addon.id} addonName=${addon.name} type=$candidateType"
+            "Trying primary meta "
         )
 
         val meta = try {

@@ -14,10 +14,12 @@ import kotlinx.serialization.json.Json
 @Serializable internal data class TvIncident(
     val id: String, val time: Long, val reason: String, val partial: Boolean, val lines: List<IncidentLine>
 )
-@Serializable internal enum class ToolStage { CATALOG, SOURCES, LINK, MEDIA }
+@Serializable internal enum class ToolStage { CATALOG, SOURCES, LINK, MEDIA, MANIFEST, PREVIEW, RETRY }
 @Serializable internal enum class ToolOutcome { OK, EMPTY, FAILURE, TIMEOUT, CANCEL }
 @Serializable internal data class AddonObservation(
-    val time: Long, val key: String, val stage: ToolStage, val outcome: ToolOutcome, val elapsed: Long
+    val time: Long, val key: String, val stage: ToolStage, val outcome: ToolOutcome, val elapsed: Long,
+    val exchanges: Int? = null, val paused: Boolean = false, val cache: Boolean = false,
+    val conditional: Boolean = false
 )
 
 @Serializable internal data class ToolHistory(
@@ -279,7 +281,8 @@ internal class TvTools(private val factory: ProfileDataStoreFactory, private val
             change(owner) { if (version==revision && allowed(owner)) it.withIncident(incident,System.currentTimeMillis()) else it }
         }
     }
-    fun start(owner: LiveScope, origin: String?, stage: ToolStage): ((ToolOutcome)->Unit)? {
+    fun start(owner: LiveScope, origin: String?, stage: ToolStage,
+              dispatch: com.nuvio.tv.core.network.ManifestDispatch? = null): ((ToolOutcome)->Unit)? {
         if (origin.isNullOrBlank() || !allowed(owner)) return null
         val id=liveOrigin(owner.binding+"|"+origin).take(16)
         val start=android.os.SystemClock.elapsedRealtime()
@@ -287,7 +290,8 @@ internal class TvTools(private val factory: ProfileDataStoreFactory, private val
         val completed=java.util.concurrent.atomic.AtomicBoolean()
         return { result ->
             if (completed.compareAndSet(false,true) && version==revision && allowed(owner)) {
-                val row=AddonObservation(System.currentTimeMillis(),id,stage,result,android.os.SystemClock.elapsedRealtime()-start)
+                val row=AddonObservation(System.currentTimeMillis(),id,stage,result,android.os.SystemClock.elapsedRealtime()-start,
+                    dispatch?.exchanges, dispatch?.paused == true, dispatch?.cache == true, dispatch?.conditional == true)
                 queue.trySend {
                     change(owner) { if (version==revision && allowed(owner)) it.withAddon(row,System.currentTimeMillis()) else it }
                 }

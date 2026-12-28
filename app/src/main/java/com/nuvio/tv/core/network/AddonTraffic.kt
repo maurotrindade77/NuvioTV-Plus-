@@ -3,10 +3,22 @@ package com.nuvio.tv.core.network
 import java.io.InterruptedIOException
 import java.net.ProtocolException
 import java.util.ArrayDeque
+import okhttp3.Request
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.ByteString.Companion.encodeUtf8
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
+
+/** One logical call. The OkHttp tag is never an HTTP header or an identifier. */
+class ManifestDispatch {
+    @Volatile internal var exchanges = 0
+    @Volatile internal var paused = false
+    @Volatile internal var cache = false
+    @Volatile internal var conditional = false
+    internal var finish: ((Int?) -> Unit)? = null
+}
 
 /** Shared by the two add-on Retrofit clients only. Never installed on a player or DNS client. */
 private val addonTraffic = AddonTraffic()
@@ -34,9 +46,36 @@ internal class AddonTraffic(
     private class Paused(val reply: Response) : ProtocolException("Add-on retry deferred")
     private val windows = mutableMapOf<Origin, Window>()
 
+    // 502 is endpoint-specific. Keep 429/503 at their original origin scope.
+    // Store only bounded, ephemeral digests, never the signed URL or response.
+    private val gatewayWaits = LinkedHashMap<okio.ByteString, Long>()
+    private fun Request.endpoint() = url.newBuilder().fragment(null).build().toString().encodeUtf8().sha256()
+
+    private fun paused(request: Request): Response? {
+        cooldowns.throttledResponse(request)?.let { return it }
+        if (request.method != "GET") return null
+        val ms = synchronized(gatewayWaits) {
+            if (gatewayWaits.isEmpty()) return null
+            val until = gatewayWaits[request.endpoint()] ?: return null
+            (until - nowMs()).takeIf { it > 0 } ?: return null
+        }
+        return Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(502).message("Retry later").header("Cache-Control","no-store")
+            .header("Retry-After", ((ms - 1) / 1000 + 1).toString()).body("".toResponseBody()).build()
+    }
+
     fun checkBeforeConnect(chain: Interceptor.Chain): Response = try {
-        cooldowns.throttledResponse(chain.request()) ?: chain.proceed(chain.request())
+        val request = chain.request()
+        val tag = request.tag(ManifestDispatch::class.java)
+        val local = paused(request)
+        if (local != null) {
+            tag?.paused = true
+            local
+        } else chain.proceed(request).also { response ->
+            tag?.cache = response.cacheResponse != null && response.networkResponse == null
+        }
     } catch (pause: Paused) {
+        chain.request().tag(ManifestDispatch::class.java)?.paused = true
         pause.reply
     }
 
@@ -47,6 +86,11 @@ internal class AddonTraffic(
         val origin = request.url.origin()
         val window = acquire(chain, origin)
         try {
+            request.tag(ManifestDispatch::class.java)?.let { tag ->
+                tag.exchanges++
+                if (request.header("If-None-Match") != null || request.header("If-Modified-Since") != null)
+                    tag.conditional = true
+            }
             val response = chain.proceed(request)
             val raw = response.header("Retry-After")
             val retry = sourceRetryAfterMs(raw)
@@ -55,6 +99,16 @@ internal class AddonTraffic(
                 response.newBuilder().code(503).message("Redirect deferred")
                     .removeHeader("Location").header("Cache-Control", "no-store").build()
             } else response
+            if (response.code == 502 && request.method == "GET" && retry != null && retry > 0L) {
+                synchronized(gatewayWaits) {
+                    val now = nowMs()
+                    gatewayWaits.entries.removeAll { it.value <= now }
+                    val key = request.endpoint()
+                    if (key !in gatewayWaits && gatewayWaits.size >= 128) gatewayWaits.remove(gatewayWaits.keys.first())
+                    val deadline = now + retry.coerceAtMost(Long.MAX_VALUE - now)
+                    gatewayWaits[key] = maxOf(gatewayWaits[key] ?: deadline, deadline)
+                }
+            }
             cooldowns.record(result, missing429Ms = 1000L)
             // OkHttp parses digit-only Retry-After as Int for 503. Keep the full deadline above.
             return if (result.code == 503 && raw != null && raw.all { it.isDigit() } && raw.toIntOrNull() == null) {
@@ -77,7 +131,7 @@ internal class AddonTraffic(
             while (true) {
                 if (chain.call().isCanceled()) throw InterruptedIOException("Canceled")
                 synchronized(windows) {
-                    cooldowns.throttledResponse(chain.request())?.let { throw Paused(it) }
+                    paused(chain.request())?.let { throw Paused(it) }
                     val now = nowMs()
                     while (window.starts.isNotEmpty() && now - window.starts.first >= 1000L) {
                         window.starts.removeFirst()

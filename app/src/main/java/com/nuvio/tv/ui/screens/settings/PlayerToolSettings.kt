@@ -28,7 +28,10 @@ internal fun addonRows(history: ToolHistory, names: Map<String,String>, stages: 
         val name = names[key.first] ?: "·"+key.first.takeLast(4)
         val counts = ToolOutcome.entries.joinToString(" / ") { outcome -> rows.count { it.outcome == outcome }.toString() }
         val average = rows.sumOf { it.elapsed } / rows.size
-        "$name · ${stages[key.second.ordinal]} · ${rows.size} · $counts · $average ms"
+        val dispatch = if (rows.none { it.exchanges != null }) "" else
+            " · HTTP " + rows.sumOf { it.exchanges ?: 0 } + " / " + rows.count { it.cache } +
+                " / " + rows.count { it.paused } + " / " + rows.count { it.conditional }
+        "$name · ${stages[key.second.ordinal]} · ${rows.size} · $counts · $average ms$dispatch"
     }
 
 @Composable

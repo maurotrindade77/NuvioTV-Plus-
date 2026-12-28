@@ -13,8 +13,8 @@
     <string name="plus_record">Registrar incidentes e respostas</string>
     <string name="plus_control">Também depende da medição de consumo ativa</string>
     <string name="plus_outputs">Contadores de saída não confirmam som audível ou continuidade. Tempos em ms a partir da marca ou falha.</string>
-    <string name="plus_outcomes">Total · OK / vazio / falha / tempo esgotado / cancelado · média por etapa em ms. Associação à fonte não determina a causa.</string>
-    <string name="plus_stages">Catálogo,Fontes,Renovação de link,Mídia</string>
+    <string name="plus_outcomes">Total · OK / vazio / falha / tempo esgotado / cancelado · média por etapa em ms. Associação à fonte não determina a causa. Manifestos por consulta. HTTP indica envios observados no cliente / cache / pausa local / revalidações. Cancelamentos podem ocorrer antes ou depois do envio.</string>
+    <string name="plus_stages">Catálogo,Fontes,Renovação de link,Mídia,Manifesto,Validação,Repetição</string>
     <string name="plus_erase">Limpar</string>
     <string name="plus_press">Toque</string>
     <string name="plus_hold">Manter pressionado</string>

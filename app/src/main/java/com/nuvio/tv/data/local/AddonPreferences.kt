@@ -51,7 +51,7 @@ class AddonPreferences @Inject constructor(
     private val manifestSuffix = "/manifest.json"
 
     private fun canonicalizeUrl(url: String): String {
-        val trimmed = url.trim().trimEnd('/')
+        val trimmed = url.trim()
         val queryStart = trimmed.indexOf('?')
         val path = if (queryStart >= 0) trimmed.substring(0, queryStart) else trimmed
         val query = if (queryStart >= 0) trimmed.substring(queryStart) else ""
@@ -61,6 +61,45 @@ class AddonPreferences @Inject constructor(
             path.trimEnd('/')
         }
         return cleanPath + query
+    }
+
+    data class Installations(
+        val owner: Int,
+        val urls: List<String>,
+        val names: Map<String, String>,
+        val enabled: Map<String, Boolean>
+    )
+
+    internal fun observeManifest(url: String, automatic: Boolean, retry: Boolean): com.nuvio.tv.core.network.ManifestDispatch? {
+        if (!profileManager.activeProfileReady.value) return null
+        val owner = factory.liveSessions.state.value.scope(profileManager.activeProfileId.value)
+        val stage = when {
+            retry -> ToolStage.RETRY
+            automatic -> ToolStage.MANIFEST
+            else -> ToolStage.PREVIEW
+        }
+        val dispatch = com.nuvio.tv.core.network.ManifestDispatch()
+        val record = factory.tvTools.start(owner, liveOrigin(url), stage, dispatch) ?: return null
+        dispatch.finish = { code ->
+            record(when (code) {
+                null -> ToolOutcome.CANCEL
+                in 200..299 -> ToolOutcome.OK
+                408, 504 -> ToolOutcome.TIMEOUT
+                else -> ToolOutcome.FAILURE
+            })
+        }
+        return dispatch
+    }
+
+    internal fun currentOwner() = effectiveProfileId()
+
+    // Read all fields from the same DataStore revision. Never combine a new profile's
+    // URLs with the preceding profile's enabled flags during a switch.
+    internal val installations = effectiveProfileIdFlow.flatMapLatest { owner ->
+        store(owner).data.map { prefs ->
+            Installations(owner, getCurrentList(prefs), prefs[userSetNamesKey]?.let(::parseNameMap).orEmpty(),
+                getCurrentEnabledStates(prefs))
+        }
     }
 
     val installedAddonUrls: Flow<List<String>> = effectiveProfileIdFlow.flatMapLatest { pid ->
@@ -102,7 +141,7 @@ class AddonPreferences @Inject constructor(
         store().edit { preferences ->
             val current = getCurrentList(preferences)
             val normalizedUrl = canonicalizeUrl(url)
-            if (current.any { canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true) }) return@edit
+            if (current.any { canonicalizeUrl(it) == normalizedUrl }) return@edit
             preferences[orderedUrlsKey] = gson.toJson(current + normalizedUrl)
             val states = getCurrentEnabledStates(preferences).toMutableMap()
             states[normalizedUrl] = true
@@ -121,7 +160,7 @@ class AddonPreferences @Inject constructor(
             val normalizedUrl = canonicalizeUrl(url)
 
             val indexToRemove = current.indexOfFirst {
-                canonicalizeUrl(it).equals(normalizedUrl, ignoreCase = true)
+                canonicalizeUrl(it) == normalizedUrl
             }
             if (indexToRemove != -1) {
                 current.removeAt(indexToRemove)
