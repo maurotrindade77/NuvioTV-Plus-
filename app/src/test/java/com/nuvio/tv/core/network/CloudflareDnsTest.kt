@@ -134,6 +134,26 @@ class CloudflareDnsTest {
         }
     }
 
+    @Test fun diagnosticPreservesDistinctAnswersInWireOrderWithoutExtraLookups() {
+        for (count in 0..4) {
+            val requests = AtomicInteger()
+            val dns = CloudflareDns({ _, wire, _, _ ->
+                requests.incrementAndGet()
+                val reply = Message(dnsReply(wire, empty = count == 0))
+                if (count > 0) for (last in 5 until 5 + count) {
+                    val other = Message(dnsReply(wire, lastOctet = last.toByte()))
+                    reply.addRecord(other.getSection(org.xbill.DNS.Section.ANSWER).first(), org.xbill.DNS.Section.ANSWER)
+                }
+                reply.toWire()
+            }, { 0L })
+            val result = dns.probe()
+            assertEquals((5 until 5 + count).map { "10.0.0.$it" }, result.a.addresses)
+            assertEquals(count, result.aaaa.addresses.distinct().size)
+            assertEquals(result.aaaa.addresses.firstOrNull(), result.aaaa.firstAddress)
+            assertEquals(2, requests.get())
+        }
+    }
+
     @Test fun repeatedDiagnosticIgnoresTheNameCache() {
         val requests = AtomicInteger()
         val dns = CloudflareDns({ _, query, _, _ ->

@@ -35,4 +35,10 @@
     <string name="dns_test_one_without_address">Address resolved for one family, no address for the other</string>
     <string name="dns_test_one_without_response">Address resolved for one family, no response for the other</string>
     <string name="dns_query_resolved_address">Resolved address: %1$s</string>
+    <plurals name="dns_address_count">
+        <item quantity="one">%1$d domain address</item>
+        <item quantity="other">%1$d domain addresses</item>
+    </plurals>
+    <string name="dns_show_all">Show all</string>
+    <string name="dns_show_less">Show less</string>
 </resources>

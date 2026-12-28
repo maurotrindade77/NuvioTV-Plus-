@@ -1,6 +1,14 @@
 package com.nuvio.tv.ui.screens.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.background
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.key
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -114,7 +122,7 @@ private fun DnsDiagnosticDialog(active: Boolean, onDismiss: () -> Unit) {
     ) {
         Column(
             modifier = Modifier.weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(key(snapshot.attempt) { rememberScrollState() })
                 .semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -138,8 +146,10 @@ private fun DnsDiagnosticDialog(active: Boolean, onDismiss: () -> Unit) {
                     }
                     Text(stringResource(outcome), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.dns_test_attempt_duration, snapshot.attempt, result.elapsedMs))
-                    DnsQueryResult(stringResource(R.string.dns_test_ipv4), result.a)
-                    DnsQueryResult(stringResource(R.string.dns_test_ipv6), result.aaaa)
+                    key(snapshot.attempt) {
+                        DnsQueryResult(stringResource(R.string.dns_test_ipv4), result.a)
+                        DnsQueryResult(stringResource(R.string.dns_test_ipv6), result.aaaa)
+                    }
                 }
             }
         }
@@ -165,7 +175,23 @@ internal fun DnsQueryResult(type: String, result: CloudflareDns.QueryProbe) {
         CloudflareDns.QueryState.NO_RESPONSE -> stringResource(R.string.dns_query_no_response, type)
     }
     Text(stringResource(R.string.dns_query_duration, label, result.elapsedMs))
-    result.firstAddress?.let { address ->
-        Text(stringResource(R.string.dns_query_resolved_address, address))
+    val addresses = result.addresses
+    if (addresses.isEmpty()) return
+    var expanded by remember(result) { mutableStateOf(false) }
+    Text(pluralStringResource(R.plurals.dns_address_count, addresses.size, addresses.size))
+    if (addresses.size > 2) {
+        Button(onClick = { expanded = !expanded }) {
+            Text(stringResource(if (expanded) R.string.dns_show_less else R.string.dns_show_all))
+        }
+    }
+    for (address in if (expanded) addresses else addresses.take(2)) {
+        var focused by remember(address) { mutableStateOf(false) }
+        Text(
+            stringResource(R.string.dns_query_resolved_address, address),
+            modifier = Modifier.background(if (focused) MaterialTheme.colorScheme.primary else Color.Transparent)
+                .onFocusChanged { focused = it.isFocused }.focusable(),
+            color = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium.merge(TextStyle(textDirection = TextDirection.Ltr))
+        )
     }
 }
