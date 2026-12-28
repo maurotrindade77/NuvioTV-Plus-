@@ -65,6 +65,13 @@ internal fun PlaybackAttemptTraceDialog(profile: Int, onClose: () -> Unit) {
                 val result = seek.outcome?.name ?: stringResource(R.string.attempt_trace_unobserved)
                 lines += "#${seek.ordinal} · ${seek.origin} · ${seek.at} ms · ${seek.from} → ${seek.to} ms · $result"+
                     (seek.position?.let { " · $it ms" } ?: "")
+                // Keep the first decision and valid interval visible after the timeline rotates.
+                listOfNotNull(seek.held, seek.ready, seek.recoveredRange)
+                    .filterNot { it in selected.events }.sortedBy { it.atMs }.forEach { event ->
+                        val unit = if (event.kind == AttemptEvent.SEEK) " ms" else ""
+                        lines += "#${seek.ordinal} · +${event.atMs - seek.at} ms · ${stringResource(event.kind.label())}" +
+                            " · ${event.value}$unit · ${event.metrics}"
+                    }
             }
         }
         selected.lastAppliedPlaylist?.let { lines += stringResource(R.string.live_trace_applied, it.describe()) }

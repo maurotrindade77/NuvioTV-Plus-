@@ -39,10 +39,12 @@ internal object HlsSceneAudit {
         fun revalidate(p: HlsMediaPlaylist, from: Origin): IntRange? {
             if (current(p, from)) return group
             if (!source.same(from) || from.offsetUs !in 0 until source.part.id.durationUs ||
-                !eligible(p) || p.targetDurationUs != targetUs || p.segments.size != window.size ||
+                !eligible(p) || p.targetDurationUs != targetUs ||
                 p.hasProgramDateTime != (dateUs != null)) return null
             val shift = window.indexOf(HlsLiveOverlap.identity(p, 0))
-            if (shift !in 1..group.first) return null
+            // A publisher may append before pruning or prune before appending.
+            // Keep the complete old suffix, including everything after the group.
+            if (shift !in 0..group.first) return null
             val next = ids(p)
             val retained = window.size - shift
             if (next.take(retained) != window.drop(shift) ||

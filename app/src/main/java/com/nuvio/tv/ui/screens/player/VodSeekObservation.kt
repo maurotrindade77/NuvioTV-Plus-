@@ -5,7 +5,17 @@ import androidx.media3.exoplayer.SeekParameters
 
 /** Player thread only. Positions reported while preparing a seek may just be a masked target. */
 internal class VodSeekObservation(private val clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }) {
-    private data class Rewind(val from: Long, val target: Long, val at: Long, val maxSpeed: Float)
+    private class Rewind(val from: Long, val target: Long, val at: Long, val maxSpeed: Float) {
+        // Before an ENTRY failure, use the normal command clock. Once it fails,
+        // freeze that allowance until a fresh READY, even if the read position jitters.
+        var elapsedBeforeFailure: Long? = null
+        var resumedAt: Long? = null
+
+        fun elapsed(now: Long): Long {
+            val prior = elapsedBeforeFailure ?: return (now - at).coerceAtLeast(0L)
+            return prior + (resumedAt?.let { (now - it).coerceAtLeast(0L) } ?: 0L)
+        }
+    }
     private var rewind: Rewind? = null
     private var held: Long? = null
     val holding get() = held != null
@@ -39,9 +49,21 @@ internal class VodSeekObservation(private val clock: () -> Long = { android.os.S
     private fun contradictsRewind(position: Long): Boolean {
         val r = rewind ?: return false
         if (position < r.from) return false
-        val elapsed = (clock() - r.at).coerceAtLeast(0L)
-        return position == held || position - r.target > (elapsed + 1) * r.maxSpeed.toDouble()
+        return position == held || position - r.target > (r.elapsed(clock()) + 1) * r.maxSpeed.toDouble()
     }
+
+    // Enter recovery even if the first error still reports the requested target.
+    // A later callback may be the first one with an impossible position.
+    fun recordRejectedRewind(player: Any, position: Long): Long? {
+        val r = rewind?.takeIf { tracks(player) } ?: return null
+        r.elapsedBeforeFailure = r.elapsed(clock())
+        r.resumedAt = null
+        pending = true
+        return rejectedRewindTarget(player, position)
+    }
+
+    fun rejectedRewindTarget(player: Any, position: Long): Long? =
+        rewind?.target?.takeIf { tracks(player) && contradictsRewind(position) }
 
     fun observe(player: Any, position: Long, ready: Boolean, paused: Boolean): SeekOutcome? {
         if (owner !== player || !ready) return null
@@ -55,6 +77,7 @@ internal class VodSeekObservation(private val clock: () -> Long = { android.os.S
             held = null
             pending = false
             checkpoint = position
+            rewind?.takeIf { it.elapsedBeforeFailure != null }?.resumedAt = clock()
             if (paused) clear()
             return if (paused) SeekOutcome.PAUSED_READY else SeekOutcome.READY
         }
@@ -66,7 +89,8 @@ internal class VodSeekObservation(private val clock: () -> Long = { android.os.S
     }
 
     fun confirmed(player: Any?, position: Long): Long? =
-        if (owner === player && (pending || contradictsRewind(position))) checkpoint else position
+        if (owner === player && (pending || rewind?.elapsedBeforeFailure != null || contradictsRewind(position)))
+            checkpoint else position
 
     fun clear() {
         owner = null

@@ -16,21 +16,32 @@ internal class LiveRepeat(
 ) {
     private val intent = RecoveryIntent(owner)
     private val profile = owner._uiState.value.selectorProfile
-    private val until = SystemClock.elapsedRealtime() + 60_000L
+    private val started = SystemClock.elapsedRealtime()
+    private val until = started + 60_000L
+
+    // One immutable snapshot per decision. Window-relative positions can
+    // change between the offer and the click. Neither proves rendered gain.
+    class Point(val targetMs: Long, private val currentMs: Long, private val windowMs: Long,
+                private val elapsedMs: Long) {
+        fun summary() = "targetMs=$targetMs plannedMs=${targetMs - currentMs}" +
+            " tailMs=${windowMs - targetMs} elapsedMs=$elapsedMs"
+    }
 
     fun valid() = SystemClock.elapsedRealtime() < until && intent.valid() &&
         owner._uiState.value.selectorProfile == profile && owner.playbackHttpConsent.isCurrent(attempt) &&
         !owner.isReleasingPlayer && !attempt.transportCancelled && owner.playbackRecovery == null &&
         transfer.returnOption === owner._uiState.value.liveSourceReturn
 
-    fun target(): Long? {
+    fun target(): Point? {
         if (!valid()) return null
         val player = owner._exoPlayer ?: return null
         if (!player.isPlaying || !player.isCurrentMediaItemLive || !player.isCurrentMediaItemDynamic ||
             !player.isCurrentMediaItemSeekable || player.playerError != null) return null
         val manifest = player.currentManifest as? HlsManifest ?: return null
         val overlap = attempt.hls?.repair?.overlap ?: return null
-        return transfer.repeatedTarget(manifest,overlap,player.currentPosition)
+        val current = player.currentPosition
+        val target = transfer.repeatedTarget(manifest, overlap, current) ?: return null
+        return Point(target, current, manifest.mediaPlaylist.durationUs / 1000, SystemClock.elapsedRealtime() - started)
     }
 }
 
@@ -55,7 +66,7 @@ internal fun PlayerRuntimeController.watchLiveRepeat(transfer: HlsSourceHandoff,
                 }
                 if (shown) continue
                 shown = true
-                currentLog()?.observation("REPEAT AVAILABLE targetMs=$target")
+                currentLog()?.observation("REPEAT AVAILABLE ${target.summary()}")
                 hideStreamSourceIndicatorJob?.cancel()
                 _uiState.update { it.copy(canSkipLiveRepeat = true, showStreamSourceIndicator = true,
                     streamSourceIndicatorText = context.getString(R.string.live_skip_repeat_hint)) }
@@ -78,7 +89,7 @@ internal fun PlayerRuntimeController.skipLiveRepeat() {
         currentLog()?.observation("REPEAT REJECTED")
         return
     }
-    currentLog()?.observation("REPEAT USER targetMs=$target")
+    currentLog()?.observation("REPEAT USER ${target.summary()}")
     dismissSourcesPanel()
-    commandSeek(target,SeekParameters.EXACT,SeekOrigin.ABSOLUTE,exact = true)
+    commandSeek(target.targetMs, SeekParameters.EXACT, SeekOrigin.ABSOLUTE, exact = true)
 }

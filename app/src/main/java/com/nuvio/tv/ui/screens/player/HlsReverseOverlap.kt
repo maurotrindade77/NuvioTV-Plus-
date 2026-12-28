@@ -58,9 +58,10 @@ internal class HlsReverseOverlap(
         return group.startUs
     }
 
-    // With no probe, the default can already be the start of a unique
-    // group. Never change the first request based on a clock. Only hold
+    // With no probe, the default may already fall in the first segment
+    // of a unique group. Keep the exact default for the first request. Hold
     // samples until the normal reader verifies all bytes, or times out.
+    private var naturalStartUs = 0L
     @Volatile private var naturalGroup: List<RepairSegment>? = null
     @Volatile private var idleUntil = 0L
     val natural get() = naturalGroup != null
@@ -70,10 +71,13 @@ internal class HlsReverseOverlap(
             programStartUs == null || !p.hasProgramDateTime || !HlsSceneAudit.eligible(p) ||
             offsetUs !in 0 until source.id.durationUs) return null
         val group = plan(p) ?: return null
-        if (group.startUs != defaultUs || !HlsLiveOverlap.safeTail(p, defaultUs + offsetUs)) return null
+        val targetUs = group.startUs + offsetUs
+        if (defaultUs !in group.startUs until (group.startUs + group.ids.first().durationUs) ||
+            defaultUs > targetUs || !HlsLiveOverlap.safeTail(p, targetUs)) return null
         val start = now()
         deadline = start + 2200L
         idleUntil = start + 850L
+        naturalStartUs = group.startUs
         naturalGroup = group.ids
         checkedWindow = p
         admission = "READING"
@@ -156,9 +160,21 @@ internal class HlsReverseOverlap(
                 break
             }
         }
-        if (initial != null && (result == null || result.ids != initial ||
-                !HlsLiveOverlap.safeTail(p,result.startUs + offsetUs))) return null
+        if (initial != null) {
+            if (result == null || result.ids != initial ||
+                !HlsLiveOverlap.safeTail(p, result.startUs + offsetUs)) return null
+            if (result.startUs != naturalStartUs) rebased = true
+        }
         return result
+    }
+
+    // The rolling digest cannot be resumed once an incomplete body closes.
+    // Let the playback thread release held samples on its next decision.
+    @Synchronized fun incomplete() {
+        if (!busy || status != "PARTIAL") return
+        busy = false
+        status = "INTERRUPTED"
+        watch?.finished = true
     }
 
     // Called on the loader thread. Each transfer must finish before its successor.

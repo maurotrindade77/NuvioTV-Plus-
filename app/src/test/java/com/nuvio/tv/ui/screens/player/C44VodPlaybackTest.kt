@@ -118,4 +118,73 @@ class C44VodPlaybackTest {
         assertEquals(SeekOutcome.READY, seek.observe(player, 152_338, true, false))
         assertEquals(152_338L, seek.confirmed(player, 152_338))
     }
+
+    @Test fun networkFailureKeepsTheRejectedSampleSeparateFromTheSaveCheckpoint() {
+        seek.request(player, 152_288, true, 142_138, SeekSync.PREVIOUS)
+        now = 3_227
+        assertNull(seek.recordRejectedRewind(Any(), 180_255))
+        assertNull(seek.recordRejectedRewind(player, 142_000))
+        assertEquals(142_138L, seek.recordRejectedRewind(player, 180_255))
+        now += 60_000
+        assertEquals(142_138L, seek.recordRejectedRewind(player, 180_255))
+        assertEquals(152_288L, seek.confirmed(player, 180_255))
+        assertEquals(SeekOutcome.READY, seek.observe(player, 142_000, true, false))
+        assertEquals(SeekOutcome.ADVANCED, seek.observe(player, 142_300, true, false))
+        assertNull(seek.recordRejectedRewind(player, 180_255))
+    }
+
+    @Test fun onlyTheLatestPendingRewindCanSupplyAnHttpRetryTarget() {
+        seek.request(player, 152_288, true, 142_138, SeekSync.PREVIOUS)
+        assertEquals(SeekOutcome.READY, seek.observe(player, 142_138, true, false))
+        now = 3_227
+        assertEquals(142_138L, seek.recordRejectedRewind(player, 180_255))
+        assertEquals(142_138L, seek.confirmed(player, 180_255))
+        seek.request(player, 142_138, false, 132_138, SeekSync.PREVIOUS)
+        assertEquals(132_138L, seek.recordRejectedRewind(player, 180_255))
+        assertEquals(SeekOutcome.PAUSED_READY, seek.observe(player, 132_000, true, true))
+        assertNull(seek.recordRejectedRewind(player, 180_255))
+        seek.request(player, 132_000, true, 0, SeekSync.PREVIOUS)
+        assertEquals(0L, seek.recordRejectedRewind(player, 180_255))
+        seek.clear()
+        assertNull(seek.recordRejectedRewind(player, 180_255))
+    }
+
+    @Test fun serverWaitNeverTurnsJitterIntoConfirmedProgress() {
+        for (wait in listOf(0L, 1_999L, 15_830L, 15_831L, 29_999L, 60_000L)) {
+            for (delta in listOf(-1L, 0L, 1L, 100L, 3_000L)) {
+                seek.request(player, 152_288, true, 142_138, SeekSync.PREVIOUS)
+                now += 400
+                assertEquals(SeekOutcome.READY, seek.observe(player, 142_138, true, false))
+                now += 2_827
+                assertEquals(142_138L, seek.recordRejectedRewind(player, 180_255))
+                now += wait
+                val sample = 180_255 + delta
+                assertEquals(142_138L, seek.confirmed(player, sample))
+                assertEquals(142_138L, seek.rejectedRewindTarget(player, sample))
+                assertNull(seek.observe(player, sample, true, false))
+                assertEquals(142_138L, seek.confirmed(player, sample))
+                assertEquals(SeekOutcome.READY, seek.observe(player, 142_000, true, false))
+                assertEquals(142_000L, seek.confirmed(player, 142_000))
+                now += 300
+                assertEquals(SeekOutcome.ADVANCED, seek.observe(player, 142_300, true, false))
+                assertFalse(seek.tracks(player))
+            }
+        }
+    }
+
+    @Test fun rebufferingKeepsOnlyThePreparedCheckpointAndAllowsPausedSync() {
+        seek.request(player, 152_288, true, 142_138, SeekSync.PREVIOUS)
+        now = 3_227
+        assertNull(seek.recordRejectedRewind(player, 142_138))
+        now += 30_000
+        assertEquals(152_288L, seek.confirmed(player, 180_256))
+        assertEquals(142_138L, seek.rejectedRewindTarget(player, 180_256))
+        assertEquals(SeekOutcome.READY, seek.observe(player, 142_138, true, false))
+        assertEquals(142_138L, seek.recordRejectedRewind(player, 180_355))
+        now += 30_000
+        assertEquals(142_138L, seek.confirmed(player, 180_254))
+        assertEquals(SeekOutcome.PAUSED_READY, seek.observe(player, 142_000, true, true))
+        assertFalse(seek.tracks(player))
+        assertEquals(142_000L, seek.confirmed(player, 142_000))
+    }
 }

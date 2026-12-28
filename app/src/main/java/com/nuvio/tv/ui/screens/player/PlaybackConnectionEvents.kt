@@ -34,6 +34,7 @@ internal class PlaybackConnectionEventListener(
     private val suppliedReferer: Boolean = false,
     private val suppliedOrigin: Boolean = false,
     private val dash: Boolean = false,
+    private val command: AttemptCommand? = null,
 ) : EventListener() {
 
     private val emitted = AtomicBoolean(false)
@@ -167,7 +168,9 @@ internal class PlaybackConnectionEventListener(
                 suppliedReferer, response.request.header("Referer") != null)
         }
         if (response.isRedirect) hops++
-        (trace as? PlaybackAttemptRecord)?.range(response.code, response.request.header("Range"), response.header("Content-Range"))
+        if (trace is PlaybackAttemptRecord && !call.isCanceled()) {
+            trace.range(code, response.request.header("Range"), response.header("Content-Range"), command)
+        }
         if (!response.isRedirect) {
             PlaybackConnectionEvents.setResolvedHost(response.request.url.host)
         }
@@ -222,7 +225,10 @@ internal class PlaybackConnectionEventListener(
 }
 
 internal object PlaybackConnectionEvents : EventListener.Factory {
-    internal class TraceBinding(val trace: MediaConnectionTrace?)
+    internal class TraceBinding(val trace: MediaConnectionTrace?) {
+        // Capture once, when OkHttp constructs the Call. A fallback reuses this same binding.
+        val command = (trace as? PlaybackAttemptRecord)?.captureCommand()
+    }
     private val bindings = WeakHashMap<Call, TraceBinding>()
     private val seq = AtomicLong(0L)
 
@@ -276,6 +282,7 @@ internal object PlaybackConnectionEvents : EventListener.Factory {
         val binding = call.request().tag(TraceBinding::class.java)
             ?: access.connectionTrace?.let { TraceBinding(it()) }
         if (binding != null) synchronized(bindings) { bindings[call] = binding }
-        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace, mode, hlsOrigin, suppliedReferer, suppliedOrigin, access.resource == "DASH")
+        PlaybackConnectionEventListener(seq.incrementAndGet(), access.transportOwner, binding?.trace, mode, hlsOrigin, suppliedReferer, suppliedOrigin,
+            access.resource == "DASH", binding?.command)
     }
 }

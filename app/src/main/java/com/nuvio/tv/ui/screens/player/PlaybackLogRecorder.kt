@@ -30,7 +30,10 @@ internal fun AttemptTimeline.logAttempt(start: Long): LogAttempt {
         "TLS ${first(AttemptEvent.TLS_END).timeLog()} · HTTP ${s?.firstResponse.timeLog()} / ${s?.finalHeaders.timeLog()} · B1 ${s?.firstByte.timeLog()} ms",
         first(AttemptEvent.FIRST_FRAME), s?.responses ?: 0, s?.misses ?: 0, s?.redirects ?: 0,
         s?.recentStatuses.orEmpty(), count(AttemptEvent.LOAD_ERROR), count(AttemptEvent.LOAD_CANCELED),
-        count(AttemptEvent.PLAYER_ERROR), count(AttemptEvent.SEEK), s?.clocks?.get(AttemptPhase.WAITING) ?: 0,
+        // A VOD command, its discontinuity and its outcomes share the SEEK event type.
+        // The last ordinal is cumulative even after the four-entry summary rotates.
+        count(AttemptEvent.PLAYER_ERROR), s?.seeks?.lastOrNull()?.ordinal ?: count(AttemptEvent.SEEK),
+        s?.clocks?.get(AttemptPhase.WAITING) ?: 0,
         count(AttemptEvent.RECOVERY), lastHlsMiss, mediaDetails)
 }
 

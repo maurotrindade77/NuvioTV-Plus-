@@ -139,6 +139,11 @@ case "$C17_LAB" in
             round=$((round+1))
             run_lab "$prefix-$round-$edition" "$package.C21RangeTest"
         done
+        # Separate installations after all historical measurements, with metering on for both.
+        for edition in A C; do
+            select_mode "$edition"
+            run_lab "seek-c44-$edition" "$package.C44VodSeekAndroidTest"
+        done
         exit 0 ;;
     selector|selector-A)
         suffix=""
@@ -309,6 +314,7 @@ if [[ "$TCL_LAB_STAGE" == log ]]; then
 fi
 
 tests=(
+    com.nuvio.tv.ui.screens.player.C44VodSeekAndroidTest
     com.nuvio.tv.ui.screens.player.C32RemoteTest
     com.nuvio.tv.ui.screens.player.SourceNavigationDuringSearchTest
     com.nuvio.tv.ui.screens.player.C32PlaybackRouteTest

@@ -119,7 +119,7 @@ internal object PlayerPlaybackNetworking {
         }
         val proxyHeaders = PlayerMediaSourceFactory.sanitizeHeaders(defaultHeaders)
         val origin = sourceUrl?.toHttpUrlOrNull()
-        builder.checkProgressiveMedia(sourceUrl)
+        builder.checkProgressiveMedia(sourceUrl) { it.command }
             .bindMediaOrigin(origin, proxyHeaders, httpAccess = httpAccess)
             .followPlaybackRedirects(httpAccess)
         if (httpAccess.transportOwner != null) {

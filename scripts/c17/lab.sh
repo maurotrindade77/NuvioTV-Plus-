@@ -7,7 +7,11 @@ git rev-parse 'HEAD^{tree}' > "$results/tree.txt"
 "${adb[@]}" shell getprop ro.build.version.sdk > "$results/android-sdk.txt"
 base=29fac4b50d69e1940efb59d77d3d581cc9235753
 control_code=1127
-if [[ "$C17_LAB" == selector-A ]]; then
+if [[ "$C17_LAB" == range ]]; then
+    # Published C43, with the C44 VOD fixture injected only in the test APK.
+    base=3831161c7576073fc2da7b031e07a04524e1e1ed
+    control_code=1128
+elif [[ "$C17_LAB" == selector-A ]]; then
     base=b45d8c4d21190266155b19e99940cd7caaaf7704
     control_code=1106
 fi
@@ -48,8 +52,11 @@ control_tree() {
     cp local.dev.properties "$control/"
     local sources="${fixture%/*}"
     # Keep both test APKs on the same fixtures, including SportServer's study helpers.
+    # Keep the older selector controls independent of the C44 episode fixture.
     local name
-    for name in C32HeaderTest C27Study C28Study C24SportTest C24Beta8Policy C21RangeTest C21DurationTest \
+    local -a seek_cases=()
+    if [[ "$C17_LAB" == range ]]; then seek_cases+=(C44VodSeekAndroidTest); fi
+    for name in "${seek_cases[@]}" C32HeaderTest C27Study C28Study C24SportTest C24Beta8Policy C21RangeTest C21DurationTest \
                 C17Live C18Openings ProductionPlaybackRecoveryTest C20UpgradeFixture; do
         cp "$sources/$name.kt" "$control/$sources/"
         cmp "$sources/$name.kt" "$control/$sources/$name.kt"
@@ -108,7 +115,7 @@ run_lab() {
     git rev-parse HEAD > "$out/revision.txt"
     test "$(cat "$out/revision.txt")" = "$expected" || return 1
     sha256sum --check "$results/media.sha256" > "$out/media-check.txt" || return 1
-    "${adb[@]}" logcat -b main -v brief -T 1 -s C18Lab:I C16Window:I C17Vod:I C17Live:I C15Fixture:I C14Fixture:I A11Fixture:I C12Fixture:I > "$out/observations.txt" &
+    "${adb[@]}" logcat -b main -v brief -T 1 -s C18Lab:I C16Window:I C17Vod:I C44Vod:I C17Live:I C15Fixture:I C14Fixture:I A11Fixture:I C12Fixture:I > "$out/observations.txt" &
     logger=$!
     if [[ -d app/build/outputs/androidTest-results ]]; then
         find app/build/outputs/androidTest-results -name 'TEST-*.xml' -delete

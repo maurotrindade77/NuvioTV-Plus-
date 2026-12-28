@@ -8,6 +8,8 @@ import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import com.nuvio.tv.core.util.findCause
 import com.nuvio.tv.data.local.PlaybackHttpPolicy
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
@@ -192,6 +194,66 @@ internal class PlaybackRecoverySession {
     private companion object { const val MAX_TRACKED_URLS = 256 }
 }
 
+// A user pause cancels the waiting job, not the unconsumed seek. Track the
+// media and the physical attempt separately from the job's RecoveryIntent.
+internal class PendingVodRebuild(private val owner: PlayerRuntimeController, val target: Long) {
+    private val profile = owner.profileId
+    private val content = owner.contentId
+    private val video = owner.currentVideoId
+    private val season = owner.currentSeason
+    private val episode = owner.currentEpisode
+    private val source = owner.currentStreamUrl
+    private val addon = owner.currentAddonSourceKey
+    private var command = owner.commandSerial
+    private var binding: Binding? = null
+
+    private class Binding(c: PlayerRuntimeController) {
+        private val player = c._exoPlayer
+        private val generation = c.playbackHttpConsent.generation
+        private val attempt = c.attemptDiagnostics.current(generation)?.id
+
+        fun current(c: PlayerRuntimeController) = player === c._exoPlayer &&
+            generation == c.playbackHttpConsent.generation &&
+            attempt == c.attemptDiagnostics.current(generation)?.id
+    }
+
+    private fun pending(incident: PlaybackRecoveryIncident) = with(owner) {
+        playbackRecovery === incident && incident.pendingVodRebuild === this@PendingVodRebuild &&
+            incident.session === playbackRecoverySession && !incident.ready && !isInBackground &&
+            incident.policy === deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy &&
+            profile == profileId && content == contentId && video == currentVideoId &&
+            season == currentSeason && episode == currentEpisode && source == currentStreamUrl &&
+            addon == currentAddonSourceKey && target == incident.resumePosition &&
+            target == _uiState.value.pendingSeekPosition && playerSettingsDataStore.currentUsageOwner(usageScope)
+    }
+
+    private fun sameAttempt(incident: PlaybackRecoveryIncident): Boolean {
+        val bound = binding
+        if (bound != null) return bound.current(owner)
+        if (!incident.preparing) return false
+        binding = Binding(owner)
+        return true
+    }
+
+    fun matches(c: PlayerRuntimeController, incident: PlaybackRecoveryIncident) =
+        c === owner && command == c.commandSerial && pending(incident) && sameAttempt(incident)
+
+    // The event handler issues exactly one command before toggling incident.paused.
+    // A seek, a skipped command, or a different player cannot renew this binding.
+    fun onPauseChanged(incident: PlaybackRecoveryIncident) {
+        if (owner.commandSerial == command + 1 && owner.userPausedManually == incident.paused &&
+            pending(incident) && sameAttempt(incident)) command = owner.commandSerial
+    }
+
+    // Only the watchdog can explicitly transfer the validated intent across
+    // releasePlayer(). The next wait belongs to the detached generation.
+    fun afterTimeoutRelease(incident: PlaybackRecoveryIncident): Boolean {
+        if (owner._exoPlayer != null || command != owner.commandSerial || !pending(incident)) return false
+        binding = Binding(owner)
+        return true
+    }
+}
+
 internal class PlaybackRecoveryIncident(
     val policy: PlaybackHttpPolicy,
     resume: RenewalResume,
@@ -202,8 +264,13 @@ internal class PlaybackRecoveryIncident(
     val id = recoveryIncidentIds.incrementAndGet()
     var attempts = 0
         private set
+    var pendingVodRebuild: PendingVodRebuild? = null
     var resumePosition = resume.position
     var paused = resume.paused
+        set(value) {
+            if (field != value) pendingVodRebuild?.onPauseChanged(this)
+            field = value
+        }
     var preparing = false
     var ready = false
     var livePlaylist = false
@@ -287,6 +354,43 @@ private suspend fun resolveEquivalentPlaybackSource(
     return RenewedPlaybackSource(replacement, lookup)
 }
 
+// A retry is an attempt to read the requested scene, not a progress confirmation.
+// Scope this to a 502 at the entry of the same VOD. A replacement clip and a live
+// stream have independent continuity rules.
+private fun PlayerRuntimeController.failedEntryTarget(position: Long, duration: Long): Long? {
+    val player = _exoPlayer ?: return null
+    if (isShortPlaceholderDuration(duration) || player.isCurrentMediaItemLive) return null
+    val target = vodSeek.recordRejectedRewind(player, position)
+    if (target != null) return target.takeIf { duration <= 0L || it < duration }
+    // A duplicate during backoff is still the same failure. The preparing flag
+    // alone cannot identify it because scheduling the retry resets that flag.
+    val previous = playbackRecovery ?: return null
+    val outstanding = previous.pendingVodRebuild ?: return null
+    if (position == 0L && !vodSeek.tracks(player) && previous.failure.status == 502 &&
+        previous.failure.resource == RejectedMediaResource.ENTRY &&
+        (duration <= 0L || outstanding.target < duration) && outstanding.matches(this, previous)) {
+        return outstanding.target
+    }
+    previous.pendingVodRebuild = null
+    return null
+}
+
+// prepare() retains an idle player's position. Recheck the current sample after
+// waiting and only reapply the active rewind if the player still contradicts it.
+private fun PlayerRuntimeController.restoreFailedRewind(player: ExoPlayer, target: Long) {
+    if (player.isCurrentMediaItemLive || !player.isCurrentMediaItemSeekable) return
+    val duration = player.duration
+    if (isShortPlaceholderDuration(duration) || (duration > 0L && target >= duration)) return
+    if (vodSeek.rejectedRewindTarget(player, player.currentPosition) != target) return
+    val previous = player.seekParameters
+    try {
+        player.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
+        player.seekTo(target)
+    } finally {
+        player.setSeekParameters(previous)
+    }
+}
+
 internal fun PlayerRuntimeController.handleNetworkPlaybackFailure(
     error: PlaybackException,
     message: String,
@@ -355,11 +459,16 @@ internal fun PlayerRuntimeController.handleNetworkPlaybackFailure(
     val failure = PlaybackRecoveryFailure(message, resource, status, renewable, renewFirst, canReopen, retryAfter,
         liveWindow = liveWindow, liveMiss = liveMiss)
     val continuity = playbackRecoverySession.continuity
-    val resumePosition = when {
-        live || continuity.continuousLive -> null
-        continuity.isReplacedVod(_exoPlayer?.duration ?: 0L) -> continuity.vodPositionMs
-        _exoPlayer?.duration?.let { it > 0L && !isShortPlaceholderDuration(it) } == true -> position.coerceAtLeast(0L)
-        else -> position.takeIf { it > 0L } ?: continuity.vodPositionMs
+    val resumePosition = if (live || continuity.continuousLive) null else {
+        val duration = _exoPlayer?.duration ?: 0L
+        val corrected = if (status == 502 && resource == RejectedMediaResource.ENTRY)
+            failedEntryTarget(position, duration) else null
+        when {
+            continuity.isReplacedVod(duration) -> continuity.vodPositionMs
+            corrected != null -> corrected
+            duration > 0L && !isShortPlaceholderDuration(duration) -> position.coerceAtLeast(0L)
+            else -> position.takeIf { it > 0L } ?: continuity.vodPositionMs
+        }
     }
     val playlistFailure = resource == RejectedMediaResource.MANIFEST && status == 404 && renewable &&
         continuity.continuousLive && !paused && !playbackRecoverySession.userLiveDelay && !liveWindow &&
@@ -418,6 +527,10 @@ private fun PlayerRuntimeController.startPlaybackRecovery(
 ): Boolean {
     val policy = deviceLocalPlayerPreferences.playbackHttpMode.state.value.policy ?: return false
     val previous = playbackRecovery?.takeIf { it.policy === policy }
+    previous?.pendingVodRebuild?.let { outstanding ->
+        if (failure.status != 502 || failure.resource != RejectedMediaResource.ENTRY ||
+            outstanding.target != resume.position) previous.pendingVodRebuild = null
+    }
     if (previous != null && !previous.preparing && sourceRenewalJob?.isActive == true &&
         !(previous.failure.stalledAtPosition != null && failure.stalledAtPosition == null) &&
         (failure.canReopen || !previous.failure.canReopen)
@@ -570,6 +683,17 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
             deferStaleNetwork()
             return@launch
         }
+        // The UI may consume or replace a pending seek while this retry sleeps.
+        // A superseding command owns its own destination, including a real zero.
+        incident.pendingVodRebuild?.let { outstanding ->
+            if (!outstanding.matches(this@schedulePlaybackRecovery, incident)) {
+                incident.pendingVodRebuild = null
+                if (incident.resumePosition == outstanding.target && _exoPlayer?.let { vodSeek.tracks(it) } != true) {
+                    cancelPlaybackSourceRenewal()
+                    return@launch
+                }
+            }
+        }
         val stalledAt = failure.stalledAtPosition
         val attempt = incident.nextAttempt()
         val changedNetwork = network != null && incident.session.playbackNetwork?.let { it != network } == true
@@ -638,6 +762,17 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         }
         if (failure.liveWindow) incident.session.liveWindow.reserveAfterWait()
         sourceRenewalJob = null
+        // Re-read the same command after backoff. A bad sample can first appear
+        // during the wait, even when the failure itself reported a plausible PTS.
+        if (failure.status == 502 && failure.resource == RejectedMediaResource.ENTRY &&
+            !incident.session.continuity.continuousLive && incident.resumePosition != null &&
+            existing != null && !existing.isCurrentMediaItemLive) {
+            val duration = existing.duration
+            val target = vodSeek.rejectedRewindTarget(existing, existing.currentPosition)
+            if (target != null && !isShortPlaceholderDuration(duration) && (duration <= 0L || target < duration)) {
+                incident.resumePosition = target
+            }
+        }
         val resume = RenewalResume(incident.resumePosition, incident.paused)
         val decision = when {
             fallback != null -> "fallback"
@@ -671,6 +806,10 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                 if (resume.position == null && incident.session.continuity.continuousLive) {
                     incident.session.userLiveDelay = false
                     player.seekToDefaultPosition()
+                } else if (resume.position != null && failure.status == 502 &&
+                    failure.resource == RejectedMediaResource.ENTRY && !incident.session.continuity.continuousLive) {
+                    restoreFailedRewind(player, resume.position)
+                    if (!permitted()) return@launch
                 }
                 player.playWhenReady = !resume.paused
                 if (!isCurrent(incident) || !isActive || !token.valid()) return@launch
@@ -681,6 +820,9 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                 releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)
                 pendingResumeProgress = null
                 _uiState.update { it.copy(pendingSeekPosition = resume.position) }
+                incident.pendingVodRebuild = if (resume.position != null && failure.status == 502 &&
+                    failure.resource == RejectedMediaResource.ENTRY && !incident.session.continuity.continuousLive)
+                    PendingVodRebuild(this@schedulePlaybackRecovery, resume.position) else null
                 reinitializeCurrentStream(startPaused = resume.paused, keepPlaybackRecovery = true)
             }
         }
@@ -713,7 +855,16 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                     }
                 }
                 if (!failure.liveWindow || incident.session.liveWindow.canReopenAfterWait) {
+                    val pending = incident.pendingVodRebuild
+                    if (pending != null && !pending.matches(this@schedulePlaybackRecovery, incident)) {
+                        cancelPlaybackSourceRenewal()
+                        return@launch
+                    }
                     releasePlayer(flushPlaybackState = false, keepPlaybackRecovery = true)
+                    if (pending != null && !pending.afterTimeoutRelease(incident)) {
+                        if (isCurrent(incident) && !incident.ready) cancelPlaybackSourceRenewal()
+                        return@launch
+                    }
                 }
                 schedulePlaybackRecovery(incident)
             }
@@ -770,6 +921,7 @@ private suspend fun PlayerRuntimeController.renewPlaybackRecoverySource(
 
 internal fun PlayerRuntimeController.onPlaybackRecoveryReady() {
     val incident = playbackRecovery ?: return
+    incident.pendingVodRebuild = null
     if (!incident.preparing) return
     incident.preparing = false
     incident.ready = true

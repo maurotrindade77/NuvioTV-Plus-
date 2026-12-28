@@ -308,7 +308,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             val sessionConnections = parallelConnectionCount
             val rangeAccess = mediaAccess.copy(resource = "Range")
             val rangeClient = playbackHttpClient.newBuilder()
-                .checkProgressiveMedia(url)
+                .checkProgressiveMedia(url) { it.command }
                 .bindMediaOrigin(url.toHttpUrlOrNull(), sanitizedHeaders, NuvioApplication.extensionCookieJar, rangeAccess)
                 .followPlaybackRedirects(rangeAccess)
                 .apply { if (rangeAccess.transportOwner != null) eventListenerFactory(PlaybackConnectionEvents.scopedTo(rangeAccess, resolverMode(playbackHttpClient.dns))) }

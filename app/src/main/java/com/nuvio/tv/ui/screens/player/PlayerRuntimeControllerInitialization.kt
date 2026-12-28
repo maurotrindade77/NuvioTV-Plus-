@@ -1376,8 +1376,14 @@ internal fun PlayerRuntimeController.initializePlayer(
                         reason: Int
                     ) {
                         if (isReleasingPlayer || _exoPlayer !== this@apply ||
-                            httpAttempt != playbackHttpConsent.generation || reason != Player.DISCONTINUITY_REASON_SEEK
+                            httpAttempt != playbackHttpConsent.generation
                         ) return
+                        if (!isCurrentMediaItemLive) {
+                            currentLog()?.observation("DISCONTINUITY reason=$reason fromMs=${oldPosition.positionMs}" +
+                                " toMs=${newPosition.positionMs} bufferMs=$totalBufferedDuration")
+                        }
+                        // Other discontinuities are observations only. Keep seek side effects separate.
+                        if (reason != Player.DISCONTINUITY_REASON_SEEK) return
                         exoAttempt.hls?.repair?.invalidate()
                         if (isCurrentMediaItemLive && isCurrentMediaItemDynamic) {
                             exoAttempt.hls?.repair?.overlap?.timeShifted()

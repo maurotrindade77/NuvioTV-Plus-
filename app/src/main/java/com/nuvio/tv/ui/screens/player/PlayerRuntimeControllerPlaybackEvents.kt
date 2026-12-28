@@ -883,6 +883,14 @@ private fun String.reportSafeHost(): String {
 // currentPosition includes Media3's optimistic seek target even when the new read is refused.
 // Use the last prepared position for persistence, leaving the requested target available to
 // an explicit same-content source switch. An unprepared start has no safe checkpoint.
+// The seek callback already records the requested destination. A display preview or
+// a sample still awaiting validation must not overwrite it during a short-file recovery.
+internal fun PlayerRuntimeController.observeVodPlayback(durationMs: Long, positionMs: Long) {
+    val player = _exoPlayer ?: return
+    if (pendingPreviewSeekPosition != null || vodSeek.awaiting(player)) return
+    playbackRecoverySession.continuity.observeVod(durationMs, positionMs)
+}
+
 private fun PlayerRuntimeController.confirmedProgressPosition(): Long? {
     val current = currentPlaybackPositionMs() ?: return null
     return vodSeek.confirmed(_exoPlayer, current)
@@ -1505,6 +1513,10 @@ internal fun PlayerRuntimeController.emitSeekScrobbleRestart(progressPercent: Fl
 }
 
 internal fun PlayerRuntimeController.flushPlaybackSnapshotForSwitchOrExit() {
+    // An episode transition may stop the current player before it releases it.
+    // The explicit snapshot below supersedes any delayed seek sync for that item.
+    seekProgressSyncJob?.cancel()
+    seekProgressSyncJob = null
     logScrobbleDiagnostic("flush_switch_or_exit")
     emitStopScrobbleForCurrentProgress()
     saveWatchProgress()

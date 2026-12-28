@@ -454,8 +454,8 @@ class PlayerRuntimeController(
             contentType = contentType,
             latchedLive = livePlaybackLatched
         )
-        if (!isLive && isPlaying && hasRenderedFirstFrame && _exoPlayer != null) {
-            playbackRecoverySession.continuity.observeVod(duration, currentPosition)
+        if (!isLive && isPlaying && hasRenderedFirstFrame) {
+            observeVodPlayback(duration, currentPosition)
         }
         usagePlaying(isPlaying, isLive)
         val watched = liveWatchClock.watchedDurationMs(
