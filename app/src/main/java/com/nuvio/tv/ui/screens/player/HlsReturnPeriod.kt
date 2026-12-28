@@ -27,7 +27,7 @@ internal class HlsReturnWindow(val playlist: HlsMediaPlaylist?, val offsetUs: Lo
 }
 
 /**
- * Only the first period of a preflighted manual switch. Keep Media3's timeline and its
+ * Only the first period of a manual switch with a unique group. Keep Media3's timeline and its
  * live default untouched. Load normally from the first part of the group but withhold
  * samples at the renderer boundary. readDiscontinuity runs on the playback thread
  * before renderer reads, including during buffering. Resolve once, before any output.

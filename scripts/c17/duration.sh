@@ -219,4 +219,7 @@ if [[ "$C17_LAB" == repair-C-audit ]]; then
     timeout 120 "${adb[@]}" shell am instrument -w -r -e class "$package.C41ReturnAndroidTest" \
         "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/c41-return.txt"
     grep -F 'OK (1 test)' "$out/c41-return.txt"
+    timeout 120 "${adb[@]}" shell am instrument -w -r -e class "$package.C43ReturnAndroidTest" \
+        "$test_id/androidx.test.runner.AndroidJUnitRunner" | tee "$out/c43-return.txt"
+    grep -F 'OK (1 test)' "$out/c43-return.txt"
 fi

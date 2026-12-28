@@ -33,7 +33,8 @@ internal class HlsSourceHandoff private constructor(
             val segment = p.segments.lastOrNull { it.relativeStartTimeUs <= at * 1000 } ?: return@let null
             HlsLiveOverlap.safeReplayPoint(p,segment.relativeStartTimeUs,at * 1000)
         }
-        val target = shared ?: proof?.repeated(p,old,position) ?: return null
+        val target = shared ?: proof?.repeated(p,old,position)
+            ?: overlap.replayTarget(proof,old,position,p,currentMs) ?: return null
         return target.takeIf { it - currentMs >= 2000L && HlsLiveOverlap.safeTail(p,it*1000) }
     }
 
@@ -52,7 +53,7 @@ internal class HlsSourceHandoff private constructor(
         }
         return "window/targetMs from=${previous.window()} to=${next.window()} mode=$mode" +
             " evidence=$observation reverse=${proof?.reverse?.status ?: "NONE"}" +
-            " open=${proof?.reverse?.admission ?: "NONE"} slide=${proof?.reverse?.rebased == true} $stats"
+            " open=${proof?.reverse?.admission ?: "NONE"} slide=${proof?.reverse?.rebased == true} natural=${proof?.reverse?.natural == true} $stats"
     }
 
     fun original(requested: Long?) = position == requested

@@ -26,6 +26,9 @@ internal class HlsLiveOverlap {
     @Volatile private var live = false
     fun observeLive() { live = true }
     @Volatile private var incoming: Proof? = null
+    private var replay: Replay? = null
+    private var replayBudget = 0
+    private var replayUntil = 0L
     private val firstManifest = CountDownLatch(1)
 
     private var revisions = 0
@@ -53,11 +56,13 @@ internal class HlsLiveOverlap {
         if (before != null && (manifest == null || before.mediaPlaylist.baseUri != manifest.mediaPlaylist.baseUri ||
                 before.mediaPlaylist.discontinuitySequence != manifest.mediaPlaylist.discontinuitySequence)) {
             parts.clear()
+            replay = null
             generation++
         }
         playlist = manifest?.takeIf { continuous(it.mediaPlaylist) }
         if (manifest != null && playlist == null) {
             parts.clear()
+            replay = null
             generation++
         }
         if (manifest != null) firstManifest.countDown()
@@ -91,6 +96,7 @@ internal class HlsLiveOverlap {
                 if (initial && !id.isAd && reverse != null && current?.playlist != null &&
                     startPositionUs == current.offsetUs + current.defaultUs) {
                     val start = reverse.firstReadUs(current.playlist)
+                        ?: reverse.naturalReadUs(current.playlist,current.defaultUs)
                     if (start != null) {
                         val at = current.offsetUs + start
                         return HlsReturnPeriod(super.createPeriod(id,allocator,at),reverse,at,current)
@@ -118,7 +124,14 @@ internal class HlsLiveOverlap {
         incoming?.startup?.release()
     }
     fun timeShifted() { enabled = true }
-    fun expect(proof: Proof?) {
+    @Synchronized fun expect(proof: Proof?) {
+        // The second half of a boundary may arrive after READY. Keep only
+        // digests, for a bounded number of normal loads in this generation.
+        if (proof != null) {
+            replay = proof.replay?.takeIf { proof.reverse?.manualStart != null }
+            replayBudget = 6
+            if (replay != null) replayUntil = android.os.SystemClock.elapsedRealtime() + 60_000L
+        }
         if (incoming !== proof) incoming?.startup?.release()
         incoming = proof
         if (proof == null) firstManifest.countDown()
@@ -182,7 +195,7 @@ internal class HlsLiveOverlap {
         val start = p.segments[index].relativeStartTimeUs
         val reverse = if (passive) HlsReverseOverlap(current, timeUs - start,
             if (p.hasProgramDateTime) p.startTimeUs + start else null) else null
-        return Proof(passive, reverse) select@{ id, length ->
+        val proof = Proof(passive, reverse) select@{ id, length ->
             if (passive && !context) return@select null
             // Require a unique byte partition, the current scene, and context on both sides.
             val candidates = mutableListOf<Pair<List<Part>, Long>>()
@@ -227,11 +240,79 @@ internal class HlsLiveOverlap {
             }
             candidates.singleOrNull()
         }
+        if (passive && context && HlsSceneAudit.selected(manifest) && HlsSceneAudit.eligible(p)) {
+            val trio = (index-1..index+1).map { known.getValue(it)!! }
+            if (trio.all { a -> a.id.durationUs == current.id.durationUs && a.pts != null &&
+                    parts.count { it.hash.contentEquals(a.hash) } == 1 } &&
+                trio.zipWithNext().all { (a,b) -> consecutive(a,b) }) {
+                proof.replay = Replay(trio[0],current,trio[2],timeUs-start)
+            }
+        }
+        return proof
+    }
+
+    /** One manual action only. A suffix in B must equal two complete A
+     * bodies and the next B prefix must equal the next A body. A PTS
+     * estimate on its own cannot authorize a jump. */
+    internal class Replay(val prev: Part, val scene: Part, val next: Part, val offsetUs: Long) {
+        val unit = scene.id.durationUs
+        val tail = mutableSetOf<RepairSegment>()
+        val head = mutableSetOf<RepairSegment>()
+    }
+
+    @Synchronized private fun replayReader(id: RepairSegment, length: Long, opened: Long): Reader? {
+        val r = replay ?: return null
+        if (generation != opened) return null
+        if (replayBudget <= 0 || android.os.SystemClock.elapsedRealtime() >= replayUntil ||
+            id in r.head || id in r.tail || parts.any { it.id == id }) {
+            replay = null
+            return null
+        }
+        if (id.durationUs % r.unit != 0L ||
+            id.durationUs / r.unit !in 3L..8L) return null
+        val gap = length - r.next.length - r.prev.length - r.scene.length
+        if (gap < 0L || gap % 188 != 0L) return null
+        replayBudget--
+        val sizes = listOf(r.next.length,gap,r.prev.length,r.scene.length).filter { it > 0 }
+        return Reader(sizes) { digests ->
+            synchronized(this) {
+                if (replay !== r || generation != opened) return@synchronized
+                if (digests.first().contentEquals(r.next.hash)) r.head.add(id)
+                if (digests[digests.lastIndex-1].contentEquals(r.prev.hash) &&
+                    digests.last().contentEquals(r.scene.hash)) r.tail.add(id)
+            }
+        }
+    }
+
+    @Synchronized fun replayTarget(proof: Proof?, old: HlsMediaPlaylist, position: Long,
+                                   p: HlsMediaPlaylist, currentMs: Long): Long? {
+        val r = replay ?: return null
+        if (proof?.replay !== r || proof.unsupportedVariants || playlist?.mediaPlaylist !== p ||
+            android.os.SystemClock.elapsedRealtime() >= replayUntil ||
+            r.head.size != 1 || r.tail.size != 1 || !HlsSceneAudit.eligible(p) ||
+            old.discontinuitySequence != p.discontinuitySequence) return null
+        val ids = p.segments.indices.map { identity(p,it) }
+        if (ids.map { it.resource }.toSet().size != ids.size) return null
+        val i = ids.indexOf(r.tail.single())
+        val j = p.segments.indexOfLast { it.relativeStartTimeUs <= currentMs * 1000 }
+        if (j < 0 || i < j || ids.getOrNull(i+1) != r.head.single()) return null
+        // Require every remaining segment, including newer possible
+        // competitors, to be loaded on one uninterrupted video clock.
+        val bodies = ids.drop(j).map { id -> parts.singleOrNull { it.id == id } ?: return null }
+        if (bodies.any { it.pts == null } || !bodies.zipWithNext().all { (a,b) -> consecutive(a,b) } ||
+            bodies[i-j+1].pts != r.next.pts ||
+            !clockMatches(bodies[i-j],r.scene,ids[i].durationUs-r.unit)) return null
+        val start = p.segments[i].relativeStartTimeUs
+        val at = start + ids[i].durationUs - r.unit + r.offsetUs
+        if (old.hasProgramDateTime && p.hasProgramDateTime &&
+            kotlin.math.abs(old.startTimeUs + position*1000 - p.startTimeUs - at) > 1000L) return null
+        return safeReplayPoint(p,start,at)?.takeIf { it*1000 >= start + ids[i].durationUs - 2*r.unit }
     }
 
     class Proof internal constructor(val passive: Boolean = false,
                                      internal val reverse: HlsReverseOverlap? = null,
                                      private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
+        internal var replay: Replay? = null
         // The forward passive reader never arms this gate. Only an already
         // loading, unambiguous reverse group on a manual switch can do so.
         val startup = if (passive) HlsProofStart(800L, 400L) else HlsProofStart()
@@ -355,12 +436,18 @@ internal class HlsLiveOverlap {
         }
         if (proof != null) {
             val candidate = proof.begin(id, length, current.mediaPlaylist)
-            if (candidate != null) return candidate
+            if (candidate != null) {
+                // Partition hashes prove the previous scene but cannot serve as
+                // the digest of this whole body on an immediate return.
+                if (live && length <= MAX_PART_BYTES) candidate.observeAlso(observe(id,length,opened))
+                return candidate
+            }
             val reverse = proof.reverse?.begin(current.mediaPlaylist, id, length,
                 active = { incoming === proof }, notify = { proof.onMatch?.invoke() ?: proof.startup.release() })
             if (reverse != null) {
-                return Reader(listOf(length), watch = reverse.watch, reverse = reverse) {
-                    if (live) store(Part(id, length, it.single()),opened)
+                var stamp: Long? = null
+                return Reader(listOf(length), watch = reverse.watch, reverse = reverse, clock = { stamp = it }) {
+                    if (live && length <= MAX_PART_BYTES) store(Part(id, length, it.single(),stamp),opened)
                     reverse.complete()
                 }
             }
@@ -374,7 +461,7 @@ internal class HlsLiveOverlap {
         var stamp: Long? = null
         return Reader(listOf(length), clock = { stamp = it }, incomplete = { reject("TRUNCATED") }) {
             store(Part(id,length,it.single(),stamp),opened)
-        }
+        }.also { body -> replayReader(id,length,opened)?.let(body::observeAlso) }
     }
 
     /** Hash exactly the declared partition as the normal loader reads. A short read, range,
@@ -392,7 +479,10 @@ internal class HlsLiveOverlap {
         private val hashes = mutableListOf<ByteArray>()
         private var remaining = sizes.first()
         private var invalid = false
+        private var whole: Reader? = null
+        internal fun observeAlso(reader: Reader) { whole = reader }
         fun closed() {
+            whole?.closed()
             if (hashes.size != sizes.size) {
                 watch?.finished = true
                 incomplete?.invoke()
@@ -400,6 +490,7 @@ internal class HlsLiveOverlap {
         }
 
         fun read(bytes: ByteArray, offset: Int, count: Int) {
+            whole?.read(bytes,offset,count)
             if (watch != null) watch.bytes += count
             val ignored = minOf(skip, count.toLong())
             skip -= ignored
@@ -441,6 +532,9 @@ internal class HlsLiveOverlap {
         private const val MAX_PARTS = 24
         private const val MAX_PART_BYTES = 2L * 1024 * 1024
         private const val MAX_BYTES = 8 * MAX_PART_BYTES
+        private fun consecutive(a: Part,b: Part) = clockMatches(a,b,a.id.durationUs)
+        private fun clockMatches(a: Part,b: Part,us: Long) = a.pts != null && b.pts != null &&
+            kotlin.math.abs(TsVideoClock.delta(b.pts,a.pts)*1000-us*90) <= 90_000L
         internal fun continuous(p: HlsMediaPlaylist) = !p.hasEndTag && p.targetDurationUs in 1..60_000_000L &&
             p.segments.size in 3..256 && p.trailingParts.isEmpty() && p.segments.all {
                 !it.hasGapTag && it.relativeDiscontinuitySequence == 0 && it.durationUs in 1..60_000_000L
