@@ -1,0 +1,55 @@
+{
+  "roundtrip": {
+    "original_scenarios": 140,
+    "forward_matched": 22,
+    "retained_C42": 0,
+    "retained_C43": 22,
+    "C42": {
+      "NO_ORIGIN": 110
+    },
+    "C43": {
+      "CONFIRMED": 44,
+      "EXPIRED": 22,
+      "MISMATCH": 22,
+      "CANCELLED": 22
+    }
+  },
+  "boundary": {
+    "issued": 24,
+    "controls": 168,
+    "exact": 16,
+    "min_median_max_gain_ms": [
+      19142,
+      19542.0,
+      20575
+    ],
+    "min_median_max_residual_ms": [
+      0,
+      0.0,
+      867
+    ],
+    "min_median_max_tail_ms": [
+      31500,
+      32533.0,
+      32933
+    ]
+  },
+  "timing": {
+    "CONFIRMED": 80,
+    "CHANGED": 144,
+    "MISMATCH": 40,
+    "CANCELLED": 48,
+    "EXPIRED": 200
+  },
+  "https": {
+    "outcomes": {
+      "KEEP_TIME": 9,
+      "CONFIRMED": 15,
+      "VARIANT": 16,
+      "KEEP_MUTABLE": 4,
+      "MISMATCH": 4
+    },
+    "max_requests": 10,
+    "max_bytes": 1262968
+  }
+}

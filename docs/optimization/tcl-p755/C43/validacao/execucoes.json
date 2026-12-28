@@ -1,0 +1,50 @@
+[
+  {
+    "id": 52195538676,
+    "workflow_id": 437385078,
+    "run_attempt": 1,
+    "head_branch": "nuviotv-tv-p755",
+    "head_sha": "3831161c7576073fc2da7b031e07a04524e1e1ed",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+    "created_at": "2026-12-28T00:31:47Z",
+    "updated_at": "2026-12-28T01:05:55Z",
+    "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/52195538676"
+  },
+  {
+    "id": 52195555949,
+    "workflow_id": 437385078,
+    "run_attempt": 1,
+    "head_branch": "nuviotv-tv-p755",
+    "head_sha": "3831161c7576073fc2da7b031e07a04524e1e1ed",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+    "created_at": "2026-12-28T00:31:56Z",
+    "updated_at": "2026-12-28T01:16:25Z",
+    "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/52195555949"
+  },
+  {
+    "id": 52201108620,
+    "workflow_id": 437385078,
+    "run_attempt": 1,
+    "head_branch": "tcl-signing-v3",
+    "head_sha": "f743d3c7edfecdf53a0faee33d4232cdd5189532",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+    "created_at": "2026-12-28T01:17:15Z",
+    "updated_at": "2026-12-28T01:18:24Z",
+    "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/52201108620"
+  },
+  {
+    "id": 52201314037,
+    "workflow_id": 437385078,
+    "run_attempt": 1,
+    "head_branch": "nuviotv-tv-p755",
+    "head_sha": "3831161c7576073fc2da7b031e07a04524e1e1ed",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+    "created_at": "2026-12-28T01:18:55Z",
+    "updated_at": "2026-12-28T01:19:28Z",
+    "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/actions/runs/52201314037"
+  }
+]
