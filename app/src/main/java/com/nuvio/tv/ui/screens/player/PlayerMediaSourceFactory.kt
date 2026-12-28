@@ -396,7 +396,10 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             mediaDataFactory
         }
         val defaultFactory = DefaultMediaSourceFactory(defaultSourceFactory, extractorsFactory).apply {
-            setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+            val rewindPolicy = if (reads != null && contentType == C.CONTENT_TYPE_OTHER &&
+                !bdav && !directLoopback && !isHls && !isDash && mediaUri.scheme in setOf("http", "https"))
+                PlayerLoadErrorHandlingPolicy(loadFailures, mediaUri, reads) else loadErrorHandlingPolicy
+            setLoadErrorHandlingPolicy(rewindPolicy)
             customSubtitleParserFactory?.let { parserFactory ->
                 setSubtitleParserFactory(parserFactory)
             }
@@ -1364,7 +1367,19 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     }
 }
 
-internal class PlayerLoadErrorHandlingPolicy(private val loadFailures: PlaybackLoadFailures? = null) : DefaultLoadErrorHandlingPolicy(6) {
+// For progressive VOD only. A long wait belongs to the existing pausable recovery
+// controller, not a sleeping loader. An absent or invalid header keeps Media3 defaults.
+internal fun rewindGatewayDelay(retryAfterMs: Long?, count: Int, normal: Long): Long {
+    if (retryAfterMs == null || retryAfterMs <= 0 || normal == C.TIME_UNSET) return normal
+    if (count >= 3 || retryAfterMs > 5_000L) return C.TIME_UNSET
+    return maxOf(normal, retryAfterMs)
+}
+
+internal class PlayerLoadErrorHandlingPolicy(
+    private val loadFailures: PlaybackLoadFailures? = null,
+    private val entry: Uri? = null,
+    private val reads: VodReadProgress? = null
+) : DefaultLoadErrorHandlingPolicy(6) {
     override fun getFallbackSelectionFor(
         fallbackOptions: LoadErrorHandlingPolicy.FallbackOptions,
         loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo
@@ -1398,6 +1413,14 @@ internal class PlayerLoadErrorHandlingPolicy(private val loadFailures: PlaybackL
         val httpException = loadErrorInfo.exception.findCause<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
         if (httpException != null) {
             loadFailures?.record(httpException, loadErrorInfo.mediaLoadData.dataType)
+            if (httpException.responseCode == 502 && entry != null && httpException.dataSpec.uri == entry &&
+                loadErrorInfo.mediaLoadData.dataType == C.DATA_TYPE_MEDIA &&
+                reads?.rewindPending(android.os.SystemClock.elapsedRealtime()) == true) {
+                val value = httpException.headerFields.entries
+                    .firstOrNull { it.key.equals("Retry-After", true) }?.value?.firstOrNull()
+                return rewindGatewayDelay(com.nuvio.tv.core.network.sourceRetryAfterMs(value),
+                    loadErrorInfo.errorCount,super.getRetryDelayMsFor(loadErrorInfo))
+            }
             val serverWait = httpException.responseCode in setOf(429, 503) &&
                 httpException.headerFields.any { it.key.equals("Retry-After", ignoreCase = true) && it.value.isNotEmpty() }
             if (serverWait || isPermanentHttpStatus(httpException.responseCode)) {

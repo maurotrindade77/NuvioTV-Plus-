@@ -1053,7 +1053,9 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     if (liveHandoff != null && manual && currentStreamUrl != url) {
         liveHandoff.returnOption = LiveSourceReturn(_uiState.value)
         if (checked == null && review != null && review.stream === stream && stream.url == url) {
-            liveHandoff.proof?.reverse?.suggest(review.proof, review.until)
+            if (HlsSceneProbe.canCommit(review.until,android.os.SystemClock.elapsedRealtime()))
+                liveHandoff.proof?.reverse?.suggest(review.proof, review.until)
+            else currentLog()?.observation("SCENE DIRECT reason=LOW_TIME")
         }
     }
     flushPlaybackSnapshotForSwitchOrExit()

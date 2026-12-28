@@ -48,6 +48,7 @@ class C44VodSeekAndroidTest {
         val rebuilding = AtomicBoolean()
         val partial = AtomicInteger()
         val firstPtsUs = AtomicLong(-1)
+        val rejectedAt = java.util.concurrent.CopyOnWriteArrayList<Long>()
         val target = 142_138L
         val range = Regex("bytes=([0-9]+)-([0-9]*)")
         MockWebServer().use { http ->
@@ -64,6 +65,7 @@ class C44VodSeekAndroidTest {
                     if (persistent && !head && armed.get()) {
                         if (rewind && !rebuilding.get()) rejecting.set(true)
                         if (rejecting.get()) {
+                            rejectedAt.add(SystemClock.elapsedRealtime())
                             failures.incrementAndGet()
                             return MockResponse().setResponseCode(502).setHeader("Retry-After", "3")
                         }
@@ -151,6 +153,10 @@ class C44VodSeekAndroidTest {
                     }
                     scenario.onActivity {
                         check(c._exoPlayer === initial)
+                        val intervals = rejectedAt.zipWithNext { a,b -> b-a }
+                        note("gateway intervalsMs=$intervals")
+                        if (com.nuvio.tv.BuildConfig.VERSION_CODE >= 1130)
+                            check(rejectedAt.size == 6 && intervals.all { it >= 2990L }) { "502 intervals $intervals" }
                         val incident = checkNotNull(c.playbackRecovery)
                         check(checkNotNull(incident.resumePosition) in 139_000L..145_000L)
                         note("ENTRY attempts=${incident.attempts} target=${incident.resumePosition} failures=${failures.get()}")

@@ -11,6 +11,15 @@ import java.util.concurrent.atomic.AtomicLong
  * against intervention, never proof of a decoded frame or network throughput.
  */
 internal class VodReadProgress {
+    // Scoped to the current HTTP attempt. PREPARE can reuse it, rebuilding cannot.
+    @Volatile private var rewindUntil = 0L
+
+    fun markRewind(active: Boolean, now: Long) {
+        rewindUntil = if (active) now + 30_000L else 0L
+    }
+
+    fun rewindPending(now: Long) = now < rewindUntil
+
     private val frontier = AtomicLong(-1L)
     val edge: Long get() = frontier.get()
     fun reset() { frontier.set(-1L) }

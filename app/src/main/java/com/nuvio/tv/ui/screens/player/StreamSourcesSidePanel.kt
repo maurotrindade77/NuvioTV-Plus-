@@ -174,13 +174,9 @@ internal fun StreamSourcesSidePanel(
                         proposed = null
                         onClose()
                     }, isPrimary = true, modifier = Modifier.focusRequester(stay))
-                    DialogButton(stringResource(R.string.live_change_accept), {
-                        if (proposed === target) {
-                            proposed = null
-                            onStreamSelected(target)
-                        }
-                    }, isPrimary = false)
-                    if (onCheckedSwitch != null && review != null && !kept && !uiState.tunnelingEnabled) {
+                    val returning = uiState.liveSourceReturn?.resolve(uiState) === target
+                    val canCheck = onCheckedSwitch != null && review != null && !kept && !uiState.tunnelingEnabled
+                    if (canCheck) {
                         DialogButton(stringResource(if (waiting) R.string.live_checked_cancel else R.string.live_checked_switch), {
                             if (waiting) {
                                 waiting = false
@@ -197,6 +193,16 @@ internal fun StreamSourcesSidePanel(
                                     }
                                     else -> finishChecked(status)
                                 }
+                            }
+                        }, isPrimary = false)
+                    }
+                    // The previous stream may be tens of seconds ahead. On return,
+                    // offer the risky override only after a failed explicit check.
+                    if (!waiting && (!returning || !canCheck)) {
+                        DialogButton(stringResource(R.string.live_change_accept), {
+                            if (!waiting && proposed === target) {
+                                proposed = null
+                                onStreamSelected(target)
                             }
                         }, isPrimary = false)
                     }

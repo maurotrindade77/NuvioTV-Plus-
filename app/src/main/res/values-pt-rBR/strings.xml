@@ -3553,5 +3553,5 @@
     <string name="live_ambiguous">Há mais de uma posição possível. A troca pode repetir ou pular uma cena.</string>
     <string name="live_change_warning">A nova fonte pode repetir ou pular parte da transmissão. Você pode continuar assistindo aqui.</string>
     <string name="live_change_stay">Manter fonte atual</string>
-    <string name="live_change_accept">Trocar de fonte</string>
+    <string name="live_change_accept">Trocar com risco de salto</string>
 </resources>

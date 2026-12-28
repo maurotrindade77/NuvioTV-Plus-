@@ -136,7 +136,7 @@ internal class HlsSceneProbe(private val root: HttpUrl, base: OkHttpClient,
     companion object {
         const val MAX_MS = 1600L
         const val MAX_BYTES = 2 * 1024 * 1024
-        const val MAX_CALLS = 12 // playlist + anchor + at most eight parts + two exclusions
+        const val MAX_CALLS = 12 // shared cap, including master, child, anchor, group and exclusions
         // Leave the original short startup interval available to the normal
         // loader. Never turn this reserve into an extension of the audit.
         fun canCommit(until: Long, now: Long) =

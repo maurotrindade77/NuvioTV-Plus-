@@ -171,7 +171,9 @@ internal object HlsSceneAudit {
             }
             return true
         }
-        repeat(3) { step ->
+        // One more bounded prefix can disambiguate a group at the end of a window.
+        // The probe still enforces its total request, byte and time limits.
+        repeat(4) { step ->
             if (!active()) return Result(Status.CANCELLED)
             val remaining = groups.filter { it != group && possible(it) }
             if (remaining.isEmpty()) {
@@ -181,7 +183,7 @@ internal object HlsSceneAudit {
                     group,exclusions)
                 return if (proof.safe(p,from.offsetUs)) Result(Status.UNIQUE,proof) else Result(Status.SHORT_TAIL)
             }
-            if (step == 2) return Result(Status.AMBIGUOUS)
+            if (step == 3) return Result(Status.AMBIGUOUS)
             val next = ids.indices.filter { it !in known && remaining.any { g -> it in g } }
                 .maxByOrNull { i -> remaining.count { i in it } } ?: return Result(Status.AMBIGUOUS)
             if (prefix(next) == null) return Result(Status.INCOMPLETE)

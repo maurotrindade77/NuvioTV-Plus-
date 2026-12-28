@@ -52,7 +52,7 @@ internal class HlsSourceHandoff private constructor(
             else -> "OBSERVED"
         }
         return "window/targetMs from=${previous.window()} to=${next.window()} mode=$mode" +
-            " evidence=$observation reverse=${proof?.reverse?.status ?: "NONE"}" +
+            " evidence=$observation suffix=${proof?.suffixState ?: "NONE"} reverse=${proof?.reverse?.status ?: "NONE"}" +
             " open=${proof?.reverse?.admission ?: "NONE"} slide=${proof?.reverse?.rebased == true} natural=${proof?.reverse?.natural == true} $stats"
     }
 

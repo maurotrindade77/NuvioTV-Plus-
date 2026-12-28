@@ -55,18 +55,28 @@ internal fun PlayerRuntimeController.watchLiveRepeat(transfer: HlsSourceHandoff,
     liveRepeat = option
     scope.launch {
         var shown = false
+        var announced = false
         try {
             while (liveRepeat === option && option.valid()) {
                 delay(if (shown) 250 else 750)
                 if (liveRepeat !== option) break
                 val target = option.target()
                 if (target == null) {
-                    if (shown) break
+                    if (shown) {
+                        shown = false
+                        _uiState.update { it.copy(canSkipLiveRepeat = false) }
+                        currentLog()?.observation("REPEAT WITHDRAWN")
+                    }
                     continue
                 }
                 if (shown) continue
                 shown = true
                 currentLog()?.observation("REPEAT AVAILABLE ${target.summary()}")
+                if (announced) {
+                    _uiState.update { it.copy(canSkipLiveRepeat = true) }
+                    continue
+                }
+                announced = true
                 hideStreamSourceIndicatorJob?.cancel()
                 _uiState.update { it.copy(canSkipLiveRepeat = true, showStreamSourceIndicator = true,
                     streamSourceIndicatorText = context.getString(R.string.live_skip_repeat_hint)) }

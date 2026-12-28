@@ -47,6 +47,9 @@ internal fun PlayerRuntimeController.switchCheckedLiveSource(target: Stream): Bo
 
 internal fun PlayerRuntimeController.commitLiveSelection(target: Stream, offer: LiveSceneOffer?,
                                                          checked: CheckedLiveSwitch? = null) {
+    val returning = _uiState.value.liveSourceReturn?.resolve(_uiState.value) === target
+    if (_uiState.value.isLive) currentLog()?.observation(
+        "SCENE SELECT return=$returning checked=${checked != null} offered=${offer != null}")
     liveSceneOffer = null
     newPlaybackCommand(replace = true)
     markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)

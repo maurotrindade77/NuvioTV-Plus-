@@ -1211,6 +1211,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                     exoAttempt.hls?.repair?.overlap?.observeLive()
                 }
                 if (liveHandoff != null) currentLog()?.handoff("BEGIN", _uiState.value.pendingSeekPosition, null)
+                // Media3 metadata precedes rendering. Report it separately from
+                // onRenderedFirstFrame, the overlay release and the audio clock.
+                val switchFrames = if (liveHandoff != null && !tunnelingActive && currentLog() != null)
+                    SwitchFrameSample().also { setVideoFrameMetadataListener(it) } else null
                 var handoff = liveHandoff
                 var provisionalFrame = false
                 val switchCommand = commandSerial
@@ -1230,6 +1234,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
                 }
                 fun decided(seeking: Boolean) {
+                    if (seeking) switchFrames?.reset()
                     cover?.decide(if (seeking) SystemClock.elapsedRealtime() else null)
                     if (seeking) currentLog()?.phase(SourceTiming.Phase.ALIGN)
                 }
@@ -2229,7 +2234,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                     ) {
                         playbackAnalyticsDiagnostics.onRenderedFirstFrame(eventTime)
                         event(AttemptEvent.FIRST_FRAME, eventTime)
-                        if (currentRecord() != null) currentLog()?.phase(SourceTiming.Phase.FRAME)
+                        if (currentRecord() != null) {
+                            currentLog()?.phase(SourceTiming.Phase.FRAME)
+                            switchFrames?.sample(eventTime.eventPlaybackPositionMs, renderTimeMs,
+                                SystemClock.elapsedRealtime(),videoDecoderCounters?.droppedBufferCount)
+                                ?.let { currentLog()?.observation(it) }
+                        }
                         if (cover != null && _exoPlayer === this@apply && playbackHttpConsent.isCurrent(exoAttempt)) {
                             if (cover.rendered(renderTimeMs)) currentLog()?.phase(SourceTiming.Phase.OUTPUT)
                             uncover()

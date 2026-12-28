@@ -240,12 +240,17 @@ internal class HlsLiveOverlap {
             }
             candidates.singleOrNull()
         }
-        if (passive && context && HlsSceneAudit.selected(manifest) && HlsSceneAudit.eligible(p)) {
+        if (context && HlsSceneAudit.selected(manifest) && HlsSceneAudit.eligible(p)) {
             val trio = (index-1..index+1).map { known.getValue(it)!! }
             if (trio.all { a -> a.id.durationUs == current.id.durationUs && a.pts != null &&
                     parts.count { it.hash.contentEquals(a.hash) } == 1 } &&
                 trio.zipWithNext().all { (a,b) -> consecutive(a,b) }) {
-                proof.replay = Replay(trio[0],current,trio[2],timeUs-start)
+                val anchor = Replay(trio[0],current,trio[2],timeUs-start)
+                if (passive) proof.replay = anchor
+                else if (index >= 3 && span.firstOrNull { known[it] != null } == index - 1 &&
+                    (index-3..index-2).all { p.segments[it].durationUs == anchor.unit } &&
+                    p.segments.map { UriUtil.resolve(p.baseUri,it.url) }.distinct().size == p.segments.size)
+                    proof.suffix = anchor
             }
         }
         return proof
@@ -256,13 +261,14 @@ internal class HlsLiveOverlap {
      * the right. Never mix evidence from the two arrangements. */
     internal class Replay(val prev: Part, val scene: Part, val next: Part, val offsetUs: Long) {
         val unit = scene.id.durationUs
+        var inside: RepairSegment? = null
         val tail = mutableSetOf<RepairSegment>()
         val head = mutableSetOf<RepairSegment>()
         var sceneOnRight: Boolean? = null
         var conflict = false
 
         fun record(id: RepairSegment, right: Boolean, isHead: Boolean) {
-            if (sceneOnRight != null && sceneOnRight != right) conflict = true
+            if (inside != null || (sceneOnRight != null && sceneOnRight != right)) conflict = true
             sceneOnRight = right
             if (isHead) head.add(id) else tail.add(id)
         }
@@ -283,6 +289,20 @@ internal class HlsLiveOverlap {
         // Select a single partition by the first PTS, then require complete
         // matching bytes. No extra media requests or second partition pass.
         return pick@{ pts ->
+            // Penultimate part, with BOTH neighbours inside this publication.
+            // This can only offer a manual skip after rechecking the full live tail.
+            if (id.durationUs == 5 * r.unit && gap in 376L..2 * MAX_PART_BYTES &&
+                clockMatches(pts,r.prev.pts,2 * r.unit)) {
+                val trio = listOf(r.prev,r.scene,r.next)
+                return@pick Reader(trio.map { it.length }, gap) { hashes ->
+                    if (trio.indices.all { hashes[it].contentEquals(trio[it].hash) }) synchronized(this) {
+                        if (replay === r && generation == opened) {
+                            if (r.inside != null || r.sceneOnRight != null) r.conflict = true
+                            r.inside = id
+                        }
+                    }
+                }
+            }
             val right = when {
                 pts == r.next.pts -> false
                 pts == r.scene.pts -> true
@@ -312,17 +332,27 @@ internal class HlsLiveOverlap {
         val r = replay ?: return null
         if (proof?.replay !== r || proof.unsupportedVariants || playlist?.mediaPlaylist !== p ||
             android.os.SystemClock.elapsedRealtime() >= replayUntil ||
-            r.conflict || r.head.size != 1 || r.tail.size != 1 || !HlsSceneAudit.eligible(p) ||
+            r.conflict || !HlsSceneAudit.eligible(p) ||
             old.discontinuitySequence != p.discontinuitySequence) return null
         val ids = p.segments.indices.map { identity(p,it) }
         if (ids.map { it.resource }.toSet().size != ids.size) return null
-        val i = ids.indexOf(r.tail.single())
+        val inside = r.inside
+        if (inside == null && (r.head.size != 1 || r.tail.size != 1)) return null
+        val i = ids.indexOf(inside ?: r.tail.single())
         val j = p.segments.indexOfLast { it.relativeStartTimeUs <= currentMs * 1000 }
-        if (j < 0 || i < j || ids.getOrNull(i+1) != r.head.single()) return null
+        if (j < 0 || i < j || (inside == null && ids.getOrNull(i+1) != r.head.single())) return null
         // Require every remaining segment, including newer possible
         // competitors, to be loaded on one uninterrupted video clock.
         val bodies = ids.drop(j).map { id -> parts.singleOrNull { it.id == id } ?: return null }
         if (bodies.any { it.pts == null } || !bodies.zipWithNext().all { (a,b) -> consecutive(a,b) }) return null
+        if (inside != null) {
+            if (!clockMatches(bodies[i-j],r.prev,2 * r.unit)) return null
+            val start = p.segments[i].relativeStartTimeUs
+            val at = start + 3 * r.unit + r.offsetUs
+            if (old.hasProgramDateTime && p.hasProgramDateTime &&
+                kotlin.math.abs(old.startTimeUs + position*1000 - p.startTimeUs - at) > 1000L) return null
+            return safeReplayPoint(p,start,at)?.takeIf { it * 1000 >= start + 2 * r.unit }
+        }
         val right = r.sceneOnRight ?: return null
         val first = if (right) r.scene else r.next
         val last = if (right) r.prev else r.scene
@@ -340,6 +370,9 @@ internal class HlsLiveOverlap {
                                      internal val reverse: HlsReverseOverlap? = null,
                                      private val select: (RepairSegment, Long) -> Pair<List<Part>, Long>?) {
         internal var replay: Replay? = null
+        internal var suffix: Replay? = null
+        @Volatile var suffixState = "NONE"
+            private set
         // The forward passive reader never arms this gate. Only an already
         // loading, unambiguous reverse group on a manual switch can do so.
         val startup = if (passive) HlsProofStart(800L, 400L) else HlsProofStart()
@@ -367,7 +400,38 @@ internal class HlsLiveOverlap {
         }
 
         internal fun begin(id: RepairSegment, length: Long, window: HlsMediaPlaylist? = null): Reader? {
-            val (group, offsetUs) = select(id, length) ?: return null
+            val ordinary = select(id, length)
+            val r = suffix
+            // A rewind can start two short segments into a five-part block.
+            // The clock only selects a partition. Every byte of all three
+            // known bodies (before, scene, after) must still be proved.
+            if (r != null && id.durationUs == 5 * r.unit && window != null &&
+                HlsSceneAudit.eligible(window) && window.segments.indices.count {
+                    identity(window,it).resource == id.resource } == 1) {
+                val trio = listOf(r.prev,r.scene,r.next)
+                val gap = length - trio.sumOf { it.length }
+                val offset = 3 * r.unit + r.offsetUs
+                val seg = window.segments.getOrNull((id.sequence - window.mediaSequence).toInt())
+                if (gap in 376L..2 * MAX_PART_BYTES && gap % 188L == 0L && seg != null &&
+                    safeTail(window,seg.relativeStartTimeUs + offset) && id.durationUs - offset >= 3_000_000L) {
+                    suffixState = "PROBING"
+                    return Reader(listOf(length), route = { pts ->
+                        if (clockMatches(pts,r.prev.pts,2 * r.unit)) {
+                            suffixState = "CLOCK"
+                            verify(id,length,window,trio to offset, true)
+                        } else {
+                            suffixState = "OTHER"
+                            ordinary?.let { verify(id,length,window,it) }
+                        }
+                    }) {}
+                }
+            }
+            return ordinary?.let { verify(id,length,window,it) }
+        }
+
+        private fun verify(id: RepairSegment, length: Long, window: HlsMediaPlaylist?,
+                           candidate: Pair<List<Part>,Long>, anchored: Boolean = false): Reader? {
+            val (group, offsetUs) = candidate
             if (id.durationUs - offsetUs < 3_000_000) return null
             val sizes = group.map { it.length }
             val segment = window?.segments?.getOrNull((id.sequence - window.mediaSequence).toInt())
@@ -389,13 +453,17 @@ internal class HlsLiveOverlap {
             return Reader(sizes, length - sizes.sum(), watch) { hashes ->
                 if (group.indices.all { hashes[it].contentEquals(group[it].hash) }) {
                     synchronized(this) {
+                        if (anchored) suffixState = "VERIFIED"
                         val result = Match(id, offsetUs)
                         if (match != null && match != result) ambiguous = true
                         match = result
                     }
                     val notify = onMatch
                     if (notify != null) notify() else watch?.finished = true
-                } else watch?.finished = true
+                } else {
+                    if (anchored) suffixState = "MISMATCH"
+                    watch?.finished = true
+                }
             }
         }
 
@@ -500,9 +568,10 @@ internal class HlsLiveOverlap {
                                       private val reverse: HlsReverseOverlap.Transfer? = null,
                                       clock: ((Long?) -> Unit)? = null,
                                       private val partition: ((Long) -> Reader?)? = null,
+                                      private val route: ((Long?) -> Reader?)? = null,
                                       private val incomplete: (() -> Unit)? = null,
                                       private val accept: (List<ByteArray>) -> Unit) {
-        private var prefix = if (clock != null && sizes.single() >= TsVideoClock.PREFIX)
+        private var prefix = if ((clock != null || route != null) && sizes.single() >= TsVideoClock.PREFIX)
             ByteArray(TsVideoClock.PREFIX) else null
         private val onClock = clock
         private val digest = MessageDigest.getInstance("SHA-256")
@@ -510,9 +579,12 @@ internal class HlsLiveOverlap {
         private var remaining = sizes.first()
         private var invalid = false
         private var whole: Reader? = null
+        private var routed: Reader? = null
+        private var buffered = 0
         internal fun observeAlso(reader: Reader) { whole = reader }
         fun closed() {
             whole?.closed()
+            routed?.closed()
             if (invalid || hashes.size != sizes.size) {
                 watch?.finished = true
                 incomplete?.invoke()
@@ -521,6 +593,23 @@ internal class HlsLiveOverlap {
 
         fun read(bytes: ByteArray, offset: Int, count: Int) {
             whole?.read(bytes,offset,count)
+            if (route != null) {
+                val head = prefix
+                if (head == null) {
+                    routed?.read(bytes,offset,count)
+                    return
+                }
+                val n = minOf(count,head.size - buffered)
+                bytes.copyInto(head,buffered,offset,offset+n)
+                buffered += n
+                if (buffered == head.size) {
+                    prefix = null
+                    routed = route.invoke(TsVideoClock.first(head))
+                    routed?.read(head,0,head.size)
+                    if (n < count) routed?.read(bytes,offset+n,count-n)
+                }
+                return
+            }
             if (watch != null) watch.bytes += count
             val ignored = minOf(skip, count.toLong())
             skip -= ignored

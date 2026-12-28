@@ -3701,5 +3701,5 @@
     <string name="live_ambiguous">More than one scene may match. Switching may repeat or skip a scene.</string>
     <string name="live_change_warning">The new source may repeat a scene or skip ahead. You can keep watching here.</string>
     <string name="live_change_stay">Keep watching</string>
-    <string name="live_change_accept">Switch source</string>
+    <string name="live_change_accept">Switch despite possible skip</string>
 </resources>

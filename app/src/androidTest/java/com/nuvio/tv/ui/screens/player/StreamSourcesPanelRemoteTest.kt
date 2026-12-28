@@ -192,12 +192,14 @@ class StreamSourcesPanelRemoteTest {
             isBuffering = false, showSourcesPanel = true, currentVideoId = "live",
             currentStreamUrl = first.url, currentStreamAddonName = first.addonName,
             sourceAllStreams = listOf(first,other), sourceAvailableAddons = listOf("Fixture"))
+        val returning = state.copy(liveSourceReturn = LiveSourceReturn(state.copy(currentStreamUrl = other.url,
+            currentStreamAddonName = other.addonName)))
         val filters = ManualStreamFilters()
         var reviews = 0
         var selected = 0
         compose.setContent {
             NuvioTheme {
-                StreamSourcesSidePanel(uiState = filters.projectPlayerSources(state), currentFilename = null,
+                StreamSourcesSidePanel(uiState = filters.projectPlayerSources(returning), currentFilename = null,
                     streamsFocusRequester = remember { FocusRequester() },
                     onClose = {}, onReload = {}, onAddonFilterSelected = {},
                     onManualFilterSelected = {}, onClearFilters = {}, onStreamSelected = { selected++ },
@@ -217,11 +219,11 @@ class StreamSourcesPanelRemoteTest {
         waitFor(R.string.live_checked_expired)
         val stay = compose.onNodeWithText(context.getString(R.string.live_change_stay))
         stay.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
-        compose.onNodeWithText(context.getString(R.string.live_change_accept))
-            .assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText(context.getString(R.string.live_change_accept)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.live_checked_switch))
             .assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         waitFor(R.string.live_checked_kept)
+        waitFor(R.string.live_change_accept)
         stay.assertIsFocused()
         compose.runOnIdle {
             assertEquals(2,reviews)

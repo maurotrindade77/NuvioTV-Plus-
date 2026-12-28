@@ -108,6 +108,7 @@ internal fun PlayerRuntimeController.observeVodSeek(player: Player) {
     val source = vodSeek.command
     val wasHeld = vodSeek.holding
     val outcome = vodSeek.observe(player, position, player.playbackState == Player.STATE_READY, !player.playWhenReady)
+    if (outcome != null) exoHttpAttempt?.reads?.markRewind(false, 0)
     if (outcome == null && (wasHeld || !vodSeek.holding)) return
     val attempt = attemptDiagnostics.current(playbackHttpConsent.generation) ?: return
     val ahead = (player.bufferedPosition - position).coerceAtLeast(0L)
@@ -141,6 +142,9 @@ internal fun PlayerRuntimeController.commandSeek(
             else -> SeekSync.CLOSEST
         }
         val from = exo.currentPosition
+        exoHttpAttempt?.reads?.markRewind(adjustment == SeekSync.PREVIOUS && target in 0 until from &&
+            !exo.isCurrentMediaItemLive && !playbackRecoverySession.continuity.continuousLive,
+            android.os.SystemClock.elapsedRealtime())
         val source = attemptDiagnostics.current(playbackHttpConsent.generation)?.requestSeek(origin, from,
             target, adjustment, !exo.playWhenReady)
         vodSeek.request(exo, from, exo.playbackState == Player.STATE_READY, target, adjustment,
