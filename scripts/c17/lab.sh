@@ -5,17 +5,14 @@ set -euo pipefail
 root=$PWD
 git rev-parse 'HEAD^{tree}' > "$results/tree.txt"
 "${adb[@]}" shell getprop ro.build.version.sdk > "$results/android-sdk.txt"
-base=29fac4b50d69e1940efb59d77d3d581cc9235753
-control_code=1127
-if [[ "$C17_LAB" == range ]]; then
-    # Published C43, with the C44 VOD fixture injected only in the test APK.
-    base=3831161c7576073fc2da7b031e07a04524e1e1ed
-    control_code=1128
-elif [[ "$C17_LAB" == selector-A ]]; then
+# Compare against the code actually shipped as C43, before the reporting commit.
+base=3831161c7576073fc2da7b031e07a04524e1e1ed
+control_code=1128
+if [[ "$C17_LAB" == selector-A ]]; then
     base=b45d8c4d21190266155b19e99940cd7caaaf7704
     control_code=1106
 fi
-candidate_code=1128
+candidate_code=1129
 if [[ "$TCL_LAB_STAGE" == baseline || "$TCL_LAB_STAGE" == calibration ]]; then
     git fetch --no-tags --depth=1 origin "$base"
     git diff --exit-code "$base" -- app/src/main app/build.gradle.kts gradle

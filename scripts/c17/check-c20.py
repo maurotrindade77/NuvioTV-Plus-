@@ -18,6 +18,6 @@ for selected in sys.argv[2].split(','):
         source, = Path('app/src/androidTest').rglob(simple+'.kt')
         expected = set(re.findall(r'@Test(?:\([^)]*\))?\s+fun (\w+)\(',source.read_text().split('class WindowBoundaryTest')[0]))
         if simple == 'C44VodSeekAndroidTest':
-            assert {'directRangeAndResume', 'transient502AndResume'} <= expected, expected
+            assert {'directRangeAndResume', 'transient502AndResume', 'persistent502PauseRebuildAndResume'} <= expected, expected
         assert expected and expected == methods, (simple, expected ^ methods)
 assert len(actual) == len(tests)

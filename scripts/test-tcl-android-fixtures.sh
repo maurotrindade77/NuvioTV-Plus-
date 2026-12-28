@@ -142,7 +142,7 @@ case "$C17_LAB" in
         # Separate installations after all historical measurements, with metering on for both.
         for edition in A C; do
             select_mode "$edition"
-            run_lab "seek-c44-$edition" "$package.C44VodSeekAndroidTest"
+            run_lab "seek-c44-$edition" "$package.C44VodSeekAndroidTest#directRangeAndResume,$package.C44VodSeekAndroidTest#transient502AndResume"
         done
         exit 0 ;;
     selector|selector-A)

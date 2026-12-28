@@ -2,6 +2,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.activity.compose.setContent
@@ -14,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.data.local.PlaybackHttpMode
 import com.nuvio.tv.debug.TclPlaybackFixtureActivity
 import com.nuvio.tv.ui.theme.NuvioTheme
+import java.net.Inet4Address
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -33,12 +35,17 @@ class C44VodSeekAndroidTest {
     @Test fun directRangeAndResume() = runEpisode(false)
     @Test fun transient502AndResume() = runEpisode(true)
 
-    private fun runEpisode(failOnce: Boolean) {
+    @Test fun persistent502PauseRebuildAndResume() = runEpisode(false, persistent = true)
+
+    private fun runEpisode(failOnce: Boolean, persistent: Boolean = false) {
         val inst = InstrumentationRegistry.getInstrumentation()
         val bytes = inst.context.assets.open("c17-vod.mp4").use { it.readBytes() }
         val id = "c44-vod-${SystemClock.elapsedRealtime()}"
         val armed = AtomicBoolean()
         val failures = AtomicInteger()
+        val playerErrors = AtomicInteger()
+        val rejecting = AtomicBoolean()
+        val rebuilding = AtomicBoolean()
         val partial = AtomicInteger()
         val firstPtsUs = AtomicLong(-1)
         val target = 142_138L
@@ -54,6 +61,13 @@ class C44VodSeekAndroidTest {
                     val head = request.method == "HEAD"
                     // Only arm the read at the rewind point. Ignore HEAD, startup and outstanding forward loads.
                     val rewind = armed.get() && !head && from in (bytes.size * 16 / 100)..(bytes.size * 19 / 100)
+                    if (persistent && !head && armed.get()) {
+                        if (rewind && !rebuilding.get()) rejecting.set(true)
+                        if (rejecting.get()) {
+                            failures.incrementAndGet()
+                            return MockResponse().setResponseCode(502).setHeader("Retry-After", "3")
+                        }
+                    }
                     if (rewind && failOnce && failures.compareAndSet(0, 1)) return MockResponse().setResponseCode(502)
                     val reply = MockResponse().setHeader("Content-Type", "video/mp4")
                         .setHeader("Accept-Ranges", "bytes").setHeader("ETag", "\"c44\"")
@@ -64,9 +78,19 @@ class C44VodSeekAndroidTest {
                     return reply.setBody(Buffer().write(bytes, from, count)).throttleBody(65_536, 150, TimeUnit.MILLISECONDS)
                 }
             }
-            http.start()
+            // Loopback is deliberately excluded from application-level recovery.
+            val mediaUrl = if (persistent) {
+                val net = inst.targetContext.getSystemService(ConnectivityManager::class.java)
+                val address = checkNotNull(net.getLinkProperties(net.activeNetwork)).linkAddresses
+                    .map { it.address }.filterIsInstance<Inet4Address>().first { !it.isLoopbackAddress }
+                http.start(address, 0)
+                "http://${address.hostAddress}:${http.port}/episode.mp4"
+            } else {
+                http.start()
+                http.url("/episode.mp4").toString()
+            }
             val intent = Intent(inst.targetContext, TclPlaybackFixtureActivity::class.java).apply {
-                putExtra("streamUrl", http.url("/episode.mp4").toString())
+                putExtra("streamUrl", mediaUrl)
                 putExtra("contentId", id)
                 putExtra("videoId", "$id:4:7")
                 putExtra("contentType", "series")
@@ -86,10 +110,15 @@ class C44VodSeekAndroidTest {
                     c._exoPlayer?.let { it.isPlaying && it.currentPosition in 152_288L..157_000L } == true
                 }
                 val start = SystemClock.elapsedRealtime()
-                fun note(detail: String) = Log.i("C44Vod", "fault=$failOnce ms=${SystemClock.elapsedRealtime()-start} $detail")
+                fun note(detail: String) = Log.i("C44Vod", "fault=$failOnce persistent=$persistent ms=${SystemClock.elapsedRealtime()-start} $detail")
+                lateinit var initial: androidx.media3.exoplayer.ExoPlayer
                 scenario.onActivity {
                     val p = checkNotNull(c._exoPlayer)
+                    initial = p
                     p.addListener(object : Player.Listener {
+                        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                            note("onPlayerError=${playerErrors.incrementAndGet()} code=${error.errorCode} p=${p.currentPosition}")
+                        }
                         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,
                             newPosition: Player.PositionInfo, reason: Int) {
                             note("reason=$reason from=${oldPosition.positionMs} to=${newPosition.positionMs}")
@@ -111,15 +140,51 @@ class C44VodSeekAndroidTest {
                     note("origin=${p.currentPosition} target=$target reserve=${p.totalBufferedDuration}")
                     c.onEvent(PlayerEvent.OnSeekBy(target - p.currentPosition), false)
                 }
+                if (persistent) {
+                    // Hold every new read through a fatal error on the initial player
+                    // and a second one after PREPARE. Do not inject controller events.
+                    scenario.await("two fatal 502s", 90_000L) {
+                        val incident = c.playbackRecovery
+                        playerErrors.get() >= 2 && incident != null && !incident.preparing &&
+                            incident.attempts == 1 && incident.failure.status == 502 &&
+                            incident.failure.resource == RejectedMediaResource.ENTRY
+                    }
+                    scenario.onActivity {
+                        check(c._exoPlayer === initial)
+                        val incident = checkNotNull(c.playbackRecovery)
+                        check(checkNotNull(incident.resumePosition) in 139_000L..145_000L)
+                        note("ENTRY attempts=${incident.attempts} target=${incident.resumePosition} failures=${failures.get()}")
+                        c.onEvent(PlayerEvent.OnSetPaused(true), false)
+                        check(incident.paused && c.userPausedManually)
+                    }
+                    Thread.sleep(750)
+                    scenario.onActivity {
+                        val incident = checkNotNull(c.playbackRecovery)
+                        check(incident.attempts == 1 && c._exoPlayer === initial)
+                        rebuilding.set(true)
+                        rejecting.set(false)
+                        c.onEvent(PlayerEvent.OnSetPaused(false), false)
+                        check(!incident.paused && !c.userPausedManually)
+                        note("play serverWait=${incident.serverWaitMs(SystemClock.elapsedRealtime())}")
+                    }
+                }
                 scenario.await("post-seek playback") {
-                    c._exoPlayer?.let { it.isPlaying && it.currentPosition in 143_000L..150_000L &&
+                    c._exoPlayer?.let { (!persistent || it !== initial) && it.isPlaying && it.currentPosition in 143_000L..150_000L &&
                         (it.videoDecoderCounters?.renderedOutputBufferCount ?: 0) > 0 &&
                         (it.audioDecoderCounters?.renderedOutputBufferCount ?: 0) > 0 } == true
                 }
                 armed.set(false)
-                check(partial.get() > 0 && failures.get() == (if (failOnce) 1 else 0))
+                check(partial.get() > 0)
+                if (persistent) {
+                    check(failures.get() >= 2 && playerErrors.get() >= 2)
+                    scenario.onActivity {
+                        val p = checkNotNull(c._exoPlayer)
+                        check(c._uiState.value.pendingSeekPosition == null)
+                        note("rebuilt=${p !== initial} video=${p.videoDecoderCounters?.renderedOutputBufferCount} audio=${p.audioDecoderCounters?.renderedOutputBufferCount}")
+                    }
+                } else check(failures.get() == (if (failOnce) 1 else 0))
                 // The synthetic file has a two-second GOP. Distinguish a scheduled PTS from an actual frame.
-                check(firstPtsUs.get() in 140_000_000L..144_000_000L) { "video PTS ${firstPtsUs.get()}" }
+                if (!persistent) check(firstPtsUs.get() in 140_000_000L..144_000_000L) { "video PTS ${firstPtsUs.get()}" }
                 scenario.onActivity {
                     note("play=${c._exoPlayer?.currentPosition} 502=${failures.get()} partial=${partial.get()}")
                     c.saveWatchProgress()
@@ -146,8 +211,8 @@ class C44VodSeekAndroidTest {
         }
     }
 
-    private fun ActivityScenario<TclPlaybackFixtureActivity>.await(label: String, ready: () -> Boolean) {
-        val end = SystemClock.elapsedRealtime() + 25_000
+    private fun ActivityScenario<TclPlaybackFixtureActivity>.await(label: String, timeoutMs: Long = 25_000, ready: () -> Boolean) {
+        val end = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < end) {
             var ok = false
             onActivity { ok = ready() }
