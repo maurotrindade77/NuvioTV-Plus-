@@ -1,0 +1,1302 @@
+{
+  "C43-C44": {
+    "ab-delayed": {
+      "combined": {
+        "C43": {
+          "verified": 12,
+          "joint": {
+            "n": 12,
+            "median_ms": 2960.5,
+            "min_ms": 1493,
+            "max_ms": 4525
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": 834.17,
+            "min_ms": 333.67,
+            "max_ms": 1543.21
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 38711.5,
+            "min_ms": 35832,
+            "max_ms": 39288
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C44": {
+          "verified": 11,
+          "joint": {
+            "n": 12,
+            "median_ms": 2769.0,
+            "min_ms": 1526,
+            "max_ms": 5434
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": 709.04,
+            "min_ms": -7590.92,
+            "max_ms": 1543.21
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 38627.5,
+            "min_ms": 33293,
+            "max_ms": 39629
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": -191.5,
+        "paired_difference": {
+          "n": 12,
+          "median_ms": 71.0,
+          "min_ms": -1344,
+          "max_ms": 2140
+        },
+        "slower": 8
+      },
+      "ACCA": {
+        "C43": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 1702.0,
+            "min_ms": 1493,
+            "max_ms": 2812
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 625.625,
+            "min_ms": 333.67,
+            "max_ms": 1543.21
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 38711.5,
+            "min_ms": 35832,
+            "max_ms": 38764
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C44": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 1996.0,
+            "min_ms": 1526,
+            "max_ms": 2621
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 688.185,
+            "min_ms": 333.67,
+            "max_ms": 1376.38
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 38627.5,
+            "min_ms": 36001,
+            "max_ms": 38827
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": 294.0,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": 126.5,
+          "min_ms": -191,
+          "max_ms": 965
+        },
+        "slower": 5
+      },
+      "CAAC": {
+        "C43": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 3692.0,
+            "min_ms": 3109,
+            "max_ms": 4525
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 917.585,
+            "min_ms": 709.04,
+            "max_ms": 1084.42
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 37696.0,
+            "min_ms": 36131,
+            "max_ms": 39288
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C44": {
+          "verified": 5,
+          "joint": {
+            "n": 6,
+            "median_ms": 3712.5,
+            "min_ms": 2917,
+            "max_ms": 5434
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 980.145,
+            "min_ms": -7590.92,
+            "max_ms": 1543.21
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 37909.5,
+            "min_ms": 33293,
+            "max_ms": 39629
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": 20.5,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": -103.5,
+          "min_ms": -1344,
+          "max_ms": 2140
+        },
+        "slower": 3
+      }
+    },
+    "ab-shared": {
+      "combined": {
+        "C43": {
+          "verified": 12,
+          "joint": {
+            "n": 12,
+            "median_ms": 1871.0,
+            "min_ms": 1222,
+            "max_ms": 3706
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": 583.915,
+            "min_ms": 125.12,
+            "max_ms": 1710.04
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 15087.0,
+            "min_ms": 14724,
+            "max_ms": 18614
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "C44": {
+          "verified": 12,
+          "joint": {
+            "n": 12,
+            "median_ms": 1915.0,
+            "min_ms": 1279,
+            "max_ms": 3385
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": 625.625,
+            "min_ms": 375.38,
+            "max_ms": 1584.92
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 16225.5,
+            "min_ms": 14768,
+            "max_ms": 18825
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "difference_of_medians_ms": 44.0,
+        "paired_difference": {
+          "n": 12,
+          "median_ms": -154.0,
+          "min_ms": -1248,
+          "max_ms": 1177
+        },
+        "slower": 6
+      },
+      "ACCA": {
+        "C43": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 1442.0,
+            "min_ms": 1222,
+            "max_ms": 1864
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 437.935,
+            "min_ms": 125.12,
+            "max_ms": 667.33
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 14814.0,
+            "min_ms": 14724,
+            "max_ms": 15130
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "C44": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 1496.0,
+            "min_ms": 1279,
+            "max_ms": 1564
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 500.5,
+            "min_ms": 375.38,
+            "max_ms": 667.33
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 14877.5,
+            "min_ms": 14768,
+            "max_ms": 14995
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "difference_of_medians_ms": 54.0,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": 38.0,
+          "min_ms": -396,
+          "max_ms": 312
+        },
+        "slower": 4
+      },
+      "CAAC": {
+        "C43": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 3531.5,
+            "min_ms": 1878,
+            "max_ms": 3706
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 1438.935,
+            "min_ms": 458.79,
+            "max_ms": 1710.04
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 18025.5,
+            "min_ms": 15044,
+            "max_ms": 18614
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "C44": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 3128.5,
+            "min_ms": 2266,
+            "max_ms": 3385
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 875.875,
+            "min_ms": 583.92,
+            "max_ms": 1584.92
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 18179.0,
+            "min_ms": 17456,
+            "max_ms": 18825
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "difference_of_medians_ms": -403.0,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": -434.0,
+          "min_ms": -1248,
+          "max_ms": 1177
+        },
+        "slower": 2
+      }
+    },
+    "joint-healthy": {
+      "combined": {
+        "C43": {
+          "verified": 0,
+          "joint": {
+            "n": 12,
+            "median_ms": 2060.5,
+            "min_ms": 1412,
+            "max_ms": 3263
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": -41604.065,
+            "min_ms": -41875.17,
+            "max_ms": -40665.62
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 2957.0,
+            "min_ms": 2476,
+            "max_ms": 3533
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C44": {
+          "verified": 0,
+          "joint": {
+            "n": 12,
+            "median_ms": 1788.5,
+            "min_ms": 1275,
+            "max_ms": 3179
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": -41478.935,
+            "min_ms": -42417.38,
+            "max_ms": -40248.54
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 3020.0,
+            "min_ms": 2525,
+            "max_ms": 3304
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": -272.0,
+        "paired_difference": {
+          "n": 12,
+          "median_ms": -87.0,
+          "min_ms": -823,
+          "max_ms": 623
+        },
+        "slower": 4
+      },
+      "ACCA": {
+        "C43": {
+          "verified": 0,
+          "joint": {
+            "n": 6,
+            "median_ms": 1594.5,
+            "min_ms": 1412,
+            "max_ms": 2098
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": -41666.625,
+            "min_ms": -41875.17,
+            "max_ms": -41291.25
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 2919.5,
+            "min_ms": 2806,
+            "max_ms": 3107
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C44": {
+          "verified": 0,
+          "joint": {
+            "n": 6,
+            "median_ms": 1436.0,
+            "min_ms": 1275,
+            "max_ms": 1599
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": -41666.625,
+            "min_ms": -42417.38,
+            "max_ms": -41416.38
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 2966.5,
+            "min_ms": 2525,
+            "max_ms": 3142
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": -158.5,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": -123.0,
+          "min_ms": -823,
+          "max_ms": 187
+        },
+        "slower": 1
+      },
+      "CAAC": {
+        "C43": {
+          "verified": 0,
+          "joint": {
+            "n": 6,
+            "median_ms": 2485.5,
+            "min_ms": 2023,
+            "max_ms": 3263
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": -41207.83,
+            "min_ms": -41791.75,
+            "max_ms": -40665.62
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 3042.5,
+            "min_ms": 2476,
+            "max_ms": 3533
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C44": {
+          "verified": 0,
+          "joint": {
+            "n": 6,
+            "median_ms": 2651.5,
+            "min_ms": 1978,
+            "max_ms": 3179
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": -41228.685,
+            "min_ms": -41583.21,
+            "max_ms": -40248.54
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 3144.0,
+            "min_ms": 2668,
+            "max_ms": 3304
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": 166.0,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": -25.5,
+          "min_ms": -271,
+          "max_ms": 623
+        },
+        "slower": 3
+      }
+    },
+    "separate_returns": [
+      {
+        "version": "C43",
+        "case": "ba",
+        "hop": "1",
+        "visual_jump": "36411.38",
+        "joint": "2276",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C43",
+        "case": "aba",
+        "hop": "2",
+        "visual_jump": "47756.04",
+        "joint": "1237",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C43",
+        "case": "ba-proof",
+        "hop": "1",
+        "visual_jump": "458.79",
+        "joint": "2035",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C43",
+        "case": "ba-clock",
+        "hop": "1",
+        "visual_jump": "-5588.92",
+        "joint": "1998",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C44",
+        "case": "ba",
+        "hop": "1",
+        "visual_jump": "39205.83",
+        "joint": "2877",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C44",
+        "case": "aba",
+        "hop": "2",
+        "visual_jump": "47380.67",
+        "joint": "1726",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C44",
+        "case": "ba-proof",
+        "hop": "1",
+        "visual_jump": "1126.12",
+        "joint": "3079",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C44",
+        "case": "ba-clock",
+        "hop": "1",
+        "visual_jump": "-5338.67",
+        "joint": "2486",
+        "action": "none_recorded"
+      }
+    ]
+  },
+  "C44-C45": {
+    "ab-delayed": {
+      "combined": {
+        "C44": {
+          "verified": 12,
+          "joint": {
+            "n": 12,
+            "median_ms": 3162.5,
+            "min_ms": 1449,
+            "max_ms": 3923
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": 980.145,
+            "min_ms": 417.08,
+            "max_ms": 2335.67
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 37563.0,
+            "min_ms": 35928,
+            "max_ms": 39389
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C45": {
+          "verified": 12,
+          "joint": {
+            "n": 12,
+            "median_ms": 3269.5,
+            "min_ms": 1580,
+            "max_ms": 5022
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": 959.29,
+            "min_ms": 458.79,
+            "max_ms": 1459.79
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 37657.5,
+            "min_ms": 35907,
+            "max_ms": 39394
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": 107.0,
+        "paired_difference": {
+          "n": 12,
+          "median_ms": 137.5,
+          "min_ms": -679,
+          "max_ms": 1320
+        },
+        "slower": 9
+      },
+      "ACCA": {
+        "C44": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 1810.0,
+            "min_ms": 1449,
+            "max_ms": 3171
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 521.355,
+            "min_ms": 417.08,
+            "max_ms": 1626.62
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 38821.5,
+            "min_ms": 35928,
+            "max_ms": 39013
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C45": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 2326.0,
+            "min_ms": 1580,
+            "max_ms": 3294
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 813.31,
+            "min_ms": 458.79,
+            "max_ms": 1459.79
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 38788.0,
+            "min_ms": 35907,
+            "max_ms": 39030
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": 516.0,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": 137.5,
+          "min_ms": 62,
+          "max_ms": 996
+        },
+        "slower": 6
+      },
+      "CAAC": {
+        "C44": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 3773.5,
+            "min_ms": 3154,
+            "max_ms": 3923
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 1167.835,
+            "min_ms": 709.04,
+            "max_ms": 2335.67
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 36376.0,
+            "min_ms": 36109,
+            "max_ms": 39389
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C45": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 3543.5,
+            "min_ms": 3175,
+            "max_ms": 5022
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 980.145,
+            "min_ms": 792.46,
+            "max_ms": 1084.42
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 36452.0,
+            "min_ms": 36226,
+            "max_ms": 39394
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": -230.0,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": 44.0,
+          "min_ms": -679,
+          "max_ms": 1320
+        },
+        "slower": 3
+      }
+    },
+    "ab-shared": {
+      "combined": {
+        "C44": {
+          "verified": 12,
+          "joint": {
+            "n": 12,
+            "median_ms": 2369.0,
+            "min_ms": 1394,
+            "max_ms": 3205
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": 750.75,
+            "min_ms": 125.12,
+            "max_ms": 1376.38
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 17650.5,
+            "min_ms": 14455,
+            "max_ms": 18455
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "C45": {
+          "verified": 12,
+          "joint": {
+            "n": 12,
+            "median_ms": 2079.5,
+            "min_ms": 1318,
+            "max_ms": 3177
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": 625.62,
+            "min_ms": -291.96,
+            "max_ms": 959.29
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 15103.5,
+            "min_ms": 14649,
+            "max_ms": 18804
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "difference_of_medians_ms": -289.5,
+        "paired_difference": {
+          "n": 12,
+          "median_ms": -134.0,
+          "min_ms": -849,
+          "max_ms": 445
+        },
+        "slower": 3
+      },
+      "ACCA": {
+        "C44": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 1741.0,
+            "min_ms": 1394,
+            "max_ms": 2316
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 729.895,
+            "min_ms": 125.12,
+            "max_ms": 750.75
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 14777.0,
+            "min_ms": 14455,
+            "max_ms": 18342
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "C45": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 1642.5,
+            "min_ms": 1318,
+            "max_ms": 2051
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 667.335,
+            "min_ms": 166.83,
+            "max_ms": 834.17
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 14877.5,
+            "min_ms": 14665,
+            "max_ms": 15294
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "difference_of_medians_ms": -98.5,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": -134.0,
+          "min_ms": -520,
+          "max_ms": -25
+        },
+        "slower": 0
+      },
+      "CAAC": {
+        "C44": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 2776.0,
+            "min_ms": 2422,
+            "max_ms": 3205
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 896.73,
+            "min_ms": 750.75,
+            "max_ms": 1376.38
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 17867.0,
+            "min_ms": 17503,
+            "max_ms": 18455
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "C45": {
+          "verified": 6,
+          "joint": {
+            "n": 6,
+            "median_ms": 2510.0,
+            "min_ms": 2108,
+            "max_ms": 3177
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": 625.62,
+            "min_ms": -291.96,
+            "max_ms": 959.29
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 18142.5,
+            "min_ms": 14649,
+            "max_ms": 18804
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 7500.0,
+            "min_ms": 7500,
+            "max_ms": 7500
+          }
+        },
+        "difference_of_medians_ms": -266.0,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": -106.0,
+          "min_ms": -849,
+          "max_ms": 445
+        },
+        "slower": 3
+      }
+    },
+    "joint-healthy": {
+      "combined": {
+        "C44": {
+          "verified": 0,
+          "joint": {
+            "n": 12,
+            "median_ms": 1987.5,
+            "min_ms": 1512,
+            "max_ms": 2911
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": -41770.895,
+            "min_ms": -41958.58,
+            "max_ms": -41124.42
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 2794.5,
+            "min_ms": 2201,
+            "max_ms": 3042
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C45": {
+          "verified": 0,
+          "joint": {
+            "n": 12,
+            "median_ms": 2320.5,
+            "min_ms": 1243,
+            "max_ms": 3428
+          },
+          "scene": {
+            "n": 12,
+            "median_ms": -41562.355,
+            "min_ms": -42042.0,
+            "max_ms": -40749.04
+          },
+          "tail": {
+            "n": 12,
+            "median_ms": 2830.0,
+            "min_ms": 2573,
+            "max_ms": 3372
+          },
+          "margin": {
+            "n": 12,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": 333.0,
+        "paired_difference": {
+          "n": 12,
+          "median_ms": 203.5,
+          "min_ms": -707,
+          "max_ms": 795
+        },
+        "slower": 8
+      },
+      "ACCA": {
+        "C44": {
+          "verified": 0,
+          "joint": {
+            "n": 6,
+            "median_ms": 1666.0,
+            "min_ms": 1512,
+            "max_ms": 2011
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": -41875.17,
+            "min_ms": -41958.58,
+            "max_ms": -41541.5
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 2682.0,
+            "min_ms": 2579,
+            "max_ms": 2839
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C45": {
+          "verified": 0,
+          "joint": {
+            "n": 6,
+            "median_ms": 1704.5,
+            "min_ms": 1243,
+            "max_ms": 2483
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": -41770.9,
+            "min_ms": -42042.0,
+            "max_ms": -41374.67
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 2851.0,
+            "min_ms": 2666,
+            "max_ms": 3068
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": 38.5,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": 145.0,
+          "min_ms": -483,
+          "max_ms": 795
+        },
+        "slower": 4
+      },
+      "CAAC": {
+        "C44": {
+          "verified": 0,
+          "joint": {
+            "n": 6,
+            "median_ms": 2519.0,
+            "min_ms": 1964,
+            "max_ms": 2911
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": -41478.935,
+            "min_ms": -41958.58,
+            "max_ms": -41124.42
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 2871.0,
+            "min_ms": 2201,
+            "max_ms": 3042
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "C45": {
+          "verified": 0,
+          "joint": {
+            "n": 6,
+            "median_ms": 2538.0,
+            "min_ms": 2204,
+            "max_ms": 3428
+          },
+          "scene": {
+            "n": 6,
+            "median_ms": -41270.395,
+            "min_ms": -42042.0,
+            "max_ms": -40749.04
+          },
+          "tail": {
+            "n": 6,
+            "median_ms": 2830.0,
+            "min_ms": 2573,
+            "max_ms": 3372
+          },
+          "margin": {
+            "n": 6,
+            "median_ms": 31500.0,
+            "min_ms": 31500,
+            "max_ms": 31500
+          }
+        },
+        "difference_of_medians_ms": 19.0,
+        "paired_difference": {
+          "n": 6,
+          "median_ms": 348.5,
+          "min_ms": -707,
+          "max_ms": 623
+        },
+        "slower": 4
+      }
+    },
+    "separate_returns": [
+      {
+        "version": "C44",
+        "case": "ba",
+        "hop": "1",
+        "visual_jump": "36536.5",
+        "joint": "2028",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C44",
+        "case": "aba",
+        "hop": "2",
+        "visual_jump": "47589.21",
+        "joint": "2280",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C44",
+        "case": "ba-proof",
+        "hop": "1",
+        "visual_jump": "583.92",
+        "joint": "1434",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C44",
+        "case": "ba-clock",
+        "hop": "1",
+        "visual_jump": "-5964.29",
+        "joint": "1405",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C45",
+        "case": "ba",
+        "hop": "1",
+        "visual_jump": "35869.17",
+        "joint": "1546",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C45",
+        "case": "aba",
+        "hop": "2",
+        "visual_jump": "46171.12",
+        "joint": "1478",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C45",
+        "case": "ba-proof",
+        "hop": "1",
+        "visual_jump": "1084.42",
+        "joint": "2684",
+        "action": "none_recorded"
+      },
+      {
+        "version": "C45",
+        "case": "ba-clock",
+        "hop": "1",
+        "visual_jump": "-5880.88",
+        "joint": "2339",
+        "action": "none_recorded"
+      }
+    ]
+  }
+}

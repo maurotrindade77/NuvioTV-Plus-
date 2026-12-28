@@ -1,0 +1,8 @@
+caso,bytes_aceitos,imutavel
+imutavel,1504,true
+sem_immutable,1504,false
+no_store,null,false
+privado,null,false
+ignora_range,null,true
+cookie,null,true
+range_errado,null,true

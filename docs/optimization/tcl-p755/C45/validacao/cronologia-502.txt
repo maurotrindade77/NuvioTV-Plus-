@@ -1,0 +1,16 @@
+fault=false persistent=true ms=0 origin=152322 target=142138 reserve=19177
+fault=false persistent=true ms=13 reason=1 from=152332 to=142148
+fault=false persistent=true ms=16 state=2 p=142148 reserve=0
+fault=false persistent=true ms=43 reason=2 from=142148 to=142000
+fault=false persistent=true ms=6095 onPlayerError=1 code=2004 p=142000
+fault=false persistent=true ms=6097 state=1 p=142000 reserve=0
+fault=false persistent=true ms=9104 state=2 p=142000 reserve=0
+fault=false persistent=true ms=15149 onPlayerError=2 code=2004 p=142000
+fault=false persistent=true ms=15153 state=1 p=142000 reserve=0
+fault=false persistent=true ms=15213 gateway intervalsMs=[3015, 3004, 3066, 3005, 3003]
+fault=false persistent=true ms=15213 ENTRY attempts=1 target=142000 failures=6
+fault=false persistent=true ms=15970 play serverWait=2177
+fault=false persistent=true ms=20981 reason=4 from=142000 to=0
+fault=false persistent=true ms=23598 rebuilt=true video=12 audio=58
+fault=false persistent=true ms=23598 play=143035 502=6 partial=1
+fault=false persistent=true ms=23603 saved=142000

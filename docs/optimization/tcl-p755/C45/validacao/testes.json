@@ -1,0 +1,735 @@
+{
+  "revision": "5e500b72d2dc09b9135b8705de99d70b6ba0fff7",
+  "control": "02906b16c0dd2b481f222332d517cbc1ab51c4f9",
+  "build_run": 52359584730,
+  "migration_revision": "5e500b72d2dc09b9135b8705de99d70b6ba0fff7",
+  "migration_run": 52361695814,
+  "github_jvm": {
+    "testFullDebugUnitTest": {
+      "C45": [
+        "boundedThirdPrefixExcludesTheLastAlternativeButNeverADuplicate",
+        "firstVideoSampleDoesNotTurnAPrerollOrACallbackIntoDisplayTime",
+        "manualSkipInsideBlockRequiresAllNeighboursAndACompleteRemainingWindow",
+        "rewindScopeEndsWithProgressCancellationTimeoutOrNewGeneration",
+        "serverWaitIsAMinimumAndLongDeadlinesMoveToTheController",
+        "twoMissingPartsRequireAnAnchoredIntactTrioAndSufficientTail"
+      ],
+      "C44": {
+        "C44HlsPlaybackTest": [
+          "aLateCallAndItsFallbackDoNotTakeTheNextCommandsFirstRange",
+          "attemptLogCountsCommandsEvenAfterTheSeekHistoryRotates",
+          "checkedReturnNeverBorrowsTimeFromNaturalLoading",
+          "checkedReturnSurvivesWindowGrowthAndPruningWithAnIntactGroup",
+          "defaultInsideFirstPartKeepsTheOriginalRequestUntilAllBytesMatch",
+          "defaultOutsideFirstPartOrPastTheSceneIsNeverMoved",
+          "interruptedNaturalReadReleasesImmediatelyWithoutASecondSeek",
+          "manualOfferAndClickReportTheirOwnWindowAndPlannedGain",
+          "naturalReturnHonorsBothDeadlinesEvenWhenTheWindowMoves",
+          "previewAndRejectedPlaybackDoNotOverwriteTheRewindDestination",
+          "repeatAcrossTheOtherSideOfABlockRequiresAllThreeBodiesAndFreshMargin",
+          "staleLateOrOverlongReadsCannotConfirmTheReturn",
+          "switchKeepsTheConfirmedPositionAndEndsTheOldSeekTimer",
+          "variableWindowCannotLoseSuffixOrIntroduceAnUnruledAlternative"
+        ],
+        "C44VodPlaybackTest": [
+          "aJumpBetweenReadyAndAdvanceCannotLeakThroughExitOrASecondCommand",
+          "briefEpisodeClockWaitRecoversAndItemChangeRestartsEvidence",
+          "delayedObservationAndOtherSyncModesPreserveLegitimatePositions",
+          "heldAndReadySamplesRemainDistinctFromPlaybackAndLateResults",
+          "impossibleFirstReadyAfterRewindCannotReplaceTheLastPreparedPosition",
+          "networkFailureKeepsTheRejectedSampleSeparateFromTheSaveCheckpoint",
+          "onlyTheLatestPendingRewindCanSupplyAnHttpRetryTarget",
+          "pausedRewindAndEpisodeChangeDoNotRequireAudioOrReuseAnotherCheckpoint",
+          "preparationWithoutAValidCheckpointAndFastPlaybackRemainIndependent",
+          "rebufferingKeepsOnlyThePreparedCheckpointAndAllowsPausedSync",
+          "serverWaitNeverTurnsJitterIntoConfirmedProgress"
+        ],
+        "C44HttpPlaybackTest": [
+          "closeClearExpiryAndProfileSwitchDoNotResurrectLateEvidence",
+          "entry502PreservesTheRewindAndRechecksItBeforePreparingTheSamePlayer",
+          "failedRangeRearmsHeadersWithoutInferringAnUnknownCommand",
+          "firstCheckedResponseAfterFailureSurvivesEvictionWithoutInventingProgress",
+          "jitterAfterRetryAfterRestoresRewindOnlyAtDeadline",
+          "pendingRebuildCannotCrossAnIdentityChangeOrOverrideARealZero",
+          "playAfterPausePreservesOnlyTheOutstandingRewindAndServerDeadline",
+          "playDoesNotAdoptASeekOrAChangedPlayerDuringPause",
+          "realInterceptorRejectsWrongBytesThenValidatesRedirectWithoutExtraRequests",
+          "rejectedResponsesAndOverflowCannotBecomeValidatedEvidence",
+          "repeatedZeroBeforeReadyKeepsThePendingTargetAndExtendsServerWait",
+          "serverWaitAndSameSourceCadenceDoNotCreateExtraLookups",
+          "supersededCommandAndAnotherPreparationCannotConsumeTheNewInterval",
+          "timeoutReopensWithoutAnErrorUnlessTheSeekWasConsumedOrReplaced"
+        ]
+      },
+      "C43": [
+        "bothObservedCadencesVerifyOnceBeforeOutput",
+        "boundarySkipRequiresBothSidesAndARefreshedSafeTail",
+        "clockAndDefaultAreRequiredAndNeverMoveTheInitialRequest",
+        "groupedMatchRetainsWholeBodyForImmediateReturn",
+        "lateOrCorruptCompletionCannotResurrectPlayback",
+        "slidingPlaylistKeepsOnlyTheIdenticalGroup"
+      ],
+      "C42": [
+        "aChangedDigestCannotArmTheCheckedSwitch",
+        "expiredBeforeFirstReadDoesNotClaimOrMoveThePlayer",
+        "masterCannotChangeAuthorityOrDiscloseParameters",
+        "neverProjectARepeatIntoAnUnverifiedNeighbor",
+        "noAdaptiveGuessOrRecursiveMaster",
+        "oneSameOriginMediaPlaylistIsAllowed",
+        "partialSkipStaysInsideTheKnownBodyAndLeavesFullMargin",
+        "reserveMustFitTheOriginalBudget"
+      ],
+      "C41": [
+        "cancellationExpiryMutationAndMissingGroupUseDefault",
+        "manualSeekWinsEvenIfLastBodyCompletesLater",
+        "newPlaylistBeforeApplicationCallbackBindsExactBody",
+        "noRendererSampleBeforeDecisionAndOnePeriodSeekOnly",
+        "partialAndCrossGenerationBodiesCannotBeCaptured",
+        "readerRebasesDuringOrderedReadsAndUsesOriginalDeadline",
+        "shortTailNeedsFreshProofAndCanOnlyOfferAnExplicitSkip",
+        "slideRequiresCompleteGroupAndExclusionOfAllNewAlternatives"
+      ],
+      "C40": [
+        "coverWaitsForDecisionAndPostSeekFrameButAlwaysAllowsExit",
+        "duplicateUnseenMissingChangedClockAndCancellationAllFailClosed",
+        "onlyCompleteGroupWithExclusionsCanNarrowNaturalLoads",
+        "onlyImmutableCompleteResponsesPermitAReviewToBeReused",
+        "rangesPrivacyAndBudgetAreStrict",
+        "selectedVariantIsNotPermissionToRepair",
+        "videoPidContinuityMarkersAndSplitPes",
+        "wrapAndAmbiguousBoundary"
+      ],
+      "C39": [
+        "inverseRespectsTailToTheMillisecond",
+        "inverseUsesOnlyCompleteOrderedBytes",
+        "lastSegmentReportsInsufficientMargin",
+        "onlyHealthyLiveChangeNeedsConfirmation",
+        "reverseWaitIsBoundedAndNeverRestarts"
+      ],
+      "C38": [
+        "characterizeEarlyAndReadyWithIdenticalSegments",
+        "isolateGroupingAndPublishedTailWithRecordedC37Positions",
+        "returnRequiresUniqueCurrentOfferAndSameChannelAndProfile",
+        "reverseAndMissingManifestAreSeparate",
+        "sameClockAndSequenceDifferentMediaCannotProveContinuity"
+      ],
+      "C37": {
+        "NavigationOrderTest": [
+          "earlierInstallationsStayBelowBrowsedRowsThroughTheLastBatch",
+          "liveRowsKeepDuplicateOccurrencesAndUseCurrentPlaybackPositions",
+          "removalAndUnavailableRowsCannotResurrectOldUrls"
+        ],
+        "ProfileDiagnosticsResetTest": [
+          "onlyTheActiveProfileIsClearedIncludingLegacyRowsAndLateAttempts"
+        ],
+        "ProfileCacheTest": [
+          "lateSnapshotRemainsWithItsOwnerAndDoesNotThrottleAnotherProfile"
+        ],
+        "WatchRefreshSchedulerTest": [
+          "navigationAndResumeCoalesceAndStayRateLimited",
+          "neverOverlapEvenWhenTheServerIsSlow",
+          "profileSwitchSignOutAndStartupInvalidateDelayedWork",
+          "quickReturnFromPlayerGetsOneUpdateWhenTheCooldownEnds"
+        ],
+        "TrackingSourcesTest": [
+          "MDBList is available independently for watch and library sources",
+          "both connected pickers expose Nuvio Trakt and Simkl in stable order",
+          "disconnected providers are excluded from source pickers",
+          "disconnecting an active provider resets only its selected source",
+          "disconnecting an inactive provider preserves selected sources",
+          "legacy source names retain their stored meaning",
+          "local sources do not map to remote providers",
+          "remote library source falls back to local when disconnected",
+          "remote watch source falls back to Nuvio Sync when disconnected",
+          "source reconciliation covers every provider connection combination"
+        ],
+        "TrackingSourcePendingMarksTest": [
+          "switching to a provider keeps the marks still waiting for a provider"
+        ],
+        "TrackingSourceMemoryTest": [
+          "another provider connecting keeps the fallback and the remembered choice",
+          "choosing a source by hand forgets the remembered one",
+          "logging out falls back and logging back in restores the choice"
+        ]
+      },
+      "C36": [
+        "firstFrameAndSustainedClockRequiredEvenWithDataAvailable",
+        "noFrameWhileLoadingHonorsStartupDeadline",
+        "partialOutputAndSlowDownloadsOfferChoiceInsteadOfDestructiveRetry",
+        "readyAtZeroBeforeOrAfterFrameSchedulesOneRetryDecision",
+        "realControllerRecoversSameSourceOnceAndOffersChoiceIfStillStuck",
+        "resumeBeforeAndAfterFirstFrameTimeout",
+        "seeksAndSchedulingGapsCannotActAsStallsOrProgress",
+        "sourceBudgetSurvivesReprepareAndResetsOnReplacement",
+        "tinyPositionChangesCannotCertifyPlayback"
+      ],
+      "C35": [
+        "actualControllerUsesOneLookupAndDoesNotStopTheLiveReserve",
+        "alternateMustBeAnIdentifiableDirectFreshSibling",
+        "expiryCancellationAndUrlHistoryVetoFallback",
+        "liveFreezeStillEscalatesAndAudioAloneDoesNotProveVideo",
+        "playlistAdvanceIsNotEvidenceOfPlayoutByItself",
+        "preparedRepliesStillRespectServerWaitAndDoNotRefundTheLookup",
+        "preserveFailureAndRecoveryAcrossTwoFullWindowsWithinExistingLimits",
+        "reserveDefersLookupAndAvoidsNearEmptyPreflight",
+        "slidingWindowReplayFromP755SeparatesOutputFromClock",
+        "stableProgressDoesNotChargeTheNext517SecondsToTransition",
+        "stableSignalDoesNotForceAPausedClockIntoPlaying",
+        "tryOriginalOnceThenOneFallbackOnlyWithFreshEvidence",
+        "typedOpeningFailuresNeverIncludeExceptionText"
+      ],
+      "C34": [
+        "aDifferentObjectAfterFiveSecondsKeepsTheFullBackoff",
+        "appliedWindowMustConfirmTheReaderHint",
+        "delayedTimelineStillMapsTheOriginalC33Scene",
+        "elapsedWaitNeverOverridesServerOrUser",
+        "ignoreUnchangedInitialWindowAndDifferentFailure",
+        "keepFiveSecondReturnAndBoundTheCumulativeRetryBudget",
+        "manualDelayEnablesTheFirstBodyBeforeAnyDiscontinuityCallback",
+        "neverJumpBy42SecondsOnAnUnrelatedWindow",
+        "noAdmissionAfterCancellation",
+        "noAdmissionForChangedBody",
+        "noChangeForVodPausesAndRetryAfter",
+        "onlyTheSameThirdFailureCanUseTimeAlreadyWaited",
+        "requireSafeTailAndContinuousClearMedia",
+        "singleReusedOrMisorderedObjectsAreInsufficient",
+        "verifiedPreviousPairCanAvoidADistantDefaultWithoutSkippingContent"
+      ],
+      "C33": [
+        "C33LimitsTest.delayedRedirectDoesNotContactTarget",
+        "C33LimitsTest.fourthWaitsForHeadersThenFifthWaitsForWindowAndCanCancel",
+        "C33LimitsTest.preciseDeadlineAndNoExtensionFromLocalRejections",
+        "C33LimitsTest.redirectedRequestAlsoChecksDestinationCooldown",
+        "C33OriginTest.date503",
+        "C33OriginTest.firstCatalog",
+        "C33OriginTest.seconds429",
+        "C33SearchTrafficTest.cacheAndRefresh",
+        "C33SearchTrafficTest.channelMetaFallback",
+        "C33SearchTrafficTest.duplicateSearchNoStore",
+        "C33SearchTrafficTest.duplicateSearchThrottled",
+        "C33SearchTrafficTest.duplicateSearchUnavailable",
+        "C33SearchTrafficTest.lookupAndOtherResources",
+        "C33SearchTrafficTest.oneRequestPerCatalogAndTerm",
+        "C33SearchTrafficTest.onlyCompatibleInstallationAndPrefixReceiveMeta",
+        "C33SearchTrafficTest.searchCacheable",
+        "C33SearchTrafficTest.separateLiveStreamOrigin",
+        "C33SearchTrafficTest.simultaneousFailuresDoNotStartANewPass",
+        "C33SearchTrafficTest.streamCooldown",
+        "C33SearchTrafficTest.typingQuickly",
+        "C33StreamTrafficTest.repeatedLookups"
+      ],
+      "tests": 4307,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 4306,
+      "ignored": [
+        "com.nuvio.tv.core.player.FrameRateUtilsAfrTest.live test real extensionless debrid MP4 URL detects frame rate"
+      ],
+      "C32": [
+        "aDuplicateManifestTransferDoesNotAdvanceTheWindowClock",
+        "cancelledLookupCannotDeliverAfterNewEpisode",
+        "failureIsNotAConfirmedMiss",
+        "heldPickerWinsOverCountdownAndNaturalCompletion",
+        "lateIntroBoundaryResumeAndChapters",
+        "partialDimensionsAreUnknownEvenWhenRendererRemainsFullHd",
+        "reachableStartUnknownDurationAndMinuteLimit",
+        "realIdentityAndAbsoluteNumbering",
+        "realRetrofitContractAgainstLocalFixture",
+        "reasonDoesNotOverrideVerifiedSceneOrIntentionalDelay",
+        "recapAndMovieUseTheirOwnRules",
+        "repeatedObjectsAndConflictingEditorialClocksNeverProveTheScene",
+        "sixPositionsAndPostCredits",
+        "threeSurfacesAndReversedBatches",
+        "tiesMissingSlotsAndUnavailableFirstDoNotReorderTheRest",
+        "unavailableStaleOrRestrictedCannotOpen",
+        "unlinkedWindowsRejectEvenWhenSyntheticSceneFits"
+      ],
+      "xml_sha256": "a3449e636b3752d35d4df4704d5df55b211cdecfa375031a7aa93c5f2264d683"
+    },
+    "testFullReleaseUnitTest": {
+      "C45": [
+        "boundedThirdPrefixExcludesTheLastAlternativeButNeverADuplicate",
+        "firstVideoSampleDoesNotTurnAPrerollOrACallbackIntoDisplayTime",
+        "manualSkipInsideBlockRequiresAllNeighboursAndACompleteRemainingWindow",
+        "rewindScopeEndsWithProgressCancellationTimeoutOrNewGeneration",
+        "serverWaitIsAMinimumAndLongDeadlinesMoveToTheController",
+        "twoMissingPartsRequireAnAnchoredIntactTrioAndSufficientTail"
+      ],
+      "C44": {
+        "C44HlsPlaybackTest": [
+          "aLateCallAndItsFallbackDoNotTakeTheNextCommandsFirstRange",
+          "attemptLogCountsCommandsEvenAfterTheSeekHistoryRotates",
+          "checkedReturnNeverBorrowsTimeFromNaturalLoading",
+          "checkedReturnSurvivesWindowGrowthAndPruningWithAnIntactGroup",
+          "defaultInsideFirstPartKeepsTheOriginalRequestUntilAllBytesMatch",
+          "defaultOutsideFirstPartOrPastTheSceneIsNeverMoved",
+          "interruptedNaturalReadReleasesImmediatelyWithoutASecondSeek",
+          "manualOfferAndClickReportTheirOwnWindowAndPlannedGain",
+          "naturalReturnHonorsBothDeadlinesEvenWhenTheWindowMoves",
+          "previewAndRejectedPlaybackDoNotOverwriteTheRewindDestination",
+          "repeatAcrossTheOtherSideOfABlockRequiresAllThreeBodiesAndFreshMargin",
+          "staleLateOrOverlongReadsCannotConfirmTheReturn",
+          "switchKeepsTheConfirmedPositionAndEndsTheOldSeekTimer",
+          "variableWindowCannotLoseSuffixOrIntroduceAnUnruledAlternative"
+        ],
+        "C44VodPlaybackTest": [
+          "aJumpBetweenReadyAndAdvanceCannotLeakThroughExitOrASecondCommand",
+          "briefEpisodeClockWaitRecoversAndItemChangeRestartsEvidence",
+          "delayedObservationAndOtherSyncModesPreserveLegitimatePositions",
+          "heldAndReadySamplesRemainDistinctFromPlaybackAndLateResults",
+          "impossibleFirstReadyAfterRewindCannotReplaceTheLastPreparedPosition",
+          "networkFailureKeepsTheRejectedSampleSeparateFromTheSaveCheckpoint",
+          "onlyTheLatestPendingRewindCanSupplyAnHttpRetryTarget",
+          "pausedRewindAndEpisodeChangeDoNotRequireAudioOrReuseAnotherCheckpoint",
+          "preparationWithoutAValidCheckpointAndFastPlaybackRemainIndependent",
+          "rebufferingKeepsOnlyThePreparedCheckpointAndAllowsPausedSync",
+          "serverWaitNeverTurnsJitterIntoConfirmedProgress"
+        ],
+        "C44HttpPlaybackTest": [
+          "closeClearExpiryAndProfileSwitchDoNotResurrectLateEvidence",
+          "entry502PreservesTheRewindAndRechecksItBeforePreparingTheSamePlayer",
+          "failedRangeRearmsHeadersWithoutInferringAnUnknownCommand",
+          "firstCheckedResponseAfterFailureSurvivesEvictionWithoutInventingProgress",
+          "jitterAfterRetryAfterRestoresRewindOnlyAtDeadline",
+          "pendingRebuildCannotCrossAnIdentityChangeOrOverrideARealZero",
+          "playAfterPausePreservesOnlyTheOutstandingRewindAndServerDeadline",
+          "playDoesNotAdoptASeekOrAChangedPlayerDuringPause",
+          "realInterceptorRejectsWrongBytesThenValidatesRedirectWithoutExtraRequests",
+          "rejectedResponsesAndOverflowCannotBecomeValidatedEvidence",
+          "repeatedZeroBeforeReadyKeepsThePendingTargetAndExtendsServerWait",
+          "serverWaitAndSameSourceCadenceDoNotCreateExtraLookups",
+          "supersededCommandAndAnotherPreparationCannotConsumeTheNewInterval",
+          "timeoutReopensWithoutAnErrorUnlessTheSeekWasConsumedOrReplaced"
+        ]
+      },
+      "C43": [
+        "bothObservedCadencesVerifyOnceBeforeOutput",
+        "boundarySkipRequiresBothSidesAndARefreshedSafeTail",
+        "clockAndDefaultAreRequiredAndNeverMoveTheInitialRequest",
+        "groupedMatchRetainsWholeBodyForImmediateReturn",
+        "lateOrCorruptCompletionCannotResurrectPlayback",
+        "slidingPlaylistKeepsOnlyTheIdenticalGroup"
+      ],
+      "C42": [
+        "aChangedDigestCannotArmTheCheckedSwitch",
+        "expiredBeforeFirstReadDoesNotClaimOrMoveThePlayer",
+        "masterCannotChangeAuthorityOrDiscloseParameters",
+        "neverProjectARepeatIntoAnUnverifiedNeighbor",
+        "noAdaptiveGuessOrRecursiveMaster",
+        "oneSameOriginMediaPlaylistIsAllowed",
+        "partialSkipStaysInsideTheKnownBodyAndLeavesFullMargin",
+        "reserveMustFitTheOriginalBudget"
+      ],
+      "C41": [
+        "cancellationExpiryMutationAndMissingGroupUseDefault",
+        "manualSeekWinsEvenIfLastBodyCompletesLater",
+        "newPlaylistBeforeApplicationCallbackBindsExactBody",
+        "noRendererSampleBeforeDecisionAndOnePeriodSeekOnly",
+        "partialAndCrossGenerationBodiesCannotBeCaptured",
+        "readerRebasesDuringOrderedReadsAndUsesOriginalDeadline",
+        "shortTailNeedsFreshProofAndCanOnlyOfferAnExplicitSkip",
+        "slideRequiresCompleteGroupAndExclusionOfAllNewAlternatives"
+      ],
+      "C40": [
+        "coverWaitsForDecisionAndPostSeekFrameButAlwaysAllowsExit",
+        "duplicateUnseenMissingChangedClockAndCancellationAllFailClosed",
+        "onlyCompleteGroupWithExclusionsCanNarrowNaturalLoads",
+        "onlyImmutableCompleteResponsesPermitAReviewToBeReused",
+        "rangesPrivacyAndBudgetAreStrict",
+        "selectedVariantIsNotPermissionToRepair",
+        "videoPidContinuityMarkersAndSplitPes",
+        "wrapAndAmbiguousBoundary"
+      ],
+      "C39": [
+        "inverseRespectsTailToTheMillisecond",
+        "inverseUsesOnlyCompleteOrderedBytes",
+        "lastSegmentReportsInsufficientMargin",
+        "onlyHealthyLiveChangeNeedsConfirmation",
+        "reverseWaitIsBoundedAndNeverRestarts"
+      ],
+      "C38": [
+        "characterizeEarlyAndReadyWithIdenticalSegments",
+        "isolateGroupingAndPublishedTailWithRecordedC37Positions",
+        "returnRequiresUniqueCurrentOfferAndSameChannelAndProfile",
+        "reverseAndMissingManifestAreSeparate",
+        "sameClockAndSequenceDifferentMediaCannotProveContinuity"
+      ],
+      "C37": {
+        "NavigationOrderTest": [
+          "earlierInstallationsStayBelowBrowsedRowsThroughTheLastBatch",
+          "liveRowsKeepDuplicateOccurrencesAndUseCurrentPlaybackPositions",
+          "removalAndUnavailableRowsCannotResurrectOldUrls"
+        ],
+        "ProfileDiagnosticsResetTest": [
+          "onlyTheActiveProfileIsClearedIncludingLegacyRowsAndLateAttempts"
+        ],
+        "ProfileCacheTest": [
+          "lateSnapshotRemainsWithItsOwnerAndDoesNotThrottleAnotherProfile"
+        ],
+        "WatchRefreshSchedulerTest": [
+          "navigationAndResumeCoalesceAndStayRateLimited",
+          "neverOverlapEvenWhenTheServerIsSlow",
+          "profileSwitchSignOutAndStartupInvalidateDelayedWork",
+          "quickReturnFromPlayerGetsOneUpdateWhenTheCooldownEnds"
+        ],
+        "TrackingSourcesTest": [
+          "MDBList is available independently for watch and library sources",
+          "both connected pickers expose Nuvio Trakt and Simkl in stable order",
+          "disconnected providers are excluded from source pickers",
+          "disconnecting an active provider resets only its selected source",
+          "disconnecting an inactive provider preserves selected sources",
+          "legacy source names retain their stored meaning",
+          "local sources do not map to remote providers",
+          "remote library source falls back to local when disconnected",
+          "remote watch source falls back to Nuvio Sync when disconnected",
+          "source reconciliation covers every provider connection combination"
+        ],
+        "TrackingSourcePendingMarksTest": [
+          "switching to a provider keeps the marks still waiting for a provider"
+        ],
+        "TrackingSourceMemoryTest": [
+          "another provider connecting keeps the fallback and the remembered choice",
+          "choosing a source by hand forgets the remembered one",
+          "logging out falls back and logging back in restores the choice"
+        ]
+      },
+      "C36": [
+        "firstFrameAndSustainedClockRequiredEvenWithDataAvailable",
+        "noFrameWhileLoadingHonorsStartupDeadline",
+        "partialOutputAndSlowDownloadsOfferChoiceInsteadOfDestructiveRetry",
+        "readyAtZeroBeforeOrAfterFrameSchedulesOneRetryDecision",
+        "realControllerRecoversSameSourceOnceAndOffersChoiceIfStillStuck",
+        "resumeBeforeAndAfterFirstFrameTimeout",
+        "seeksAndSchedulingGapsCannotActAsStallsOrProgress",
+        "sourceBudgetSurvivesReprepareAndResetsOnReplacement",
+        "tinyPositionChangesCannotCertifyPlayback"
+      ],
+      "C35": [
+        "actualControllerUsesOneLookupAndDoesNotStopTheLiveReserve",
+        "alternateMustBeAnIdentifiableDirectFreshSibling",
+        "expiryCancellationAndUrlHistoryVetoFallback",
+        "liveFreezeStillEscalatesAndAudioAloneDoesNotProveVideo",
+        "playlistAdvanceIsNotEvidenceOfPlayoutByItself",
+        "preparedRepliesStillRespectServerWaitAndDoNotRefundTheLookup",
+        "preserveFailureAndRecoveryAcrossTwoFullWindowsWithinExistingLimits",
+        "reserveDefersLookupAndAvoidsNearEmptyPreflight",
+        "slidingWindowReplayFromP755SeparatesOutputFromClock",
+        "stableProgressDoesNotChargeTheNext517SecondsToTransition",
+        "stableSignalDoesNotForceAPausedClockIntoPlaying",
+        "tryOriginalOnceThenOneFallbackOnlyWithFreshEvidence",
+        "typedOpeningFailuresNeverIncludeExceptionText"
+      ],
+      "C34": [
+        "aDifferentObjectAfterFiveSecondsKeepsTheFullBackoff",
+        "appliedWindowMustConfirmTheReaderHint",
+        "delayedTimelineStillMapsTheOriginalC33Scene",
+        "elapsedWaitNeverOverridesServerOrUser",
+        "ignoreUnchangedInitialWindowAndDifferentFailure",
+        "keepFiveSecondReturnAndBoundTheCumulativeRetryBudget",
+        "manualDelayEnablesTheFirstBodyBeforeAnyDiscontinuityCallback",
+        "neverJumpBy42SecondsOnAnUnrelatedWindow",
+        "noAdmissionAfterCancellation",
+        "noAdmissionForChangedBody",
+        "noChangeForVodPausesAndRetryAfter",
+        "onlyTheSameThirdFailureCanUseTimeAlreadyWaited",
+        "requireSafeTailAndContinuousClearMedia",
+        "singleReusedOrMisorderedObjectsAreInsufficient",
+        "verifiedPreviousPairCanAvoidADistantDefaultWithoutSkippingContent"
+      ],
+      "C33": [
+        "C33LimitsTest.delayedRedirectDoesNotContactTarget",
+        "C33LimitsTest.fourthWaitsForHeadersThenFifthWaitsForWindowAndCanCancel",
+        "C33LimitsTest.preciseDeadlineAndNoExtensionFromLocalRejections",
+        "C33LimitsTest.redirectedRequestAlsoChecksDestinationCooldown",
+        "C33OriginTest.date503",
+        "C33OriginTest.firstCatalog",
+        "C33OriginTest.seconds429",
+        "C33SearchTrafficTest.cacheAndRefresh",
+        "C33SearchTrafficTest.channelMetaFallback",
+        "C33SearchTrafficTest.duplicateSearchNoStore",
+        "C33SearchTrafficTest.duplicateSearchThrottled",
+        "C33SearchTrafficTest.duplicateSearchUnavailable",
+        "C33SearchTrafficTest.lookupAndOtherResources",
+        "C33SearchTrafficTest.oneRequestPerCatalogAndTerm",
+        "C33SearchTrafficTest.onlyCompatibleInstallationAndPrefixReceiveMeta",
+        "C33SearchTrafficTest.searchCacheable",
+        "C33SearchTrafficTest.separateLiveStreamOrigin",
+        "C33SearchTrafficTest.simultaneousFailuresDoNotStartANewPass",
+        "C33SearchTrafficTest.streamCooldown",
+        "C33SearchTrafficTest.typingQuickly",
+        "C33StreamTrafficTest.repeatedLookups"
+      ],
+      "tests": 929,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 929,
+      "ignored": [],
+      "C32": [
+        "aDuplicateManifestTransferDoesNotAdvanceTheWindowClock",
+        "cancelledLookupCannotDeliverAfterNewEpisode",
+        "failureIsNotAConfirmedMiss",
+        "heldPickerWinsOverCountdownAndNaturalCompletion",
+        "lateIntroBoundaryResumeAndChapters",
+        "partialDimensionsAreUnknownEvenWhenRendererRemainsFullHd",
+        "reachableStartUnknownDurationAndMinuteLimit",
+        "realIdentityAndAbsoluteNumbering",
+        "realRetrofitContractAgainstLocalFixture",
+        "reasonDoesNotOverrideVerifiedSceneOrIntentionalDelay",
+        "recapAndMovieUseTheirOwnRules",
+        "repeatedObjectsAndConflictingEditorialClocksNeverProveTheScene",
+        "sixPositionsAndPostCredits",
+        "threeSurfacesAndReversedBatches",
+        "tiesMissingSlotsAndUnavailableFirstDoNotReorderTheRest",
+        "unavailableStaleOrRestrictedCannotOpen",
+        "unlinkedWindowsRejectEvenWhenSyntheticSceneFits"
+      ],
+      "xml_sha256": "3124f98911f6f7800c5e69c45d4e12de08e90d5f3bd4d7f48ade36f6593991ad"
+    }
+  },
+  "migration_full_debug_x86_64": [
+    {
+      "policy": "BLOCK",
+      "readiness_ms": 6981,
+      "boot_events": [
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "STOP",
+        "am_kill",
+        "START",
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "LISTENER",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "TEST",
+        "am_kill",
+        "END"
+      ],
+      "exit_reason": "NONE",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "c9418da1751ff32a8fedf8e934390bb25a55f9f0b9c6907fc193c8ec286457f1",
+      "candidate_debug": "aff0f7f5a36e78b0b30925cd5dda98e06f7451884a57e75fead5bc905d97e44f"
+    },
+    {
+      "policy": "BLOCK",
+      "readiness_ms": 7001,
+      "boot_events": [
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "STOP",
+        "am_kill",
+        "START",
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "LISTENER",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "TEST",
+        "am_kill",
+        "END"
+      ],
+      "exit_reason": "NONE",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "259a32d255f1b725ddc7d0b161816d335c6ede3c92c2c1300bb93767b11fcfb8",
+      "candidate_debug": "03de677c2f629b5efced2685ab34be5497005c0ea9307da06046292be320e41c"
+    },
+    {
+      "policy": "ASK",
+      "readiness_ms": 8839,
+      "boot_events": [
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "STOP",
+        "am_kill",
+        "START",
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "LISTENER",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "TEST",
+        "am_kill",
+        "END"
+      ],
+      "exit_reason": "NONE",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "bc702104e5b84c6dd9a2fc5ab71aba9c5431cc6b306f6d255cda05629dd1c7b1",
+      "candidate_debug": "93a6a91cca0babbf119d0c07c19aecd9ee4abfe86b651c495eac4bb8ed24091c"
+    },
+    {
+      "policy": "ASK",
+      "readiness_ms": 6987,
+      "boot_events": [
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "STOP",
+        "am_kill",
+        "START",
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "LISTENER",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "TEST",
+        "am_kill",
+        "END"
+      ],
+      "exit_reason": "NONE",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "6b63a450a77c980afafd8b7d6a0b2d3d3d22763d98663845a7bba3ec7f644864",
+      "candidate_debug": "2e3f7328a38894c97e7cd6ce36c777a831f2f20c43c2b118e8cdadecd4b74ea0"
+    },
+    {
+      "policy": "ALLOW",
+      "readiness_ms": 6814,
+      "boot_events": [
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "STOP",
+        "am_kill",
+        "START",
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "LISTENER",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "TEST",
+        "am_kill",
+        "END"
+      ],
+      "exit_reason": "NONE",
+      "enabled": false,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "71937b2dc5857d66029b47017f5cc66619f8712a3d275a11cda278a5222f3347",
+      "candidate_debug": "4dd963e2902dcbfe552ca60afa4e90ba1b5302145a5746484f74fd554037a283"
+    },
+    {
+      "policy": "ALLOW",
+      "readiness_ms": 6078,
+      "boot_events": [
+        "STOP",
+        "START",
+        "am_proc_start",
+        "am_proc_bound",
+        "ATTACH",
+        "LISTENER",
+        "CREATE",
+        "BUDGET",
+        "APP",
+        "TEST",
+        "am_kill",
+        "END"
+      ],
+      "exit_reason": "NONE",
+      "enabled": true,
+      "phases": [
+        "seed",
+        "update",
+        "reopen",
+        "restart"
+      ],
+      "control_debug": "0820e69edfd351c446015486279492df755bb1046d091a0cd24e97a103be9b55",
+      "candidate_debug": "25afa5ac40b55c453747cbb181567ae0feaa6dd19e98822ef6eeb9eeaae70b68"
+    }
+  ],
+  "physical_c45": false,
+  "ui_run": 52361695814,
+  "ui_revision": "5e500b72d2dc09b9135b8705de99d70b6ba0fff7",
+  "android_tv": {
+    "panel-large-1080": {
+      "passed": 1,
+      "xml_sha256": "f53af7287b2d691c412b9750211a504ed587fa2cce2760d0c97b512fd6cfa5cf"
+    },
+    "panel-large-720": {
+      "passed": 1,
+      "xml_sha256": "eb271abf99e8846fe3909a413d0d19cfc9c8ac3885043e654d783a4ee6379a11"
+    },
+    "panel1080": {
+      "passed": 4,
+      "xml_sha256": "90ca11601947162c9d212e3f4140f0020e0955194c6711d7cb19f40a57492d43"
+    },
+    "panel720": {
+      "passed": 1,
+      "xml_sha256": "40b89d963a281251d7905eef603c28874f4db723c44b64d887470b65815ecaa1"
+    },
+    "suite": {
+      "passed": 93,
+      "xml_sha256": "574cc6f37b3112bbda4de40d220c5f4178d12fa9a1f3f2bcea25584b9b215ff9",
+      "during_search": [
+        "inPlayer",
+        "initial",
+        "nextEpisode"
+      ],
+      "vod": [
+        "directRangeAndResume",
+        "persistent502PauseRebuildAndResume",
+        "transient502AndResume"
+      ]
+    },
+    "toggle-C": {
+      "passed": 1,
+      "xml_sha256": "08b1616a9707f1b70db400ac9db220da9050d5576f12397b76df201ad1c058c3"
+    }
+  }
+}

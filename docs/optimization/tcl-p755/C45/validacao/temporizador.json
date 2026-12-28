@@ -1,0 +1,20 @@
+{
+  "0": {
+    "passed": true,
+    "exit_reason": "NONE",
+    "same_boot": true,
+    "incidents": {}
+  },
+  "0.5": {
+    "passed": true,
+    "exit_reason": "NONE",
+    "same_boot": true,
+    "incidents": {}
+  },
+  "1": {
+    "passed": true,
+    "exit_reason": "NONE",
+    "same_boot": true,
+    "incidents": {}
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "html_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/tag/tcl-p755-candidato-45",
+  "id": 501371702,
+  "tag_name": "tcl-p755-candidato-45",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-28T19:38:05Z",
+  "asset": {
+    "id": 960486706,
+    "name": "NuvioTV-Plus-TCL-P755-Candidato-45.apk",
+    "size": 72810993,
+    "digest": "sha256:c88510c068730fc0dc5b23d6e49269c07a493d4ef0d1fe8a22131f7f331ed218",
+    "browser_download_url": "https://github.com/maurotrindade77/NuvioTV-Plus-/releases/download/tcl-p755-candidato-45/NuvioTV-Plus-TCL-P755-Candidato-45.apk"
+  },
+  "source": "5e500b72d2dc09b9135b8705de99d70b6ba0fff7",
+  "build": 52359584730,
+  "android": 52361695814,
+  "sign": 52369769353,
+  "upload": 52370120283,
+  "identical_public_download": true
+}
