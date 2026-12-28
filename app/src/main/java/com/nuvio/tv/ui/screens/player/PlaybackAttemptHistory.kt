@@ -96,6 +96,9 @@ internal class PlaybackAttemptHistory(private val clock: () -> Long) {
 
 internal val recentPlaybackAttempts = PlaybackAttemptHistory(SystemClock::elapsedRealtime)
 
+/** Identity is local to one preparation. Two attempts may have the same ordinal. */
+internal class AttemptCommand(val ordinal: Int)
+
 internal class PlaybackAttemptRecord(
     val id: Long,
     val engine: AttemptEngine,
@@ -121,8 +124,24 @@ internal class PlaybackAttemptRecord(
 
     private val recentErrors = linkedMapOf<Long, Pair<Int, Long>>()
     private var firstFailure: AttemptTimelineEvent? = null
-    private var firstRange = true
-    private var command = 0
+    private class RangeState {
+        var firstHeader = true
+        var firstCheck = true
+        var afterFailure = false
+
+        fun failed() {
+            firstHeader = true
+            firstCheck = true
+            afterFailure = true
+        }
+    }
+
+    private var ranges = RangeState()
+    private var unbound = RangeState()
+    private var command = AttemptCommand(0)
+
+    // Capture when creating the Call. Never infer the command at response time.
+    @Synchronized fun captureCommand(): AttemptCommand? = command.takeIf { closedAt == null }
 
     @Synchronized
     fun generation(value: Long) {
@@ -130,38 +149,90 @@ internal class PlaybackAttemptRecord(
     }
 
     @Synchronized
-    fun requestSeek(origin: SeekOrigin, from: Long, target: Long, sync: SeekSync, paused: Boolean) {
-        if (closedAt != null) return
-        firstRange = true
-        command++
-        aggregate.seek(SeekSummary(command,origin,clock()-start,from,target))
-        append(AttemptTimelineEvent(clock()-start, AttemptEvent.SEEK, target,
-            metrics = "cmd=$command $origin fromMs=$from $sync paused=$paused pending"))
+    fun requestSeek(origin: SeekOrigin, from: Long, target: Long, sync: SeekSync, paused: Boolean): AttemptCommand? {
+        if (closedAt != null) return null
+        ranges = RangeState()
+        unbound = RangeState()
+        command = AttemptCommand(command.ordinal + 1)
+        val at = clock() - start
+        aggregate.seek(SeekSummary(command.ordinal, origin, at, from, target))
+        append(AttemptTimelineEvent(at, AttemptEvent.SEEK, target,
+            metrics = "cmd=${command.ordinal} $origin fromMs=$from $sync paused=$paused pending"))
+        return command
     }
 
     @Synchronized
-    fun seekResult(position: Long, outcome: SeekOutcome) {
-        if (closedAt == null && command > 0) aggregate.result(clock()-start,outcome,position)
-        if (closedAt == null && command > 0) append(AttemptTimelineEvent(clock()-start, AttemptEvent.SEEK,
-            position, metrics = "cmd=$command $outcome"))
+    fun seekResult(position: Long, outcome: SeekOutcome, source: AttemptCommand? = captureCommand(), aheadMs: Long? = null) {
+        if (closedAt != null || command.ordinal == 0 || source !== command) return
+        val event = AttemptTimelineEvent(clock() - start, AttemptEvent.SEEK, position,
+            metrics = "cmd=${command.ordinal} $outcome" + (aheadMs?.let { " aheadMs=$it" } ?: ""))
+        aggregate.result(command.ordinal, outcome, event)
+        append(event)
+    }
+
+    @Synchronized
+    fun heldSeek(source: AttemptCommand?, position: Long, aheadMs: Long, checkpoint: Long?) {
+        if (closedAt != null || command.ordinal == 0 || source !== command) return
+        val event = AttemptTimelineEvent(clock() - start, AttemptEvent.SEEK, position,
+            metrics = "cmd=${command.ordinal} READY heldMs=${checkpoint ?: "?"} aheadMs=$aheadMs pending")
+        aggregate.held(command.ordinal, event)
+        append(event)
+    }
+
+    // Header receipt alone says nothing about the representation, body or playback.
+    @Synchronized
+    fun range(status: Int, requested: String?, served: String?, source: AttemptCommand? = null) {
+        val state = rangeState(source) ?: return
+        if (status !in 400..599 && (status != 200 && status != 206 || !state.firstHeader)) return
+        val detail = rangeDetail(status, requested, served) ?: return
+        if (status >= 400) state.failed() else state.firstHeader = false
+        append(AttemptTimelineEvent(clock() - start, AttemptEvent.HTTP_RESPONSE, status.toLong(),
+            metrics = "cmd=${source?.ordinal ?: "?"} headers $detail"))
+    }
+
+    // Only the progressive interceptor has checked length, identity and the requested offset.
+    @Synchronized
+    fun checkedRange(source: AttemptCommand?, status: Int, requested: String?, served: String?, issue: IntervalIssue?) {
+        val state = rangeState(source) ?: return
+        if (issue != null) {
+            intervalIssue(issue)
+            state.failed()
+        }
+        if (!state.firstCheck || status != 200 && status != 206) return
+        val detail = rangeDetail(status, requested, served) ?: return
+        val result = when {
+            issue != null -> "rejected=$issue"
+            status == 200 -> "checked=full"
+            else -> "checked=partial"
+        }
+        val event = AttemptTimelineEvent(clock() - start, AttemptEvent.HTTP_RESPONSE, status.toLong(),
+            metrics = "cmd=${source?.ordinal ?: "?"} $result $detail")
+        if (issue == null) {
+            if (source != null && state.afterFailure) aggregate.recoveredRange(source.ordinal, event)
+            state.firstCheck = false
+            state.afterFailure = false
+        }
+        append(event)
+    }
+
+    private fun rangeState(source: AttemptCommand?): RangeState? = when {
+        closedAt != null -> null
+        source == null -> unbound
+        source === command -> ranges
+        else -> null
     }
 
     // Only numeric byte intervals survive parsing. Never keep response or request headers.
-    @Synchronized
-    fun range(status: Int, requested: String?, served: String?) {
-        if (closedAt != null || requested == null || status !in 200..599 || status in 300..399) return
-        if (!firstRange && status < 400) return
-        val ask = requested.takeIf { it.length <= 48 }?.let { REQUEST.matchEntire(it) } ?: return
-        val begin = ask.groupValues[1].toLongOrNull() ?: return
+    private fun rangeDetail(status: Int, requested: String?, served: String?): String? {
+        val ask = requested?.takeIf { it.length <= 48 }?.let { REQUEST.matchEntire(it) } ?: return null
+        val begin = ask.groupValues[1].toLongOrNull() ?: return null
         val end = ask.groupValues[2].toLongOrNull()
-        if (end != null && end < begin) return
+        if (ask.groupValues[2].isNotEmpty() && (end == null || end < begin)) return null
         val response = if (status == 206 && served != null && served.length <= 72) CONTENT.matchEntire(served) else null
         val lo = response?.groupValues?.get(1)?.toLongOrNull()
         val hi = response?.groupValues?.get(2)?.toLongOrNull()
         val actual = if (lo != null && hi != null && hi >= lo) "$lo-$hi" else "?"
-        firstRange = false
-        append(AttemptTimelineEvent(clock()-start, AttemptEvent.HTTP_RESPONSE, status.toLong(),
-            metrics = "Range=$begin-${end ?: ""} Content-Range=$actual"))
+        return "Range=$begin-${end ?: ""} Content-Range=$actual"
     }
 
     fun startedBefore(timeMs: Long) = start <= timeMs
@@ -343,7 +414,7 @@ internal class PlaybackAttemptRecord(
 
     private companion object {
         val REQUEST = Regex("bytes=([0-9]{1,19})-([0-9]{0,19})", RegexOption.IGNORE_CASE)
-        val CONTENT = Regex("bytes ([0-9]{1,19})-([0-9]{1,19})/([0-9]{1,19}|[*])", RegexOption.IGNORE_CASE)
+        val CONTENT = Regex("bytes +([0-9]{1,19})-([0-9]{1,19})/([0-9]{1,19}|[*])", RegexOption.IGNORE_CASE)
         val RESPONSE_EVENTS = setOf(AttemptEvent.FIRST_RESPONSE, AttemptEvent.HTTP_RESPONSE)
     }
 }

@@ -8,6 +8,9 @@ internal class VodSeekObservation(private val clock: () -> Long = { android.os.S
     private data class Rewind(val from: Long, val target: Long, val at: Long, val maxSpeed: Float)
     private var rewind: Rewind? = null
     private var held: Long? = null
+    val holding get() = held != null
+    var command: AttemptCommand? = null
+        private set
     private var owner: Any? = null
     private var pending = false
     private var checkpoint: Long? = null
@@ -17,7 +20,7 @@ internal class VodSeekObservation(private val clock: () -> Long = { android.os.S
 
     fun request(
         player: Any, position: Long, ready: Boolean, target: Long = position,
-        sync: SeekSync = SeekSync.EXACT, speed: Float = 1f,
+        sync: SeekSync = SeekSync.EXACT, speed: Float = 1f, source: AttemptCommand? = null,
     ) {
         if (!tracks(player)) checkpoint = position.takeIf { ready }
         else if (!pending && ready) checkpoint = confirmed(player, position)
@@ -25,6 +28,7 @@ internal class VodSeekObservation(private val clock: () -> Long = { android.os.S
             Rewind(position, target, clock(), maxOf(speed, PLAYBACK_SPEEDS.max()))
         else null
         held = null
+        command = source
         owner = player
         pending = true
     }
@@ -66,6 +70,7 @@ internal class VodSeekObservation(private val clock: () -> Long = { android.os.S
 
     fun clear() {
         owner = null
+        command = null
         rewind = null
         held = null
         pending = false
@@ -75,9 +80,15 @@ internal class VodSeekObservation(private val clock: () -> Long = { android.os.S
 
 internal fun PlayerRuntimeController.observeVodSeek(player: Player) {
     if (!vodSeek.tracks(player) || _exoPlayer !== player) return
-    val outcome = vodSeek.observe(player, player.currentPosition, player.playbackState == Player.STATE_READY,
-        !player.playWhenReady) ?: return
-    attemptDiagnostics.current(playbackHttpConsent.generation)?.seekResult(player.currentPosition, outcome)
+    val position = player.currentPosition
+    val source = vodSeek.command
+    val wasHeld = vodSeek.holding
+    val outcome = vodSeek.observe(player, position, player.playbackState == Player.STATE_READY, !player.playWhenReady)
+    if (outcome == null && (wasHeld || !vodSeek.holding)) return
+    val attempt = attemptDiagnostics.current(playbackHttpConsent.generation) ?: return
+    val ahead = (player.bufferedPosition - position).coerceAtLeast(0L)
+    if (outcome != null) attempt.seekResult(position, outcome, source, ahead)
+    else attempt.heldSeek(source, position, ahead, vodSeek.confirmed(player, position))
 }
 
 // Player discontinuities also cover automatic recovery and audio track refreshes.
@@ -106,9 +117,10 @@ internal fun PlayerRuntimeController.commandSeek(
             else -> SeekSync.CLOSEST
         }
         val from = exo.currentPosition
-        vodSeek.request(exo, from, exo.playbackState == Player.STATE_READY, target, adjustment, exo.playbackParameters.speed)
-        attemptDiagnostics.current(playbackHttpConsent.generation)?.requestSeek(origin, from,
+        val source = attemptDiagnostics.current(playbackHttpConsent.generation)?.requestSeek(origin, from,
             target, adjustment, !exo.playWhenReady)
+        vodSeek.request(exo, from, exo.playbackState == Player.STATE_READY, target, adjustment,
+            exo.playbackParameters.speed, source)
     }
     seekPlaybackTo(target, sync, exact)
     if (exo != null) {

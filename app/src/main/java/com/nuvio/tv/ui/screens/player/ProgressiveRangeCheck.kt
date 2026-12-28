@@ -13,7 +13,10 @@ internal enum class IntervalIssue { RANGE, SIZE, ETAG }
 internal class MediaIntervalFailure(val reason: IntervalIssue) : ProtocolException("Media interval: $reason")
 
 /** One progressive resource per factory. No probes and no transfer of validators between visits. */
-internal class ProgressiveRangeCheck(private val entry: HttpUrl) : Interceptor {
+internal class ProgressiveRangeCheck(
+    private val entry: HttpUrl,
+    private val commandOf: (PlaybackConnectionEvents.TraceBinding) -> AttemptCommand? = { null },
+) : Interceptor {
     private var validator: ByteArray? = null
     private var size: Long? = null
     private val file = entry.pathSegments.last().substringAfterLast('.', "").lowercase() in VIDEO
@@ -31,9 +34,15 @@ internal class ProgressiveRangeCheck(private val entry: HttpUrl) : Interceptor {
             IntervalIssue.RANGE
         else validate(range, response.code, response.header("Content-Range"),
             response.body.contentLength(), if (progressive) response.header("ETag") else null, progressive)
+        val call = chain.call()
+        if (!call.isCanceled() && (issue != null || range != null && response.networkResponse != null)) {
+            val binding = PlaybackConnectionEvents.bindingOf(call)
+            if (binding != null) {
+                val record = binding.trace as? PlaybackAttemptRecord
+                record?.checkedRange(commandOf(binding), response.code, range, response.header("Content-Range"), issue)
+            }
+        }
         if (issue != null) {
-            val record = PlaybackConnectionEvents.bindingOf(chain.call())?.trace as? PlaybackAttemptRecord
-            record?.intervalIssue(issue)
             response.close()
             throw MediaIntervalFailure(issue)
         }
@@ -73,11 +82,14 @@ internal class ProgressiveRangeCheck(private val entry: HttpUrl) : Interceptor {
     }
 }
 
-internal fun OkHttpClient.Builder.checkProgressiveMedia(source: String?) = apply {
+internal fun OkHttpClient.Builder.checkProgressiveMedia(
+    source: String?,
+    commandOf: (PlaybackConnectionEvents.TraceBinding) -> AttemptCommand? = { null },
+) = apply {
     if (BuildConfig.FLAVOR == "full") {
         val url = source?.toHttpUrlOrNull() ?: return@apply
         if (!url.encodedPath.endsWith(".m3u8",true) && !url.encodedPath.endsWith(".mpd",true)) {
-            addInterceptor(ProgressiveRangeCheck(url))
+            addInterceptor(ProgressiveRangeCheck(url, commandOf))
         }
     }
 }

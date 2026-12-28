@@ -4,7 +4,9 @@ package com.nuvio.tv.ui.screens.player
 internal enum class AttemptPhase { PREPARING, PLAYING, PAUSED, SEEKING, WAITING, TRANSITION, UNKNOWN }
 internal data class SeekSummary(
     val ordinal: Int, val origin: SeekOrigin, val at: Long, val from: Long, val to: Long,
-    val outcome: SeekOutcome? = null, val position: Long? = null
+    val outcome: SeekOutcome? = null, val position: Long? = null,
+    val ready: AttemptTimelineEvent? = null, val held: AttemptTimelineEvent? = null,
+    val recoveredRange: AttemptTimelineEvent? = null,
 )
 internal data class AttemptSummary(
     val emitted: Int, val omitted: Int, val counts: Map<AttemptEvent,Int>,
@@ -38,14 +40,27 @@ internal class AttemptAccumulator {
         seeks.addLast(value)
     }
 
-    fun result(at: Long, outcome: SeekOutcome, position: Long) {
-        val seek = seeks.removeLastOrNull() ?: return
-        seeks.addLast(seek.copy(outcome=outcome, position=position))
+    fun result(ordinal: Int, outcome: SeekOutcome, event: AttemptTimelineEvent) {
+        val seek = seeks.lastOrNull()?.takeIf { it.ordinal == ordinal } ?: return
+        val ready = outcome == SeekOutcome.READY || outcome == SeekOutcome.PAUSED_READY
+        seeks[seeks.lastIndex] = seek.copy(outcome = outcome, position = event.value,
+            ready = seek.ready ?: event.takeIf { ready })
+        val at = event.atMs
         if (phase == AttemptPhase.SEEKING) change(at,when (outcome) {
             SeekOutcome.PAUSED_READY -> AttemptPhase.PAUSED
             SeekOutcome.ADVANCED -> AttemptPhase.PLAYING
             else -> AttemptPhase.UNKNOWN
         })
+    }
+
+    fun held(ordinal: Int, event: AttemptTimelineEvent) {
+        val seek = seeks.lastOrNull()?.takeIf { it.ordinal == ordinal && it.held == null } ?: return
+        seeks[seeks.lastIndex] = seek.copy(held = event)
+    }
+
+    fun recoveredRange(ordinal: Int, event: AttemptTimelineEvent) {
+        val seek = seeks.lastOrNull()?.takeIf { it.ordinal == ordinal && it.recoveredRange == null } ?: return
+        seeks[seeks.lastIndex] = seek.copy(recoveredRange = event)
     }
 
     fun headers(at: Long, code: Int) {
