@@ -93,13 +93,28 @@ internal data class SourceView(
         return copy(cards = cards.keepBrowsedRows(order) { it.id })
     }
 
+    // Each projection (including a reordered copy) owns its own display indices.
+    private val indices by lazy { cards.indices.associateBy { cards[it].id } }
+    fun positionOf(id: Long?): Int = if (id == null) -1 else indices[id] ?: -1
+
+    fun pageSize(surface: SourceSurface, limit: Int, focus: Long?): Int {
+        if (!surface.paged || limit >= cards.size) return cards.size
+        val focusedPage = (positionOf(focus).coerceAtLeast(0) / 100 + 1) * 100
+        return maxOf(limit, focusedPage).coerceAtMost(cards.size)
+    }
+
     fun page(surface: SourceSurface, limit: Int, focus: Long?) =
-        if (!surface.paged) cards else cards.take(maxOf(limit, ((cards.indexOfFirst { it.id == focus }.coerceAtLeast(0) / 100)+1)*100))
+        cards.subList(0, pageSize(surface, limit, focus))
 
     fun nearest(id: Long?, previous: Int = 0): SourceCard? {
-        cards.firstOrNull { it.id == id && it.eligible }?.let { return it }
-        val index = cards.indices.filter { cards[it].eligible }.minByOrNull { kotlin.math.abs(it-previous) }
-        return index?.let(cards::get)
+        cards.getOrNull(positionOf(id))?.takeIf { it.eligible }?.let { return it }
+        if (cards.isEmpty()) return null
+        val pivot = previous.coerceIn(cards.indices)
+        for (distance in cards.indices) {
+            cards.getOrNull(pivot - distance)?.takeIf { it.eligible }?.let { return it }
+            if (distance > 0) cards.getOrNull(pivot + distance)?.takeIf { it.eligible }?.let { return it }
+        }
+        return null
     }
 }
 
@@ -123,6 +138,26 @@ internal class ManualCatalog {
     private fun template(s: Stream) = listOf(s.originKey(),s.pluginSourceName,s.name,s.title,s.description,s.quality,s.fileIdx)
     private fun update(input: List<Stream>) {
         val old = cards
+        if (input.isEmpty()) {
+            cards = emptyList()
+            snapshot = input
+            return
+        }
+        // On initial load and append-only batches, the prefix already owns its IDs.
+        // Any replacement or insertion still goes through full identity reconciliation.
+        if (old.size <= input.size && old.indices.all { old[it].stream === input[it] }) {
+            val cache = old.associateTo(mutableMapOf()) { it.stream to it.tags }
+            cards = buildList(input.size) {
+                addAll(old)
+                for (index in old.size until input.size) {
+                    val stream = input[index]
+                    val tags = cache.getOrPut(stream) { classified++; SourceClassifier.read(stream) }
+                    add(SourceCard(++serial, stream, tags, index))
+                }
+            }
+            snapshot = input
+            return
+        }
         val byIdentity = old.groupBy { identity(it.stream) }
         val bySlot = old.filter { it.stream.responseIndex != null }
             .groupBy { identity(it.stream) to it.stream.responseIndex }
@@ -134,9 +169,11 @@ internal class ManualCatalog {
         val exact = old.groupBy { it.stream }.mapValues { ArrayDeque(it.value) }
         val unchanged = input.map { exact[it]?.removeFirstOrNull()?.also { c -> used.add(c.id) } }
         cards = input.mapIndexed { index, s ->
+            val exactCard = unchanged[index]
+            if (exactCard?.stream === s && exactCard.position == index) return@mapIndexed exactCard
             val key = identity(s)
             val label = template(s)
-            val prior = unchanged[index] ?: (
+            val prior = exactCard ?: (
                 byIdentity[key]?.singleOrNull()?.takeIf { newIds[key] == 1 && key[2] != null } ?:
                 bySlot[key to s.responseIndex]?.singleOrNull()?.takeIf { key[2] != null } ?:
                 byTemplate[label]?.singleOrNull()?.takeIf { newTemplates[label] == 1 && s.name != null &&
@@ -169,18 +206,27 @@ internal class ManualCatalog {
         val eligible = mutableSetOf<String>()
         val checking = mutableSetOf<String>()
         val matches = reference.filter { card ->
-            val misses = selected.keys.filter { selected[it] !in card.values[it].orEmpty() }
-            if (misses.isEmpty() || misses.singleOrNull() == SourceField.ORIGIN) {
+            var missed: SourceField? = null
+            var multiple = false
+            for ((field, key) in selected) {
+                if (key in card.values.getValue(field)) continue
+                if (missed != null) {
+                    multiple = true
+                    break
+                }
+                missed = field
+            }
+            if (!multiple && (missed == null || missed == SourceField.ORIGIN)) {
                 if (card.eligible) eligible += card.origin
                 else if (card.access == 2) checking += card.origin
             }
             for ((field, options) in card.values) {
                 val aggregate = counts.getValue(field)
-                val increment = if (misses.isEmpty() || misses.singleOrNull() == field) 1 else 0
+                val increment = if (!multiple && (missed == null || missed == field)) 1 else 0
                 aggregate[null] = aggregate.getValue(null) + increment
                 for (key in options) aggregate[key] = (aggregate[key] ?: 0) + increment
             }
-            misses.isEmpty()
+            missed == null
         }
         return SourceView(matches, counts, eligible, checking)
     }

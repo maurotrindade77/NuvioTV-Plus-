@@ -1,6 +1,13 @@
 package com.nuvio.tv.ui.screens.stream
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import com.nuvio.tv.ui.components.SourceStyle
+import com.nuvio.tv.ui.components.sourceControl
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,14 +32,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.FilterChip
-import androidx.tv.material3.FilterChipDefaults
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
-import com.nuvio.tv.ui.theme.NuvioTheme
 import java.util.Locale
 
 @Composable
@@ -55,10 +56,9 @@ internal fun <T> ManualStreamFilterRow(
         if (transferFocus) fallbackFocus?.requestFocus()
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, Modifier.width(84.dp), style = MaterialTheme.typography.labelLarge, color = NuvioTheme.colors.TextPrimary)
+        Text(title, Modifier.width(96.dp), fontSize = 16.sp, color = SourceStyle.secondary)
         if (summary != null) {
-            Text(summary, Modifier.padding(start = 5.dp), style = MaterialTheme.typography.labelLarge,
-                color = NuvioTheme.colors.TextPrimary)
+            Text(summary, Modifier.padding(start = 5.dp), fontSize = 16.sp, color = SourceStyle.secondary)
             return@Row
         }
         Row(
@@ -100,40 +100,16 @@ internal fun ManualStreamFilterChip(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(6.dp)
-    val selectedSilver = Color(0xFFEAEDF1)
-    val graphite = Color(0xFF242930)
-    val outline = Border(border = BorderStroke(2.dp, Color.White), inset = 3.dp, shape = RoundedCornerShape(9.dp))
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        modifier = if (compact) modifier.height(32.dp) else modifier,
-        colors = FilterChipDefaults.colors(
-            containerColor = graphite,
-            contentColor = selectedSilver,
-            focusedContainerColor = graphite,
-            focusedContentColor = selectedSilver,
-            selectedContainerColor = selectedSilver,
-            selectedContentColor = graphite,
-            focusedSelectedContainerColor = selectedSilver,
-            focusedSelectedContentColor = graphite,
-        ),
-        border = FilterChipDefaults.border(
-            border = Border.None,
-            selectedBorder = Border.None,
-            focusedBorder = outline,
-            focusedSelectedBorder = outline,
-        ),
-        shape = FilterChipDefaults.shape(shape = shape),
-        scale = FilterChipDefaults.scale(focusedScale = 1f, focusedSelectedScale = 1f),
+    var focused by remember { mutableStateOf(false) }
+    Row(modifier.onFocusChanged { focused = it.isFocused }.sourceControl(focused, selected)
+        .semantics { this.selected = selected }
+        .clickable(role = Role.Button, onClick = onClick)
+        .heightIn(min = SourceStyle.filterHeight).padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val style = MaterialTheme.typography.labelLarge
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (compact) {
-                Text(if (selected) "✓" else "", modifier = Modifier.width(13.dp), style = style)
-            }
-            Text(text, maxLines = 1, style = style)
-        }
+        val ink = SourceStyle.ink(focused, selected)
+        if (compact) Text(if (selected) "✓" else "", Modifier.width(18.dp), color = ink, fontSize = 16.sp)
+        Text(text, maxLines = 1, color = ink, fontSize = 16.sp)
     }
 }
 

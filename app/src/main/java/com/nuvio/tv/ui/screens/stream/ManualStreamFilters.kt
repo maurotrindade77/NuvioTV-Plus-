@@ -140,7 +140,7 @@ internal class ManualStreamFilters {
             "ger" to "de", "deu" to "de", "german" to "de", "ita" to "it", "italian" to "it",
         )
         private const val FALLBACK_LANGUAGE = "portugu[eê]s|portuguese|ingl[eê]s|english|espanhol|spanish|español|francês|french|japonês|japanese|pt[-_.]br|pt[-_.]pt|en[-_.]us|en[-_.]gb"
-        private val LANGUAGE_WITH_MARKER = Regex("(?:\\b[aá]udio\\b\\s*[:=]?\\s*|\\bdublad[oa]\\s+(?:em\\s+)?|\\baudio track\\s*[:=]?\\s*)($FALLBACK_LANGUAGE)(?![\\p{L}])")
+        private val LANGUAGE_WITH_MARKER = Regex("(?:(?<![\\p{L}\\p{N}_])[aá]udio\\b\\s*[:=]?\\s*|\\bdublad[oa]\\s+(?:em\\s+)?|\\baudio track\\s*[:=]?\\s*)($FALLBACK_LANGUAGE)(?![\\p{L}])")
         private val LANGUAGE_TAG = Regex("[\\[(]\\s*($FALLBACK_LANGUAGE)\\s*[\\])]")
         private val EXPLICIT_LANGUAGE_LINE = Regex("(?:^|[\\n|·])\\s*($FALLBACK_LANGUAGE)\\s*(?=$|[\\n|·])")
         private val EXPLICIT_LOCALE = Regex("(?<![a-z0-9])(?:pt[-_]br|pt[-_]pt|en[-_]us|en[-_]gb)(?![a-z0-9])")

@@ -142,6 +142,7 @@ fun NextEpisodeEndPromptOverlay(
             }
             if (onChooseSources != null) {
                 PlayerOverlayButton(
+                    sourceChoice = true,
                     text = nextSourcesLabel(nextEpisode),
                     onClick = { onChooseSources(nextEpisode.videoId) },
                     primary = false,

@@ -25,6 +25,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
+import com.nuvio.tv.ui.screens.stream.SourceTabs
+import com.nuvio.tv.ui.components.SourceStyle
+import com.nuvio.tv.ui.screens.stream.ExpandNearEnd
+import com.nuvio.tv.ui.screens.stream.sourcePanelWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -90,9 +95,9 @@ internal fun StreamSourcesSidePanel(
     if (com.nuvio.tv.ui.screens.stream.isManualVod(uiState.contentType,uiState.currentEpisode != null,
             uiState.channelRoute || uiState.isLive)) {
         androidx.compose.runtime.key(uiState.selectorProfile,uiState.currentVideoId,uiState.currentSeason,uiState.currentEpisode) {
-            Column(modifier.fillMaxHeight().width(520.dp).background(NuvioTheme.colors.BackgroundElevated).padding(16.dp)) {
+            Column(modifier.fillMaxHeight().width(sourcePanelWidth()).background(SourceStyle.panel).padding(horizontal = 18.dp, vertical = 12.dp)) {
                 Text(listOf(stringResource(R.string.sources_title), uiState.title).filter { it.isNotBlank() }.joinToString(" · "),
-                    color=NuvioTheme.colors.TextPrimary,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    fontSize = 21.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 4.dp))
                 val active = remember(uiState.sourceAllStreams,uiState.currentStreamInfoHash,uiState.currentStreamFileIdx,
                     uiState.currentStreamAddonName,uiState.playingOrigin,uiState.currentStreamUrl,
                     uiState.currentStreamName,uiState.currentStreamDescription,currentFilename) {
@@ -227,12 +232,10 @@ internal fun StreamSourcesSidePanel(
     val filtersActive = uiState.sourceSelectedAddonFilter != null ||
         uiState.sourceManualSelection != ManualStreamSelection()
 
-    val orderedAddonNames = remember(uiState.sourceAvailableAddons, uiState.sourceChips) {
-        buildList {
-            addAll(uiState.sourceAvailableAddons)
-            uiState.sourceChips.forEach { if (it.name !in this) add(it.name) }
-        }
+    val tabs = remember(uiState.sourceAvailableAddons, uiState.sourceChips) {
+        SourceTabs(uiState.sourceAvailableAddons, uiState.sourceChips)
     }
+    val orderedAddonNames = tabs.names
     val refreshFocusRequester = remember { FocusRequester() }
     val allFocusRequester = remember { FocusRequester() }
     val addonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
@@ -280,9 +283,9 @@ internal fun StreamSourcesSidePanel(
     // The panel opens on the stream playing now, falling back to the first result.
     val currentStreamKey = rows.firstOrNull { it.position == currentStreamIndex }?.key
     val streamFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    streamFocusRequesters.keys.retainAll(streamKeys.toSet())
-    streamKeys.forEach { key ->
-        streamFocusRequesters.getOrPut(key) { FocusRequester() }
+    remember(streamKeys) {
+        streamFocusRequesters.keys.retainAll(streamKeys.toSet())
+        streamKeys.forEach { key -> streamFocusRequesters.getOrPut(key) { FocusRequester() } }
     }
     var firstCardHasFocus by remember(firstStreamKey) { mutableStateOf(false) }
 
@@ -416,11 +419,11 @@ internal fun StreamSourcesSidePanel(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .width(520.dp)
+            .width(sourcePanelWidth())
             .clip(RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
-            .background(NuvioTheme.colors.BackgroundElevated)
+            .background(SourceStyle.panel)
     ) {
-        Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -463,14 +466,14 @@ internal fun StreamSourcesSidePanel(
                 )
             }
 
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+            Spacer(modifier = Modifier.height(6.dp))
 
             if (uiState.canSkipLiveRepeat) {
                 DialogButton(stringResource(R.string.live_skip_repeat), onSkipLiveRepeat,
                     isPrimary = true, modifier = Modifier.onFocusChanged {
                         if (it.isFocused) userMovedFromFirstResult = true
                     })
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+                Spacer(modifier = Modifier.height(4.dp))
             }
 
             // Current content info
@@ -492,19 +495,19 @@ internal fun StreamSourcesSidePanel(
                 seasonEpisodeCode != null -> seasonEpisodeCode
                 else -> uiState.title
             }
-            Text(
+            if (contentInfoText.isNotBlank()) Text(
                 text = contentInfoText,
                 style = MaterialTheme.typography.bodyLarge,
-                color = NuvioTheme.extendedColors.textSecondary,
+                color = SourceStyle.secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+            Spacer(modifier = Modifier.height(6.dp))
 
             AnimatedVisibility(
                 visible = uiState.sourceChips.isNotEmpty() || uiState.sourceAvailableAddons.isNotEmpty(),
-                enter = fadeIn(animationSpec = tween(200)),
+                enter = fadeIn(animationSpec = tween(100)),
                 exit = fadeOut(animationSpec = tween(120))
             ) {
                 Box(modifier = Modifier.onFocusChanged { chipsHasFocus = it.hasFocus }) {
@@ -585,7 +588,7 @@ internal fun StreamSourcesSidePanel(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+            Spacer(modifier = Modifier.height(6.dp))
 
             when {
                 uiState.sourceStreamsError != null -> {
@@ -618,26 +621,12 @@ internal fun StreamSourcesSidePanel(
                 else -> {
                     val lastKeyRepeatDispatchRef = remember { java.util.concurrent.atomic.AtomicLong(0L) }
 
-                    val lastVisibleIndex = remember(streamListState) {
-                        androidx.compose.runtime.derivedStateOf {
-                            streamListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                        }
-                    }
-                    LaunchedEffect(lastVisibleIndex.value, uiState.sourceFilteredStreams.size) {
-                        if (lastVisibleIndex.value >= uiState.sourceFilteredStreams.size - 20) {
-                            onExpandStreams()
-                        }
-                    }
+                    ExpandNearEnd(streamListState, uiState.sourceFilteredStreams.size, onExpandStreams)
 
                     LazyColumn(
                         state = streamListState,
                         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
-                        contentPadding = PaddingValues(
-                            start = NuvioTheme.spacing.sm,
-                            top = 14.dp,
-                            end = NuvioTheme.spacing.sm,
-                            bottom = NuvioTheme.spacing.sm
-                        ),
+                        contentPadding = PaddingValues(vertical = 4.dp),
                         modifier = Modifier
                             .fillMaxHeight()
                             .onFocusChanged { listHasFocus = it.hasFocus }
@@ -656,52 +645,15 @@ internal fun StreamSourcesSidePanel(
                                 // Throttle rapid key repeats (long-press)
                                 if (event.nativeKeyEvent.repeatCount > 0) {
                                     val now = android.os.SystemClock.uptimeMillis()
-                                    if (now - lastKeyRepeatDispatchRef.get() < 112L) return@onKeyEvent true
+                                    if (now - lastKeyRepeatDispatchRef.get() < SourceStyle.repeatMs) return@onKeyEvent true
                                     lastKeyRepeatDispatchRef.set(now)
                                 }
 
-                                if (orderedAddonNames.isEmpty()) return@onKeyEvent false
-                                val allOptions = listOf<String?>(null) + orderedAddonNames
-                                val currentIdx = allOptions.indexOf(uiState.sourceSelectedAddonFilter)
-                                when (event.key) {
-                                    Key.DirectionLeft -> {
-                                        if (isRtl) {
-                                            if (currentIdx < allOptions.lastIndex) {
-                                                onAddonFilterSelectedGuarded(allOptions[currentIdx + 1])
-                                                true
-                                            } else {
-                                                // Boundary hit on rightmost tab in RTL
-                                                true
-                                            }
-                                        } else {
-                                            if (currentIdx > 0) {
-                                                onAddonFilterSelectedGuarded(allOptions[currentIdx - 1])
-                                                true
-                                            } else {
-                                                true
-                                            }
-                                        }
-                                    }
-                                    Key.DirectionRight -> {
-                                        if (isRtl) {
-                                            if (currentIdx > 0) {
-                                                onAddonFilterSelectedGuarded(allOptions[currentIdx - 1])
-                                                true
-                                            } else {
-                                                true
-                                            }
-                                        } else {
-                                            if (currentIdx < allOptions.lastIndex) {
-                                                onAddonFilterSelectedGuarded(allOptions[currentIdx + 1])
-                                                true
-                                            } else {
-                                                // Boundary hit on rightmost tab in LTR: consume so focus doesn't escape overlay
-                                                true
-                                            }
-                                        }
-                                    }
-                                    else -> false
+                                if (orderedAddonNames.isEmpty() || (event.key != Key.DirectionLeft && event.key != Key.DirectionRight)) {
+                                    return@onKeyEvent false
                                 }
+                                tabs.step(uiState.sourceSelectedAddonFilter, event.key == Key.DirectionRight, isRtl, ::onAddonFilterSelectedGuarded)
+                                true
                             }
                     ) {
                         itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->

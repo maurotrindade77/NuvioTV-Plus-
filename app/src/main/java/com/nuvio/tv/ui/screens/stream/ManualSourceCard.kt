@@ -1,10 +1,16 @@
 package com.nuvio.tv.ui.screens.stream
 
-import android.graphics.LinearGradient
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.Shader
-import androidx.compose.animation.core.Animatable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.semantics.Role
+import com.nuvio.tv.ui.components.SourceStyle
+import com.nuvio.tv.ui.util.contentTextDirection
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -12,19 +18,13 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,56 +43,27 @@ import com.nuvio.tv.domain.model.StreamBadge
 import com.nuvio.tv.ui.components.StreamBadgeChips
 import kotlinx.coroutines.delay
 
-private val cardShape = RoundedCornerShape(12.dp)
-private val secondary = Color(0xFFD1D9E2)
-private val accent = Color(0xFF94EDCF)
+private val secondary = SourceStyle.secondary
+private val accent = SourceStyle.accent
 
-// The layer, animation and shader exist only for the real focus owner.
+// Focus only changes paint. Keep the geometry and the available text width identical.
+internal fun Modifier.sourceCardSurface(focused: Boolean, marked: Boolean): Modifier =
+    clip(SourceStyle.card)
+        .background(if (focused) SourceStyle.focused else SourceStyle.surface)
+        .then(when {
+            focused -> Modifier.border(2.dp, accent, SourceStyle.card)
+            marked -> Modifier.border(1.dp, accent.copy(alpha = 0.6f), SourceStyle.card)
+            else -> Modifier
+        })
+
 @Composable
-internal fun Modifier.sourceCardSurface(id: Long, focused: Boolean): Modifier {
-    val base = clip(cardShape).background(if (focused) Color(0xFF303C49) else Color(0xFF1C252F))
-    if (!focused) return base
-    val elapsed = remember(id) { Animatable(850f) }
-    LaunchedEffect(id) {
-        if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) < 1f) return@LaunchedEffect
-        elapsed.snapTo(0f)
-        elapsed.animateTo(850f, tween(850, easing = LinearEasing))
+private fun PlayingLabel() {
+    Row(Modifier.background(accent, SourceStyle.chip).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp), tint = SourceStyle.panel)
+        Text(stringResource(R.string.sources_playing), color = SourceStyle.panel, fontSize = 15.sp,
+            lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    return base.graphicsLayer().drawWithCache {
-        val width = size.width
-        val height = size.height
-        val radius = 12.dp.toPx()
-        val half = minOf(width * .16f, 92.dp.toPx())
-        val gradient = LinearGradient(-half, 0f, half, 0f,
-            intArrayOf(0x00FFFFFF, 0x99D9EDFF.toInt(), 0xFFFFFFFF.toInt(), 0x99D9EDFF.toInt(), 0x00FFFFFF),
-            null, Shader.TileMode.CLAMP)
-        val matrix = Matrix()
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            shader = gradient
-        }
-        val edge = 2.dp.toPx()
-        onDrawWithContent {
-            drawContent()
-            val ms = elapsed.value
-            if (ms < 850f) drawIntoCanvas { canvas ->
-                val x = -half + (width + half) * (ms / 650f).coerceAtMost(1f)
-                matrix.setTranslate(x, 0f)
-                gradient.setLocalMatrix(matrix)
-                val fade = ((850f - ms) / 200f).coerceIn(0f, 1f)
-                fun ring(stroke: Float, alpha: Int) {
-                    val inset = stroke / 2
-                    paint.strokeWidth = stroke
-                    paint.alpha = (alpha * fade).toInt()
-                    canvas.nativeCanvas.drawRoundRect(inset, inset, width-inset, height-inset,
-                        radius-inset, radius-inset, paint)
-                }
-                ring(edge * 4, 24)
-                ring(edge * 2, 50)
-                ring(edge, 255)
-            }
-        }
-    }.border(2.dp, Color(0xFFC6D2DE), cardShape)
 }
 
 // Only provider display fields are candidates. Discard sensitive lines, including signed paths.
@@ -116,13 +87,13 @@ internal fun Stream.manualSize(enabled: Boolean) = behaviorHints?.videoSize?.tak
 @Composable
 private fun SourceLogo(logo: String) {
     val context = LocalContext.current
-    val px = with(LocalDensity.current) { 40.dp.roundToPx() } * 2
+    val px = with(LocalDensity.current) { 44.dp.roundToPx() } * 2
     val request = remember(context, logo, px) {
         ImageRequest.Builder(context).data(logo).size(px, px)
             .memoryCacheKey("${logo}_${px}x${px}").build()
     }
     var failed by remember(request) { mutableStateOf(false) }
-    if (!failed) AsyncImage(request, contentDescription = null, modifier = Modifier.size(40.dp),
+    if (!failed) AsyncImage(request, contentDescription = null, modifier = Modifier.size(44.dp),
         contentScale = ContentScale.Fit, onError = { failed = true })
 }
 
@@ -133,8 +104,8 @@ private fun DetailText(value: String, focused: Boolean) {
     val density = LocalDensity.current
     // Android 14+ scales large sp values differently. Use the same scaled font
     // and line ratio as Text, rounding each line up before reserving two lines.
-    val fontSize = 14.sp
-    val lineRatio = 18f / 14f
+    val fontSize = 16.sp
+    val lineRatio = 20f / 16f
     val linePx = with(density) { kotlin.math.ceil(fontSize.toPx() * lineRatio) }
     val height = with(density) { (2 * linePx).toDp() }
     val max = scroll.maxValue
@@ -163,11 +134,14 @@ internal fun CardBody(
         badges.filter { it.imageURL.isNotBlank() || it.tagStyle == StreamBadge.STYLE_LABEL }
             .map { it.name.lowercase() }.toSet()
     }
+    val quality = label(SourceField.QUALITY, tags.quality, emptyMap())
     val main = buildList {
-        add(label(SourceField.QUALITY, tags.quality, emptyMap()))
+        if (tags.quality != "unknown") add(quality)
         if (tags.quality == "uncertain") addAll(tags.declarations)
         addAll(tags.dimensions)
-        for (lang in card.values.getValue(SourceField.AUDIO)) add(label(SourceField.AUDIO, lang, emptyMap()))
+        for (lang in card.values.getValue(SourceField.AUDIO)) {
+            if (lang != "unknown") add(label(SourceField.AUDIO, lang, emptyMap()))
+        }
         if (tags.conflict) add("⚠")
         for (type in tags.types) add(label(SourceField.TYPE, type, emptyMap()))
     }
@@ -180,7 +154,7 @@ internal fun CardBody(
         if (tags.returnedSubs.isNotEmpty()) add(stringResource(R.string.manual_returned)+" "+tags.returnedSubs.joinToString("/").uppercase())
         addAll((tags.formats + tags.codecs + tags.image + tags.depth).filterNot { it.lowercase() in represented })
     }
-    val provider = safeSourceText(origin) ?: stringResource(R.string.stream_filter_unknown)
+    val provider = remember(origin) { safeSourceText(origin) } ?: stringResource(R.string.stream_filter_unknown)
     val file = remember(stream) { stream.manualFileName() }
     val info = remember(stream, provider, main, detail) {
         val shown = (main + detail + listOfNotNull(provider, file)).map { it.lowercase() } + represented
@@ -189,27 +163,86 @@ internal fun CardBody(
             .joinToString("\n")
     }
     val marquee = if (focused) Modifier.basicMarquee(iterations = 1) else Modifier
-    safeSourceText(header)?.let { Text(it, color = accent, fontSize = 14.sp) }
+    remember(header) { safeSourceText(header) }?.let { Text(it, color = accent, fontSize = 16.sp) }
     if (badgePlacement == StreamBadgePlacement.TOP) {
         StreamBadgeChips(badges, size, showFileSizeBadges, focused = focused)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showAddonLogo) stream.addonLogo?.takeIf { it.isNotBlank() }?.let { SourceLogo(it) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(main.joinToString(" · "), marquee, Color.White, fontSize = 18.sp, lineHeight = 22.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(provider, marquee, accent, fontSize = 15.sp, lineHeight = 19.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (active) Text("▶ " + stringResource(R.string.sources_playing),
-            Modifier.widthIn(max = 154.dp).background(accent, RoundedCornerShape(6.dp)).padding(6.dp, 2.dp),
-            color = Color(0xFF1C252F), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+        Text(provider, Modifier.weight(1f).then(marquee), Color.White, fontSize = 21.sp, lineHeight = 26.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (active) PlayingLabel()
+        if (main.isNotEmpty()) Text(main.joinToString(" · "), Modifier.fillMaxWidth(.44f).then(marquee),
+            color = accent, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (file != null) DetailText(file, focused)
     if (info.isNotEmpty()) DetailText(info, focused)
     if (detail.isNotEmpty()) Text(detail.joinToString(" · "), marquee, secondary,
-        fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (badgePlacement == StreamBadgePlacement.BOTTOM) {
         StreamBadgeChips(badges, size, showFileSizeBadges, focused = focused)
+    }
+}
+
+/** Used by the initial selector, the player and episodes when the full VOD browser is not active. */
+@Composable
+internal fun SourceResult(
+    stream: Stream,
+    showFileSizeBadges: Boolean,
+    showAddonLogo: Boolean,
+    badgePlacement: StreamBadgePlacement,
+    reserveBadgeSpace: Boolean = false,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
+    onUpKey: (() -> Unit)? = null,
+    outlined: Boolean = false,
+    label: String? = null,
+    isCurrentStream: Boolean = false
+) {
+    val name = remember(stream) { safeSourceText(stream.getDisplayNameOrNull()) } ?: stringResource(R.string.stream_unknown)
+    val description = remember(stream) { safeSourceText(stream.getDisplayDescription()) }
+    val provider = remember(stream.addonName) { safeSourceText(stream.addonName) }
+    val size = stream.manualSize(showFileSizeBadges)
+    var focused by remember { mutableStateOf(false) }
+    val marquee = if (focused) Modifier.basicMarquee(iterations = 1) else Modifier
+    @Composable fun Badges() {
+        if (stream.badges.isNotEmpty() || size != null) {
+            StreamBadgeChips(stream.badges, size, showFileSizeBadges, focused = focused)
+        } else if (reserveBadgeSpace) Spacer(Modifier.height(22.dp))
+    }
+    Column(
+        Modifier.fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused; onFocusChanged?.invoke(it.isFocused) }
+            .onPreviewKeyEvent {
+                if (onUpKey != null && it.type == KeyEventType.KeyDown && it.key == Key.DirectionUp) {
+                    onUpKey()
+                    true
+                } else false
+            }
+            .sourceCardSurface(focused, isCurrentStream || outlined)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 96.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
+    ) {
+        if (badgePlacement == StreamBadgePlacement.TOP) Badges()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (showAddonLogo) stream.addonLogo?.takeIf { it.isNotBlank() }?.let { SourceLogo(it) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(name, marquee, Color.White, fontSize = 21.sp, lineHeight = 26.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = androidx.compose.ui.text.TextStyle(textDirection = name.contentTextDirection()))
+                if (description != null && description != name) DetailText(description, focused)
+            }
+            if (isCurrentStream) PlayingLabel()
+            if (provider != null && provider != name) Text(provider,
+                Modifier.widthIn(max = 160.dp).then(marquee), accent, fontSize = 17.sp, lineHeight = 22.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+        }
+        if (label != null) Text(label, color = accent, fontSize = 16.sp, maxLines = 1)
+        if (badgePlacement == StreamBadgePlacement.BOTTOM) Badges()
     }
 }

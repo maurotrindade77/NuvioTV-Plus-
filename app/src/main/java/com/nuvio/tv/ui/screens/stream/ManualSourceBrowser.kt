@@ -1,14 +1,18 @@
 package com.nuvio.tv.ui.screens.stream
 
 import androidx.compose.foundation.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import com.nuvio.tv.ui.components.SourceStyle
+import com.nuvio.tv.ui.components.sourceControl
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
@@ -32,16 +36,9 @@ import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.core.streams.StreamBadgePlacement
 import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
-import com.nuvio.tv.ui.theme.NuvioTheme
 
-private val graphite = Color(0xFF1E2731)
-private val silver = Color(0xFFE1E8F0)
-private val mint = Color(0xFF94EDCF)
-private val shape = RoundedCornerShape(4.dp)
-private val headerShape = RoundedCornerShape(20.dp)
-private val fieldShape = RoundedCornerShape(14.dp)
-private val originRing = RoundedCornerShape(18.dp)
-private val originFill = RoundedCornerShape(16.dp)
+private val silver = SourceStyle.secondary
+private val mint = SourceStyle.accent
 private val labels = mapOf(
     SourceField.ORIGIN to R.string.manual_origin, SourceField.AUDIO to R.string.manual_audio,
     SourceField.QUALITY to R.string.stream_filter_quality,
@@ -79,24 +76,38 @@ private fun line(text: String, size: Int, modifier: Modifier = Modifier, color: 
 @Composable
 private fun Control(
     tag: String, text: String, modifier: Modifier = Modifier, title: String? = null,
-    applied: Boolean = false, requester: FocusRequester? = null, compact: Boolean = false, header: Boolean = true, click: () -> Unit
+    applied: Boolean = false, requester: FocusRequester? = null, header: Boolean = true, click: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val controlShape = when {
-        !header -> shape
-        title != null -> fieldShape
-        else -> headerShape
+    val ink = SourceStyle.ink(focused, applied)
+    val icon = when (tag) {
+        "more" -> Icons.Rounded.Tune
+        "clear" -> Icons.Rounded.Clear
+        "reload" -> Icons.Rounded.Refresh
+        "back" -> Icons.AutoMirrored.Rounded.ArrowBack
+        else -> null
     }
-    val ink = if (applied) graphite else Color.White
-    Column(modifier.testTag("manual-$tag").then(if (requester == null) Modifier else Modifier.focusRequester(requester))
-        .onFocusChanged { focused = it.isFocused }.clip(controlShape)
-        .background(if (applied) Color(0xFFE9EDF3) else if (focused) Color(0xFF35404C) else graphite)
-        .border(2.dp,if (focused) if (applied) Color(0xFF11705E) else silver else Color.Transparent,controlShape)
+    Row(modifier.testTag("manual-$tag")
+        .then(if (requester == null) Modifier else Modifier.focusRequester(requester))
+        .onFocusChanged { focused = it.isFocused }
+        .sourceControl(focused, applied)
         .semantics { selected = applied }
-        .clickable(onClick = click).padding(horizontal=8.dp,vertical=if (compact) 3.dp else 6.dp)) {
-        if (title != null) line(title,11,color=ink.copy(alpha=0.84f))
-        line((if (applied) "✓ " else "") + text,13,
-            if (focused) Modifier.basicMarquee() else Modifier,color=ink,strong=true)
+        .clickable(role = Role.Button, onClick = click)
+        .heightIn(min = if (header) SourceStyle.filterHeight else SourceStyle.originHeight)
+        .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        if (title != null) {
+            line(title, 15, color = ink.copy(alpha = .85f))
+            line(text, 16, Modifier.weight(1f).then(if (focused) Modifier.basicMarquee() else Modifier),
+                color = ink, strong = true)
+            Icon(Icons.Rounded.ExpandMore, null, Modifier.size(20.dp), tint = ink)
+        } else {
+            if (icon != null) Icon(icon, null, Modifier.size(19.dp), tint = ink)
+            if (!header && applied) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = ink)
+            line(text, if (header) 15 else 17,
+                if (focused && !header) Modifier.basicMarquee() else Modifier, color = ink, strong = true)
+        }
     }
 }
 
@@ -119,7 +130,8 @@ internal fun manualOrigins(
         if (origin == null)
             rows[card.origin] = OriginProgress(card.origin,card.stream.addonName,OriginStatus.READY)
     }
-    for (chip in chips) if (rows.values.none { it.name == chip.name }) {
+    val knownNames = rows.values.mapTo(mutableSetOf()) { it.name }
+    for (chip in chips) if (knownNames.add(chip.name)) {
         val status = if (chip.status == SourceChipStatus.LOADING) OriginStatus.SEARCHING else OriginStatus.UNKNOWN
         rows["group:${chip.name}"] = OriginProgress("group:${chip.name}",chip.name,status)
     }
@@ -159,7 +171,7 @@ private fun Options(
         key(field) {
             val requester = remember { FocusRequester() }
             val state = rememberLazyListState(index)
-            Column(Modifier.width(396.dp).heightIn(max=420.dp).background(NuvioTheme.colors.BackgroundElevated,shape)
+            Column(Modifier.width(440.dp).heightIn(max=440.dp).background(SourceStyle.panel, SourceStyle.card)
                 .padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 line(stringResource(field?.let { labels.getValue(it) } ?: R.string.manual_more),18,strong=true)
                 LazyColumn(state=state,verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -201,7 +213,7 @@ internal fun ManualSourceBrowser(
     addon: String?, onAddon: (String?) -> Unit, onClear: () -> Unit, reload: () -> Unit,
     onChoose: (Stream,Int) -> Unit, expand: () -> Unit = {}, onBack: (() -> Unit)? = null,
     active: Int = -1, summary: String? = null, restore: Int? = null, restored: () -> Unit = {},
-    wide: Boolean = surface == SourceSurface.INITIAL, party: (Stream) -> Boolean = { false },
+    party: (Stream) -> Boolean = { false },
     pendingAll: Boolean = false,
     installationOrder: List<String> = emptyList(),
     showAddonLogo: Boolean = true, showFileSizeBadges: Boolean = true,
@@ -247,6 +259,7 @@ internal fun ManualSourceBrowser(
     var moved by remember { mutableStateOf(false) }
     var inCards by remember { mutableStateOf(true) }
     var ticket by remember { mutableIntStateOf(0) }
+    var immediateMoves by remember { mutableIntStateOf(0) }
     var requested by remember { mutableStateOf<Long?>(null) }
     // A removed LazyColumn item may hand focus to a control during remeasure.
     // Keep the explicit card command separate from incidental focus callbacks.
@@ -261,7 +274,10 @@ internal fun ManualSourceBrowser(
     val requesters = remember { mutableMapOf<Long,FocusRequester>() }
     var menu by remember { mutableStateOf<FocusRequester?>(null) }
     var field by remember { mutableStateOf<SourceField?>(null) }
-    val cards = remember(view,limit,focus,requested) { view.page(surface,limit,requested ?: focus) }
+    val pageSize by remember(view, surface) {
+        derivedStateOf { view.pageSize(surface, limit, requested ?: focus) }
+    }
+    val cards = remember(view, pageSize) { view.cards.subList(0, pageSize) }
     val latest by rememberUpdatedState(view)
     val latestInput by rememberUpdatedState(input)
     var lastOk by remember { mutableLongStateOf(-1000L) }
@@ -272,8 +288,18 @@ internal fun ManualSourceBrowser(
     fun beginNavigation() {
         if (searching || navigationOrder.isNotEmpty()) navigationOrder = navigableIds
     }
-    fun move(id: Long?) {
+    fun move(id: Long) {
         beginNavigation()
+        // A visible target can take focus in the key dispatch itself. Invalidate any
+        // pending scroll/restore before it can take focus back on the next frame.
+        val index = view.positionOf(id)
+        if (inCards && lateral == null && menu == null && restore == null &&
+            list.layoutInfo.visibleItemsInfo.any { it.index == index && it.key == id } &&
+            requesters[id]?.requestFocus() == true) {
+            immediateMoves++
+            requested = null
+            return
+        }
         requested = id
         ticket++
     }
@@ -338,7 +364,7 @@ internal fun ManualSourceBrowser(
     }
     fun confirm(id: Long, batch: Long) {
         val now = android.os.SystemClock.elapsedRealtime()
-        val current = latest.cards.singleOrNull { it.id == id } ?: return
+        val current = latest.cards.getOrNull(latest.positionOf(id)) ?: return
         val stream = latestInput.getOrNull(current.position)?.takeIf { it == current.stream } ?: return
         if (batch != generation || !current.eligible || menu != null || now-lastOk < 650 ||
             !valid(batch,stream)) return
@@ -364,6 +390,7 @@ internal fun ManualSourceBrowser(
         if (!moved || !inCards || id == null || requested != null || lateral != null || menu != null || restore != null) null
         else list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id }?.let { id to it.offset }
     }
+    val movesAtStart = remember(view, restore, menu, ticket) { immediateMoves }
     LaunchedEffect(view,restore,menu,ticket) {
         if (menu != null) return@LaunchedEffect
         val atStart = restore == null && requested == null && (!moved || focus == null)
@@ -396,7 +423,7 @@ internal fun ManualSourceBrowser(
             if (!moved || inCards) strip.requestFocus()
             return@LaunchedEffect
         }
-        val index = view.cards.indexOf(target)
+        val index = view.positionOf(target.id)
         if (index >= cards.size) {
             limit = ((index/100)+1)*100
             withFrameNanos { }
@@ -411,7 +438,7 @@ internal fun ManualSourceBrowser(
         // Wait for the matching composition and stop if navigation left the list.
         val command = ticket
         if (lateral != null) withFrameNanos { }
-        fun stillRequested() = command == ticket && menu == null &&
+        fun stillRequested() = command == ticket && immediateMoves == movesAtStart && menu == null &&
             (anchor != null || lateral != null || inCards || requested != null || !moved || restore != null)
         repeat(3) {
             if (!stillRequested()) return@LaunchedEffect
@@ -454,16 +481,16 @@ internal fun ManualSourceBrowser(
             }
         }
         false
-    },verticalArrangement=Arrangement.spacedBy(if (surface == SourceSurface.INITIAL) 3.dp else 5.dp)) {
-        if (summary != null) line("▶ "+stringResource(R.string.sources_playing)+" · "+summary,13,Modifier.basicMarquee(),mint,true)
+    },verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        if (summary != null) line("▶ "+stringResource(R.string.sources_playing)+" · "+summary,15,Modifier.basicMarquee(iterations = 1),mint,true)
         OriginStrip(origins,names,chosen,view,strip,controls.getValue(SourceField.AUDIO),
             ::leaveCards,::chooseOrigin) { step(it) }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             for (item in primaryFields) {
                 Control(item.name,label(item,criteria[item],names),Modifier.weight(1f)
                     .focusProperties { up = strip; down = more }
                     .onFocusChanged { if (it.isFocused) leaveCards() },
-                    stringResource(labels.getValue(item)),criteria.containsKey(item),controls.getValue(item),compact=wide) { open(item) }
+                    stringResource(labels.getValue(item)),criteria.containsKey(item),controls.getValue(item)) { open(item) }
             }
         }
         val extras = criteria.filterKeys { it in extraFields }
@@ -475,7 +502,9 @@ internal fun ManualSourceBrowser(
             loading || origins.any { it.status == OriginStatus.SEARCHING } -> stringResource(R.string.manual_search)
             else -> null
         }
-        val inlineTotal = surface == SourceSurface.INITIAL && reason == null
+        // A new batch should not change the list origin while the user is reading.
+        val inlineTotal = criteria.isEmpty() && !removed && (reason == null || loading ||
+            origins.any { it.status == OriginStatus.SEARCHING })
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())
                 .onFocusChanged { if (it.hasFocus) leaveCards() }.focusGroup()
@@ -484,7 +513,7 @@ internal fun ManualSourceBrowser(
                         if (event.type == KeyEventType.KeyDown) view.nearest(focus,previous)?.let { move(it.id) }
                         true
                     }
-                },horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                },horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Control("more",stringResource(R.string.manual_more)+(if (extras.isEmpty()) "" else " +${extras.size}"),
                     applied=extras.isNotEmpty(),requester=more) { open(null) }
                 if (criteria.isNotEmpty()) Control("clear",stringResource(R.string.stream_filter_clear)) {
@@ -503,21 +532,22 @@ internal fun ManualSourceBrowser(
                 if (onBack != null) Control("back",stringResource(if (surface == SourceSurface.CURRENT)
                     R.string.sources_close else R.string.action_back),click=onBack)
             }
-            if (inlineTotal) line(total,12,Modifier.padding(start=4.dp).widthIn(max=154.dp).basicMarquee())
+            if (inlineTotal) line(reason?.let { "$it · ${view.cards.size}" } ?: total, 15,
+                Modifier.padding(start = 8.dp).widthIn(max = 166.dp))
         }
         if (extras.isNotEmpty()) line(extras.map { (k,v) ->
             stringResource(labels.getValue(k))+" "+label(k,v,names)
-        }.joinToString(" · "),12,Modifier.basicMarquee(),mint)
-        if (!inlineTotal) line(listOfNotNull(total,reason).joinToString(" · "),12,color=silver)
+        }.joinToString(" · "),15,Modifier.basicMarquee(),mint)
+        if (!inlineTotal) line(listOfNotNull(total,reason).joinToString(" · "),15,color=silver)
         if (cards.isEmpty()) {
             line(when {
                 criteria.isNotEmpty() -> stringResource(R.string.stream_filter_empty)
                 loading -> stringResource(R.string.manual_search)
                 else -> error ?: stringResource(R.string.stream_no_streams)
-            },14,Modifier.padding(8.dp).basicMarquee())
+            },17,Modifier.padding(8.dp).basicMarquee())
         }
         LazyColumn(modifier=Modifier.fillMaxWidth().weight(1f),state=list,
-            verticalArrangement=Arrangement.spacedBy(if (surface == SourceSurface.INITIAL) 20.dp else 8.dp)) {
+            verticalArrangement=Arrangement.spacedBy(10.dp)) {
             itemsIndexed(cards,key={ _,card -> card.id }) { index,card ->
                 val request = remember { FocusRequester() }
                 DisposableEffect(card.id) {
@@ -555,9 +585,10 @@ internal fun ManualSourceBrowser(
                             Key.DirectionUp,Key.DirectionDown -> {
                                 if (down) {
                                     val step = if (event.key == Key.DirectionUp) -1 else 1
-                                    val next = generateSequence(index+step) { it+step }.takeWhile { it in view.cards.indices }
-                                        .firstOrNull { view.cards[it].eligible }
-                                    if (next != null) move(view.cards[next].id)
+                                    val base = view.positionOf(requested).takeIf { it >= 0 } ?: index
+                                    var next = base + step
+                                    while (next in view.cards.indices && !view.cards[next].eligible) next += step
+                                    if (next in view.cards.indices) move(view.cards[next].id)
                                     else if (step < 0) more.requestFocus()
                                     else beginNavigation()
                                 }
@@ -571,13 +602,14 @@ internal fun ManualSourceBrowser(
                             }
                             else -> false
                         }
-                    }.sourceCardSurface(card.id, focused)
+                    }.sourceCardSurface(focused, activeId == card.id)
                     .then(if (observer != null && focused) Modifier.drawWithContent {
                         drawContent()
                         observer.drawn(card.position)
                     } else Modifier)
-                    .clickable(enabled=card.eligible) { confirm(card.id,generation) }.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .clickable(enabled = card.eligible, role = Role.Button) { confirm(card.id,generation) }
+                    .heightIn(min = 104.dp).padding(horizontal = 18.dp, vertical = 13.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                 ) {
                     CardBody(card,names[card.origin] ?: card.stream.addonName,activeId == card.id,focused,
                         streamProviderHeader(card.stream,cards.getOrNull(index-1)?.stream),party(card.stream),
@@ -638,7 +670,7 @@ private fun OriginStrip(
                 else -> false
             }
         }.focusable().horizontalScroll(scroll)) {
-        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             for (index in 0..origins.size) {
                 val row = origins.getOrNull(index-1)
                 key(row?.key) {
@@ -655,7 +687,7 @@ private fun OriginStrip(
                     val name = if (row == null) all else names.getValue(row.key).let {
                         if (it == all) "#$index · $it" else it
                     }
-                    val ink = if (active) graphite else if (enabled) Color.White else silver.copy(alpha=0.78f)
+                    val ink = if (enabled) SourceStyle.ink(highlighted, active) else silver
                     val spoken = stringResource(R.string.manual_position,index+1,origins.size+1)
                     Row(Modifier.testTag("manual-origin-$index")
                         .then(if (active) Modifier.onGloballyPositioned { coordinates ->
@@ -667,15 +699,15 @@ private fun OriginStrip(
                         } else Modifier)
                         .semantics { selected = active; stateDescription = spoken; if (!enabled) disabled() }
                         .focusProperties { canFocus = false }
-                        .clip(headerShape)
-                        .clickable(enabled=enabled) { choose(row?.key) }
-                        .border(2.dp,if (highlighted) silver else Color.Transparent,headerShape)
-                        .padding(2.dp).background(if (highlighted) Color.Black else Color.Transparent,originRing)
-                        .padding(2.dp).background(if (active) silver else graphite,originFill)
-                        .padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                        if (active) line("✓ ",13,color=ink,strong=true)
-                        line(name,13,Modifier.widthIn(max=174.dp).then(if (highlighted) Modifier.basicMarquee() else Modifier),ink,true)
-                        line(" · $status",12,color=ink)
+                        .sourceControl(highlighted, active, pill = true)
+                        .clickable(enabled = enabled, role = Role.Button) { choose(row?.key) }
+                        .heightIn(min = SourceStyle.originHeight).padding(horizontal = 15.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (active) Icon(Icons.Rounded.Check, null, Modifier.size(19.dp), tint = ink)
+                        line(name, 17, Modifier.widthIn(max = 220.dp)
+                            .then(if (highlighted) Modifier.basicMarquee() else Modifier), ink, true)
+                        line(status, 15, color = ink.copy(alpha = .83f))
                     }
                 }
             }

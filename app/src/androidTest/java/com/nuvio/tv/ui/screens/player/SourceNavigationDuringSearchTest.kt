@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nuvio.tv.core.network.OriginProgress
 import com.nuvio.tv.core.network.OriginStatus
+import com.nuvio.tv.ui.components.SourceChipItem
+import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.screens.stream.ManualSourceBrowser
 import com.nuvio.tv.ui.screens.stream.SourceSurface
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -28,6 +30,49 @@ class SourceNavigationDuringSearchTest {
     @Test fun initial() = exercise(SourceSurface.INITIAL)
     @Test fun inPlayer() = exercise(SourceSurface.CURRENT)
     @Test fun nextEpisode() = exercise(SourceSurface.EPISODE)
+
+    @Test fun burstOfDirectionsUsesTheLastRequestedRowAndSkipsUnavailableOnes() = with(compose) {
+        val sources = sourcesC32("A", 120).toMutableList()
+        sources[2] = sources[2].copy(url = null)
+        var chosen = -1
+        setContent {
+            NuvioTheme {
+                ManualSourceBrowser(SourceSurface.CURRENT, 1, sources, 1, emptyList(), null,
+                    false, null, null, {}, {}, {}, { _, index -> chosen = index })
+            }
+        }
+        onNodeWithTag("manual-card-0").assertIsFocused().performKeyInput {
+            repeat(8) { pressKey(Key.DirectionDown) }
+            repeat(2) { pressKey(Key.DirectionUp) }
+        }
+        onNodeWithTag("manual-card-7").assertIsFocused().assertIsDisplayed()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        runOnIdle { assertEquals(7, chosen) }
+    }
+
+    @Test fun liveTabsSkipPendingAndFailedProvidersWithoutReloading() = with(compose) {
+        var selected by mutableStateOf<String?>("A")
+        val changes = mutableListOf<String?>()
+        setContent {
+            NuvioTheme {
+                AddonFilterChips(
+                    addons = listOf("A", "B", "C", "D"),
+                    sourceChips = listOf(
+                        SourceChipItem("B", SourceChipStatus.LOADING),
+                        SourceChipItem("C", SourceChipStatus.ERROR)
+                    ),
+                    selectedAddon = selected,
+                    onRefresh = { fail("Unexpected reload") },
+                    onAddonSelected = { selected = it; changes += it }
+                )
+            }
+        }
+        onNodeWithText("A").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            .performKeyInput { pressKey(Key.DirectionRight) }
+        onNodeWithText("D").assertIsFocused().performKeyInput { pressKey(Key.DirectionLeft) }
+        onNodeWithText("A").assertIsFocused()
+        runOnIdle { assertEquals(listOf("D", "A"), changes) }
+    }
 
     private fun exercise(surface: SourceSurface) = with(compose) {
         val first = sourcesC32("C", 6)

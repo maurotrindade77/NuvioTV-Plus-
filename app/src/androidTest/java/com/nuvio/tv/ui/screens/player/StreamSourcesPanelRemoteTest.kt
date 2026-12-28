@@ -86,8 +86,16 @@ class StreamSourcesPanelRemoteTest {
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionUp) }
         val allQuality = context.getString(R.string.stream_filter_all_qualities)
         val allChips = compose.onAllNodesWithText(context.getString(R.string.stream_filter_option_count, allQuality, 2))
-        allChips.assertCountEquals(2)
-        allChips[1].assertIsFocused() // Language precedes Quality and both use the same label.
+        val allLanguages = context.getString(R.string.stream_filter_all_languages)
+        // "All" is shared in English. Portuguese distinguishes "Todos" and "Todas".
+        if (allLanguages == allQuality) {
+            allChips.assertCountEquals(2)
+            allChips[1].assertIsFocused()
+        } else {
+            compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, allLanguages, 2)).assertExists()
+            allChips.assertCountEquals(1)
+            allChips[0].assertIsFocused()
+        }
         val locale = context.resources.configuration.locales[0]
         val portuguese = Locale.forLanguageTag("pt").getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
         compose.onNodeWithText(context.getString(R.string.stream_filter_option_count, portuguese, 1))
@@ -98,7 +106,6 @@ class StreamSourcesPanelRemoteTest {
         compose.onNodeWithText(context.getString(R.string.stream_filter_clear)).performSemanticsAction(SemanticsActions.RequestFocus)
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
         compose.onNodeWithText("Beta 720p").assertExists()
-        val allLanguages = context.getString(R.string.stream_filter_all_languages)
         val languageChip = compose.onAllNodesWithText(context.getString(R.string.stream_filter_option_count, allLanguages, 1))[0]
         languageChip.performSemanticsAction(SemanticsActions.RequestFocus)
         languageChip.assertIsFocused()

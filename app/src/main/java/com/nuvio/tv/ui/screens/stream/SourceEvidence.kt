@@ -39,7 +39,7 @@ internal object SourceClassifier {
     private val token = Regex("""(?<![\p{L}\d])(?:[a-z]{2}[-_.](?:[a-z]{2}|\d{3})|[\p{L}]+)(?![\p{L}\d])""")
     private val brazil = Regex("""portugu[eê]s\s*(?:do\s+brasil|brasileiro|\(brasil\))""")
     private val portugal = Regex("""portugu[eê]s\s*(?:de\s+portugal|europeu|\(portugal\))""")
-    private val block = Regex("""\b(legendas?|legendad[oa]|subs?|subtitles?|subbed|[aá]udio(?: track)?|dublad[oa]|dubbed|idiomas?|languages?|original)\b""")
+    private val block = Regex("""(?<![\p{L}\p{N}_])(legendas?|legendad[oa]|subs?|subtitles?|subbed|[aá]udio(?: track)?|dublad[oa]|dubbed|idiomas?|languages?|original)\b""")
     private val negative = Regex("""\b(?:sem|n[aã]o|not|without|no)\b[^·|;\n]*""")
     private val link = Regex("""(?:[a-z][a-z0-9+.-]*:/{0,2}\S*//\S+|(?:https?|magnet|rtsp):\S+|www\.\S+)""",RegexOption.IGNORE_CASE)
     private val delimiter = Regex("""[•·|;\n]""")

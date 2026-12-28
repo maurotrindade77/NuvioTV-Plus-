@@ -179,6 +179,7 @@ fun PostPlayOverlay(
             }
             if (destination != null && onChooseSources != null) {
                 PlayerOverlayButton(
+                    sourceChoice = true,
                     text = nextSourcesLabel(destination),
                     onClick = { onChooseSources(destination.videoId) },
                     primary = false,

@@ -2056,11 +2056,11 @@ fun PlayerScreen(
             visible = uiState.showEpisodesPanel && uiState.error == null &&
                 !uiState.showEpisodeAutoPlayLoadingOverlay,
             enter = slideInHorizontally(
-                animationSpec = tween(220),
+                animationSpec = tween(145),
                 initialOffsetX = { it.towardEnd(isRtl) }
             ),
             exit = slideOutHorizontally(
-                animationSpec = tween(220),
+                animationSpec = tween(145),
                 targetOffsetX = { it.towardEnd(isRtl) }
             ),
             modifier = playerControlsDim
@@ -2108,11 +2108,11 @@ fun PlayerScreen(
         AnimatedVisibility(
             visible = uiState.showSourcesPanel && (uiState.error == null || failedVod != null),
             enter = slideInHorizontally(
-                animationSpec = tween(220),
+                animationSpec = tween(145),
                 initialOffsetX = { it.towardEnd(isRtl) }
             ),
             exit = slideOutHorizontally(
-                animationSpec = tween(220),
+                animationSpec = tween(145),
                 targetOffsetX = { it.towardEnd(isRtl) }
             ),
             modifier = playerControlsDim
@@ -4530,7 +4530,8 @@ internal fun PlayerOverlayButton(
     onClick: () -> Unit,
     primary: Boolean,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    sourceChoice: Boolean = false
 ) {
     val shape = RoundedCornerShape(NuvioTheme.spacing.xxl)
     Button(
@@ -4552,13 +4553,13 @@ internal fun PlayerOverlayButton(
         ),
         contentPadding = PaddingValues(
             horizontal = NuvioTheme.spacing.lg,
-            vertical = 14.dp
+            vertical = if (sourceChoice) 16.dp else 14.dp
         ),
         scale = ButtonDefaults.scale()
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
+            style = if (sourceChoice) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

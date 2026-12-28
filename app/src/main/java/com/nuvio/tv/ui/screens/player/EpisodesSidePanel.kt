@@ -35,6 +35,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
+import com.nuvio.tv.ui.screens.stream.SourceTabs
+import com.nuvio.tv.ui.components.SourceStyle
+import com.nuvio.tv.ui.screens.stream.sourcePanelWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -135,11 +139,12 @@ internal fun EpisodesSidePanel(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .width(520.dp)
+            .width(if (uiState.showEpisodeStreams) sourcePanelWidth() else 520.dp)
             .clip(RoundedCornerShape(topStart = NuvioTheme.spacing.lg, bottomStart = NuvioTheme.spacing.lg))
-            .background(NuvioTheme.colors.BackgroundElevated)
+            .background(if (uiState.showEpisodeStreams) SourceStyle.panel else NuvioTheme.colors.BackgroundElevated)
     ) {
-        Column(modifier = Modifier.padding(NuvioTheme.spacing.xl)) {
+        Column(modifier = if (uiState.showEpisodeStreams) Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+            else Modifier.padding(NuvioTheme.spacing.xl)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -158,7 +163,7 @@ internal fun EpisodesSidePanel(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+                Spacer(modifier = Modifier.height(if (uiState.showEpisodeStreams) 4.dp else NuvioTheme.spacing.lg))
 
                 if (uiState.showEpisodeStreams) {
                     key(uiState.episodeStreamsForVideoId) {
@@ -203,14 +208,18 @@ private fun EpisodeStreamsView(
             }
             val title = com.nuvio.tv.ui.screens.stream.safeSourceText(uiState.episodeStreamsTitle)
             val selected = listOfNotNull(target, title).joinToString(" · ")
-            if (selected.isNotEmpty()) Text(selected, color = NuvioTheme.colors.TextPrimary,
+            if (selected.isNotEmpty()) Text(selected, color = Color.White, fontSize = 17.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sameEpisode = if (target != null && playing != null) target == playing
                 else uiState.currentVideoId != null && uiState.currentVideoId == uiState.episodeStreamsForVideoId
-            val active = if (sameEpisode) findCurrentStreamIndex(uiState.episodeAllStreams,
+            val active = remember(sameEpisode, uiState.episodeAllStreams, uiState.currentStreamInfoHash,
+                uiState.currentStreamFileIdx, uiState.currentStreamAddonName, uiState.currentStreamUrl,
+                uiState.currentStreamName, uiState.currentStreamDescription, uiState.playingOrigin) {
+                if (sameEpisode) findCurrentStreamIndex(uiState.episodeAllStreams,
                 uiState.currentStreamInfoHash, uiState.currentStreamFileIdx, uiState.currentStreamAddonName,
                 uiState.currentStreamUrl, uiState.currentStreamName, uiState.currentStreamDescription,
                 null, uiState.playingOrigin) else -1
+            }
             com.nuvio.tv.ui.screens.stream.ManualSourceBrowser(
                 com.nuvio.tv.ui.screens.stream.SourceSurface.EPISODE,uiState.selectorProfile,uiState.episodeAllStreams,
                 uiState.episodeGeneration,uiState.episodeSourceChips,uiState.episodeProgress,uiState.isLoadingEpisodeStreams,
@@ -244,12 +253,10 @@ private fun EpisodeStreamsView(
     val streams = projection.matching
     val addonChipsVisible = uiState.episodeSourceChips.isNotEmpty() || uiState.episodeAvailableAddons.isNotEmpty()
 
-    val orderedAddonNames = remember(uiState.episodeAvailableAddons, uiState.episodeSourceChips) {
-        buildList {
-            addAll(uiState.episodeAvailableAddons)
-            uiState.episodeSourceChips.forEach { if (it.name !in this) add(it.name) }
-        }
+    val tabs = remember(uiState.episodeAvailableAddons, uiState.episodeSourceChips) {
+        SourceTabs(uiState.episodeAvailableAddons, uiState.episodeSourceChips)
     }
+    val orderedAddonNames = tabs.names
     val refreshFocusRequester = remember { FocusRequester() }
     val allFocusRequester = remember { FocusRequester() }
     val addonFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
@@ -276,9 +283,9 @@ private fun EpisodeStreamsView(
     }
     val firstStreamKey = streamKeys.firstOrNull()
     val streamFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    streamFocusRequesters.keys.retainAll(streamKeys.toSet())
-    streamKeys.forEach { key ->
-        streamFocusRequesters.getOrPut(key) { FocusRequester() }
+    remember(streamKeys) {
+        streamFocusRequesters.keys.retainAll(streamKeys.toSet())
+        streamKeys.forEach { key -> streamFocusRequesters.getOrPut(key) { FocusRequester() } }
     }
     var firstCardHasFocus by remember(firstStreamKey) { mutableStateOf(false) }
 
@@ -436,12 +443,12 @@ private fun EpisodeStreamsView(
         )
     }
 
-    Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+    Spacer(modifier = Modifier.height(6.dp))
 
     // --- Filter chips ---
     AnimatedVisibility(
         visible = addonChipsVisible,
-        enter = fadeIn(animationSpec = tween(200)),
+        enter = fadeIn(animationSpec = tween(100)),
         exit = fadeOut(animationSpec = tween(120))
     ) {
         Box(modifier = Modifier.onFocusChanged { chipsHasFocus = it.hasFocus }) {
@@ -528,7 +535,7 @@ private fun EpisodeStreamsView(
         }
     }
 
-    Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+    Spacer(modifier = Modifier.height(6.dp))
 
     // --- Content ---
     when {
@@ -574,7 +581,7 @@ private fun EpisodeStreamsView(
 
                         if (event.nativeKeyEvent.repeatCount > 0) {
                             val now = android.os.SystemClock.uptimeMillis()
-                            if (now - lastKeyRepeatDispatchRef.get() < 112L) return@onKeyEvent true
+                            if (now - lastKeyRepeatDispatchRef.get() < SourceStyle.repeatMs) return@onKeyEvent true
                             lastKeyRepeatDispatchRef.set(now)
                         }
 
@@ -582,42 +589,11 @@ private fun EpisodeStreamsView(
                             userMovedFromFirstResult = true
                         }
 
-                        if (orderedAddonNames.isEmpty()) return@onKeyEvent false
-                        val allOptions = listOf<String?>(null) + orderedAddonNames
-                        val currentIdx = allOptions.indexOf(uiState.episodeSelectedAddonFilter)
-                        when (event.key) {
-                            androidx.compose.ui.input.key.Key.DirectionLeft -> {
-                                if (isRtl) {
-                                    if (currentIdx < allOptions.lastIndex) {
-                                        onAddonFilterSelectedGuarded(allOptions[currentIdx + 1])
-                                        true
-                                    } else { true }
-                                } else {
-                                    if (currentIdx > 0) {
-                                        onAddonFilterSelectedGuarded(allOptions[currentIdx - 1])
-                                        true
-                                    } else {
-                                        true
-                                    }
-                                }
-                            }
-                            androidx.compose.ui.input.key.Key.DirectionRight -> {
-                                if (isRtl) {
-                                    if (currentIdx > 0) {
-                                        onAddonFilterSelectedGuarded(allOptions[currentIdx - 1])
-                                        true
-                                    } else {
-                                        true
-                                    }
-                                } else {
-                                    if (currentIdx < allOptions.lastIndex) {
-                                        onAddonFilterSelectedGuarded(allOptions[currentIdx + 1])
-                                        true
-                                    } else { true }
-                                }
-                            }
-                            else -> false
+                        if (orderedAddonNames.isEmpty() || (event.key != Key.DirectionLeft && event.key != Key.DirectionRight)) {
+                            return@onKeyEvent false
                         }
+                        tabs.step(uiState.episodeSelectedAddonFilter, event.key == Key.DirectionRight, isRtl, ::onAddonFilterSelectedGuarded)
+                        true
                     }
             ) {
                 itemsIndexed(streams, key = { index, _ ->
