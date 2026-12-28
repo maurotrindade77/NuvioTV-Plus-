@@ -4,29 +4,54 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.SeekParameters
 
 /** Player thread only. Positions reported while preparing a seek may just be a masked target. */
-internal class VodSeekObservation {
+internal class VodSeekObservation(private val clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }) {
+    private data class Rewind(val from: Long, val target: Long, val at: Long, val maxSpeed: Float)
+    private var rewind: Rewind? = null
+    private var held: Long? = null
     private var owner: Any? = null
     private var pending = false
-    private var readyPosition: Long? = null
     private var checkpoint: Long? = null
 
     fun tracks(player: Any) = owner === player
     fun awaiting(player: Any) = pending && tracks(player)
 
-    fun request(player: Any, position: Long, ready: Boolean) {
-        if (owner !== player || !pending) checkpoint = position.takeIf { ready }
+    fun request(
+        player: Any, position: Long, ready: Boolean, target: Long = position,
+        sync: SeekSync = SeekSync.EXACT, speed: Float = 1f,
+    ) {
+        if (!tracks(player)) checkpoint = position.takeIf { ready }
+        else if (!pending && ready) checkpoint = confirmed(player, position)
+        rewind = if (sync == SeekSync.PREVIOUS && target >= 0 && target < position)
+            Rewind(position, target, clock(), maxOf(speed, PLAYBACK_SPEEDS.max()))
+        else null
+        held = null
         owner = player
-        readyPosition = null
         pending = true
+    }
+
+    // PREVIOUS_SYNC can land earlier than requested. Even at the fastest supported
+    // speed it cannot already have passed the starting point without enough time.
+    // A stationary rejected sample cannot become evidence just because time passes.
+    private fun contradictsRewind(position: Long): Boolean {
+        val r = rewind ?: return false
+        if (position < r.from) return false
+        val elapsed = (clock() - r.at).coerceAtLeast(0L)
+        return position == held || position - r.target > (elapsed + 1) * r.maxSpeed.toDouble()
     }
 
     fun observe(player: Any, position: Long, ready: Boolean, paused: Boolean): SeekOutcome? {
         if (owner !== player || !ready) return null
-        val previous = readyPosition
+        if (contradictsRewind(position)) {
+            held = position
+            pending = true
+            return null
+        }
+        val previous = checkpoint
         if (pending) {
+            held = null
             pending = false
-            readyPosition = position
-            if (paused) owner = null
+            checkpoint = position
+            if (paused) clear()
             return if (paused) SeekOutcome.PAUSED_READY else SeekOutcome.READY
         }
         if (previous != null && position > previous && !paused) {
@@ -37,12 +62,13 @@ internal class VodSeekObservation {
     }
 
     fun confirmed(player: Any?, position: Long): Long? =
-        if (pending && owner === player) checkpoint else position
+        if (owner === player && (pending || contradictsRewind(position))) checkpoint else position
 
     fun clear() {
         owner = null
+        rewind = null
+        held = null
         pending = false
-        readyPosition = null
         checkpoint = null
     }
 }
@@ -73,14 +99,15 @@ internal fun PlayerRuntimeController.commandSeek(
     val exo = active?.takeUnless { _playbackTimeline.value.isLive }
     if (exo != null) {
         observeVodSeek(exo)
-        vodSeek.request(exo, exo.currentPosition, exo.playbackState == Player.STATE_READY)
         val adjustment = when (sync) {
             SeekParameters.EXACT -> SeekSync.EXACT
             SeekParameters.PREVIOUS_SYNC -> SeekSync.PREVIOUS
             SeekParameters.NEXT_SYNC -> SeekSync.NEXT
             else -> SeekSync.CLOSEST
         }
-        attemptDiagnostics.current(playbackHttpConsent.generation)?.requestSeek(origin, exo.currentPosition,
+        val from = exo.currentPosition
+        vodSeek.request(exo, from, exo.playbackState == Player.STATE_READY, target, adjustment, exo.playbackParameters.speed)
+        attemptDiagnostics.current(playbackHttpConsent.generation)?.requestSeek(origin, from,
             target, adjustment, !exo.playWhenReady)
     }
     seekPlaybackTo(target, sync, exact)
