@@ -133,6 +133,7 @@ internal fun PlaybackRecoveryFailure.canRetryLiveSegment(
 
 /** A successful prepare can end an incident, but cannot refund that source's requests. */
 internal class PlaybackRecoverySession {
+    val renewals = PlaybackRenewals()
     var episode = EpisodeOpening()
         private set
     var lookup: LivePlaylistLookup? = null

@@ -293,7 +293,6 @@ class PlayerRuntimeController(
     }
 
     internal val sourceRenewalBudget = SourceRenewalBudget()
-    internal val playbackRenewals = PlaybackRenewals()
     internal val playbackRecoverySession = PlaybackRecoverySession()
     internal var lastExoSeekAtMs: Long? = null
     internal var playbackRecovery: PlaybackRecoveryIncident? = null

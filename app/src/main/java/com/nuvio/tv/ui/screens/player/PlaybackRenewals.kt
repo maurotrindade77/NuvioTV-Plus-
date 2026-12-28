@@ -7,7 +7,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 
-/** One controller only. No result cache and no sharing across installations or policies. */
+/** One recovery session only. No result cache and no sharing across installations or policies. */
 internal class PlaybackRenewals {
     private data class Key(val request: RejectedAddonSource, val generation: Long,
                            val command: Long, val policy: Any, val network: Any?)
@@ -46,7 +46,7 @@ internal suspend fun PlayerRuntimeController.renewSelectedAddon(request: Rejecte
         mode.state.value.policy === policy && currentPlaybackNetwork(context) == network &&
         currentStreamUrl == request.url && profileId == request.profileId &&
         currentAddonSourceKey == request.addonSourceKey
-    val result = playbackRenewals.run(scope, request, attempt, serial, policy, network) {
+    val result = playbackRecoverySession.renewals.run(scope, request, attempt, serial, policy, network) {
         if (current()) streamRepository.renewRejectedSource(request) else AddonSourceRenewal()
     }
     return if (current()) result else AddonSourceRenewal()
