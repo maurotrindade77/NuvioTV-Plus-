@@ -196,6 +196,7 @@ data class PlayerUiState(
     val partyBehindMs: Long? = null,
     // Stream sources side panel (for switching streams during playback)
     val showSourcesPanel: Boolean = false,
+    val interruptedSwitch: InterruptedSwitch? = null,
     val liveSourceReturn: LiveSourceReturn? = null,
     val canSkipLiveRepeat: Boolean = false,
     val isLoadingSourceStreams: Boolean = false,

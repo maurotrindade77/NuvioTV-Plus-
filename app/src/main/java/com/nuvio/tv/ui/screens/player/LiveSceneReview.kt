@@ -8,12 +8,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal class LiveSceneOffer(val stream: Stream, val proof: HlsSceneAudit.Evidence,
                               val until: Long, val valid: () -> Boolean)
 
-internal class CheckedLiveSwitch(val positionMs: Long, val transfer: HlsSourceHandoff)
+internal class CheckedLiveSwitch(val positionMs: Long, val transfer: HlsSourceHandoff) {
+    var accepted = false
+}
 
 /** Called synchronously from the dialog on the application thread. Do not
  * cancel recovery, change the session or release the player on rejection. */
@@ -41,8 +44,9 @@ internal fun PlayerRuntimeController.switchCheckedLiveSource(target: Stream): Bo
     currentLog()?.sourceRequested()
     incidents.invalidate("USER SOURCE")
     onUserInteraction()
-    commitLiveSelection(target,offer,CheckedLiveSwitch(position,transfer))
-    return true
+    val checked = CheckedLiveSwitch(position,transfer)
+    commitLiveSelection(target,offer,checked)
+    return checked.accepted
 }
 
 internal fun PlayerRuntimeController.commitLiveSelection(target: Stream, offer: LiveSceneOffer?,
@@ -50,11 +54,15 @@ internal fun PlayerRuntimeController.commitLiveSelection(target: Stream, offer: 
     val returning = _uiState.value.liveSourceReturn?.resolve(_uiState.value) === target
     if (_uiState.value.isLive) currentLog()?.observation(
         "SCENE SELECT return=$returning checked=${checked != null} offered=${offer != null}")
+    if (checked == null) beginLiveSelection(target)
+    switchToSourceStream(target, manual = true, review = offer, checked = checked)
+}
+
+internal fun PlayerRuntimeController.beginLiveSelection(target: Stream) {
     liveSceneOffer = null
     newPlaybackCommand(replace = true)
     markPlaybackAttempt(AttemptEvent.CONFIRM_SOURCE)
     beginStreamFallbackSession(target, _uiState.value.sourceFallbackCandidates())
-    switchToSourceStream(target, manual = true, review = offer, checked = checked)
 }
 
 /** Owned by the confirmation dialog. No player, no seek and no waiting for a result on OK. */
@@ -112,7 +120,9 @@ internal suspend fun PlayerRuntimeController.reviewLiveScene(target: Stream, upd
         val result = coroutineScope {
             val work = async(Dispatchers.IO) { probe.run(from) }
             try {
-                while (!work.isCompleted && probe.active() && valid()) delay(50)
+                while (!work.isCompleted && probe.active() && valid()) {
+                    withTimeoutOrNull(50L) { work.join() }
+                }
                 if (!work.isCompleted) probe.cancel()
                 work.await()
             } finally {
@@ -131,6 +141,8 @@ internal suspend fun PlayerRuntimeController.reviewLiveScene(target: Stream, upd
                 proof.current(window,current) && proof.safe(window,current.offsetUs))
         }
         outcome = if (fresh()) result.status else Status.EXPIRED
+        if (outcome == Status.UNIQUE && !HlsSceneProbe.canCommit(until, SystemClock.elapsedRealtime()))
+            outcome = Status.EXPIRED
         if (outcome == Status.UNIQUE && proof != null && probe.immutable &&
             manifest.multivariantPlaylist.variants.size == 1) {
             offered = LiveSceneOffer(target,proof,until,::fresh)
@@ -151,7 +163,8 @@ internal suspend fun PlayerRuntimeController.reviewLiveScene(target: Stream, upd
             val m = player.currentManifest as? HlsManifest ?: break
             val current = overlap.origin(m,player.currentPosition) ?: break
             if (!from.same(current) || offered?.valid?.invoke() == false) break
-            delay(100)
+            if (offered != null && !HlsSceneProbe.canCommit(offered.until, SystemClock.elapsedRealtime())) break
+            delay(if (offered == null) 100L else (offered.until - SystemClock.elapsedRealtime() - 799L).coerceIn(1L, 50L))
         }
         if (outcome == Status.UNIQUE || outcome == Status.SHORT_TAIL) {
             currentLog()?.observation("SCENE LAPSED ageMs=" + (SystemClock.elapsedRealtime()-probe.started))

@@ -293,12 +293,13 @@ class PlayerRuntimeController(
     }
 
     internal val sourceRenewalBudget = SourceRenewalBudget()
+    internal val playbackRenewals = PlaybackRenewals()
     internal val playbackRecoverySession = PlaybackRecoverySession()
     internal var lastExoSeekAtMs: Long? = null
     internal var playbackRecovery: PlaybackRecoveryIncident? = null
     internal var liveSceneOffer: LiveSceneOffer? = null
     internal var liveRepeat: LiveRepeat? = null
-    internal var commandSerial = 0L
+    @Volatile internal var commandSerial = 0L
     internal var sourceRenewalJob: Job? = null
 
     /** URL picked by auto source selection; only this source falls back to the next match on failure. */
@@ -615,7 +616,7 @@ class PlayerRuntimeController(
     internal var nextEpisodePreloadTriggered: Boolean = false
     internal var userPausedManually = false
 
-    internal var isInBackground: Boolean = false
+    @Volatile internal var isInBackground: Boolean = false
     internal var releaseDecoderOnBackground: Boolean = false
     internal var pendingBackgroundCrashRecovery: Boolean = false
     internal var backgroundCrashSavedPositionMs: Long = 0L

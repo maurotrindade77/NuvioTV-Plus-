@@ -771,3 +771,29 @@ internal fun PlayerUiState.playingLabel(): String? {
     return listOfNotNull(currentStreamAddonName, currentStreamName, observed)
         .mapNotNull { com.nuvio.tv.ui.screens.stream.safeSourceText(it) }.joinToString(" · ").ifBlank { null }
 }
+
+@Composable
+internal fun InterruptedSwitchDialog(
+    state: PlayerUiState, choice: InterruptedSwitch, exit: () -> Unit, select: (Boolean) -> Unit
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = exit) {
+        val safe = remember { FocusRequester() }
+        val previous = choice.resolve(state, true)
+        Column(Modifier.width(440.dp).clip(RoundedCornerShape(20.dp))
+            .background(NuvioTheme.colors.BackgroundElevated).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(stringResource(R.string.live_checked_interrupted),
+                style = MaterialTheme.typography.bodyLarge, color = NuvioTheme.colors.TextPrimary)
+            if (previous != null) {
+                DialogButton(stringResource(R.string.live_return_source), { select(true) },
+                    isPrimary = true, modifier = Modifier.focusRequester(safe))
+            }
+            if (choice.resolve(state, false) != null) {
+                DialogButton(stringResource(R.string.live_change_accept), { select(false) }, isPrimary = false)
+            }
+            DialogButton(stringResource(R.string.live_checked_exit), exit, isPrimary = false,
+                modifier = if (previous == null) Modifier.focusRequester(safe) else Modifier)
+        }
+        LaunchedEffect(choice,previous) { safe.requestFocus() }
+    }
+}

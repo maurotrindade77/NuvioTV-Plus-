@@ -906,7 +906,7 @@ private suspend fun PlayerRuntimeController.renewPlaybackRecoverySource(
                 val result = directDebridResolver.resolveToPlayableStream(candidate, request.season, request.episode, forceRefresh = true)
                 return (result as? DirectDebridPlayableResult.Success)?.stream
             }
-            if (prepared == null) renewEquivalentPlaybackSource(streamRepository, lookup, identity, ::resolve)
+            if (prepared == null) resolveEquivalentPlaybackSource(renewSelectedAddon(lookup), lookup, identity, ::resolve)
             else resolveEquivalentPlaybackSource(prepared, lookup, identity, ::resolve)
         }
         result ?: RenewedPlaybackSource(null, AddonSourceRenewal(retryable = true))

@@ -34,7 +34,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     } else {
         cancelPlaybackSourceRenewal()
     }
-    _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false, liveSourceReturn = null) }
+    _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false, liveSourceReturn = null, interruptedSwitch = null) }
     if (flushPlaybackState) {
         cancelStreamFallback()
         sourceStreamsScope?.cancel()

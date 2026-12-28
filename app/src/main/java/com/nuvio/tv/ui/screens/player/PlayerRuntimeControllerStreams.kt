@@ -806,7 +806,7 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
     }
 }
 
-private fun PlayerRuntimeController.persistSelectedStreamForReuse(
+internal fun PlayerRuntimeController.persistSelectedStreamForReuse(
     stream: Stream,
     url: String,
     headers: Map<String, String>
@@ -1064,6 +1064,25 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         stream.behaviorHints?.proxyHeaders?.request
     )
 
+    if (checked != null) {
+        // The old player still owns the output. Check again after snapshotting preferences.
+        if (review == null || liveSceneOffer !== review || !review.valid() ||
+            !HlsSceneProbe.canCommit(review.until, android.os.SystemClock.elapsedRealtime())) {
+            currentLog()?.observation("SCENE KEEP reason=COMMIT_EXPIRED")
+            return
+        }
+        beginLiveSelection(stream)
+        val serial = commandSerial
+        val state = _uiState.value
+        checked.transfer.checkedTarget = stream
+        checked.transfer.checkedOpening = CheckedOpening(review.until) {
+            val now = _uiState.value
+            !isInBackground && commandSerial == serial && state.selectorProfile == now.selectorProfile &&
+                state.currentVideoId == now.currentVideoId && state.sourceGeneration == now.sourceGeneration &&
+                now.currentStreamUrl == url && now.sourceAllStreams.any { it === stream }
+        }
+        checked.accepted = true
+    }
     resetLoadingOverlayForNewStream()
     val sourceLog = if (renewalResume == null) currentLog() else null
     if (renewalResume == null) endHttpPlaybackSource()
@@ -1078,8 +1097,10 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     )
     val playbackUrl = currentStreamUrl
     val playbackHeaders = currentHeaders
-    persistSelectedStreamForReuse(stream = stream, url = playbackUrl, headers = playbackHeaders)
-    persistStreamRouteState(stream, isTorrent = false)
+    if (checked == null) {
+        persistSelectedStreamForReuse(stream = stream, url = playbackUrl, headers = playbackHeaders)
+        persistStreamRouteState(stream, isTorrent = false)
+    }
 
     // Reset stream-state error flags for the new stream.
     hasRetriedCurrentStreamAfter416 = false

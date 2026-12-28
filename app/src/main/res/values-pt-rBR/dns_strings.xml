@@ -41,4 +41,6 @@
     </plurals>
     <string name="dns_show_all">Ver todos</string>
     <string name="dns_show_less">Ver menos</string>
+    <string name="live_checked_interrupted">A cena não pôde ser confirmada ao abrir a nova fonte. Reabrir a fonte anterior pode levar alguns segundos ou mudar a cena.</string>
+    <string name="live_checked_exit">Sair do player</string>
 </resources>

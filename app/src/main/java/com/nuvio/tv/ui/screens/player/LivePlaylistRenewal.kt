@@ -148,7 +148,7 @@ internal fun PlayerRuntimeController.onLivePlaylistRejected(
             if (!valid() || player.totalBufferedDuration < 1_000L ||
                 !session.reserveLookup(SystemClock.elapsedRealtime())) return@launch
             currentLog()?.transport("HLS LOOKUP bufferMs=" + player.totalBufferedDuration)
-            val result = withTimeoutOrNull(12_000L) { streamRepository.renewRejectedSource(request) } ?: return@launch
+            val result = withTimeoutOrNull(12_000L) { renewSelectedAddon(request) } ?: return@launch
             val now = SystemClock.elapsedRealtime()
             if (session.lookup !== stage) return@launch
             session.deferForServer(now, result.retryAfterMs)

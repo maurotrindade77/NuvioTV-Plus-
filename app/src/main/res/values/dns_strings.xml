@@ -41,4 +41,6 @@
     </plurals>
     <string name="dns_show_all">Show all</string>
     <string name="dns_show_less">Show less</string>
+    <string name="live_checked_interrupted">The scene could not be verified while opening the new source. Reopening the previous source may take a moment or change the scene.</string>
+    <string name="live_checked_exit">Exit player</string>
 </resources>

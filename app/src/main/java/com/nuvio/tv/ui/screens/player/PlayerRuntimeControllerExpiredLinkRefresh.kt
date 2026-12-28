@@ -4,6 +4,8 @@ import android.util.Log
 import android.os.SystemClock
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.domain.repository.RejectedAddonSource
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -55,7 +57,8 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(
     val request = currentSourceStreamsRequest() ?: return false
     val addonName = currentAddonName?.takeIf(String::isNotBlank) ?: return false
     val httpGeneration = playbackHttpConsent.generation
-    fun isCurrent() = playbackHttpConsent.generation == httpGeneration && currentStreamUrl == failedUrl &&
+    val serial = commandSerial
+    fun isCurrent() = serial == commandSerial && playbackHttpConsent.generation == httpGeneration && currentStreamUrl == failedUrl &&
         currentSourceStreamsRequest() == request
 
     if (!sourceRenewalBudget.reserve(manual = false, now = SystemClock.elapsedRealtime())) return false
@@ -70,15 +73,26 @@ internal fun PlayerRuntimeController.tryRefreshExpiredLinkAfterError(
         showRecoveryOverlay()
         streamCacheKey?.let { streamLinkCacheDataStore.removeRejected(profileId, it, failedUrl, rejectedAt) }
         if (!isCurrent()) return@launch
-        loadSourceStreams(forceRefresh = true)
-
+        // Prefer the known installation on MPV too. Preserve the general path for
+        // older links without installation identity and leave manual reload alone.
+        val key = expected.addonKey
         var candidate: Stream? = null
-        for (poll in 0 until CACHED_LINK_REFRESH_POLL_COUNT) {
+        if (!key.isNullOrBlank()) {
+            val rejected = RejectedAddonSource(profileId, request.type, request.videoId, request.season,
+                request.episode, addonName, key, failedUrl)
+            val renewed = withTimeoutOrNull(12_000L) { renewSelectedAddon(rejected) }
             if (!isCurrent()) return@launch
-            val sources = _uiState.value
-            candidate = findCachedSourceRefreshCandidate(sources.sourceAllStreams, failedUrl, expected)
-            if (candidate != null || sourceStreamsFetchCompleted) break
-            delay(CACHED_LINK_REFRESH_POLL_INTERVAL_MS)
+            if (renewed?.networkResponse == true) {
+                candidate = findCachedSourceRefreshCandidate(renewed.streams, failedUrl, expected)
+            }
+        } else {
+            loadSourceStreams(forceRefresh = true)
+            for (poll in 0 until CACHED_LINK_REFRESH_POLL_COUNT) {
+                if (!isCurrent()) return@launch
+                candidate = findCachedSourceRefreshCandidate(_uiState.value.sourceAllStreams, failedUrl, expected)
+                if (candidate != null || sourceStreamsFetchCompleted) break
+                delay(CACHED_LINK_REFRESH_POLL_INTERVAL_MS)
+            }
         }
 
         val refreshed = candidate?.let { found ->

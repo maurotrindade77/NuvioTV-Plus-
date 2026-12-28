@@ -71,7 +71,8 @@ internal class HlsLiveOverlap {
     // On the playback thread Media3 publishes the playlist before the next
     // load. The application callback may arrive after the whole TS body.
     // Only a matching applied identity can later supply a capture.
-    fun observeFirstTimeline(child: MediaSource): MediaSource {
+    fun observeFirstTimeline(child: MediaSource, guard: CheckedOpening? = null): MediaSource {
+        val required = if (guard != null) checkNotNull(incoming?.reverse) else null
         if (incoming == null && !live) return child
         return object : WrappingMediaSource(child) {
             private var window: HlsReturnWindow? = null
@@ -90,7 +91,7 @@ internal class HlsLiveOverlap {
 
             override fun createPeriod(id: MediaSource.MediaPeriodId, allocator: Allocator, startPositionUs: Long): MediaPeriod {
                 val current = window
-                val reverse = incoming?.reverse
+                val reverse = required ?: incoming?.reverse
                 val initial = first
                 first = false
                 if (initial && !id.isAd && reverse != null && current?.playlist != null &&
@@ -99,16 +100,24 @@ internal class HlsLiveOverlap {
                         ?: reverse.naturalReadUs(current.playlist,current.defaultUs)
                     if (start != null) {
                         val at = current.offsetUs + start
-                        return HlsReturnPeriod(super.createPeriod(id,allocator,at),reverse,at,current)
+                        return HlsReturnPeriod(super.createPeriod(id,allocator,at),reverse,at,current,guard)
                             .also { period = it }
                     }
+                }
+                if (guard != null && required != null && guard.decision != "OPEN") {
+                    // No group, ambiguous window or expired before open. Keep the samples held
+                    // until the application thread disposes the rejected attempt.
+                    guard.reject("NO_PERIOD")
+                    val child = super.createPeriod(id,allocator,startPositionUs)
+                    return HlsReturnPeriod(child,required,startPositionUs,
+                        current ?: HlsReturnWindow(null,0,0),guard).also { period = it }
                 }
                 return super.createPeriod(id,allocator,startPositionUs)
             }
 
             override fun releasePeriod(mediaPeriod: MediaPeriod) {
-                if (mediaPeriod === period) {
-                    period = null
+                if (mediaPeriod is HlsReturnPeriod) {
+                    if (mediaPeriod === period) period = null
                     super.releasePeriod(mediaPeriod.child)
                 } else super.releasePeriod(mediaPeriod)
             }

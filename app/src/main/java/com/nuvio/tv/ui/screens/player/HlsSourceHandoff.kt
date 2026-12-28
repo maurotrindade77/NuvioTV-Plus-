@@ -15,6 +15,8 @@ internal class HlsSourceHandoff private constructor(
     private val deliberate: Boolean,
     val proof: HlsLiveOverlap.Proof?,
 ) {
+    var checkedOpening: CheckedOpening? = null
+    var checkedTarget: com.nuvio.tv.domain.model.Stream? = null
     var returnOption: LiveSourceReturn? = null
 
     private var captured: HlsSceneAudit.Origin? = null

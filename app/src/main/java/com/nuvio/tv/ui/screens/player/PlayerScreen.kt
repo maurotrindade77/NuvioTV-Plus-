@@ -1607,7 +1607,12 @@ fun PlayerScreen(
 
         // Error state
         val failedVod = controller.failedVod.takeIf { uiState.playbackWait == PlaybackWait.FAILED }
-        if (uiState.error != null && !(failedVod != null && uiState.showSourcesPanel)) {
+        val interrupted = uiState.interruptedSwitch
+        if (uiState.error != null && interrupted != null) {
+            InterruptedSwitchDialog(uiState, interrupted, exitPlayerFromError) { back ->
+                controller.resumeInterruptedSwitch(interrupted, back)
+            }
+        } else if (uiState.error != null && !(failedVod != null && uiState.showSourcesPanel)) {
             val httpOffer = uiState.httpPlaybackOffer
             ErrorOverlay(
                 message = uiState.error!!,

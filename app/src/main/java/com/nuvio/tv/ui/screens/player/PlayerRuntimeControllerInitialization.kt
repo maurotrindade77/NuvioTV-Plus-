@@ -215,6 +215,11 @@ internal fun PlayerRuntimeController.initializePlayer(
     if (!keepPlaybackRecovery) cancelPlaybackSourceRenewal()
     attemptDiagnostics.close()
     val httpAttempt = playbackHttpConsent.beginAttempt()
+    val opening = liveHandoff?.checkedOpening
+    if (opening != null) {
+        watchCheckedOpening(opening, httpAttempt, liveHandoff.returnOption, checkNotNull(liveHandoff.checkedTarget))
+        if (!opening.pending()) return
+    }
     userPausedManually = playbackRecovery?.paused ?: startPaused
     pendingPreviewSeekPosition = null
     _uiState.update { it.copy(httpPlaybackOffer = null) }
@@ -294,6 +299,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                 effectiveInternalPlayerEngine = resolveAutoInternalPlayerEngine()
             }
             if (httpAttempt != playbackHttpConsent.generation) return@launch
+            if (opening != null && (tunnelingActive || effectiveInternalPlayerEngine == InternalPlayerEngine.MVP_PLAYER ||
+                    !opening.pending())) {
+                opening.reject("MODE")
+                return@launch
+            }
             val mediaHttp = if (effectiveInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER) {
                 prepareUsageVisit()
                 attemptDiagnostics.open(httpAttempt, AttemptEngine.MEDIA3, mediaAttemptDns(url))
@@ -386,6 +396,11 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
             mpvInitializationInProgress = false
             val exoAttempt = checkNotNull(mediaHttp)
+            if (liveHandoff != null) currentLog()?.phase(SourceTiming.Phase.SETTINGS)
+            if (opening != null && (exoAttempt.hls == null || !opening.pending())) {
+                opening.reject("NO_OBSERVER")
+                return@launch
+            }
             exoAttempt.observeTransfers(usageAttempt(url, media3 = true))
 
             // ── ExoPlayer Dolby Vision Logic (mode-driven via Dv7HandlingMode) ──
@@ -1246,7 +1261,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 fun alignBeforeReady() {
                     val transfer = handoff ?: return
                     // A guarded period handles its own discontinuity before either renderer reads.
-                    if (transfer.proof?.reverse?.claimed == true) return
+                    if (opening != null || transfer.proof?.reverse?.claimed == true) return
                     if (commandSerial != switchCommand || _exoPlayer !== this || isReleasingPlayer ||
                         !playbackHttpConsent.isCurrent(exoAttempt) || isInBackground ||
                         playbackState != Player.STATE_BUFFERING || !isCurrentMediaItemLive ||
@@ -1280,6 +1295,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
                     exoAttempt.hls?.repair?.overlap?.expect(proof)
                 }
+                if (opening != null && (initialResumePosition > 0L || !opening.pending())) {
+                    opening.reject("RESUME")
+                    return@launch
+                }
                 val initialMediaSource = mediaSourceFactory.createMediaSource(
                     context = context,
                     url = url,
@@ -1297,7 +1316,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                     httpAccess = exoAttempt.access,
                     reads = exoAttempt.reads,
                     hlsRepair = exoAttempt.hls?.repair,
-                ).let { child -> exoAttempt.hls?.repair?.overlap?.observeFirstTimeline(child) ?: child }
+                ).let { child ->
+                    val overlap = exoAttempt.hls?.repair?.overlap
+                    if (opening != null) checkNotNull(overlap)
+                    overlap?.observeFirstTimeline(child, opening) ?: child
+                }
 
                 if (initialResumePosition > 0L) {
                     setMediaSource(initialMediaSource, initialResumePosition)
@@ -1322,6 +1345,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.attach(this, context)
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.mark(currentStreamUrl, "prepare")
                 observeLiveAttempt(this, httpAttempt)
+                if (liveHandoff != null) currentLog()?.phase(SourceTiming.Phase.PREPARE)
                 prepare()
                 watchEpisodeOpening(this, exoAttempt)
 
@@ -1844,6 +1868,10 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (windowRecovery.failed || !playbackHttpConsent.isCurrent(exoAttempt) ||
                             _exoPlayer !== this@apply || isReleasingPlayer ||
                             url != currentStreamUrl || headers != currentHeaders) return
+                        if (opening != null && opening.decision != "OPEN") {
+                            opening.reject("PLAYER")
+                            return
+                        }
                         val redirect = error.findCause<MediaRedirectFailure>()
                         val failedGeneration = redirect?.httpAccess?.generation
                         if (failedGeneration != null && failedGeneration != httpAttempt) return
@@ -2500,6 +2528,10 @@ internal fun PlayerRuntimeController.initializePlayer(
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             if (httpAttempt != playbackHttpConsent.generation) return@launch
+            if (opening != null && opening.decision != "OPEN") {
+                opening.reject("INITIALIZATION")
+                return@launch
+            }
             if (e !is kotlinx.coroutines.CancellationException &&
                 returnToFeatureAfterExtraFailure(e.message ?: e.javaClass.simpleName)
             ) {

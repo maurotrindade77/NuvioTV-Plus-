@@ -36,7 +36,8 @@ internal class HlsReturnPeriod(
     val child: MediaPeriod,
     private val reverse: HlsReverseOverlap,
     private val startUs: Long,
-    private var window: HlsReturnWindow
+    private var window: HlsReturnWindow,
+    private val guard: CheckedOpening? = null
 ) : MediaPeriod by child {
     private var pending = true
     private var selected = false
@@ -80,18 +81,31 @@ internal class HlsReturnPeriod(
     }
 
     override fun readDiscontinuity(): Long {
+        if (pending && guard != null && !guard.pending()) return C.TIME_UNSET
         val change = child.readDiscontinuity()
         if (!pending) return change
         if (change != C.TIME_UNSET) invalid = true
         val target = reverse.resolveUs(window.playlist.takeUnless { invalid }, window.defaultUs)
             ?: return C.TIME_UNSET
-        val actual = child.seekToUs(window.offsetUs + target)
+        val requested = window.offsetUs + target
+        if (guard != null && reverse.admission != "CONFIRMED") {
+            guard.reject("UNPROVEN")
+            return C.TIME_UNSET
+        }
+        val actual = child.seekToUs(requested)
+        if (guard != null && !guard.confirm(reverse.admission == "CONFIRMED", requested, actual))
+            return C.TIME_UNSET
         pending = false
         return actual
     }
 
     // A user seek supersedes the provisional read. No future callback can seek back.
     override fun seekToUs(positionUs: Long): Long {
+        if (pending && guard != null) {
+            guard.reject("SEEK")
+            reverse.interrupt()
+            return positionUs
+        }
         if (pending) reverse.interrupt()
         pending = false
         return child.seekToUs(positionUs)
