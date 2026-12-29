@@ -1,0 +1,37 @@
+{
+  "Debug": {
+    "C47": 4344,
+    "C48": 4353,
+    "new": 9,
+    "newMethods": [
+      "cooldownIsRemovedOnlyFromFirstEmptyBuild",
+      "latestPublishedReferenceDoesNotExpandProbeBudget",
+      "openingSamplesNeverBackfillOrContinuePastWindow",
+      "staleOrMaliciousGuideCannotSupplyEvents",
+      "linksRequireInstalledAndCompatibleOrigin",
+      "rollingLimitAndFailureBackoff",
+      "footballExcludesNflAndDistinguishesReplays",
+      "coalescesHttpAndRevalidatesThenHonorsRetryAfter",
+      "oneMatchTwoStationsLocalDayAndPreciseNumbers"
+    ]
+  },
+  "Release": {
+    "C47": 975,
+    "C48": 984,
+    "new": 9,
+    "newMethods": [
+      "cooldownIsRemovedOnlyFromFirstEmptyBuild",
+      "latestPublishedReferenceDoesNotExpandProbeBudget",
+      "openingSamplesNeverBackfillOrContinuePastWindow",
+      "staleOrMaliciousGuideCannotSupplyEvents",
+      "linksRequireInstalledAndCompatibleOrigin",
+      "rollingLimitAndFailureBackoff",
+      "footballExcludesNflAndDistinguishesReplays",
+      "coalescesHttpAndRevalidatesThenHonorsRetryAfter",
+      "oneMatchTwoStationsLocalDayAndPreciseNumbers"
+    ]
+  },
+  "skipped": [
+    "live test real extensionless debrid MP4 URL detects frame rate"
+  ]
+}

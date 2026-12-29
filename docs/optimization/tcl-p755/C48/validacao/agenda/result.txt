@@ -1,0 +1,3 @@
+HTTP 503 Retry-After 0, 3600 chamadas, 12 ciclos simulados, 4 consultas
+32 grupos independentes de 24 chamadas, 32 consultas
+Cancelamento durante a leitura e na fila, 12 leitores finais com dados, 1 consulta
