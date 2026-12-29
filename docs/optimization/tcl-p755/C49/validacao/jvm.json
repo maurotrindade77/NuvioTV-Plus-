@@ -1,0 +1,41 @@
+{
+  "Debug": {
+    "C48": 4353,
+    "C49": 4364,
+    "new": 11,
+    "newMethods": [
+      "manualTargetMustBeAvailableAndPreserveKnownOrigin",
+      "cancelledReplacedOrDisabledSearchCannotPopulateIndex",
+      "exactChannelCacheNeverCrossesProfilesOriginsOrSeries",
+      "undoKeepsStarRemovalDoesNotRestoreStarAndOtherAccountCannotReadIt",
+      "shortStationNamesHaveWordBoundariesAndNumbersAreDistinct",
+      "validatedCardRemainsActionableBeforeMetaReturns",
+      "competitionPlacementKeepsTheSameMatchButNeverMergesDifferentSlotsOrReplays",
+      "oldLibraryMixedProfileRequiresConfirmationAndPreservesOriginals",
+      "submittedSearchFeedsSportsAndRetainsBothProviderVariants",
+      "slowMetadataDoesNotGateLocalEligibilityAndSharesConcurrentReads",
+      "noSeriesFallbackOrSpeculativeSecondOriginWhenChannelMissing"
+    ]
+  },
+  "Release": {
+    "C48": 984,
+    "C49": 995,
+    "new": 11,
+    "newMethods": [
+      "manualTargetMustBeAvailableAndPreserveKnownOrigin",
+      "cancelledReplacedOrDisabledSearchCannotPopulateIndex",
+      "exactChannelCacheNeverCrossesProfilesOriginsOrSeries",
+      "undoKeepsStarRemovalDoesNotRestoreStarAndOtherAccountCannotReadIt",
+      "shortStationNamesHaveWordBoundariesAndNumbersAreDistinct",
+      "validatedCardRemainsActionableBeforeMetaReturns",
+      "competitionPlacementKeepsTheSameMatchButNeverMergesDifferentSlotsOrReplays",
+      "oldLibraryMixedProfileRequiresConfirmationAndPreservesOriginals",
+      "submittedSearchFeedsSportsAndRetainsBothProviderVariants",
+      "slowMetadataDoesNotGateLocalEligibilityAndSharesConcurrentReads",
+      "noSeriesFallbackOrSpeculativeSecondOriginWhenChannelMissing"
+    ]
+  },
+  "skipped": [
+    "live test real extensionless debrid MP4 URL detects frame rate"
+  ]
+}

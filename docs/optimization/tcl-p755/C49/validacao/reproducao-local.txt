@@ -1,0 +1,14 @@
+GE TV / Busca local antes da consulta: [ge tv, Ge TV]
+GE TV / agenda após consulta explícita simulada: {BestCine=2, Fênix=1}
+ESPN 4 / apenas o catálogo atual: [BestCine]
+ESPN 4 / com retorno de busca exato: [BestCine, Fênix]
+ESPN / sem número: [ESPN]
+Biblioteca (com série legítima para controle) antes: [(MOVIES, 1), (SERIES, 7), (CHANNELS, 1)]
+Biblioteca após confirmação e releitura: [(MOVIES, 1), (SERIES, 1), (CHANNELS, 7)]
+claro.gz: 202 eventos, 9 no horário, {Basquete=18, Outros=82, Futebol=102}
+  Tottenham Hotspur x Brighton & Hove Albion | Campeonato Inglês | Futebol | [ESPN 4] | reprise=false
+  Real Madrid x Dubai | Euroliga de Basquete | Basquete | [Xsports] | reprise=false
+diagnostico49/claro-agora.gz: 145 eventos, 10 no horário, {Outros=54, Futebol=77, Basquete=14}
+  Final: Palmeiras x Estudiantes | Copa Libertadores da América | Futebol | [GE TV] | reprise=false
+  Tottenham Hotspur x Brighton & Hove Albion | Campeonato Inglês | Futebol | [ESPN 4] | reprise=false
+  Real Madrid x Dubai | Euroliga de Basquete | Basquete | [Xsports] | reprise=false
