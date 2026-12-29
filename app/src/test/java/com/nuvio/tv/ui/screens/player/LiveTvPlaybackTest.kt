@@ -156,8 +156,12 @@ class LiveTvPlaybackTest {
             assertNull(vm.guide.search.results)
             vm.searchPage(false)
             advanceUntilIdle()
+            // The index runs on Dispatchers.Default, outside the virtual test scheduler.
+            // Wait for the completed state, never for a fixed amount of wall time.
+            while (vm.guide.search.loading) withContext(Dispatchers.Default) { yield() }
             assertEquals("ESPN",requests.last().third["search"])
             assertEquals(1,vm.guide.search.results!!.items.size)
+            assertEquals("sports-0", vm.guide.visited.single().channel.id)
             assertEquals(2,requests.size)
             repeat(2) { vm.searchPage(true) }
             runCurrent()
@@ -170,6 +174,7 @@ class LiveTvPlaybackTest {
             while (vm.guide.profile != 2) withContext(Dispatchers.Default) { yield() }
             advanceUntilIdle()
             assertEquals("",vm.guide.search.query)
+            assertTrue(vm.guide.visited.isEmpty())
             assertNull(vm.guide.search.results)
             assertEquals(3,requests.size)
         } finally {
