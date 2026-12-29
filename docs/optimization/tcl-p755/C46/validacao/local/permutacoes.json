@@ -1,0 +1,144 @@
+{
+  "C45": {
+    "seis": {
+      "cenarios": 720,
+      "consultas": [
+        24,
+        24.0,
+        24
+      ],
+      "canceladas": [
+        12,
+        12.0,
+        12
+      ],
+      "simultaneas": [
+        3,
+        3.0,
+        3
+      ],
+      "sucessos": [
+        6,
+        6.0,
+        6
+      ]
+    },
+    "falha0": {
+      "cenarios": 720,
+      "consultas": [
+        18,
+        18.5,
+        20
+      ],
+      "canceladas": [
+        9,
+        10.0,
+        12
+      ],
+      "simultaneas": [
+        3,
+        3.0,
+        3
+      ],
+      "sucessos": [
+        5,
+        5.0,
+        5
+      ]
+    },
+    "unica": {
+      "cenarios": 720,
+      "consultas": [
+        18,
+        24.5,
+        25
+      ],
+      "canceladas": [
+        11,
+        12.0,
+        12
+      ],
+      "simultaneas": [
+        3,
+        3.0,
+        3
+      ],
+      "sucessos": [
+        5,
+        6.0,
+        6
+      ]
+    }
+  },
+  "C46": {
+    "seis": {
+      "cenarios": 720,
+      "consultas": [
+        6,
+        6.0,
+        6
+      ],
+      "canceladas": [
+        0,
+        0.0,
+        0
+      ],
+      "simultaneas": [
+        3,
+        3.0,
+        3
+      ],
+      "sucessos": [
+        6,
+        6.0,
+        6
+      ]
+    },
+    "falha0": {
+      "cenarios": 720,
+      "consultas": [
+        6,
+        6.0,
+        6
+      ],
+      "canceladas": [
+        0,
+        0.0,
+        0
+      ],
+      "simultaneas": [
+        3,
+        3.0,
+        3
+      ],
+      "sucessos": [
+        5,
+        5.0,
+        5
+      ]
+    },
+    "unica": {
+      "cenarios": 720,
+      "consultas": [
+        7,
+        7.0,
+        7
+      ],
+      "canceladas": [
+        0,
+        0.0,
+        0
+      ],
+      "simultaneas": [
+        3,
+        3.0,
+        3
+      ],
+      "sucessos": [
+        6,
+        6.0,
+        6
+      ]
+    }
+  }
+}
