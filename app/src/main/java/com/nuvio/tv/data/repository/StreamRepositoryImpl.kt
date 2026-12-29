@@ -130,7 +130,8 @@ class StreamRepositoryImpl @Inject constructor(
         priorityBingeGroup: String?,
         preferredPluginOnly: Boolean,
         continuePluginOnly: Boolean,
-        contentId: String?
+        contentId: String?,
+        onlyOrigin: String?,
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
         val initialProfile = profileManager.activeProfileId.value
         do {
@@ -138,13 +139,15 @@ class StreamRepositoryImpl @Inject constructor(
             if (sourceConfiguration.profileId != initialProfile) return@flow
             val isNativeServerRequest = serverStreams.isNativeRequest(videoId)
             val streamAddons = if (isNativeServerRequest || continuePluginOnly) emptyList()
-                else sourceConfiguration.addons.filter { it.supportsStreamResource(type, videoId) }
+                else sourceConfiguration.addons.filter {
+                    (onlyOrigin == null || it.baseUrl.sha256() == onlyOrigin) && it.supportsStreamResource(type, videoId)
+                }.let { if (onlyOrigin == null) it else it.take(1) }
             val baseKey = buildStreamSearchRequestKey(sourceConfiguration, type, videoId, season, episode,
                 preferredPluginOnly, continuePluginOnly, priorityBingeGroup)
             val policy = if (streamAddons.isEmpty()) null else httpMode.awaitPolicy()
             val refreshThisSearch = forceRefresh
             emitAll(
-                streamSearchSessions.observe(baseKey.copy(httpPolicy = policy), refreshThisSearch) { addonJobs ->
+                streamSearchSessions.observe(baseKey.copy(httpPolicy = policy, onlyOrigin = onlyOrigin), refreshThisSearch) { addonJobs ->
                     fetchStreamsFromAllSources(
                         type = type,
                         videoId = videoId,
@@ -155,11 +158,11 @@ class StreamRepositoryImpl @Inject constructor(
                         httpPolicy = policy,
                         forceRefresh = refreshThisSearch,
                         debridSettings = sourceConfiguration.debridSettings,
-                        usenetSources = if (isNativeServerRequest) UsenetSourceConfiguration() else sourceConfiguration.usenetSources,
-                        hasCompatiblePlugins = !isNativeServerRequest &&
+                        usenetSources = if (onlyOrigin != null || isNativeServerRequest) UsenetSourceConfiguration() else sourceConfiguration.usenetSources,
+                        hasCompatiblePlugins = onlyOrigin == null && !isNativeServerRequest &&
                             sourceConfiguration.pluginsEnabled &&
                             sourceConfiguration.enabledScrapers.any { scraper -> scraper.supportsType(type) },
-                        serverSources = if (continuePluginOnly) emptyList()
+                        serverSources = if (onlyOrigin != null || continuePluginOnly) emptyList()
                             else serverStreams.sources(type, videoId, season, episode, refreshThisSearch),
                         priorityBingeGroup = priorityBingeGroup,
                         preferredPluginOnly = preferredPluginOnly,
@@ -182,10 +185,11 @@ class StreamRepositoryImpl @Inject constructor(
         type: String,
         videoId: String,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        onlyOrigin: String?,
     ): List<AddonStreams>? {
         val key = buildStreamSearchRequestKey(captureSourceConfiguration(), type, videoId, season, episode)
-        return streamSearchSessions.peek(key.copy(httpPolicy = httpMode.state.value.policy))
+        return streamSearchSessions.peek(key.copy(httpPolicy = httpMode.state.value.policy, onlyOrigin = onlyOrigin))
     }
 
     private fun buildStreamSearchRequestKey(

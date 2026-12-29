@@ -1328,7 +1328,11 @@ private fun PlaybackNavHost(
         rootComposable(Screen.LiveTv.route) {
             com.nuvio.tv.ui.screens.livetv.LiveTvScreen { channel, baseUrl ->
                 navController.navigate(
-                    Screen.Detail.createRoute(
+                    if (channel.shortcutProfile != null) Screen.Stream.createRoute(
+                        videoId = channel.id, contentType = channel.type, title = channel.title,
+                        contentId = channel.id, contentName = channel.title, profileId = channel.shortcutProfile,
+                        liveChannel = kotlinx.serialization.json.Json.encodeToString(channel)
+                    ) else Screen.Detail.createRoute(
                         channel.id, channel.type, baseUrl,
                         liveChannel = kotlinx.serialization.json.Json.encodeToString(channel)
                     )

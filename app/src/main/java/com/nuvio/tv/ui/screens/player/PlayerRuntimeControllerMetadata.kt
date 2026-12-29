@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal fun PlayerRuntimeController.fetchMetaDetails(id: String?, type: String?) {
+    if (sportsOrigin != null) return
     if (id.isNullOrBlank() || type.isNullOrBlank()) return
 
     metaFetchJob = scope.launch {

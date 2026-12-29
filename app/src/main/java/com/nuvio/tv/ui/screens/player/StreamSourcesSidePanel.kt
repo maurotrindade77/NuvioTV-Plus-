@@ -149,6 +149,8 @@ internal fun StreamSourcesSidePanel(
             }
             val launchRound = round
             LaunchedEffect(target,launchRound) {
+                // Opening the dialog must never consume the proof deadline or issue a request.
+                if (launchRound == 0) return@LaunchedEffect
                 review?.invoke(target) { result ->
                     if (round == launchRound && proposed === target) {
                         status = result
@@ -189,16 +191,8 @@ internal fun StreamSourcesSidePanel(
                                 proposed = null
                             } else if (proposed === target) {
                                 waiting = true
-                                when (status) {
-                                    HlsSceneAudit.Status.CHECKING -> Unit
-                                    // One fresh, explicit request after a lapse. The old
-                                    // proof is gone. Never reset its clock or poll the server.
-                                    HlsSceneAudit.Status.EXPIRED -> {
-                                        status = HlsSceneAudit.Status.CHECKING
-                                        round++
-                                    }
-                                    else -> finishChecked(status)
-                                }
+                                status = HlsSceneAudit.Status.CHECKING
+                                round++
                             }
                         }, isPrimary = false)
                     }

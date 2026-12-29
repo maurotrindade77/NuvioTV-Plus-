@@ -177,9 +177,11 @@ class PlayerRuntimeController(
         val selection: RememberedSubtitleSelection
     )
 
-    private val liveVisit = savedStateHandle.get<String>("liveChannel")?.let {
-        com.nuvio.tv.data.local.LiveVisit(kotlinx.serialization.json.Json.decodeFromString(it))
+    private val channelTarget = savedStateHandle.get<String>("liveChannel")?.let {
+        kotlinx.serialization.json.Json.decodeFromString<com.nuvio.tv.data.local.LiveChannel>(it)
     }
+    internal val sportsOrigin = channelTarget?.takeIf { it.shortcutProfile != null }?.origin
+    private val liveVisit = channelTarget?.let { com.nuvio.tv.data.local.LiveVisit(it.copy(shortcutProfile = null)) }
 
     internal val usageOutput = UsageOutput()
     internal val usageMeter = playerSettingsDataStore.usageMeter

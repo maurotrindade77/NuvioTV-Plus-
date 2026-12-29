@@ -41,6 +41,7 @@ internal data class StreamSearchRequestKey(
     val priorityBingeGroup: String = "",
     // A search with no typed add-on request is independent of the playback HTTP setting.
     val httpPolicy: PlaybackHttpPolicy? = null,
+    val onlyOrigin: String? = null,
 )
 
 /**
@@ -147,7 +148,8 @@ internal class StreamSearchSessionCache(
         val renewal = Renewal(key, addonKey, ++renewalGeneration)
         if (!isCurrent(key)) return@withLock renewal
         for ((cachedKey, session) in sessions) {
-            if (!cachedKey.matchesCachedRequest(key) || cachedKey.httpPolicy !== key.httpPolicy) continue
+            if ((cachedKey.onlyOrigin != null && cachedKey.onlyOrigin != addonKey) ||
+                !cachedKey.matchesCachedRequest(key) || cachedKey.httpPolicy !== key.httpPolicy) continue
             val current = snapshotData(session).orEmpty().flatMap { it.streams }.filter { it.addonSourceKey == addonKey }
             val previous = session.renewals[addonKey]
             // A late failure for A must not erase a more recent snapshot that already contains B.
@@ -216,7 +218,7 @@ internal class StreamSearchSessionCache(
     suspend fun peek(key: StreamSearchRequestKey): List<AddonStreams>? = mutex.withLock {
         if (!isCurrent(key)) return@withLock null
         removeExpiredLocked()
-        val matches = sessions.filterKeys { isCurrent(it) && it.matchesCachedRequest(key) }
+        val matches = sessions.filterKeys { isCurrent(it) && it.onlyOrigin == key.onlyOrigin && it.matchesCachedRequest(key) }
         if (matches.isEmpty()) return@withLock null
         val samePriority = matches.filterKeys { it.priorityBingeGroup == key.priorityBingeGroup }
         val candidates = when {

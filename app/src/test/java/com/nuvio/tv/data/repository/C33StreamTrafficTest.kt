@@ -102,6 +102,18 @@ class C33StreamTrafficTest {
                 assertEquals(2,empty)
                 assertEquals(1,denied)
                 assertEquals(1,paths.count { it.endsWith("limit.json") })
+                val second = addon.copy(id="second",baseUrl=server.url("/second/").toString())
+                val scoped = newHarness(enabledScrapers=emptyList(),addons=listOf(addon,second),
+                    suppliedPlaybackAddonStreams=lookup,api=NetworkModule.provideAddonApi(rt)).repository
+                val key = com.nuvio.tv.data.local.liveOrigin(addon.baseUrl)
+                val before = server.requestCount
+                repeat(3) {
+                    scoped.getStreamsFromAllAddons("channel","selected",onlyOrigin=key).toList()
+                }
+                assertEquals(1,server.requestCount-before)
+                assertTrue(server.takeRequest().path.orEmpty().endsWith("/stream/channel/selected.json"))
+                assertTrue(scoped.getCachedStreamsFromAllAddons("channel","selected").isNullOrEmpty())
+                assertTrue(!scoped.getCachedStreamsFromAllAddons("channel","selected",onlyOrigin=key).isNullOrEmpty())
                 client.cache?.close()
                 cacheDir.deleteRecursively()
                 Unit

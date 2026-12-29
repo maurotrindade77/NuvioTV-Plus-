@@ -152,7 +152,7 @@ internal suspend fun PlayerRuntimeController.reviewLiveScene(target: Stream, upd
     } finally {
         if (attempt.sceneProbe === probe) attempt.sceneProbe = null
         if (currentLog() === log && _exoPlayer === player && !isReleasingPlayer) {
-            log?.observation("SCENE $outcome calls=${probe.requests} bytes=${probe.bytes} " +
+            log?.observation("SCENE $outcome calls=${probe.requests} bytes=${probe.bytes} limit=${probe.sizeRejected} " +
                 "ms=${SystemClock.elapsedRealtime()-probe.started} bufferMs=$startBuffer/${player.totalBufferedDuration} " +
                 "variants=${manifest.multivariantPlaylist.variants.size} eligible=${offered != null} " +
                 "master=${probe.master} immutable=${probe.immutable}")

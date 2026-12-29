@@ -96,6 +96,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     private var nextFormatAt = 0L
     private var sourceAt: Long? = null
     private var terminal = false
+    private var opening = OpeningSamples(start)
     private val milestones = mutableSetOf<String>()
     private var pendingFault: Long? = null
     private var faultAt = 0L
@@ -143,6 +144,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         val now = SystemClock.elapsedRealtime()
         outcome("TRANSITION")
         milestones.clear()
+        opening = OpeningSamples(now)
         closeBuffer(now, "TRANSITION", null)
         attempt?.snapshot(now)?.logAttempt(start)?.let { previous ->
             if (prior.size == 7) {
@@ -430,6 +432,16 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     fun sample(now: Long, player: ExoPlayer?, state: String, position: Long, video: Int?, sound: Int?, bytes: Long) {
         lastSample?.let { if (now - it > 2500) fact("GAP ${now-it} ms", now = now) }
         lastSample = now
+        if (player != null && !firstPlay && "READY" !in milestones && opening.due(now)) {
+            val received = c.usageVisit?.receivedBytes()
+            val queues = if (player.isTunnelingEnabled) "tunnel" else {
+                val v = player.videoDecoderCounters?.queuedInputBufferCount
+                val a = player.audioDecoderCounters?.queuedInputBufferCount
+                "queuedV=${v ?: UNKNOWN} queuedA=${a ?: UNKNOWN}"
+            }
+            fact("START FILL ms=${opening.elapsed(now)} visitBytes=${received.timeLog()} " +
+                "bufferMs=${player.totalBufferedDuration} loading=${player.isLoading} $queues", now = now)
+        }
         if (pendingFault != null && now - faultAt >= 3000L && player?.isPlaying == true &&
             position > faultPosition && bufferStart == null) outcome("PROGRESS_WITHOUT_WAIT")
         if (now >= nextFormatAt && player != null) {

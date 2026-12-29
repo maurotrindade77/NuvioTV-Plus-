@@ -138,9 +138,11 @@ class StreamScreenViewModel @Inject constructor(
         context.getString(R.string.stream_embedded_fallback_name)
     }
 
-    private val liveOrigin = savedStateHandle.get<String>("liveChannel")?.let {
-        kotlinx.serialization.json.Json.decodeFromString<com.nuvio.tv.data.local.LiveChannel>(it).origin
+    private val channelTarget = savedStateHandle.get<String>("liveChannel")?.let {
+        kotlinx.serialization.json.Json.decodeFromString<com.nuvio.tv.data.local.LiveChannel>(it)
     }
+    private val liveOrigin = channelTarget?.origin
+    private val onlyOrigin = channelTarget?.takeIf { it.shortcutProfile != null }?.origin
     private val videoId: String = savedStateHandle["videoId"] ?: ""
     private val contentType: String = savedStateHandle["contentType"] ?: ""
     private val title: String = savedStateHandle["title"] ?: ""
@@ -333,7 +335,7 @@ class StreamScreenViewModel @Inject constructor(
                 )
             }
         }
-        loadMissingMetaDetailsIfNeeded()
+        if (onlyOrigin == null) loadMissingMetaDetailsIfNeeded()
         loadStreams()
     }
 
@@ -443,6 +445,9 @@ class StreamScreenViewModel @Inject constructor(
         streamLoadScope = newScope
         _uiState.update { it.copy(sourceGeneration = it.sourceGeneration+1, sourceProgress = null) }
         streamLoadJob = newScope.launch {
+            if (onlyOrigin != null && (channelTarget?.shortcutProfile != playbackProfileId ||
+                    playbackProfileId != profileManager.activeProfileId.value ||
+                    channelTarget?.id != videoId || channelTarget?.type != contentType)) return@launch
             streamLoadCompleted = false
             val playerSettings = playerSettingsDataStore.playerSettings.first()
             if (manualSelection) {
@@ -498,7 +503,7 @@ class StreamScreenViewModel @Inject constructor(
                 }
             }
 
-            if (!autoPlayHandledForSession) {
+            if (!autoPlayHandledForSession && onlyOrigin == null) {
                 val cached = streamLinkCacheDataStore.getReusable(
                     contentKey = streamCacheKey,
                     maxAgeMs = playerSettings.streamReuseLastLinkCacheHours * 60L * 60L * 1000L,
@@ -768,7 +773,7 @@ class StreamScreenViewModel @Inject constructor(
                 scheduleStreamBadgePresentation(mergedAddonStreams)
             }
 
-            if (shouldAttemptEmbeddedMetaStreamLookup()) {
+            if (onlyOrigin == null && shouldAttemptEmbeddedMetaStreamLookup()) {
                 getEmbeddedStreamsFromMeta()?.let { embeddedAddonStreams ->
                     Log.d(
                         TAG,
@@ -852,6 +857,7 @@ class StreamScreenViewModel @Inject constructor(
                     episode = episode,
                     forceRefresh = forceRefresh,
                     priorityBingeGroup = persistedBingeGroup,
+                    onlyOrigin = onlyOrigin,
                     contentId = contentId
                 ).collect { result ->
                     if (streamLoadScope !== newScope || !isActive || playbackProfileId != profileManager.activeProfileId.value) return@collect
@@ -1114,11 +1120,11 @@ class StreamScreenViewModel @Inject constructor(
         alreadySucceededNames: Set<String> = emptySet()
     ) {
         val addonNames = installedAddons
-            .filter { it.supportsStreamResourceForChip(contentType) }
+            .filter { (onlyOrigin == null || com.nuvio.tv.data.local.liveOrigin(it.baseUrl) == onlyOrigin) && it.supportsStreamResourceForChip(contentType) }
             .map { it.displayName }
 
         val pluginNames = try {
-            if (includePlugins && pluginManager.pluginsEnabled.first()) {
+            if (onlyOrigin == null && includePlugins && pluginManager.pluginsEnabled.first()) {
                 val groupByRepository = pluginManager.groupStreamsByRepository.first()
                 val scrapers = pluginManager.enabledScrapers.first()
                     .filter { it.supportsType(contentType) }
@@ -1533,7 +1539,7 @@ class StreamScreenViewModel @Inject constructor(
                 )
                 StreamSidecarSubtitles.set(result.url, stream.subtitles)
                 // Save resolved URL to cache for reuse last link
-                if (!result.url.isNullOrBlank()) {
+                if (onlyOrigin == null && !result.url.isNullOrBlank()) {
                     pendingCacheSaveJob = viewModelScope.launch {
                         streamLinkCacheDataStore.save(
                             contentKey = streamCacheKey,
@@ -1909,7 +1915,7 @@ class StreamScreenViewModel @Inject constructor(
         StreamSidecarSubtitles.set(playbackUrlFor(playbackInfo), stream.subtitles)
 
         val url = playbackInfo.url
-        if (saveLastLink && !url.isNullOrBlank() && !playbackInfo.isExternal) {
+        if (onlyOrigin == null && saveLastLink && !url.isNullOrBlank() && !playbackInfo.isExternal) {
             pendingCacheSaveJob = viewModelScope.launch {
                 streamLinkCacheDataStore.save(
                     contentKey = streamCacheKey,

@@ -43,6 +43,39 @@ class LiveTvRemoteTest {
         }
     }
 
+    @Test fun c48SportsTabUsesOnlyTheKnownChannelOnOk() {
+        val provider = Addon("tv","Fixture",version="1",description=null,logo=null,
+            baseUrl="https://fixture.invalid/tv", catalogs=emptyList(), types=emptyList(),
+            resources=listOf(com.nuvio.tv.domain.model.AddonResource("stream",listOf("tv"),null)))
+        val item = LiveChannel(liveOrigin(provider.baseUrl),"tv","channel","ESPN HD",provider.name)
+        val guide = TvGuide(1,origins=mapOf(item.origin to provider),scope=LiveSession().scope(1),
+            lists=LiveTvLists(favorites=listOf(item)),loading=false)
+        var requests = 0
+        var opened: LiveChannel? = null
+        val feed = object : SportsSource {
+            override suspend fun enabled(scope: LiveScope) = true
+            override suspend fun change(scope: LiveScope, value: Boolean) = Unit
+            override suspend fun load(scope: LiveScope): Schedule {
+                requests++
+                val t = System.currentTimeMillis()
+                return Schedule(listOf(SportsEvent(t-60000,t+600000,"A x B",listOf("ESPN"),true,false,false)),t,t+600000)
+            }
+        }
+        compose.setContent {
+            PortugueseFixture {
+                LiveTvContent(guide,{ _, _ -> error("catalog") },{ error("page") },{ error("star") },
+                    searchPage={ error("remote") },sports=feed) { channel, _ -> opened = channel }
+            }
+        }
+        compose.runOnIdle { assertEquals(0,requests) }
+        press(R.string.live_sports)
+        compose.waitUntil(5000) { compose.onAllNodesWithText("A x B").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("A x B").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { assertNull(opened); assertEquals(1,requests) }
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(item.copy(shortcutProfile=1),opened); assertEquals(1,requests) }
+    }
+
     @Test fun c47FourthTabFindsLocalFavoriteWithoutRemoteRequest() {
         val provider = Addon("tv", "Fixture", version="1", description=null, logo=null,
             baseUrl="https://fixture.invalid/tv", catalogs=emptyList(), types=emptyList(), resources=emptyList())

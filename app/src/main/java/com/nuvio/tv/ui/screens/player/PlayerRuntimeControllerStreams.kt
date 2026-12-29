@@ -260,6 +260,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
             episode = episodeArg,
             forceRefresh = forceRefresh,
             priorityBingeGroup = currentStreamBingeGroup,
+            onlyOrigin = sportsOrigin,
             contentId = contentId
         ).collect { result ->
             ensureActive()
@@ -490,11 +491,11 @@ private suspend fun PlayerRuntimeController.updateSourceChipsForFetchStart(
     installedAddons: List<com.nuvio.tv.domain.model.Addon>
 ) {
     val addonNames = installedAddons
-        .filter { it.supportsStreamResourceForChip(type, videoId) }
+        .filter { (sportsOrigin == null || com.nuvio.tv.data.local.liveOrigin(it.baseUrl) == sportsOrigin) && it.supportsStreamResourceForChip(type, videoId) }
         .map { it.displayName }
 
     val pluginNames = try {
-        if (!serverStreams.isNativeRequest(videoId) && pluginManager.pluginsEnabled.first()) {
+        if (sportsOrigin == null && !serverStreams.isNativeRequest(videoId) && pluginManager.pluginsEnabled.first()) {
             val mediaType = when (type.lowercase()) {
                 "series", "tv", "show" -> "tv"
                 else -> type.lowercase()
@@ -770,7 +771,8 @@ internal fun PlayerRuntimeController.handleStreamRedirect(requestedUrl: String, 
                     type = request.type,
                     videoId = request.videoId,
                     season = request.season,
-                    episode = request.episode
+                    episode = request.episode,
+                    onlyOrigin = sportsOrigin
                 )?.let { cached ->
                     findRedirectTargetStream(cached.flatMap { it.streams }, addonName, requestedUrl, resolvedUrl)
                 }
@@ -816,7 +818,7 @@ internal fun PlayerRuntimeController.persistSelectedStreamForReuse(
     url: String,
     headers: Map<String, String>
 ) {
-    if (!streamReuseLastLinkEnabled || stream.serverTarget != null) return
+    if (sportsOrigin != null || !streamReuseLastLinkEnabled || stream.serverTarget != null) return
 
     val key = streamCacheKey ?: return
     val streamName = (stream.name?.takeIf { it.isNotBlank() } ?: stream.addonName)?.takeIf { it.isNotBlank() }
@@ -849,7 +851,7 @@ internal fun PlayerRuntimeController.persistSelectedStreamForReuse(
 }
 
 private fun PlayerRuntimeController.persistTorrentStreamForReuse(stream: Stream) {
-    if (!streamReuseLastLinkEnabled) return
+    if (sportsOrigin != null || !streamReuseLastLinkEnabled) return
 
     val key = streamCacheKey ?: return
     val infoHash = stream.getEffectiveInfoHash() ?: return
@@ -1299,6 +1301,7 @@ private fun PlayerRuntimeController.switchToTorrentEpisodeStream(
 }
 
 internal fun PlayerRuntimeController.loadEpisodesIfNeeded() {
+    if (sportsOrigin != null) return
     val type = contentType
     val id = contentId
     if (type.isNullOrBlank() || id.isNullOrBlank()) return

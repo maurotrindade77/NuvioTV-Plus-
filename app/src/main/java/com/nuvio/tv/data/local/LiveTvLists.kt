@@ -16,6 +16,7 @@ internal data class LiveChannel(
     val title: String,
     val addon: String,
     val accessed: Long = 0,
+    val shortcutProfile: Int? = null, // navigation only, stripped before recording a visit
 ) {
     val key get() = "$origin:${type.length}:$type:$id"
 

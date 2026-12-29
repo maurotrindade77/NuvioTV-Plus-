@@ -40,7 +40,8 @@ interface StreamRepository {
         priorityBingeGroup: String? = null,
         preferredPluginOnly: Boolean = false,
         continuePluginOnly: Boolean = false,
-        contentId: String? = null
+        contentId: String? = null,
+        onlyOrigin: String? = null,
     ): Flow<NetworkResult<List<AddonStreams>>>
 
     /**
@@ -51,7 +52,8 @@ interface StreamRepository {
         type: String,
         videoId: String,
         season: Int? = null,
-        episode: Int? = null
+        episode: Int? = null,
+        onlyOrigin: String? = null,
     ): List<AddonStreams>?
 
     /**

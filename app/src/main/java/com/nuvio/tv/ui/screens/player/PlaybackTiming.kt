@@ -85,3 +85,19 @@ internal class PublicationClock {
         return period - (now - changed)
     }
 }
+
+// Keep the device-specific cooldown after any previous attempt, including a failed build.
+internal fun needsDecoderSettle(attempt: Long, hadPlayer: Boolean, handoff: Boolean) =
+    attempt != 1L || hadPlayer || handoff
+
+// Driven by the existing incident samples, no new timer. Skip missed slots rather than backfill them.
+internal class OpeningSamples(private val start: Long) {
+    private var slot = 0
+    fun elapsed(now: Long) = now - start
+    fun due(now: Long): Boolean {
+        val age = elapsed(now)
+        if (age !in 0L..30000L || slot >= 6 || age < (1000L shl slot)) return false
+        do { slot++ } while (slot < 6 && age >= (1000L shl slot))
+        return true
+    }
+}

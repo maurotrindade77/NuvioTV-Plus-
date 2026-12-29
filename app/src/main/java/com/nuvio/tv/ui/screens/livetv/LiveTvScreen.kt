@@ -41,13 +41,13 @@ internal fun LiveTvScreen(model: LiveTvViewModel = hiltViewModel(), open: (LiveC
     DisposableEffect(model) { onDispose { model.cancelSearch() } }
     key(guide.profile, guide.scope) {
         LiveTvContent(guide, model::select, model::load, { model.toggle(it, guide) }, model::claim,
-            model::editSearch, model::searchPage, model::cancelSearch, open)
+            model::editSearch, model::searchPage, model::cancelSearch, open = open)
     }
 }
 
 internal enum class TvTab(val label: Int) {
     CATALOG(R.string.live_catalog), FAVORITES(R.string.live_favorites), RECENT(R.string.live_recent),
-    SEARCH(R.string.live_search_tab)
+    SEARCH(R.string.live_search_tab), SPORTS(R.string.live_sports)
 }
 
 @Composable
@@ -60,6 +60,7 @@ internal fun LiveTvContent(
     editSearch: (String, String?, String?) -> Unit = { _, _, _ -> },
     searchPage: (Boolean) -> Unit = {},
     cancelSearch: () -> Unit = {},
+    sports: SportsSource? = null,
     open: (LiveChannel, String) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(TvTab.CATALOG) }
@@ -117,6 +118,13 @@ internal fun LiveTvContent(
             }
         }
         holder.SaveableStateProvider(tab.name) {
+            if (tab == TvTab.SPORTS) {
+                SportsPanel(guide, { name ->
+                    editSearch(name, guide.search.catalog?.key, guide.search.category)
+                    tab = TvTab.SEARCH
+                }, open, sports ?: hiltViewModel<SportsViewModel>().schedule)
+                return@SaveableStateProvider
+            }
             var filter by rememberSaveable { mutableStateOf<String?>(null) }
             val currentFilter = filter?.takeIf { guide.origins.containsKey(it) }
             val browsing = tab == TvTab.CATALOG

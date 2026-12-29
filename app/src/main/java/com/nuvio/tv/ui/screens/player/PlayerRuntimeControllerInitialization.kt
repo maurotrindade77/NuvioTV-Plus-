@@ -1100,8 +1100,9 @@ internal fun PlayerRuntimeController.initializePlayer(
             }
 
             if (httpAttempt != playbackHttpConsent.generation) return@launch
+            val settle = needsDecoderSettle(httpAttempt, _exoPlayer != null, liveHandoff != null)
             disposeExoPlayerBeforeRebuild()
-            delay(PLAYER_REBUILD_SETTLE_DELAY_MS)
+            if (settle) delay(PLAYER_REBUILD_SETTLE_DELAY_MS) else kotlinx.coroutines.yield()
             if (!afrPreflightGate.isCurrent(afrPreflightToken) || httpAttempt != playbackHttpConsent.generation) return@launch
             // Left the foreground while preparing: build on return instead of claiming a decoder
             // the foreground app may need. The resume rebuild uses currentStreamUrl.

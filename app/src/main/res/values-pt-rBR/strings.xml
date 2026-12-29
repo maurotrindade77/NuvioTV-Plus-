@@ -3482,6 +3482,7 @@
     <string name="nav_live_tv">TV ao vivo</string>
     <string name="library_channels">Canais</string>
     <string name="library_other">Outros</string>
+    <string name="live_sports">Esportes do dia</string>
     <string name="live_search_tab">Busca</string>
     <string name="live_search_hint">Buscar canal pelo nome</string>
     <string name="live_search_scope">Canais carregados, favoritos e recentes desta TV</string>

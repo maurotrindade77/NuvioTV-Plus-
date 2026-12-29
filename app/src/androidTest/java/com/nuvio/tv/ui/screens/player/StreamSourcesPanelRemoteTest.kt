@@ -191,7 +191,7 @@ class StreamSourcesPanelRemoteTest {
         compose.runOnIdle { assertEquals(listOf(other),selected) }
     }
 
-    @Test fun checkedChoiceRefreshesExpiredEvidenceOnceAndStaysOnFailure() {
+    @Test fun explicitCheckStartsOnlyOnceAndExpiredEvidenceStaysOnSource() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val first = source("First 720p", "")
         val other = source("Second 1080p", "")
@@ -223,7 +223,8 @@ class StreamSourcesPanelRemoteTest {
         fun waitFor(id: Int) = compose.waitUntil(5_000) {
             compose.onAllNodesWithText(context.getString(id)).fetchSemanticsNodes().size == 1
         }
-        waitFor(R.string.live_checked_expired)
+        waitFor(R.string.live_change_warning)
+        compose.runOnIdle { assertEquals(0, reviews) }
         val stay = compose.onNodeWithText(context.getString(R.string.live_change_stay))
         stay.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithText(context.getString(R.string.live_change_accept)).assertDoesNotExist()
@@ -233,7 +234,7 @@ class StreamSourcesPanelRemoteTest {
         waitFor(R.string.live_change_accept)
         stay.assertIsFocused()
         compose.runOnIdle {
-            assertEquals(2,reviews)
+            assertEquals(1,reviews)
             assertEquals(0,selected)
         }
     }

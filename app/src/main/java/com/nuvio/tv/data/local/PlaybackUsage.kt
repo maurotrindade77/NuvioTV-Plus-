@@ -131,6 +131,8 @@ internal class UsageVisit(
         return true
     }
 
+    @Synchronized fun receivedBytes() = days.values.sum()
+
     @Synchronized fun observedEmpty() { if (collecting) measured = true }
 
     @Synchronized fun receive(n: Int, now: Long) {

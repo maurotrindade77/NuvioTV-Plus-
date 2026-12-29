@@ -3630,6 +3630,7 @@
     <string name="nav_live_tv">Live TV</string>
     <string name="library_channels">Channels</string>
     <string name="library_other">Other</string>
+    <string name="live_sports">Sports today</string>
     <string name="live_search_tab">Search</string>
     <string name="live_search_hint">Search channels by name</string>
     <string name="live_search_scope">Loaded channels, favorites and recent channels on this TV</string>

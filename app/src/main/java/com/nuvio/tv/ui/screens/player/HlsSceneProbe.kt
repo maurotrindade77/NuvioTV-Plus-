@@ -33,6 +33,8 @@ internal class HlsSceneProbe(private val root: HttpUrl, base: OkHttpClient,
     var publication: HlsMediaPlaylist? = null
         private set
 
+    var sizeRejected = false
+        private set
     var master = false
         private set
 
@@ -69,6 +71,7 @@ internal class HlsSceneProbe(private val root: HttpUrl, base: OkHttpClient,
             requests++
             call.execute().use { response ->
                 val length = acceptedLength(response,range,minOf(MAX_BYTES-bytes,if (manifest) 65536 else MAX_BYTES))
+                if (response.body?.contentLength()?.let { it > MAX_BYTES-bytes } == true) sizeRejected = true
                 if (response.request.url != url || !active() || length == null) {
                     // Closing an HTTP/1 body alone may drain it for connection reuse.
                     call.cancel()
@@ -120,7 +123,7 @@ internal class HlsSceneProbe(private val root: HttpUrl, base: OkHttpClient,
                 else -> return refused()
             }
             publication = p
-            val result = HlsSceneAudit.check(from,p,p.segments.size-3,::active) { id, prefix ->
+            val result = HlsSceneAudit.check(from,p,clockAnchor(p.segments.size),::active) { id, prefix ->
                 val url = id.resource.toHttpUrlOrNull() ?: return@check null
                 fetch(url,prefix)
             }
@@ -134,6 +137,9 @@ internal class HlsSceneProbe(private val root: HttpUrl, base: OkHttpClient,
     }
 
     companion object {
+        // A published final TS prefix can exclude overlapping groups that appear
+        // after a slide. No fallback request if the segment is not accessible.
+        fun clockAnchor(count: Int) = if (count >= 3) count - 1 else -1
         const val MAX_MS = 1600L
         const val MAX_BYTES = 2 * 1024 * 1024
         const val MAX_CALLS = 12 // shared cap, including master, child, anchor, group and exclusions
