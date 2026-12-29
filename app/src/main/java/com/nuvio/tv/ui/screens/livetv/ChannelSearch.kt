@@ -40,7 +40,13 @@ internal fun List<ChannelHit>.matchingChannels(query: String): List<ChannelHit> 
     val compact = words.replace(" ", "")
     val parts = words.split(' ')
     return filter { hit ->
-        hit.compact.contains(compact) || parts.all { hit.words.contains(it) }
+        // Short station names such as GE TV must match whole tokens, including GETV.
+        val tokens = hit.words.split(' ')
+        if (parts.size > 1 && parts.all { it.length <= 2 }) {
+            compact in tokens || tokens.windowed(parts.size).any { it == parts }
+        } else hit.compact.contains(compact) || parts.all { part ->
+            if (part.length <= 2 && parts.size > 1) part in tokens else hit.words.contains(part)
+        }
     }.sortedBy {
         when {
             it.compact == compact -> 0

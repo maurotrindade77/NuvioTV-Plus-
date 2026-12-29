@@ -388,6 +388,18 @@ private fun PlaybackNavHost(
                 ServerCatalogDestination(navController, backStackEntry)
                 return@composable
             }
+            val fastChannel = com.nuvio.tv.ui.screens.livetv.channelRoute(
+                liveChannel, detailArgs?.getString("addonBaseUrl"), channelId, channelType)
+            if (fastChannel != null) {
+                com.nuvio.tv.ui.screens.livetv.ChannelDetails(fastChannel, navigate = { item, profile ->
+                    navController.navigate(Screen.Stream.createRoute(
+                        videoId = item.id, contentType = item.type, title = item.title, contentId = item.id,
+                        contentName = item.title, profileId = profile, manualSelection = true,
+                        liveChannel = kotlinx.serialization.json.Json.encodeToString(item)
+                    ))
+                })
+                return@composable
+            }
             val savedState = backStackEntry.savedStateHandle
             val returnToHomeOnBack = detailArgs
                 ?.getString("returnToHomeOnBack")

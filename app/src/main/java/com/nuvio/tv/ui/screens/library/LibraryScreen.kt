@@ -165,20 +165,40 @@ fun LibraryScreen(
     val local = uiState.sourceMode == LibrarySourceMode.LOCAL
     val onlyChannels = uiState.selectedTypeTab?.key == "channel"
     val loadingLibrary = uiState.isLoading && !(viewMode == LibraryViewMode.Saved && projection.channels.isNotEmpty())
+    val reviewable = remember(uiState.allItems, shelf.scope, local, shelf.writable) {
+        if (local && shelf.writable) uiState.allItems.filter { it.reviewable() } else emptyList()
+    }
+    var reviewing by remember(shelf.scope, local) { mutableStateOf(false) }
+    val vodCounts = remember(uiState.countEntries, shelf.corrections, local) {
+        if (local) uiState.countEntries.filter { it.inVod(shelf) }
+            .groupingBy { (it.mediaCategory ?: it.type).trim().lowercase().ifBlank { "unknown" } }.eachCount()
+        else emptyMap()
+    }
     val typeTabs = uiState.availableTypeTabs.filterNot { com.nuvio.tv.data.local.channelType(it.key) }.map {
         if (local && it.key == LibraryTypeTab.ALL_KEY) {
-            val count = uiState.allItems.count { e -> e.savedKind != SavedKind.CHANNELS } + shelf.favorites.size
+            val count = vodCounts.values.sum() + shelf.favorites.size
             it.copy(label = stringResource(R.string.library_type_all) + " ($count)")
+        } else if (local) {
+            it.copy(label = it.label.substringBeforeLast(" (") + " (" + (vodCounts[it.key] ?: 0) + ")")
         } else it
     } + LibraryTypeTab("channel", stringResource(R.string.library_channels) + " (" + shelf.favorites.size + ")")
     val failed: () -> Unit = {
         android.widget.Toast.makeText(activityContext, R.string.live_save_error, android.widget.Toast.LENGTH_SHORT).show()
     }
+    if (reviewing && reviewable.isNotEmpty()) {
+        ReviewChannels(reviewable, shelf, dismiss = { reviewing = false }, catalog = {
+            reviewing = false
+            onLiveCatalog()
+        }) { entry, target ->
+            if (entry in reviewable) channelModel.review(shelf, entry, target, failed)
+        }
+    }
+    val reviewRow = reviewable.isNotEmpty() && (onlyChannels || sections.any { it.kind == SavedKind.SERIES })
     var removedIndex by remember(shelf.scope) { mutableStateOf<Int?>(null) }
     val showListActions = !onlyChannels && uiState.listManagement != null && uiState.isTrackingAuthenticated
-    val visibleItemIndexByKey = remember(sections, showListActions) {
+    val visibleItemIndexByKey = remember(sections, showListActions, reviewRow) {
         // Header, mode selector, filters and optional tracking actions precede the sections.
-        sections.posterPositions(leadingRows = if (showListActions) 4 else 3)
+        sections.posterPositions(leadingRows = (if (showListActions) 4 else 3) + (if (reviewRow) 1 else 0))
     }
     val visibleItemKeys = remember(sections) { sections.flatMap { group -> group.entries.map { it.posterKey } } }
     val posterFocusRequesters = remember(visibleItemKeys) {
@@ -487,6 +507,11 @@ fun LibraryScreen(
                 }
             }
 
+            if (reviewRow) {
+                item(key = "review-channels", span = { GridItemSpan(maxLineSpan) }) {
+                    Button(onClick = { reviewing = true }) { Text("Revisar canais antigos") }
+                }
+            }
             if (sections.isEmpty() && onlyChannels) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Button(onClick = onLiveCatalog) { Text(stringResource(R.string.c47_find_channels)) }
@@ -527,7 +552,7 @@ fun LibraryScreen(
                         onClick = {
                             if (channelModel.active(shelf) && provider != null) {
                                 onLiveChannel(channel.id, channel.type, provider.baseUrl,
-                                    kotlinx.serialization.json.Json.encodeToString(channel))
+                                    kotlinx.serialization.json.Json.encodeToString(channel.navigate(checkNotNull(shelf.scope), android.os.SystemClock.elapsedRealtime())))
                             } else failed()
                         },
                         toggle = {

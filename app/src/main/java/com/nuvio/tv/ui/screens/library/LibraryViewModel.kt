@@ -113,6 +113,7 @@ data class LibraryListEditorState(
 data class LibraryUiState(
     val sourceMode: LibrarySourceMode = LibrarySourceMode.LOCAL,
     val allItems: List<LibraryEntry> = emptyList(),
+    val countEntries: List<LibraryEntry> = emptyList(),
     val visibleItems: List<LibraryEntry> = emptyList(),
     val cloudLibrary: CloudLibraryUiState = CloudLibraryUiState(),
     val visibleCloudItems: List<CloudLibraryItem> = emptyList(),
@@ -1051,6 +1052,7 @@ class LibraryViewModel @Inject constructor(
                 com.nuvio.tv.core.poster.patternForScreen(customPosterUrlPattern, com.nuvio.tv.core.poster.CustomPosterScreen.LIBRARY, customPosterEnabledScreens)
             ),
             availableTypeTabs = typeTabsWithCounts,
+            countEntries = itemsForTypeCounts,
             availableGenres = genreOptions,
             availableYears = yearOptions,
             selectedGenre = validGenre,

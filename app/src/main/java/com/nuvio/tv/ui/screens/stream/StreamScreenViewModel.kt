@@ -2,6 +2,9 @@ package com.nuvio.tv.ui.screens.stream
 
 import com.nuvio.tv.core.network.withAppDns
 import android.content.Context
+import com.nuvio.tv.data.local.ToolStage
+import com.nuvio.tv.data.local.ToolOutcome
+import com.nuvio.tv.core.streams.supportsStreamResource
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -142,6 +145,11 @@ class StreamScreenViewModel @Inject constructor(
         kotlinx.serialization.json.Json.decodeFromString<com.nuvio.tv.data.local.LiveChannel>(it)
     }
     private val liveOrigin = channelTarget?.origin
+    private val guided = channelTarget?.routeScope != null && channelTarget.type.lowercase() in setOf("tv","channel")
+    private fun currentChannel() = !guided || channelTarget?.routeScope == profileManager.liveRouteKey()
+    private val firstSource = channelTarget?.takeIf { guided && currentChannel() }?.let {
+        profileManager.addonObservation(it.origin, ToolStage.FIRST_SOURCE, it.openedAt)
+    }
     private val onlyOrigin = channelTarget?.takeIf { it.shortcutProfile != null }?.origin
     private val videoId: String = savedStateHandle["videoId"] ?: ""
     private val contentType: String = savedStateHandle["contentType"] ?: ""
@@ -335,7 +343,10 @@ class StreamScreenViewModel @Inject constructor(
                 )
             }
         }
-        if (onlyOrigin == null) loadMissingMetaDetailsIfNeeded()
+        if (onlyOrigin == null && !guided) loadMissingMetaDetailsIfNeeded()
+        if (guided && currentChannel()) channelTarget?.let {
+            profileManager.addonObservation(it.origin, ToolStage.CHANNEL_PICKER, it.openedAt)?.invoke(ToolOutcome.OK)
+        }
         loadStreams()
     }
 
@@ -445,6 +456,7 @@ class StreamScreenViewModel @Inject constructor(
         streamLoadScope = newScope
         _uiState.update { it.copy(sourceGeneration = it.sourceGeneration+1, sourceProgress = null) }
         streamLoadJob = newScope.launch {
+            if (!currentChannel()) return@launch
             if (onlyOrigin != null && (channelTarget?.shortcutProfile != playbackProfileId ||
                     playbackProfileId != profileManager.activeProfileId.value ||
                     channelTarget?.id != videoId || channelTarget?.type != contentType)) return@launch
@@ -622,6 +634,8 @@ class StreamScreenViewModel @Inject constructor(
             } else null
 
             fun applySuccess(addonStreamGroups: List<AddonStreams>, isAllLoaded: Boolean) {
+                if (!currentChannel()) return
+                if (addonStreamGroups.any { it.streams.isNotEmpty() }) firstSource?.invoke(ToolOutcome.OK)
                 val orderedAddonStreams = StreamAutoPlaySelector.orderAddonStreams(
                     addonStreamGroups,
                     sourceOrder,
@@ -773,7 +787,33 @@ class StreamScreenViewModel @Inject constructor(
                 scheduleStreamBadgePresentation(mergedAddonStreams)
             }
 
-            if (onlyOrigin == null && shouldAttemptEmbeddedMetaStreamLookup()) {
+            val liveProvider = if (guided) installedAddons.find {
+                com.nuvio.tv.data.local.liveOrigin(it.baseUrl) == liveOrigin
+            } else null
+            suspend fun channelEmbedded(cachedOnly: Boolean): AddonStreams? {
+                val provider = liveProvider ?: return null
+                if (!currentChannel() || onlyOrigin == null) return null
+                val result = metaRepository.channelMeta(provider, contentType, videoId,
+                    channelTarget?.routeScope ?: return null, cachedOnly)
+                val video = result.meta?.videos?.find { it.id == videoId && it.streams.isNotEmpty() } ?: return null
+                if (!currentChannel() || streamLoadScope !== newScope) return null
+                return AddonStreams(provider.displayName, provider.logo, video.streams.map { stream ->
+                    stream.copy(name = stream.name ?: stream.title ?: embeddedStreamFallbackName,
+                        addonName = provider.displayName, addonSourceKey = onlyOrigin, addonLogo = provider.logo)
+                })
+            }
+            if (guided && onlyOrigin != null && liveProvider != null && !liveProvider.supportsStreamResource(contentType, videoId)) {
+                val group = channelEmbedded(false)
+                if (group != null) {
+                    applySuccess(listOf(group), true)
+                    updateSourceChipsForEmbedded(group.addonName)
+                } else {
+                    firstSource?.invoke(ToolOutcome.EMPTY)
+                    updateUiStateIfChanged { it.copy(isLoading = false, error = "Canal sem fontes disponíveis.") }
+                }
+                return@launch
+            }
+            if (!guided && onlyOrigin == null && shouldAttemptEmbeddedMetaStreamLookup()) {
                 getEmbeddedStreamsFromMeta()?.let { embeddedAddonStreams ->
                     Log.d(
                         TAG,
@@ -860,7 +900,7 @@ class StreamScreenViewModel @Inject constructor(
                     onlyOrigin = onlyOrigin,
                     contentId = contentId
                 ).collect { result ->
-                    if (streamLoadScope !== newScope || !isActive || playbackProfileId != profileManager.activeProfileId.value) return@collect
+                    if (!currentChannel() || streamLoadScope !== newScope || !isActive || playbackProfileId != profileManager.activeProfileId.value) return@collect
                     result.searchProgress?.let { progress -> _uiState.update { it.copy(sourceProgress = progress) } }
                     when (result) {
                         is NetworkResult.Success -> {
@@ -961,6 +1001,15 @@ class StreamScreenViewModel @Inject constructor(
                     }
                 }
                 if (streamLoadScope !== newScope || !isActive) return@launch
+                if (guided && lastSuccessData.orEmpty().none { it.streams.isNotEmpty() }) {
+                    val fallback = channelEmbedded(true)
+                    if (fallback != null) {
+                        applySuccess(listOf(fallback), true)
+                        updateSourceChipsForEmbedded(fallback.addonName)
+                        return@launch
+                    }
+                    firstSource?.invoke(if (_uiState.value.error != null) ToolOutcome.FAILURE else ToolOutcome.EMPTY)
+                }
                 // All addons finished — run auto-select if not yet triggered
                 if (!autoSelectTriggered) {
                     autoSelectTriggered = true

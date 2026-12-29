@@ -41,7 +41,14 @@ internal fun LiveTvScreen(model: LiveTvViewModel = hiltViewModel(), open: (LiveC
     DisposableEffect(model) { onDispose { model.cancelSearch() } }
     key(guide.profile, guide.scope) {
         LiveTvContent(guide, model::select, model::load, { model.toggle(it, guide) }, model::claim,
-            model::editSearch, model::searchPage, model::cancelSearch, open = open)
+            model::editSearch, model::searchPage, model::cancelSearch, open = { item, base ->
+                guide.scope?.let { scope ->
+                    if (model.guide.scope == scope && model.guide.origins[item.origin]?.baseUrl == base) {
+                        val fast = item.safeToSave() && (base.startsWith("https://") || base.startsWith("http://"))
+                        open(if (fast) item.navigate(scope, android.os.SystemClock.elapsedRealtime()) else item, base)
+                    }
+                }
+            })
     }
 }
 
@@ -119,9 +126,12 @@ internal fun LiveTvContent(
         }
         holder.SaveableStateProvider(tab.name) {
             if (tab == TvTab.SPORTS) {
-                SportsPanel(guide, { name ->
-                    editSearch(name, guide.search.catalog?.key, guide.search.category)
+                SportsPanel(guide, { name, target ->
+                    editSearch(name, target?.key ?: guide.search.catalog?.key, target?.initial ?: guide.search.category)
                     tab = TvTab.SEARCH
+                }, { target ->
+                    if (target != guide.catalog) select(target, target.initial)
+                    tab = TvTab.CATALOG
                 }, open, sports ?: hiltViewModel<SportsViewModel>().schedule)
                 return@SaveableStateProvider
             }

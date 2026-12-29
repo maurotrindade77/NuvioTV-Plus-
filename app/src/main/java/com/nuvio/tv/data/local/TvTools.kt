@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
 @Serializable internal data class TvIncident(
     val id: String, val time: Long, val reason: String, val partial: Boolean, val lines: List<IncidentLine>, val versionCode: Int? = null
 )
-@Serializable internal enum class ToolStage { CATALOG, SOURCES, LINK, MEDIA, MANIFEST, PREVIEW, RETRY }
+@Serializable internal enum class ToolStage { CATALOG, SOURCES, LINK, MEDIA, MANIFEST, PREVIEW, RETRY, CHANNEL_CARD, CHANNEL_META, CHANNEL_CACHE, CHANNEL_PICKER, FIRST_SOURCE }
 @Serializable internal enum class ToolOutcome { OK, EMPTY, FAILURE, TIMEOUT, CANCEL }
 @Serializable internal data class AddonObservation(
     val time: Long, val key: String, val stage: ToolStage, val outcome: ToolOutcome, val elapsed: Long,
@@ -282,10 +282,11 @@ internal class TvTools(private val factory: ProfileDataStoreFactory, private val
         }
     }
     fun start(owner: LiveScope, origin: String?, stage: ToolStage,
-              dispatch: com.nuvio.tv.core.network.ManifestDispatch? = null): ((ToolOutcome)->Unit)? {
+              dispatch: com.nuvio.tv.core.network.ManifestDispatch? = null, startedAt: Long = 0): ((ToolOutcome)->Unit)? {
         if (origin.isNullOrBlank() || !allowed(owner)) return null
         val id=liveOrigin(owner.binding+"|"+origin).take(16)
-        val start=android.os.SystemClock.elapsedRealtime()
+        val now = android.os.SystemClock.elapsedRealtime()
+        val start = startedAt.takeIf { it > 0 && now - it in 0..60000L } ?: now
         val version=revision
         val completed=java.util.concurrent.atomic.AtomicBoolean()
         return { result ->

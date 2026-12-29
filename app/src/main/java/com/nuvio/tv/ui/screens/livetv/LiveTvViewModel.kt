@@ -38,8 +38,9 @@ internal data class TvCatalog(val origin: String, val addon: Addon, val descript
 
 internal fun tvCatalogs(origins: Map<String, Addon>) = origins.flatMap { (origin, addon) ->
     addon.catalogs.filter {
-        it.apiType.equals("tv", true) && !it.isSearchOnlyCatalog() &&
-            it.extraRequired.none { name -> name.equals("search", true) }
+        addon.enabled && it.apiType.lowercase() in setOf("tv", "channel") && !it.isSearchOnlyCatalog() &&
+            (it.extraRequired + it.extra.filter { arg -> arg.isRequired }.map { arg -> arg.name })
+                .all { name -> name.equals("genre", true) }
     }.map { TvCatalog(origin, addon, it) }
 }.distinctBy { it.key }
 
@@ -60,6 +61,14 @@ internal data class TvGuide(
     val searchable: List<TvCatalog> = emptyList(),
     val search: ChannelSearch = ChannelSearch(),
 )
+
+internal fun TvGuide.completeSearch(pending: ChannelSearch, result: CatalogRow?, hits: List<ChannelHit>?): TvGuide {
+    val target = pending.catalog ?: return this
+    if (search !== pending || !pending.loading || origins[target.origin] != target.addon || target !in searchable) return this
+    return copy(search = pending.copy(results = result ?: pending.results, loading = false, failed = result == null),
+        visited = if (result == null || hits == null) visited else rememberChannels(
+            hits.filter { it.channel.origin == target.origin && it.channel.safeToSave() }, visited))
+}
 
 @HiltViewModel
 internal class LiveTvViewModel @Inject constructor(
@@ -198,9 +207,10 @@ internal class LiveTvViewModel @Inject constructor(
         searchJob = viewModelScope.launch {
             val result = page(target, search.results, extra)
             if (guide.search === pending && guide.scope == stars.current()) {
-                guide = guide.copy(search = pending.copy(
-                    results = result ?: search.results, loading = false, failed = result == null
-                ))
+                val index = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    result?.let { target.channelHits(it) }
+                }
+                if (guide.scope == stars.current()) guide = guide.completeSearch(pending, result, index)
             }
         }
     }

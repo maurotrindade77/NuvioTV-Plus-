@@ -4,6 +4,8 @@ import com.nuvio.tv.core.streams.supportsStreamResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import com.nuvio.tv.ui.components.TvFilterField
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
@@ -44,7 +46,7 @@ private fun Long.hour(zone: ZoneId) = clock.format(Instant.ofEpochMilli(this).at
 
 @Composable
 internal fun SportsPanel(
-    guide: TvGuide, search: (String) -> Unit, open: (LiveChannel, String) -> Unit,
+    guide: TvGuide, search: (String, TvCatalog?) -> Unit, browse: (TvCatalog) -> Unit, open: (LiveChannel, String) -> Unit,
     source: SportsSource = hiltViewModel<SportsViewModel>().schedule,
 ) {
     val scope = guide.scope ?: return
@@ -78,16 +80,23 @@ internal fun SportsPanel(
             } while (isActive)
         }
     }
-    val index by produceState(emptyMap<String, List<LiveChannel>>(), guide.origins, guide.catalog, guide.row, guide.visited, guide.lists) {
-        value = withContext(Dispatchers.Default) { guide.sportsChannels() }
+    val index by key(guide.origins, guide.catalog, guide.row, guide.visited, guide.lists) {
+        produceState<Map<String, List<LiveChannel>>?>(null) {
+            value = withContext(Dispatchers.Default) { guide.sportsChannels() }
+        }
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    val lookup = remember(guide.searchable, guide.catalogs) {
+        (guide.searchable + guide.catalogs).distinctBy { it.origin }
     }
     var filter by rememberSaveable { mutableIntStateOf(0) }
-    var chosen by remember { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var focusKey by rememberSaveable { mutableStateOf<String?>(null) }
     var restore by remember { mutableStateOf(focusKey != null) }
     val zone = remember(now) { ZoneId.systemDefault() }
     val daily = remember(data, zone, now) { data.events.forDay(now, zone) }
-    val selected = daily.find { it.key == chosen }
+    val results = remember(daily, query) { daily.filter { it.includes(query) } }
+    val selected = results.find { it.key == chosen }
     val list = rememberLazyListState()
     val focus = remember { FocusRequester() }
     var lastOpen by remember { mutableLongStateOf(-1000L) }
@@ -101,33 +110,74 @@ internal fun SportsPanel(
     fun close() { chosen = null; restore = true }
     if (selected != null) {
         BackHandler { close() }
-        Text(selected.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(selected.match, color = Color.White, style = MaterialTheme.typography.headlineSmall,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(listOf(selected.competition, selected.start.hour(zone) + " – " + selected.stop.hour(zone),
+            if (selected.repeat) "Reprise" else "Programação prevista").filter { it.isNotBlank() }.joinToString("  ·  "),
+            color = Color.LightGray)
         val back = remember { FocusRequester() }
         Button(onClick = { close() }, modifier = Modifier.focusRequester(back)) { Text("Voltar à agenda") }
-        LaunchedEffect(Unit) { back.requestFocusAfterFrames() }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
-            items(selected.links(index), key = { it.key }) { channel ->
-                Button(onClick = { launch(channel) }) { Text("Abrir canal agora  ·  ${channel.title}  ·  ${channel.addon}") }
+        LaunchedEffect(selected.key) { back.requestFocusAfterFrames() }
+        val groups = selected.links(index.orEmpty()).groupBy { it.origin }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(9.dp)) {
+            item {
+                Text("Na grade  ·  " + selected.channels.joinToString("   /   "), color = accent)
+                if (index == null) Text("Verificando canais locais…")
             }
-            items(selected.channels) { name ->
-                Button(onClick = { close(); search(name) }) { Text("Buscar canal  ·  $name") }
+            for ((origin, options) in groups) {
+                item(key = "provider-$origin") {
+                    Text(guide.origins[origin]?.displayName.orEmpty(), color = Color.White,
+                        style = MaterialTheme.typography.titleMedium)
+                }
+                items(options, key = { it.key }) { channel ->
+                    val number = if (options.size > 1) "  ·  Opção ${options.indexOf(channel)+1}" else ""
+                    Button(onClick = { launch(channel) }) { Text("Abrir agora  ·  ${channel.title}$number") }
+                }
+            }
+            item { Text("Localizar em outro catálogo", color = Color.LightGray) }
+            for (name in selected.channels) {
+                item { Button(onClick = { close(); search(name, null) }) { Text("Busca local  ·  $name") } }
+                items(lookup.filter { it in guide.searchable }) { target ->
+                    Button(onClick = { close(); search(name, target) }) {
+                        Text("Buscar $name  ·  ${target.addon.displayName}")
+                    }
+                }
+            }
+            items(lookup.filterNot { it in guide.searchable }) { target ->
+                Button(onClick = { close(); browse(target) }) { Text("Abrir catálogo  ·  ${target.addon.displayName}") }
             }
         }
         return
     }
-    val schedule = daily.filter { when (filter) {
-        1 -> it.football
-        2 -> it.current(now)
-        else -> true
-    } }.sortedBy { if (it.stop <= now) 1 else 0 }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf("Todos", "Futebol", "Neste horário").forEachIndexed { i, label ->
-            Button(onClick = { filter = i; focusKey = null; jobs.launch { list.scrollToItem(0) } }) {
-                Text(if (i == filter) "• $label" else label)
+    val filters = listOf("Todos", "Futebol", "Basquete", "Outros", "Neste horário")
+    fun accepts(event: SportsEvent, id: Int) = when (id) {
+        0 -> true
+        4 -> event.current(now)
+        else -> event.sport == filters[id]
+    }
+    val schedule = remember(results, filter, now) {
+        results.filter { accepts(it, filter) }.sortedBy { if (it.stop <= now) 1 else 0 }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            TvFilterField("Buscar equipe, competição ou canal", query) {
+                query = it.take(80)
+                focusKey = null
+                jobs.launch { list.scrollToItem(0) }
             }
         }
-        Spacer(Modifier.weight(1f))
         Button(onClick = { setActive(false) }) { Text("Desativar") }
+    }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
+        items(filters.size) { i ->
+            val count = results.count { accepts(it, i) }
+            Button(onClick = { filter = i; focusKey = null; jobs.launch { list.scrollToItem(0) } },
+                colors = ButtonDefaults.colors(containerColor = if (i == filter) Color(0xff145c58) else Color(0xff202d40),
+                    contentColor = Color.White)) {
+                Text("${filters[i]} ($count)")
+            }
+        }
     }
     val stamp = if (data.updated > 0) "  ·  Atualizada às ${data.updated.hour(zone)}" else ""
     Text(when {
@@ -139,6 +189,10 @@ internal fun SportsPanel(
     if (data.unavailable && now >= data.retry) {
         Button(onClick = { jobs.launch { data = source.load(scope) } }) { Text("Consultar novamente") }
     }
+    if (index == null) {
+        Text("Verificando canais locais…", color = Color.LightGray)
+        return
+    }
     LaunchedEffect(restore, schedule) {
         val pos = schedule.indexOfFirst { it.key == focusKey }
         if (restore && pos >= 0) {
@@ -149,9 +203,10 @@ internal fun SportsPanel(
     }
     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(7.dp)) {
         items(schedule, key = { it.key }) { event ->
-            val matches = remember(event, index) { event.links(index) }
+            val matches = remember(event, index) { event.links(index.orEmpty()) }
             val active = event.current(now)
-            val direct = matches.singleOrNull()?.takeIf { active && !data.unavailable && !event.repeat }
+            val direct = matches.singleOrNull()?.takeIf { active && !data.unavailable && !event.repeat &&
+                lookup.none { provider -> provider.origin != it.origin } }
             val state = when {
                 event.postponed -> "Alteração na grade"
                 event.stop <= now -> "Encerrado"
@@ -160,7 +215,9 @@ internal fun SportsPanel(
                 else -> "A seguir"
             }
             val action = when {
+                index == null -> "Ver canais"
                 direct != null -> "Abrir canal"
+                matches.size > 1 -> "${matches.map { it.origin }.distinct().size} prov.  ·  ${matches.size} opções"
                 matches.isEmpty() -> "Buscar"
                 else -> "Ver canais"
             }
@@ -177,7 +234,9 @@ internal fun SportsPanel(
                 scale = ButtonDefaults.scale(focusedScale = 1.01f)) {
                 Text(event.start.hour(zone), fontWeight = FontWeight.Bold, modifier = Modifier.width(68.dp))
                 Column(Modifier.weight(1f).padding(vertical = 5.dp)) {
-                    Text(event.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                    if (event.competition.isNotBlank()) Text(event.competition, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                    Text(event.match, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                     Text("$state  ·  " + event.channels.joinToString("  •  "), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = if (focused) Color(0xFF173743) else if (active) accent else Color.LightGray,
                         style = MaterialTheme.typography.bodySmall)

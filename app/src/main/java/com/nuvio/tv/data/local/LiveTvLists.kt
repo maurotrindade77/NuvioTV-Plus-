@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import java.security.MessageDigest
 
 internal fun liveOrigin(baseUrl: String): String = MessageDigest.getInstance("SHA-256")
-    .digest(baseUrl.toByteArray()).joinToString("") { "%02x".format(it) }
+    .digest(baseUrl.toByteArray()).toHexString()
 
 @Serializable
 internal data class LiveChannel(
@@ -17,7 +17,11 @@ internal data class LiveChannel(
     val addon: String,
     val accessed: Long = 0,
     val shortcutProfile: Int? = null, // navigation only, stripped before recording a visit
+    val routeScope: String? = null,
+    val openedAt: Long = 0,
 ) {
+    fun navigate(scope: LiveScope, now: Long) = copy(routeScope = scope.routeKey, openedAt = now)
+    fun stored() = copy(shortcutProfile = null, routeScope = null, openedAt = 0)
     val key get() = "$origin:${type.length}:$type:$id"
 
     fun safeToSave() = accessed >= 0 && validOrigin.matches(origin) &&
@@ -37,12 +41,12 @@ internal data class LiveTvLists(
     fun toggle(item: LiveChannel): LiveTvLists {
         if (!item.safeToSave()) return this
         val rest = favorites.filterNot { it.key == item.key }
-        return copy(favorites = if (rest.size < favorites.size) rest else listOf(item.copy(accessed = 0)) + rest)
+        return copy(favorites = if (rest.size < favorites.size) rest else listOf(item.stored().copy(accessed = 0)) + rest)
     }
 
     fun watched(item: LiveChannel): LiveTvLists {
         if (!item.safeToSave()) return this
-        return copy(recent = ordered(listOf(item) + recent))
+        return copy(recent = ordered(listOf(item.stored()) + recent))
     }
 
     fun visible(favorite: Boolean, filter: String?): List<LiveChannel> {

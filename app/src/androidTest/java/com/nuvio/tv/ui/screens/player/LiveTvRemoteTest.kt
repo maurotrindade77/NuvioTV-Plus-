@@ -43,6 +43,44 @@ class LiveTvRemoteTest {
         }
     }
 
+    @Test fun c49EventShowsProvidersWithoutQueryingStreamsOnFocus() {
+        val providers = listOf("BestCine", "Fênix").mapIndexed { i, name ->
+            Addon("tv$i",name,version="1",description=null,logo=null,
+                baseUrl="https://fixture.invalid/tv$i", catalogs=emptyList(), types=emptyList(),
+                resources=listOf(com.nuvio.tv.domain.model.AddonResource("stream",listOf("tv"),null)))
+        }
+        val channels = providers.map { LiveChannel(liveOrigin(it.baseUrl),"tv","1","ESPN 4",it.name) }
+        val guide = TvGuide(1,origins=providers.associateBy { liveOrigin(it.baseUrl) },
+            scope=LiveSession().scope(1),lists=LiveTvLists(favorites=channels),loading=false)
+        var opened: LiveChannel? = null
+        var requests = 0
+        val source = object : SportsSource {
+            override suspend fun enabled(scope: LiveScope) = true
+            override suspend fun change(scope: LiveScope, value: Boolean) = Unit
+            override suspend fun load(scope: LiveScope): Schedule {
+                requests++
+                val now = System.currentTimeMillis()
+                return Schedule(listOf(SportsEvent(now-60000,now+600000,"A x B - Campeonato Inglês",
+                    listOf("ESPN 4"),true,false,false)),now,now+600000)
+            }
+        }
+        compose.setContent { PortugueseFixture {
+            LiveTvContent(guide,{ _, _ -> error("catalog") },{ error("page") },{ error("star") },
+                searchPage={ error("remote") }, sports=source) { item, _ -> opened=item }
+        } }
+        press(R.string.live_sports)
+        compose.waitUntil(5000) { compose.onAllNodesWithText("2 prov.",substring=true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("A x B").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.runOnIdle { assertNull(opened); assertEquals(1,requests) }
+        compose.onNodeWithText("BestCine").assertIsDisplayed()
+        compose.onNodeWithText("Fênix").assertIsDisplayed()
+        compose.onAllNodesWithText("Abrir agora",substring=true)[0].performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertEquals(channels.first().origin,opened?.origin); assertEquals(1,requests) }
+    }
+
     @Test fun c48SportsTabUsesOnlyTheKnownChannelOnOk() {
         val provider = Addon("tv","Fixture",version="1",description=null,logo=null,
             baseUrl="https://fixture.invalid/tv", catalogs=emptyList(), types=emptyList(),

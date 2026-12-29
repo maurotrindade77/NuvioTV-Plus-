@@ -66,6 +66,18 @@ class ProfileDataStoreFactory @Inject constructor(
 
     // Serialize stars with visit writes. A legacy acknowledgement and its favorite
     // must survive or fail together, including after process death.
+    internal suspend fun editReview(scope: LiveScope, original: String, previous: String?,
+                                    target: LiveChannel?, active: () -> Boolean): Boolean = liveWrites.withLock {
+        fun current() = active() && !isProfileDeleted(scope.profile) &&
+            liveSessions.state.value.scope(scope.profile) == scope
+        if (!current()) return@withLock false
+        var saved = false
+        get(scope.profile, LiveTvLists.FEATURE).edit { prefs ->
+            if (current()) saved = updateReview(prefs, scope, original, previous, target, liveTime())
+        }
+        saved && current()
+    }
+
     internal suspend fun editChannel(scope: LiveScope, item: LiveChannel, desired: Boolean,
                                      link: String?, active: () -> Boolean): Boolean = liveWrites.withLock {
         fun current() = active() && !isProfileDeleted(scope.profile) &&

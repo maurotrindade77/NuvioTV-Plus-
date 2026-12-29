@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 
 /** The index selects a file, never the remote identity. No identifier is sent to a server. */
 internal data class LiveScope(val profile: Int, val account: String, val binding: String, val generation: Long) {
+    val routeKey get() = liveOrigin("$profile/$account/$binding/$generation")
     val key = stringPreferencesKey("channel_lists_v2_$binding")
     val unverified = stringPreferencesKey("channel_lists_v2_$account")
 }

@@ -4,7 +4,13 @@ import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.domain.model.Meta
 import kotlinx.coroutines.flow.Flow
 
+data class ChannelMeta(val meta: Meta? = null, val cached: Boolean = false, val error: Int? = null)
+
 interface MetaRepository {
+    // Native TV navigation only. Never alias "tv" to an episodic VOD identifier.
+    suspend fun channelMeta(addon: com.nuvio.tv.domain.model.Addon, type: String, id: String,
+                            scope: String, cachedOnly: Boolean = false): ChannelMeta = ChannelMeta()
+
     fun getMeta(
         addonBaseUrl: String,
         type: String,

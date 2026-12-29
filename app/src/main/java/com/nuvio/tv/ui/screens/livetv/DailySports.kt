@@ -15,8 +15,28 @@ import org.xml.sax.helpers.DefaultHandler
 internal data class SportsEvent(
     val start: Long, val stop: Long, val title: String, val channels: List<String>,
     val football: Boolean, val repeat: Boolean, val postponed: Boolean,
+    val category: String = "",
 ) {
-    val key = "$start/$stop/$title/$repeat/$postponed"
+    val sport = when {
+        basketball.containsMatchIn((title + " " + category).foldText()) -> "Basquete"
+        football -> "Futebol"
+        else -> "Outros"
+    }
+    val competition = when {
+        title.contains(" - ") && game.containsMatchIn(title.substringBeforeLast(" - ").foldText()) ->
+            title.substringAfterLast(" - ")
+        title.contains(": ") && game.containsMatchIn(title.substringAfter(": ").foldText()) ->
+            title.substringBefore(": ")
+        else -> ""
+    }
+    val match = when {
+        competition.isEmpty() -> title
+        title.endsWith(" - $competition") -> title.removeSuffix(" - $competition")
+        else -> title.removePrefix("$competition: ")
+    }
+    val key = "$start/$stop/$sport/${match.foldText()}/${competition.foldText()}/$repeat/$postponed"
+    private val terms = (title + " " + channels.joinToString(" ")).foldText()
+    fun includes(query: String) = query.trim().foldText().split(space).all { it in terms }
     fun current(time: Long) = time in start until stop && !postponed
 }
 
@@ -32,9 +52,11 @@ private val space = Regex("\\s+")
 private fun String.foldText() = Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(marks, "")
 private val quality = Regex("""\b(full\s*hd|fhd|uhd|hd|sd|4k|hevc|h[. ]?26[45]|1080p|720p)\b""")
 private val decoration = Regex("""[\s._\[\]()-]+""")
-internal fun broadcasterKey(name: String) = name.foldText().replace(quality, "").replace(decoration, "")
+private val superscript = Regex("""\b(hd|fhd|uhd|sd|4k)\s*[¹²³]+$""")
+internal fun broadcasterKey(name: String) = name.foldText().replace(superscript, "$1").replace(quality, "").replace(decoration, "")
+private val basketball = Regex("""\b(basquet\w*|basketball|nba|wnba|nbb|euroleague)\b""")
 private val football = Regex("""\b(futebol(?! americano)|soccer|brasileirao|premier league|liga dos campeoes|champions league|libertadores|copa do brasil|serie [ab]|la liga|laliga|bundesliga|sul-americana|uefa|fifa|paulistao|carioca|liga portuguesa|campeonato (ingles|espanhol|italiano|portugues|alemao|frances|brasileiro|saudita|argentino)|fa cup|copa do mundo)\b""")
-private val sport = Regex("""\b(futsal|nba|nfl|mlb|nhl|ufc|mma|volei\w*|basquet\w*|tenis|atp|wta|formula [1e]|f1|motogp|boxe|surf|skate|atletismo|natacao|rugby|handebol|olimpiadas|ciclismo|esports|stock car|grand prix|diamond league|automobilismo|hoquei|beisebol)\b""")
+private val sport = Regex("""\b(futsal|nba|wnba|nbb|nfl|mlb|nhl|ufc|mma|volei\w*|basquet\w*|tenis|atp|wta|formula [1e]|f1|motogp|boxe|surf|skate|atletismo|natacao|rugby|handebol|olimpiadas|ciclismo|esports|stock car|grand prix|diamond league|automobilismo|hoquei|beisebol)\b""")
 private val game = Regex("""\S\s+(x|vs\.?|versus)\s+\S""")
 private val rerun = Regex("""\b(reprise|reapresentacao|vt|replay|classicos|melhores momentos|gravado|compacto)\b""")
 private val delayed = Regex("""\b(adiad[ao]|suspens[ao]|cancelad[ao])\b""")
@@ -135,11 +157,11 @@ internal fun readSports(input: InputStream, now: Long): List<SportsEvent> {
             if (studio.containsMatchIn(t) || (!soccer && !sport.containsMatchIn(hint) &&
                     !(fixture && (sportsNetwork.containsMatchIn(broadcasterKey(station)) || "esporte" in hint)))) return
             val event = SportsEvent(start, stop, clean, listOf(station), soccer,
-                repeat || rerun.containsMatchIn(t), delayed.containsMatchIn(t))
+                repeat || rerun.containsMatchIn(t), delayed.containsMatchIn(t), category)
             val previous = events[event.key]
             require(events.size < 4096)
             events[event.key] = if (previous == null) event else
-                previous.copy(channels = (previous.channels + station).distinct().take(32))
+                previous.copy(channels = (previous.channels + station).distinctBy(::broadcasterKey).take(32))
         }
     }
     val xml = SAXParserFactory.newInstance().newSAXParser().xmlReader

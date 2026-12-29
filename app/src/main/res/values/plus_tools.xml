@@ -14,7 +14,7 @@
     <string name="plus_control">Also requires active usage measurement</string>
     <string name="plus_outputs">Output counters cannot verify audible sound or continuity. Times in ms relative to mark or failure.</string>
     <string name="plus_outcomes">Total · OK / empty / failure / timeout / canceled · stage mean in ms. Source association does not identify cause. Manifest calls. HTTP shows client exchanges / cache hits / local waits / revalidations. Cancellation can occur before or after dispatch.</string>
-    <string name="plus_stages">Catalog,Sources,Link renewal,Media,Manifest,Validation,Retry</string>
+    <string name="plus_stages">Catalog,Sources,Link renewal,Media,Manifest,Validation,Retry,Channel card,Channel metadata,Channel cache,Channel picker,First source</string>
     <string name="plus_erase">Clear</string>
     <string name="plus_press">Press</string>
     <string name="plus_hold">Hold</string>

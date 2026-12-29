@@ -1,6 +1,7 @@
 package com.nuvio.tv.data.repository
 
 import android.content.Context
+import com.nuvio.tv.domain.repository.ChannelMeta
 import android.util.Log
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.mapper.toDomain
@@ -164,6 +165,44 @@ class MetaRepositoryImpl @Inject constructor(
     }
 
     private suspend fun fetchMeta(url: String) = requests.share(url) { api.getMeta(url) }
+
+    private data class ChannelKey(val session: String, val url: String)
+    private val channels = createLruCacheMap<ChannelKey, CachedMeta>(64)
+    private val channelRequests = ConcurrentHashMap<ChannelKey, Deferred<ChannelMeta>>()
+    private val channelRevision = java.util.concurrent.atomic.AtomicLong()
+
+    override suspend fun channelMeta(addon: Addon, type: String, id: String, scope: String,
+                                     cachedOnly: Boolean): ChannelMeta {
+        if (!addon.enabled || !addon.supportsMeta(type, id) || scope.isBlank() ||
+            type.lowercase() !in setOf("tv", "channel") || id.isBlank()) return ChannelMeta()
+        val url = buildMetaUrl(addon.baseUrl, type, id)
+        val key = ChannelKey(scope, url)
+        fun cached() = channels[key]?.takeUnless { it.isExpired() }?.let { ChannelMeta(it.meta, cached = true) }
+        cached()?.let { return it }
+        if (cachedOnly) return ChannelMeta()
+        val revision = channelRevision.get()
+        return channelRequests.share(key) {
+            cached()?.let { return@share it }
+            try {
+                val response = fetchMeta(url)
+                if (!response.isSuccessful) return@share ChannelMeta(error = response.code())
+                val dto = response.body()?.meta?.takeIf { it.id == id && it.type.lowercase() in setOf("tv", "channel") }
+                    ?: return@share ChannelMeta()
+                val meta = dto.toDomain(context.getString(R.string.episodes_episode), addon.baseUrl)
+                val ttl = parseMaxAgeMs(response.headers()["Cache-Control"]).coerceAtMost(300000L)
+                synchronized(channels) {
+                    if (revision == channelRevision.get()) channels[key] = CachedMeta(meta, System.currentTimeMillis() + ttl)
+                }
+                ChannelMeta(meta)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: java.io.InterruptedIOException) {
+                ChannelMeta(error = 408)
+            } catch (_: Exception) {
+                ChannelMeta(error = -1)
+            }
+        }
+    }
 
     override fun getMeta(
         addonBaseUrl: String,
@@ -660,6 +699,11 @@ class MetaRepositoryImpl @Inject constructor(
     }
 
     override fun clearCache() {
+        synchronized(channels) {
+            channelRevision.incrementAndGet()
+            channels.clear()
+            channelRequests.clear()
+        }
         metaCache.clear()
         addonMetaCache.clear()
         primaryAddonMetaCache.clear()
