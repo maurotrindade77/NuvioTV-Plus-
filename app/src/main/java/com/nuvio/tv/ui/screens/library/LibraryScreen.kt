@@ -164,6 +164,7 @@ fun LibraryScreen(
     val sections = projection.sections
     val local = uiState.sourceMode == LibrarySourceMode.LOCAL
     val onlyChannels = uiState.selectedTypeTab?.key == "channel"
+    val loadingLibrary = uiState.isLoading && !(viewMode == LibraryViewMode.Saved && projection.channels.isNotEmpty())
     val typeTabs = uiState.availableTypeTabs.filterNot { com.nuvio.tv.data.local.channelType(it.key) }.map {
         if (local && it.key == LibraryTypeTab.ALL_KEY) {
             val count = uiState.allItems.count { e -> e.savedKind != SavedKind.CHANNELS } + shelf.favorites.size
@@ -174,7 +175,7 @@ fun LibraryScreen(
         android.widget.Toast.makeText(activityContext, R.string.live_save_error, android.widget.Toast.LENGTH_SHORT).show()
     }
     var removedIndex by remember(shelf.scope) { mutableStateOf<Int?>(null) }
-    val showListActions = uiState.listManagement != null && uiState.isTrackingAuthenticated
+    val showListActions = !onlyChannels && uiState.listManagement != null && uiState.isTrackingAuthenticated
     val visibleItemIndexByKey = remember(sections, showListActions) {
         // Header, mode selector, filters and optional tracking actions precede the sections.
         sections.posterPositions(leadingRows = if (showListActions) 4 else 3)
@@ -183,15 +184,19 @@ fun LibraryScreen(
     val posterFocusRequesters = remember(visibleItemKeys) {
         visibleItemKeys.associateWith { FocusRequester() }
     }
-    LaunchedEffect(visibleItemKeys, removedIndex) {
+    LaunchedEffect(visibleItemKeys) {
         val index = removedIndex ?: return@LaunchedEffect
-        if (lastFocusedPosterKey in visibleItemKeys) return@LaunchedEffect
         removedIndex = null
+        if (viewMode != LibraryViewMode.Saved || lastFocusedPosterKey in visibleItemKeys) return@LaunchedEffect
         val neighbor = visibleItemKeys.getOrNull(index) ?: visibleItemKeys.lastOrNull()
         lastFocusedPosterKey = neighbor
         gridState.scrollToItem(visibleItemIndexByKey[neighbor] ?: 0)
-        delay(32)
-        runCatching { (posterFocusRequesters[neighbor] ?: selectorFocusRequester).requestFocus() }
+        repeat(5) {
+            androidx.compose.runtime.withFrameNanos { }
+            val requester = posterFocusRequesters[neighbor] ?: selectorFocusRequester
+            if (runCatching { requester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+        runCatching { primaryFocusRequester.requestFocus() }
     }
     val layoutDirection = LocalLayoutDirection.current
     val firstVisiblePosterKey = visibleItemKeys.firstOrNull()
@@ -233,17 +238,17 @@ fun LibraryScreen(
         if (viewMode == LibraryViewMode.Servers) serversViewModel.load()
     }
 
-    LaunchedEffect(uiState.isLoading) {
-        if (uiState.isLoading) {
+    LaunchedEffect(loadingLibrary) {
+        if (loadingLibrary) {
             pendingPrimaryFocus = true
         }
     }
 
-    LaunchedEffect(uiState.isLoading, uiState.sourceMode, uiState.listTabs.size) {
-        if (!uiState.isLoading && pendingPrimaryFocus && viewMode == LibraryViewMode.Servers && serverFocusTarget != null) {
+    LaunchedEffect(loadingLibrary, uiState.sourceMode, uiState.listTabs.size) {
+        if (!loadingLibrary && pendingPrimaryFocus && viewMode == LibraryViewMode.Servers && serverFocusTarget != null) {
             pendingPrimaryFocus = false
         }
-        if (!uiState.isLoading && pendingPrimaryFocus) {
+        if (!loadingLibrary && pendingPrimaryFocus) {
             val restoreKey = lastFocusedPosterKey.takeIf { viewMode == LibraryViewMode.Saved }
             val restoreIndex = restoreKey?.let { visibleItemIndexByKey[it] }
             val restoreRequester = restoreKey?.let { posterFocusRequesters[it] }
@@ -287,10 +292,10 @@ fun LibraryScreen(
         }
     }
 
-    if (uiState.isLoading) {
+    if (loadingLibrary) {
         val loadingFocusRequester = remember { FocusRequester() }
         val loadingLabel = stringResource(R.string.library_syncing_library)
-        LaunchedEffect(uiState.isLoading) {
+        LaunchedEffect(loadingLibrary) {
             loadingFocusRequester.requestFocus()
         }
 
@@ -561,7 +566,7 @@ fun LibraryScreen(
                     }
                 )
             }
-            if (onlyChannels || projection.channels.isNotEmpty()) {
+            if (projection.channels.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Button(onClick = onLiveCatalog) { Text(stringResource(R.string.c47_tv_hint)) }
                 }

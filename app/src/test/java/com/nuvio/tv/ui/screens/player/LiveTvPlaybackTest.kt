@@ -108,6 +108,79 @@ class LiveTvPlaybackTest {
         }
     }
 
+    @Test fun c47SearchIsExplicitSingleFlightCancellableAndBoundToOneProfile() = runTest {
+        val profile = MutableStateFlow(1)
+        val profiles = mockk<ProfileManager> { every { activeProfileId } returns profile }
+        val sessions = LiveSessions()
+        val factory = mockk<ProfileDataStoreFactory> {
+            every { liveSessions } returns sessions
+            every { get(any(), LiveTvLists.FEATURE).data } returns flowOf(mutablePreferencesOf())
+        }
+        val sports = CatalogDescriptor(ContentType.TV, id = "sports", name = "Sports",
+            extraRequired = listOf("search"), extraSupported = listOf("skip"),
+            extra = listOf(CatalogExtra("genre", true, listOf("Esportes"))))
+        val provider = Addon("a","Alpha",version="1",description=null,logo=null,baseUrl="test",
+            catalogs=listOf(sports), types=listOf(ContentType.TV), resources=emptyList())
+        val installed = MutableStateFlow(listOf(provider))
+        val addons = mockk<AddonRepository> { every { getInstalledAddons() } returns installed }
+        val servers = mockk<ServerCatalog> { every { searchAddons } returns flowOf(emptyList()) }
+        val requests = mutableListOf<Triple<String, Int, Map<String, String>>>()
+        var cancelled = false
+        val repository = mockk<CatalogRepository>()
+        every { repository.getCatalog(any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),any()) } answers {
+            val id = arg<String>(3)
+            val skip = arg<Int>(6)
+            requests.add(Triple(id, skip, arg(8)))
+            flow {
+                if (id == "sports") try { delay(500) } finally { cancelled = !currentCoroutineContext().isActive }
+                val item = checkNotNull(MetaPreviewDto("$id-$skip", if (skip == 0) "channel" else "tv",
+                    "Sport").toDomainOrNull("tv"))
+                emit(NetworkResult.Success(CatalogRow("a", "Alpha", "test", id, id, ContentType.TV,
+                    items = listOf(item), supportsSkip = true, nextSkip = skip + 4)))
+            }
+        }
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val vm = LiveTvViewModel(profiles, factory, addons, servers, repository)
+        try {
+            runCurrent()
+            val key = vm.guide.searchable.single().key
+            listOf("h","hb","hbo","HBO + & Ação").forEach { vm.editSearch(it,key,"Esportes") }
+            runCurrent()
+            assertTrue(requests.isEmpty())
+            repeat(3) { vm.searchPage(false) }
+            runCurrent()
+            assertEquals(Triple("sports",0,mapOf("genre" to "Esportes","search" to "HBO + & Ação")),requests.single())
+            vm.editSearch("ESPN",key,"Esportes")
+            advanceUntilIdle()
+            assertTrue(cancelled)
+            assertNull(vm.guide.search.results)
+            vm.searchPage(false)
+            advanceUntilIdle()
+            assertEquals("ESPN",requests.last().third["search"])
+            assertEquals(1,vm.guide.search.results!!.items.size)
+            assertEquals(2,requests.size)
+            repeat(2) { vm.searchPage(true) }
+            runCurrent()
+            assertEquals(4,requests.last().second)
+            vm.cancelSearch()
+            advanceUntilIdle()
+            assertEquals(1,vm.guide.search.results!!.items.size)
+            assertEquals(3,requests.size)
+            profile.value = 2
+            while (vm.guide.profile != 2) withContext(Dispatchers.Default) { yield() }
+            advanceUntilIdle()
+            assertEquals("",vm.guide.search.query)
+            assertNull(vm.guide.search.results)
+            assertEquals(3,requests.size)
+        } finally {
+            try {
+                vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+    }
+
     @Test fun sameTitleAtDifferentOriginsPersistsWithoutTheProviderAddress() {
         val first = mutablePreferencesOf()
         val second = mutablePreferencesOf()

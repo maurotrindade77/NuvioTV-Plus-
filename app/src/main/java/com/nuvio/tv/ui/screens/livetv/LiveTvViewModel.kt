@@ -146,7 +146,7 @@ internal class LiveTvViewModel @Inject constructor(
             ).first { it !is NetworkResult.Loading }
             if (result !is NetworkResult.Success) return null
             val page = result.data.copy(items = result.data.items.distinctBy { it.apiType to it.id })
-            previous?.mergeCatalogPage(page) ?: page
+            previous?.mergeCatalogPage(page) ?: if (page.items.isEmpty()) page.copy(hasMore = false) else page
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
