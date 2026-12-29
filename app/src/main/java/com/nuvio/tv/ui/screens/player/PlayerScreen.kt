@@ -2147,6 +2147,7 @@ fun PlayerScreen(
                             viewModel.onEvent(PlayerEvent.OnSourceStreamSelected(stream))
                         }
                     },
+                    firstFocus = { viewModel.controller.currentLog()?.selector("FOCUS") },
                     review = viewModel.controller::reviewLiveScene,
                     onCheckedSwitch = viewModel.controller::switchCheckedLiveSource,
                     onSkipLiveRepeat = viewModel.controller::skipLiveRepeat,

@@ -88,6 +88,19 @@ internal object HlsSceneAudit {
 
     private fun ids(p: HlsMediaPlaylist) = p.segments.indices.map { HlsLiveOverlap.identity(p, it) }
 
+    internal fun hasPartition(lengths: List<Long>, wanted: Long): Boolean {
+        if (wanted <= 0 || lengths.any { it !in 1..60_000_000L }) return false
+        for (i in lengths.indices) {
+            var total = lengths[i]
+            for (j in i + 1..minOf(i + 7, lengths.lastIndex)) {
+                total += lengths[j]
+                if (total == wanted) return true
+                if (total > wanted) break
+            }
+        }
+        return false
+    }
+
     private fun packets(data: ByteArray): IntArray? {
         if (data.size !in TsVideoClock.PREFIX..(2 * 1024 * 1024) || data.size % 188 != 0) return null
         val crc = CRC32()
@@ -112,7 +125,9 @@ internal object HlsSceneAudit {
         val ids = ids(p)
         if (ids.map { it.resource }.distinct().size != ids.size) return Result(Status.AMBIGUOUS)
         val starts = p.segments.map { it.relativeStartTimeUs }
-        if (ids[anchor].durationUs >= part.id.durationUs) {
+        // The clock anchor need not belong to the target group. A long anchor
+        // does not rule out an exact partition elsewhere in a variable playlist.
+        if (!hasPartition(ids.map { it.durationUs }, part.id.durationUs)) {
             // A shared program clock can indicate a short tail, but cannot establish identity.
             val epoch = from.epochUs
             val t = if (epoch != null && p.hasProgramDateTime) epoch + from.offsetUs - p.startTimeUs else null

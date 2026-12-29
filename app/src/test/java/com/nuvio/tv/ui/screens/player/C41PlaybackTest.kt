@@ -138,6 +138,35 @@ class C41PlaybackTest {
         }
     }
 
+    @Test fun c47CheckedReturnHoldsBothTracksUntilExactSeekOnRetainedPublication() {
+        for (mode in listOf("valid","lost","periodShift","late","seekMismatch","corrupt")) {
+            clock = 0L
+            val gate = CheckedOpening(1600L,{ clock }) { true }
+            assertTrue(gate.attach(true,true))
+            val r = reader()
+            val p = playlist()
+            val child = mockk<MediaPeriod>()
+            val samples = List(2) { mockk<SampleStream>().also { every { it.isReady } returns true } }
+            every { child.readDiscontinuity() } returns C.TIME_UNSET
+            every { child.selectTracks(any(),any(),any(),any(),any()) } answers {
+                samples.forEachIndexed { index, stream -> arg<Array<SampleStream?>>(2)[index] = stream }
+                arg<Long>(4)
+            }
+            every { child.seekToUs(any()) } answers { firstArg<Long>() + if (mode=="seekMismatch") 1L else 0L }
+            val period = HlsReturnPeriod(child,r,checkNotNull(r.firstReadUs(p)),HlsReturnWindow(p,0,30000000),gate)
+            val streams = arrayOfNulls<SampleStream>(2)
+            period.selectTracks(arrayOfNulls(2),BooleanArray(2),streams,BooleanArray(2),30000000)
+            assertTrue(streams.all { it?.isReady == false })
+            for (i in 2..6) load(r,p,i,mode=="corrupt" && i==4)
+            period.refresh(HlsReturnWindow(playlist(if (mode=="lost") 3 else 1),
+                if (mode=="periodShift") 0L else 3000000L,30000000L))
+            if (mode=="late") clock = 1600
+            assertEquals(mode, if (mode=="valid") 7000000L else C.TIME_UNSET,period.readDiscontinuity())
+            assertEquals(mode,mode=="valid",gate.decision=="OPEN")
+            assertTrue(mode,streams.all { it?.isReady == (mode=="valid") })
+        }
+    }
+
     @Test fun noRendererSampleBeforeDecisionAndOnePeriodSeekOnly() {
         for (success in listOf(true,false)) {
             clock = 0

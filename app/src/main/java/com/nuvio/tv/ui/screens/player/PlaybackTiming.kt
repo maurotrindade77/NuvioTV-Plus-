@@ -20,6 +20,12 @@ internal class SourceTiming(val from: Long, val start: Long) {
         if (now >= start && elapsed[phase.ordinal] < 0) elapsed[phase.ordinal] = now - start
     }
 
+    fun rows(): List<String> = Phase.entries.chunked(5).mapIndexed { i, phases ->
+        "SOURCE ms " + (i + 1) + " " + phases.joinToString(" ") { phase ->
+            phase.name + "=" + elapsed[phase.ordinal].takeIf { it >= 0 }?.toString().orEmpty().ifEmpty { "—" }
+        }
+    }
+
     fun summary() = "SOURCE ms " + Phase.entries.joinToString(" ") {
         val value = elapsed[it.ordinal]
         "${it.name}=" + if (value < 0) "—" else value.toString()

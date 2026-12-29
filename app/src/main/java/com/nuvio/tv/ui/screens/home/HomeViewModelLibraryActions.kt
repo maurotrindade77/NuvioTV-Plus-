@@ -77,7 +77,21 @@ internal fun HomeViewModel.observeLibraryState() {
     }
 }
 
-fun HomeViewModel.refreshPosterLibraryStatus(item: MetaPreview) {
+fun HomeViewModel.refreshPosterLibraryStatus(item: MetaPreview, base: String? = null) {
+    if (com.nuvio.tv.data.local.channelType(item.apiType)) {
+        val scope = channelStars.current()
+        posterChannelScope = scope
+        val key = homeItemStatusKey(item.id, item.apiType)
+        viewModelScope.launch {
+            val shelf = channelStars.observe().first { it.scope != null }
+            val channel = shelf.resolve(base, item.apiType, item.id, item.name)
+            val saved = shelf.favorites.any { it.key == channel?.key }
+            if (scope == channelStars.current()) _uiState.update {
+                it.copy(posterLibraryMembership = it.posterLibraryMembership + (key to saved))
+            }
+        }
+        return
+    }
     val statusKey = homeItemStatusKey(item.id, item.apiType)
     viewModelScope.launch {
         runCatching {
@@ -102,6 +116,19 @@ fun HomeViewModel.togglePosterLibrary(item: MetaPreview, addonBaseUrl: String?) 
 
     viewModelScope.launch {
         runCatching {
+            if (com.nuvio.tv.data.local.channelType(item.apiType)) {
+                val expected = posterChannelScope
+                val shelf = channelStars.observe().first { it.scope != null }
+                val channel = shelf.resolve(addonBaseUrl, item.apiType, item.id, item.name)
+                val desired = shelf.favorites.none { it.key == channel?.key }
+                val saved = channel != null && channelStars.set(expected, channel, desired)
+                _uiState.update { state ->
+                    state.copy(posterLibraryPending = state.posterLibraryPending - statusKey,
+                        posterLibraryMembership = if (saved) state.posterLibraryMembership + (statusKey to desired)
+                            else state.posterLibraryMembership)
+                }
+                return@launch
+            }
             libraryRepository.toggleDefault(item.toLibraryEntryInput(addonBaseUrl))
         }.onFailure { error ->
             Log.w(HomeViewModel.TAG, "Failed to toggle poster library for ${item.id}: ${error.message}")
@@ -121,7 +148,7 @@ fun HomeViewModel.togglePosterLibrary(item: MetaPreview, addonBaseUrl: String?) 
 }
 
 fun HomeViewModel.openPosterListPicker(item: MetaPreview, addonBaseUrl: String?) {
-    if (_uiState.value.librarySourceMode == LibrarySourceMode.LOCAL) {
+    if (com.nuvio.tv.data.local.channelType(item.apiType) || _uiState.value.librarySourceMode == LibrarySourceMode.LOCAL) {
         togglePosterLibrary(item, addonBaseUrl)
         return
     }
@@ -188,7 +215,7 @@ fun HomeViewModel.togglePosterListPickerMembership(listKey: String) {
 
 fun HomeViewModel.savePosterListPickerMembership() {
     if (_uiState.value.posterListPickerPending) return
-    if (_uiState.value.librarySourceMode == LibrarySourceMode.LOCAL) return
+    if (com.nuvio.tv.data.local.channelType(_uiState.value.posterListPickerContentType.orEmpty()) || _uiState.value.librarySourceMode == LibrarySourceMode.LOCAL) return
     val input = activePosterListPickerInput ?: return
     val changes = ListMembershipChanges(
         desiredMembership = _uiState.value.posterListPickerMembership

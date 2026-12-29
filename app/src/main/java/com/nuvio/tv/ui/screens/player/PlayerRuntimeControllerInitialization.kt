@@ -397,10 +397,7 @@ internal fun PlayerRuntimeController.initializePlayer(
             mpvInitializationInProgress = false
             val exoAttempt = checkNotNull(mediaHttp)
             if (liveHandoff != null) currentLog()?.phase(SourceTiming.Phase.SETTINGS)
-            if (opening != null && (exoAttempt.hls == null || !opening.pending())) {
-                opening.reject("NO_OBSERVER")
-                return@launch
-            }
+            if (opening != null && !opening.pending()) return@launch
             exoAttempt.observeTransfers(usageAttempt(url, media3 = true))
 
             // ── ExoPlayer Dolby Vision Logic (mode-driven via Dv7HandlingMode) ──
@@ -1222,6 +1219,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                         recordLoadingDiagnosticEvent("hls_segment_404", action, detail = "ms=$elapsed")
                     }
                 }
+                if (opening != null && !opening.attach(
+                        observerInstalled = exoAttempt.hls != null,
+                        ownsAttempt = playbackHttpConsent.isCurrent(exoAttempt) && _exoPlayer === this
+                    )) return@launch
+                if (opening != null) currentLog()?.observation("SCENE OBSERVER ATTACHED")
                 if (LivePlaybackUiPolicy.isLiveContentType(contentType)) {
                     exoAttempt.hls?.repair?.overlap?.observeLive()
                 }
@@ -1345,7 +1347,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.attach(this, context)
                 com.nuvio.tv.core.usenet.UsenetStartupDiagnostics.mark(currentStreamUrl, "prepare")
                 observeLiveAttempt(this, httpAttempt)
-                if (liveHandoff != null) currentLog()?.phase(SourceTiming.Phase.PREPARE)
+                currentLog()?.milestone("POSITION", "resumeMs=$initialResumePosition")
+                currentLog()?.phase(SourceTiming.Phase.PREPARE)
                 prepare()
                 watchEpisodeOpening(this, exoAttempt)
 
@@ -1629,6 +1632,13 @@ internal fun PlayerRuntimeController.initializePlayer(
                             }
                             if (isCurrentAttempt()) currentLog()?.phase(SourceTiming.Phase.READY)
                             tryApplyPendingResumeProgress(this@apply)
+                            // A verified match has no warning, but is still a reversible manual switch.
+                            if (commandSerial == switchCommand && isCurrentAttempt() &&
+                                (opening == null || opening.decision == "OPEN")) {
+                                liveHandoff?.returnOption?.let { option ->
+                                    _uiState.update { it.copy(liveSourceReturn = option) }
+                                }
+                            }
                             val guarded = handoff
                             val admission = guarded?.proof?.reverse
                             if (guarded != null && admission?.claimed == true && commandSerial == switchCommand &&
@@ -1798,6 +1808,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (_exoPlayer === this@apply) incidents.invalidate("SURFACE")
                     }
                     override fun onTracksChanged(tracks: Tracks) {
+                        if (isCurrentAttempt() && tracks.groups.any { it.isSelected }) currentLog()?.milestone("TRACKS")
                         exoAttempt.hls?.repair?.invalidate()
                         if (_exoPlayer === this@apply) incidents.invalidate("TRACKS")
                         if (isCurrentAttempt()) {
@@ -2429,6 +2440,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                     ) {
                         playbackAnalyticsDiagnostics.onLoadStarted(eventTime, loadEventInfo, mediaLoadData)
                         currentRecord()?.let {
+                            if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
+                                currentLog()?.milestone("MEDIA_REQUEST", "task=${loadEventInfo.loadTaskId} offset=${loadEventInfo.dataSpec.position}")
+                            }
                             if (loadOwners.size >= 64) loadOwners.remove(loadOwners.keys.first())
                             loadOwners[loadEventInfo.loadTaskId] = it
                             liveTrace()?.started(loadEventInfo.loadTaskId, mediaLoadData.dataType, eventTime.realtimeMs, mediaLoadData.trackType)
@@ -2446,6 +2460,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             exoAttempt.hls?.loaded(loadEventInfo.dataSpec, loadEventInfo.loadDurationMs)
                         }
                         if (loadRecord(loadEventInfo, finished = true) != null) {
+                            currentLog()?.loaded(loadEventInfo.loadTaskId, loadEventInfo.bytesLoaded)
                             currentLog()?.completed(mediaLoadData.dataType, loadEventInfo.loadDurationMs, loadEventInfo.bytesLoaded)
                             if (loadEventInfo.bytesLoaded>0) incidents.mediaResult(com.nuvio.tv.data.local.ToolOutcome.OK)
                             liveTrace()?.apply {

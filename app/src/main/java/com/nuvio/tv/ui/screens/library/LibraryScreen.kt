@@ -26,9 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.focusable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -48,21 +45,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -70,7 +63,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -82,11 +74,9 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.nuvio.tv.core.cloud.CloudLibraryFile
 import com.nuvio.tv.core.cloud.CloudLibraryItem
@@ -98,6 +88,7 @@ import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.GridContentCard
+import com.nuvio.tv.ui.components.TvFilterField
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 import com.nuvio.tv.ui.screens.stream.PlayerChoiceDialog
@@ -112,7 +103,6 @@ import com.nuvio.tv.ui.util.localizedContentType
 import com.nuvio.tv.ui.util.localizedGenreLabel
 import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
 import com.nuvio.tv.R
 
@@ -127,6 +117,7 @@ private enum class LibraryViewMode {
 @Composable
 private fun localizedTypeLabel(key: String): String = when (key.lowercase()) {
     LibraryTypeTab.ALL_KEY -> stringResource(R.string.library_type_all)
+    "channel" -> stringResource(R.string.library_channels)
     else -> localizedContentType(key)
 }
 
@@ -138,6 +129,8 @@ fun LibraryScreen(
     showBuiltInHeader: Boolean = true,
     onNavigateToDetail: (String, String, String?) -> Unit,
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit = { _, _, _ -> },
+    onLiveChannel: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    onLiveCatalog: () -> Unit = {},
     onCloudPlaybackResolved: (CloudLibraryPlaybackInfo) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -164,14 +157,41 @@ fun LibraryScreen(
         mutableStateOf(serversViewModel.focusedShelfKey?.let { key -> serversViewModel.focusedIndexes[key]?.let { key to it } })
     }
     var lastFocusedPosterKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val visibleItemKeys = remember(uiState.visibleItems) {
-        uiState.visibleItems.map { "${it.type}:${it.id}" }
+    val channelModel = hiltViewModel<ChannelSectionModel>()
+    val shelf by channelModel.shelf.collectAsState()
+    val projection = remember(uiState.visibleItems, uiState.allItems, uiState.selectedTypeTab,
+        uiState.selectedSortOption, uiState.sourceMode, shelf) { channelProjection(uiState, shelf) }
+    val sections = projection.sections
+    val local = uiState.sourceMode == LibrarySourceMode.LOCAL
+    val onlyChannels = uiState.selectedTypeTab?.key == "channel"
+    val typeTabs = uiState.availableTypeTabs.filterNot { com.nuvio.tv.data.local.channelType(it.key) }.map {
+        if (local && it.key == LibraryTypeTab.ALL_KEY) {
+            val count = uiState.allItems.count { e -> e.savedKind != SavedKind.CHANNELS } + shelf.favorites.size
+            it.copy(label = stringResource(R.string.library_type_all) + " ($count)")
+        } else it
+    } + LibraryTypeTab("channel", stringResource(R.string.library_channels) + " (" + shelf.favorites.size + ")")
+    val failed: () -> Unit = {
+        android.widget.Toast.makeText(activityContext, R.string.live_save_error, android.widget.Toast.LENGTH_SHORT).show()
     }
-    val visibleItemIndexByKey = remember(visibleItemKeys) {
-        visibleItemKeys.withIndex().associate { (index, key) -> key to index }
+    var removedIndex by remember(shelf.scope) { mutableStateOf<Int?>(null) }
+    val showListActions = uiState.listManagement != null && uiState.isTrackingAuthenticated
+    val visibleItemIndexByKey = remember(sections, showListActions) {
+        // Header, mode selector, filters and optional tracking actions precede the sections.
+        sections.posterPositions(leadingRows = if (showListActions) 4 else 3)
     }
+    val visibleItemKeys = remember(sections) { sections.flatMap { group -> group.entries.map { it.posterKey } } }
     val posterFocusRequesters = remember(visibleItemKeys) {
         visibleItemKeys.associateWith { FocusRequester() }
+    }
+    LaunchedEffect(visibleItemKeys, removedIndex) {
+        val index = removedIndex ?: return@LaunchedEffect
+        if (lastFocusedPosterKey in visibleItemKeys) return@LaunchedEffect
+        removedIndex = null
+        val neighbor = visibleItemKeys.getOrNull(index) ?: visibleItemKeys.lastOrNull()
+        lastFocusedPosterKey = neighbor
+        gridState.scrollToItem(visibleItemIndexByKey[neighbor] ?: 0)
+        delay(32)
+        runCatching { (posterFocusRequesters[neighbor] ?: selectorFocusRequester).requestFocus() }
     }
     val layoutDirection = LocalLayoutDirection.current
     val firstVisiblePosterKey = visibleItemKeys.firstOrNull()
@@ -224,24 +244,24 @@ fun LibraryScreen(
             pendingPrimaryFocus = false
         }
         if (!uiState.isLoading && pendingPrimaryFocus) {
-            val restoreKey = lastFocusedPosterKey
+            val restoreKey = lastFocusedPosterKey.takeIf { viewMode == LibraryViewMode.Saved }
             val restoreIndex = restoreKey?.let { visibleItemIndexByKey[it] }
             val restoreRequester = restoreKey?.let { posterFocusRequesters[it] }
 
             var focused = false
             if (restoreIndex != null && restoreRequester != null) {
-                if (gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0) {
+                if (gridState.layoutInfo.visibleItemsInfo.none { it.index == restoreIndex }) {
                     runCatching { gridState.scrollToItem(restoreIndex) }
                 }
-                focused = runCatching { restoreRequester.requestFocus() }.isSuccess
+                focused = runCatching { restoreRequester.requestFocus() }.getOrDefault(false)
                 if (!focused) {
                     delay(16)
-                    focused = runCatching { restoreRequester.requestFocus() }.isSuccess
+                    focused = runCatching { restoreRequester.requestFocus() }.getOrDefault(false)
                 }
             }
 
             if (!focused) {
-                focused = runCatching { primaryFocusRequester.requestFocus() }.isSuccess
+                focused = runCatching { primaryFocusRequester.requestFocus() }.getOrDefault(false)
             }
             if (!focused) {
                 delay(16)
@@ -251,14 +271,16 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(uiState.sortSelectionVersion, firstVisiblePosterKey) {
-        if (uiState.sortSelectionVersion <= 0L) return@LaunchedEffect
+    var handledSort by rememberSaveable { mutableStateOf(uiState.sortSelectionVersion) }
+    LaunchedEffect(uiState.sortSelectionVersion) {
+        if (uiState.sortSelectionVersion == handledSort || viewMode != LibraryViewMode.Saved) return@LaunchedEffect
+        handledSort = uiState.sortSelectionVersion
         val targetKey = firstVisiblePosterKey ?: return@LaunchedEffect
         runCatching { gridState.scrollToItem(0) }
         var focused = false
         repeat(6) {
             focused = posterFocusRequesters[targetKey]
-                ?.let { requester -> runCatching { requester.requestFocus() }.isSuccess }
+                ?.let { requester -> runCatching { requester.requestFocus() }.getOrDefault(false) }
                 ?: false
             if (focused) return@LaunchedEffect
             delay(24)
@@ -405,8 +427,8 @@ fun LibraryScreen(
                 LibrarySelectorsRow(
                     sourceMode = uiState.sourceMode,
                     listTabs = uiState.listTabs,
-                    typeTabs = uiState.availableTypeTabs,
-                    sortOptions = uiState.availableSortOptions,
+                    typeTabs = typeTabs,
+                    sortOptions = if (onlyChannels) LibrarySortOption.LocalOptions else uiState.availableSortOptions,
                     genres = uiState.availableGenres,
                     years = uiState.availableYears,
                     selectedListKey = uiState.selectedListKey,
@@ -448,7 +470,7 @@ fun LibraryScreen(
                 )
             }
 
-            if (uiState.listManagement != null && uiState.isTrackingAuthenticated) {
+            if (showListActions) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     LibraryActionsRow(
                         pending = uiState.pendingOperation,
@@ -460,7 +482,11 @@ fun LibraryScreen(
                 }
             }
 
-            if (uiState.visibleItems.isEmpty()) {
+            if (sections.isEmpty() && onlyChannels) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Button(onClick = onLiveCatalog) { Text(stringResource(R.string.c47_find_channels)) }
+                }
+            } else if (sections.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     val title = when {
                         uiState.sourceMode == LibrarySourceMode.TRAKT && !uiState.isTrackingAuthenticated -> stringResource(R.string.library_empty_trakt_not_auth_title)
@@ -484,16 +510,39 @@ fun LibraryScreen(
                 }
             }
 
-            items(uiState.visibleItems, key = { "${it.type}:${it.id}" }) { item ->
-                val focusKey = "${item.type}:${item.id}"
-                val isSeries = item.type.equals("series", ignoreCase = true) || item.type.equals("tv", ignoreCase = true)
+            savedLibraryItems(sections) { item ->
+                val focusKey = item.posterKey
+                val channel = projection.channels[item.id]?.takeIf { item.type == "channel" }
+                if (channel != null) {
+                    val provider = shelf.origins[channel.origin]
+                    com.nuvio.tv.ui.screens.livetv.ChannelCard(channel, provider?.displayName, null, true,
+                        Modifier.focusRequester(posterFocusRequesters.getValue(focusKey)).onFocusChanged {
+                            if (it.isFocused) lastFocusedPosterKey = focusKey
+                        },
+                        onClick = {
+                            if (channelModel.active(shelf) && provider != null) {
+                                onLiveChannel(channel.id, channel.type, provider.baseUrl,
+                                    kotlinx.serialization.json.Json.encodeToString(channel))
+                            } else failed()
+                        },
+                        toggle = {
+                            removedIndex = visibleItemKeys.indexOf(focusKey)
+                            channelModel.change(shelf, channel, null) { removedIndex = null; failed() }
+                        }
+                    )
+                    return@savedLibraryItems
+                }
                 val previewForLongPress = remember(item) {
                     item.toMetaPreview().copy(posterShape = PosterShape.POSTER)
                 }
                 GridContentCard(
                     item = previewForLongPress,
                     posterCardStyle = posterCardStyle,
-                    isWatched = if (isSeries) item.id in watchedSeriesIds else item.id in watchedMovieIds,
+                    isWatched = when (item.savedKind) {
+                        SavedKind.SERIES -> item.id in watchedSeriesIds
+                        SavedKind.CHANNELS -> false
+                        else -> item.id in watchedMovieIds
+                    },
                     focusRequester = posterFocusRequesters[focusKey],
                     showLabel = true,
                     onFocused = {
@@ -511,6 +560,24 @@ fun LibraryScreen(
                         viewModel.posterOptions.show(previewForLongPress, item.addonBaseUrl)
                     }
                 )
+            }
+            if (onlyChannels || projection.channels.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Button(onClick = onLiveCatalog) { Text(stringResource(R.string.c47_tv_hint)) }
+                }
+            }
+            // Explicit acknowledgement only. Never guess an origin from the title or copy a cloud list.
+            projection.review.forEach { (link, entry) ->
+                item(key = "review-$link", span = { GridItemSpan(maxLineSpan) }) {
+                    val candidate = shelf.resolve(entry.addonBaseUrl, entry.type, entry.id, entry.name)
+                    Button(onClick = {
+                        if (candidate == null) onLiveCatalog()
+                        else channelModel.change(shelf, candidate, link, failed)
+                    }) {
+                        Text(stringResource(if (candidate == null) R.string.c47_unknown else R.string.c47_link,
+                            entry.name, candidate?.addon.orEmpty()))
+                    }
+                }
             }
         } else if (viewMode == LibraryViewMode.Servers) {
             libraryServerContent(
@@ -558,7 +625,8 @@ fun LibraryScreen(
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                CloudLibrarySearchRow(
+                TvFilterField(
+                    hint = stringResource(R.string.cloud_library_search_label),
                     query = uiState.cloudSearchQuery,
                     onQueryChange = viewModel::onCloudSearchQueryChange
                 )
@@ -836,133 +904,6 @@ private fun CloudLibraryItemType.localizedLabel(): String =
         CloudLibraryItemType.WebDownload -> stringResource(R.string.cloud_library_type_web)
         CloudLibraryItemType.File -> stringResource(R.string.cloud_library_type_files)
     }
-
-/**
- * Free-text filter over the already-loaded cloud library. Purely local: it never triggers a
- * provider request, it just narrows [LibraryUiState.visibleCloudItems]. Filtering is applied on
- * every keystroke, so results narrow live as you type.
- */
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun CloudLibrarySearchRow(
-    query: String,
-    onQueryChange: (String) -> Unit
-) {
-    var editing by remember { mutableStateOf(false) }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val fieldFocusRequester = remember { FocusRequester() }
-    val editorFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(editing) {
-        if (editing) {
-            editorFocusRequester.requestFocus()
-            keyboardController?.show()
-        }
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
-        Surface(
-            onClick = { editing = true },
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(fieldFocusRequester),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
-                focusedContainerColor = NuvioTheme.colors.BackgroundCard
-            ),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(
-                    border = BorderStroke(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border),
-                    shape = RoundedCornerShape(NuvioTheme.radii.md)
-                ),
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = RoundedCornerShape(NuvioTheme.radii.md)
-                )
-            ),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f)
-        ) {
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = NuvioTheme.spacing.lg, vertical = 14.dp)
-                    .focusRequester(editorFocusRequester)
-                    .focusProperties { canFocus = editing }
-                    .onFocusChanged {
-                        if (!it.isFocused && editing) {
-                            editing = false
-                            keyboardController?.hide()
-                        }
-                    }
-                    .onPreviewKeyEvent { event ->
-                        val native = event.nativeKeyEvent
-                        if (native.action != AndroidKeyEvent.ACTION_DOWN) {
-                            return@onPreviewKeyEvent false
-                        }
-                        val direction = when (native.keyCode) {
-                            AndroidKeyEvent.KEYCODE_DPAD_UP -> FocusDirection.Up
-                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> FocusDirection.Down
-                            else -> return@onPreviewKeyEvent false
-                        }
-                        editing = false
-                        keyboardController?.hide()
-                        focusManager.moveFocus(direction)
-                        true
-                    },
-                readOnly = !editing,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        editing = false
-                        keyboardController?.hide()
-                        fieldFocusRequester.requestFocus()
-                    }
-                ),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = NuvioTheme.colors.TextPrimary,
-                                            textDirection = TextDirection.Content
-                ),
-                cursorBrush = SolidColor(
-                    if (editing) NuvioTheme.colors.FocusRing else Color.Transparent
-                ),
-                decorationBox = { innerTextField ->
-                    if (query.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.cloud_library_search_label),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = NuvioTheme.colors.TextTertiary
-                        )
-                    }
-                    innerTextField()
-                }
-            )
-        }
-
-        if (query.isNotEmpty()) {
-            Button(
-                onClick = {
-                    onQueryChange("")
-                    editing = false
-                },
-                colors = ButtonDefaults.colors(
-                    containerColor = NuvioTheme.colors.BackgroundCard,
-                    contentColor = NuvioTheme.colors.TextPrimary
-                )
-            ) {
-                Text(stringResource(R.string.cloud_library_search_clear))
-            }
-        }
-    }
-}
 
 @Composable
 private fun CloudLibraryLoadingState() {
@@ -1256,7 +1197,7 @@ private fun LibrarySelectorsRow(
             }
         }
 
-        Row(
+        if (selectedTypeTab?.key != "channel") Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
         ) {

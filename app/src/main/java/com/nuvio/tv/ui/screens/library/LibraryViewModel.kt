@@ -940,15 +940,13 @@ class LibraryViewModel @Inject constructor(
         // Step 5: Watched status filter
         val watchedFiltered = when (selectedWatchedFilter) {
             LibraryWatchedFilter.ALL -> yearFiltered
-            LibraryWatchedFilter.WATCHED -> yearFiltered.filter { entry ->
-                val isMovie = entry.type.equals("movie", ignoreCase = true)
-                if (isMovie) watchedMovieIds.contains(entry.id)
-                else watchedSeriesIds.contains(entry.id)
-            }
-            LibraryWatchedFilter.UNWATCHED -> yearFiltered.filter { entry ->
-                val isMovie = entry.type.equals("movie", ignoreCase = true)
-                if (isMovie) !watchedMovieIds.contains(entry.id)
-                else !watchedSeriesIds.contains(entry.id)
+            else -> yearFiltered.filter { entry ->
+                val watched = when (entry.savedKind) {
+                    SavedKind.MOVIES -> entry.id in watchedMovieIds
+                    SavedKind.CHANNELS -> false
+                    else -> entry.id in watchedSeriesIds
+                }
+                watched == (selectedWatchedFilter == LibraryWatchedFilter.WATCHED)
             }
         }
 

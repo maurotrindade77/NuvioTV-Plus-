@@ -1338,6 +1338,10 @@ private fun PlaybackNavHost(
 
         rootComposable(Screen.Library.route) {
             LibraryScreen(
+                onLiveChannel = { id, type, base, channel ->
+                    navController.navigate(Screen.Detail.createRoute(id, type, base, liveChannel = channel))
+                },
+                onLiveCatalog = { navController.navigate(Screen.LiveTv.route) { launchSingleTop = true } },
                 showBuiltInHeader = !hideBuiltInHeaders,
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     navController.navigate(Screen.Detail.createRoute(itemId, itemType, addonBaseUrl))

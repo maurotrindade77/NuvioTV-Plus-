@@ -26,7 +26,7 @@ internal enum class TraceResource {
 
 internal enum class TraceCause {
     PLAYLIST_STUCK, PLAYLIST_RESET, BEHIND_WINDOW, TLS, TIMEOUT, CONNECTION, HTTP, SEGMENT_LOAD, UNKNOWN,
-    DNS, REDIRECT_POLICY, NETWORK_POLICY, CONTENT_TYPE, MANIFEST_PARSE, MEDIA_PARSE, DECODER, AUDIO_OUTPUT, DRM
+    DNS, REDIRECT_POLICY, NETWORK_POLICY, CONTENT_TYPE, MANIFEST_PARSE, MEDIA_PARSE, DECODER, AUDIO_OUTPUT, DRM, EARLY_EOF, RANGE, IO_OPEN, IO_READ, IO_CLOSE
 }
 
 internal data class TraceLoad(val id: Long, val resource: TraceResource)
@@ -81,8 +81,19 @@ internal data class PlaybackTraceFailure(
                 code != null && code in 4000..4999 -> TraceCause.DECODER
                 code != null && code in 5000..5999 -> TraceCause.AUDIO_OUTPUT
                 code != null && code in 6000..6999 -> TraceCause.DRM
+                code == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE ||
+                    error.findCause<androidx.media3.datasource.DataSourceException>()?.reason ==
+                    PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE -> TraceCause.RANGE
+                error.findCause<java.io.EOFException>() != null -> TraceCause.EARLY_EOF
                 code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.findCause<SocketException>() != null -> TraceCause.CONNECTION
+                error.findCause<androidx.media3.datasource.HttpDataSource.HttpDataSourceException>() != null ->
+                    when (error.findCause<androidx.media3.datasource.HttpDataSource.HttpDataSourceException>()?.type) {
+                        androidx.media3.datasource.HttpDataSource.HttpDataSourceException.TYPE_OPEN -> TraceCause.IO_OPEN
+                        androidx.media3.datasource.HttpDataSource.HttpDataSourceException.TYPE_READ -> TraceCause.IO_READ
+                        androidx.media3.datasource.HttpDataSource.HttpDataSourceException.TYPE_CLOSE -> TraceCause.IO_CLOSE
+                        else -> TraceCause.UNKNOWN
+                    }
                 load?.resource == TraceResource.SEGMENT -> TraceCause.SEGMENT_LOAD
                 else -> TraceCause.UNKNOWN
             }

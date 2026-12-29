@@ -9,13 +9,14 @@ import kotlinx.coroutines.launch
 /** In-memory only. Never replay credentials from a stale response or select by display name. */
 class LiveSourceReturn internal constructor(state: PlayerUiState) {
     private val profile = state.selectorProfile
+    private val channel = state.channelRoute
     private val video = state.currentVideoId
     private val origin = state.playingOrigin
     private val addon = state.currentStreamAddonName
     private val previous = state.currentStreamUrl
 
     internal fun resolve(state: PlayerUiState): Stream? {
-        if (state.selectorProfile != profile || state.currentVideoId != video ||
+        if (state.channelRoute != channel || state.selectorProfile != profile || state.currentVideoId != video ||
             previous.isNullOrBlank() || previous == state.currentStreamUrl) return null
         return state.sourceAllStreams.singleOrNull {
             it.getStreamUrl() == previous && (if (origin != null) it.addonSourceKey == origin else it.addonName == addon)

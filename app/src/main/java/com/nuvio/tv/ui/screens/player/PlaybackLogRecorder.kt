@@ -96,6 +96,39 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     private var nextFormatAt = 0L
     private var sourceAt: Long? = null
     private var terminal = false
+    private val milestones = mutableSetOf<String>()
+    private var pendingFault: Long? = null
+    private var faultAt = 0L
+    private var faultPosition = Long.MAX_VALUE
+    private var picker: Long? = null
+    private val seenPicker = mutableSetOf<String>()
+
+    fun selector(stage: String, count: Int = 0) {
+        val now = SystemClock.elapsedRealtime()
+        if (stage == "OPEN") {
+            seenPicker.clear()
+            picker = now
+        }
+        val at = picker ?: return
+        if (seenPicker.add(stage)) fact("PICKER $stage elapsedMs=${now - at} n=$count")
+    }
+
+    fun milestone(stage: String, detail: String = "") {
+        if (!milestones.add(stage)) return
+        val p = c._exoPlayer
+        fact("START $stage bufferMs=${p?.totalBufferedDuration.timeLog()} posMs=${p?.currentPosition.timeLog()} $detail")
+    }
+
+    private fun outcome(result: String) {
+        val id = pendingFault ?: return
+        fact("LOAD OUTCOME task=$id $result elapsedMs=${SystemClock.elapsedRealtime() - faultAt}", true)
+        pendingFault = null
+    }
+
+    fun loaded(id: Long, bytes: Long) {
+        if (bytes > 0 && id == pendingFault) outcome("SAME_TASK_COMPLETED")
+    }
+
     private var handoffTarget: Long? = null
     private var appliedTarget: Long? = null
     private var targetSequence: Long? = null
@@ -108,6 +141,8 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     fun sync(record: PlaybackAttemptRecord) {
         if (attempt === record) return
         val now = SystemClock.elapsedRealtime()
+        outcome("TRANSITION")
+        milestones.clear()
         closeBuffer(now, "TRANSITION", null)
         attempt?.snapshot(now)?.logAttempt(start)?.let { previous ->
             if (prior.size == 7) {
@@ -172,6 +207,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     }
 
     fun phase(phase: SourceTiming.Phase) {
+        if (phase != SourceTiming.Phase.RELEASE) milestone(phase.name)
         val active = timing ?: return
         val id = if (phase == SourceTiming.Phase.RELEASE) active.from else attempt?.id ?: return
         active.mark(id, phase, SystemClock.elapsedRealtime())
@@ -186,8 +222,14 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     }
 
     private fun finishTiming() {
-        timing?.let { fact(it.summary(), true) }
+        timing?.rows()?.forEach { fact(it, true) }
         timing = null
+    }
+
+    fun abortTiming() {
+        finishTiming()
+        sourceAt = null
+        firstProgressFrom = null
     }
 
     fun command(kind: AttemptEvent) {
@@ -200,7 +242,10 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         fact("AUTO ${action.name} waitMs=${wait.timeLog()} bufferMs=${c._exoPlayer?.totalBufferedDuration.timeLog()}", action != TraceRecoveryAction.STABLE_PROGRESS)
 
     fun observation(value: String) {
-        if (value.startsWith("SEEK ")) pendingSeek = true
+        if (value.startsWith("SEEK ")) {
+            outcome("SEEK")
+            pendingSeek = true
+        }
         fact(value, value == "CLOCK_5" || value.endsWith("_UNCERTAIN") ||
             value.startsWith("EPISODE CLOCK_WAIT ") || value.startsWith("EPISODE SAME_SOURCE ") ||
             value.startsWith("EPISODE CHOICE "))
@@ -208,14 +253,21 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
 
     fun error(e: PlaybackTraceFailure, playerError: Boolean, ahead: Long?) {
         if (playerError) {
+            outcome("PLAYER_ERROR")
             terminal = true
             c._exoPlayer?.let { player ->
                 readTracks(player, SystemClock.elapsedRealtime())
                 fact("ERROR FORMAT ${observation.summary(SystemClock.elapsedRealtime())}", true)
             }
         }
+        if (!playerError && e.loadId != null) {
+            outcome("NEXT_FAULT")
+            pendingFault = e.loadId
+            faultPosition = c._exoPlayer?.currentPosition ?: Long.MAX_VALUE
+            faultAt = SystemClock.elapsedRealtime()
+        }
         fact((if (playerError) "PLAYER " else "LOAD ") + e.describe() +
-            " bufferMs=${ahead.timeLog()} phase=${if (firstPlay) "PLAYBACK" else "OPENING"} $window", true)
+            " frame=${"FRAME" in milestones} bufferMs=${ahead.timeLog()} phase=${if (firstPlay) "PLAYBACK" else "OPENING"} $window", true)
     }
 
     fun repair(action: String, value: Long) {
@@ -296,6 +348,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
                 return
             }
             if (protocol == "HLS") observation.reserve(now, position, player.isLoading)?.let { fact(it, true, now) }
+            outcome("WAIT_OBSERVED")
             buffers++
             bufferStart = now
             val offset = player.currentLiveOffset.takeUnless { it == C.TIME_UNSET }
@@ -377,6 +430,8 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     fun sample(now: Long, player: ExoPlayer?, state: String, position: Long, video: Int?, sound: Int?, bytes: Long) {
         lastSample?.let { if (now - it > 2500) fact("GAP ${now-it} ms", now = now) }
         lastSample = now
+        if (pendingFault != null && now - faultAt >= 3000L && player?.isPlaying == true &&
+            position > faultPosition && bufferStart == null) outcome("PROGRESS_WITHOUT_WAIT")
         if (now >= nextFormatAt && player != null) {
             nextFormatAt = now + 5_000
             refreshFormat(player)
@@ -443,6 +498,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     fun finish() {
         val now = SystemClock.elapsedRealtime()
         finishTiming()
+        outcome("EXIT_UNRESOLVED")
         closeBuffer(now, "EXIT", null)
         save(now, when {
             terminal -> "ERROR / EXIT"

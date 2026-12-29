@@ -88,6 +88,7 @@ internal fun StreamSourcesSidePanel(
     onStreamSelected: (Stream) -> Unit,
     onExpandStreams: () -> Unit = {},
     onSkipLiveRepeat: () -> Unit = {},
+    firstFocus: () -> Unit = {},
     onCheckedSwitch: ((Stream) -> Boolean)? = null,
     review: (suspend (Stream, (HlsSceneAudit.Status) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -110,7 +111,7 @@ internal fun StreamSourcesSidePanel(
                     uiState.sourceGeneration,uiState.sourceChips,uiState.sourceProgress,uiState.isLoadingSourceStreams,
                     uiState.sourceStreamsError,uiState.sourceSelectedAddonFilter,onAddonFilterSelected,onClearFilters,onReload,
                     { stream,_ -> onStreamSelected(stream) },onExpandStreams,onClose,active,uiState.playingLabel(),
-                    installationOrder = uiState.sourceInstallations, pendingAll = uiState.sourceFallbackAddonFilter != null,
+                    firstFocus = firstFocus, installationOrder = uiState.sourceInstallations, pendingAll = uiState.sourceFallbackAddonFilter != null,
                     showAddonLogo = uiState.showAddonLogo,
                     showFileSizeBadges = uiState.showFileSizeBadges,
                     badgePlacement = uiState.streamBadgePlacement)
@@ -671,6 +672,7 @@ internal fun StreamSourcesSidePanel(
                                 badgePlacement = uiState.streamBadgePlacement,
                                 onClick = { choose(stream) },
                                 onFocusChanged = { focused ->
+                                    if (focused) firstFocus()
                                     if (focused) {
                                         focusedStreamKey = streamKeys[index]
                                     }

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import com.nuvio.tv.domain.model.supportsExtra
 import coil3.compose.AsyncImage
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.TvFilterField
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.data.local.LiveChannel
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
@@ -37,13 +38,16 @@ import com.nuvio.tv.ui.screens.stream.sourceCardFocusBorder
 @Composable
 internal fun LiveTvScreen(model: LiveTvViewModel = hiltViewModel(), open: (LiveChannel, String) -> Unit) {
     val guide = model.guide
+    DisposableEffect(model) { onDispose { model.cancelSearch() } }
     key(guide.profile, guide.scope) {
-        LiveTvContent(guide, model::select, model::load, model::toggle, model::claim, open)
+        LiveTvContent(guide, model::select, model::load, { model.toggle(it, guide) }, model::claim,
+            model::editSearch, model::searchPage, model::cancelSearch, open)
     }
 }
 
 internal enum class TvTab(val label: Int) {
-    CATALOG(R.string.live_catalog), FAVORITES(R.string.live_favorites), RECENT(R.string.live_recent)
+    CATALOG(R.string.live_catalog), FAVORITES(R.string.live_favorites), RECENT(R.string.live_recent),
+    SEARCH(R.string.live_search_tab)
 }
 
 @Composable
@@ -53,6 +57,9 @@ internal fun LiveTvContent(
     load: () -> Unit,
     toggle: (LiveChannel) -> Unit,
     claim: () -> Unit = {},
+    editSearch: (String, String?, String?) -> Unit = { _, _, _ -> },
+    searchPage: (Boolean) -> Unit = {},
+    cancelSearch: () -> Unit = {},
     open: (LiveChannel, String) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(TvTab.CATALOG) }
@@ -66,7 +73,10 @@ internal fun LiveTvContent(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TvTab.entries.forEach { entry ->
                 Column(Modifier.width(IntrinsicSize.Max)) {
-                    Button(onClick = { tab = entry }, modifier = Modifier.focusRequester(tabs.getValue(entry)),
+                    Button(onClick = {
+                        if (tab == TvTab.SEARCH && entry != tab) cancelSearch()
+                        tab = entry
+                    }, modifier = Modifier.focusRequester(tabs.getValue(entry)),
                         colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White),
                         scale = ButtonDefaults.scale(focusedScale = 1f)) {
                         Text(stringResource(entry.label))
@@ -76,7 +86,7 @@ internal fun LiveTvContent(
                 }
             }
         }
-        if (tab != TvTab.CATALOG) {
+        if (tab == TvTab.FAVORITES || tab == TvTab.RECENT) {
             var confirming by remember(guide.scope) { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.live_local_only), color = Color.White)
@@ -110,12 +120,34 @@ internal fun LiveTvContent(
             var filter by rememberSaveable { mutableStateOf<String?>(null) }
             val currentFilter = filter?.takeIf { guide.origins.containsKey(it) }
             val browsing = tab == TvTab.CATALOG
-            val channels = remember(tab, guide.row, catalog, guide.lists, currentFilter) {
-                if (browsing && catalog != null) guide.row?.items.orEmpty().map { item ->
-                    LiveChannel(catalog.origin, item.apiType, item.id, item.name, catalog.addon.displayName)
-                } else if (browsing) emptyList() else guide.lists.visible(tab == TvTab.FAVORITES, currentFilter)
+            val searching = tab == TvTab.SEARCH
+            val search = guide.search
+            val hits = if (searching) {
+                val index = produceState(emptyList<ChannelHit>(), guide.row, catalog, guide.visited, guide.lists) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { guide.channelIndex() }
+                }.value
+                key(index, search.query, search.results, search.catalog) {
+                    produceState(emptyList<ChannelHit>(), Unit) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            (index.matchingChannels(search.query) + search.catalog?.channelHits(search.results).orEmpty())
+                                .distinctBy { it.channel.key }
+                        }
+                    }.value
+                }
+            } else emptyList()
+            val channels = remember(tab, guide.row, catalog, guide.lists, currentFilter, hits) {
+                when {
+                    searching -> hits.map { it.channel }
+                    browsing && catalog != null -> guide.row?.items.orEmpty().map { item ->
+                        LiveChannel(catalog.origin, item.apiType, item.id, item.name, catalog.addon.displayName)
+                    }
+                    browsing -> emptyList()
+                    else -> guide.lists.visible(tab == TvTab.FAVORITES, currentFilter)
+                }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
+            if (searching) {
+                SearchControls(guide, editSearch, searchPage)
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (browsing && catalog != null) {
                     TvPicker(Modifier.weight(1f), R.string.live_catalog, catalog.key,
@@ -142,7 +174,11 @@ internal fun LiveTvContent(
                 Text(stringResource(if (guide.saveFailed) R.string.live_save_error else R.string.live_hint),
                     color = NuvioTheme.colors.TextPrimary, style = MaterialTheme.typography.bodySmall)
             }
-            val selection = if (browsing) listOf(catalog?.key, guide.category) else listOf(currentFilter)
+            val selection = when {
+                browsing -> listOf(catalog?.key, guide.category)
+                searching -> listOf(search.query, search.catalog?.key, search.category)
+                else -> listOf(currentFilter)
+            }
             key(selection) {
                 val grid = rememberLazyGridState()
                 var lastKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -186,7 +222,11 @@ internal fun LiveTvContent(
                 ) {
                     itemsIndexed(channels, key = { _, item -> item.key }) { index, item ->
                         val source = guide.origins[item.origin]
-                        val image = if (browsing) guide.row?.items?.getOrNull(index)?.let { it.logo ?: it.poster } else null
+                        val image = when {
+                            searching -> hits[index].image
+                            browsing -> guide.row?.items?.getOrNull(index)?.let { it.logo ?: it.poster }
+                            else -> null
+                        }
                         ChannelCard(
                             item, source?.displayName, image, item.key in favorites,
                             Modifier.then(if (index == restoreIndex) Modifier.focusRequester(target) else Modifier)
@@ -202,6 +242,9 @@ internal fun LiveTvContent(
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         when {
+                            searching && channels.isEmpty() && search.query.isNotBlank() && !search.loading ->
+                                Text(stringResource(R.string.live_search_empty), color = NuvioTheme.colors.TextPrimary)
+                            searching -> Unit
                             browsing && guide.loading -> Text(stringResource(R.string.live_loading), color = NuvioTheme.colors.TextPrimary)
                             browsing && guide.failed -> Button(onClick = load) { Text(stringResource(R.string.stream_retry)) }
                             browsing && (catalog == null || catalog.required && guide.category == null) ->
@@ -221,6 +264,55 @@ internal fun LiveTvContent(
 }
 
 @Composable
+private fun SearchControls(
+    guide: TvGuide,
+    edit: (String, String?, String?) -> Unit,
+    requestPage: (Boolean) -> Unit
+) {
+    val search = guide.search
+    val target = search.catalog
+    TvFilterField(stringResource(R.string.live_search_hint), search.query) {
+        edit(it, target?.key, search.category)
+    }
+    if (target != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            TvPicker(Modifier.weight(1f), R.string.live_catalog, target.key,
+                guide.searchable.map { DiscoverOption(it.label, it.key) }) { key ->
+                val next = guide.searchable.firstOrNull { it.key == key }
+                if (next != null && next != target) edit(search.query, key, next.initial)
+            }
+            if (target.required) {
+                TvPicker(Modifier.weight(1f), R.string.live_category, search.category.orEmpty(),
+                    target.categories.map { DiscoverOption(it, it) }) { category ->
+                    edit(search.query, target.key, category)
+                }
+            }
+            val label = when {
+                search.loading -> R.string.live_loading
+                search.failed -> R.string.stream_retry
+                search.canPage -> R.string.live_more
+                search.results != null -> R.string.live_search_complete
+                else -> R.string.live_search_action
+            }
+            Button(
+                onClick = { requestPage(search.results != null) },
+                enabled = search.canSubmit || search.canPage
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+    val hint = when {
+        guide.saveFailed -> R.string.live_save_error
+        search.failed -> R.string.live_search_error
+        search.results != null -> R.string.live_search_loaded
+        target == null && search.query.isNotBlank() -> R.string.live_search_local
+        search.query.isNotBlank() && !search.canSubmit && !search.loading -> R.string.live_search_min
+        else -> R.string.live_search_scope
+    }
+    Text(stringResource(hint), color = NuvioTheme.colors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
 private fun TvPicker(modifier: Modifier, title: Int, selected: String, options: List<DiscoverOption>, choose: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     DiscoverDropdownPicker(modifier, stringResource(title), options.firstOrNull { it.value == selected }?.label.orEmpty(),
@@ -228,7 +320,7 @@ private fun TvPicker(modifier: Modifier, title: Int, selected: String, options: 
 }
 
 @Composable
-private fun ChannelCard(
+internal fun ChannelCard(
     item: LiveChannel, provider: String?, image: String?, favorite: Boolean,
     modifier: Modifier, onClick: () -> Unit, toggle: () -> Unit,
 ) {

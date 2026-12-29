@@ -218,6 +218,7 @@ internal fun ManualSourceBrowser(
     installationOrder: List<String> = emptyList(),
     showAddonLogo: Boolean = true, showFileSizeBadges: Boolean = true,
     badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
+    firstFocus: () -> Unit = {},
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
     val observer = LocalSourceObserver.current
@@ -559,6 +560,7 @@ internal fun ManualSourceBrowser(
                     .onFocusChanged {
                         focused = it.isFocused
                         if (it.isFocused) {
+                            firstFocus()
                             inCards = true
                             focus = card.id
                             previous = index

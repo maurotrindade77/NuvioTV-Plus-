@@ -101,6 +101,8 @@ class HomeViewModel @Inject constructor(
         mdbListRepository
     )
 ) : ViewModel() {
+    @Inject lateinit var channelStars: com.nuvio.tv.data.local.ChannelFavorites
+    internal var posterChannelScope: com.nuvio.tv.data.local.LiveScope? = null
     companion object {
         internal const val TAG = "HomeViewModel"
         internal const val STARTUP_GRACE_PERIOD_MS = 1_500L

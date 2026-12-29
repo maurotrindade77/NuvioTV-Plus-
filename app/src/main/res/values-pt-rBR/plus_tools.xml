@@ -9,7 +9,7 @@
     <string name="plus_incidents">Incidentes</string>
     <string name="plus_keep">Até 3 por perfil durante 24 h</string>
     <string name="plus_addons">Histórico de add-ons</string>
-    <string name="plus_period">Até 160 respostas em 7 dias por perfil</string>
+    <string name="plus_period">Até 160 respostas em 7 dias por perfil · OK / vazio / falha / tempo / cancelado · v? desconhecida · mídia indica primeiro resultado</string>
     <string name="plus_record">Registrar incidentes e respostas</string>
     <string name="plus_control">Também depende da medição de consumo ativa</string>
     <string name="plus_outputs">Contadores de saída não confirmam som audível ou continuidade. Tempos em ms a partir da marca ou falha.</string>

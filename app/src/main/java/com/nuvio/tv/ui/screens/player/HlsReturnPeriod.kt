@@ -45,7 +45,11 @@ internal class HlsReturnPeriod(
 
     fun refresh(next: HlsReturnWindow?) {
         if (!pending) return
-        if (next == null || next.playlist == null) invalid = true
+        if (next == null || next.playlist == null ||
+            next.offsetUs < window.offsetUs || !reverse.retains(next.playlist, next.offsetUs - window.offsetUs)) {
+            invalid = true
+            guard?.reject("WINDOW_CHANGED")
+        }
         if (next != null) window = next
     }
 

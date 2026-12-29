@@ -56,6 +56,9 @@ internal data class TvGuide(
     val saveFailed: Boolean = false,
     val scope: LiveScope? = null,
     val migration: LiveImport = LiveImport.NONE,
+    val visited: List<ChannelHit> = emptyList(),
+    val searchable: List<TvCatalog> = emptyList(),
+    val search: ChannelSearch = ChannelSearch(),
 )
 
 @HiltViewModel
@@ -69,6 +72,7 @@ internal class LiveTvViewModel @Inject constructor(
     var guide by mutableStateOf(TvGuide(profiles.activeProfileId.value))
         private set
     private var fetch: Job? = null
+    private var searchJob: Job? = null
     private var discovery: Job? = null
     private var generation = 0L
 
@@ -79,6 +83,7 @@ internal class LiveTvViewModel @Inject constructor(
                 val profile = scope.profile
                 generation++
                 fetch?.cancel()
+                searchJob?.cancel()
                 guide = TvGuide(profile, scope = scope)
                 discover()
                 factory.get(profile, LiveTvLists.FEATURE).data.map { LiveLocal.read(it, scope, liveTime()) }
@@ -99,7 +104,15 @@ internal class LiveTvViewModel @Inject constructor(
                     val catalogs = tvCatalogs(origins)
                     val previous = guide.catalog
                     val current = catalogs.find { it.key == previous?.key } ?: catalogs.firstOrNull()
-                    guide = guide.copy(origins = origins, catalogs = catalogs)
+                    searchJob?.cancel()
+                    val searchable = searchCatalogs(origins)
+                    val target = searchable.find { it.key == guide.search.catalog?.key }
+                        ?: searchable.find { it.key == current?.key } ?: searchable.firstOrNull()
+                    guide = guide.copy(
+                        origins = origins, catalogs = catalogs, searchable = searchable,
+                        search = ChannelSearch(guide.search.query, target, target?.initial),
+                        visited = guide.visited.filter { it.channel.origin in origins }
+                    )
                     if (current == null || current.key != previous?.key || current.descriptor != previous.descriptor) {
                         select(current, current?.initial)
                     } else {
@@ -112,8 +125,33 @@ internal class LiveTvViewModel @Inject constructor(
     fun select(catalog: TvCatalog?, category: String?) {
         generation++
         fetch?.cancel()
-        guide = guide.copy(catalog = catalog, category = category, row = null, failed = false, loading = false)
+        val previous = guide.catalog
+        val visited = if (previous != null && previous.origin in guide.origins) {
+            rememberChannels(previous.channelHits(guide.row), guide.visited)
+        } else guide.visited
+        guide = guide.copy(catalog = catalog, category = category, row = null, failed = false, loading = false,
+            visited = visited)
         if (catalog != null && (!catalog.required || category != null)) load()
+    }
+
+    private suspend fun page(current: TvCatalog, previous: CatalogRow?, extra: Map<String, String>): CatalogRow? {
+        val descriptor = current.descriptor
+        return try {
+            val result = repository.getCatalog(
+                current.addon.baseUrl, current.addon.id, current.addon.displayName,
+                descriptor.id, descriptor.name, descriptor.apiType,
+                skip = previous?.nextCatalogSkip() ?: 0, skipStep = descriptor.skipStep(),
+                extraArgs = extra, supportsSkip = descriptor.supportsExtra("skip"),
+                posterScreen = CustomPosterScreen.SEARCH
+            ).first { it !is NetworkResult.Loading }
+            if (result !is NetworkResult.Success) return null
+            val page = result.data.copy(items = result.data.items.distinctBy { it.apiType to it.id })
+            previous?.mergeCatalogPage(page) ?: page
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun load() {
@@ -121,41 +159,68 @@ internal class LiveTvViewModel @Inject constructor(
         val current = guide.catalog ?: return discover()
         val previous = guide.row
         val request = ++generation
-        val descriptor = current.descriptor
         val extra = guide.category?.let { mapOf("genre" to it) }.orEmpty()
         guide = guide.copy(loading = true, failed = false)
         fetch = viewModelScope.launch {
-            try {
-                val result = repository.getCatalog(
-                    current.addon.baseUrl, current.addon.id, current.addon.displayName,
-                    descriptor.id, descriptor.name, descriptor.apiType,
-                    skip = previous?.nextCatalogSkip() ?: 0, skipStep = descriptor.skipStep(),
-                    extraArgs = extra, supportsSkip = descriptor.supportsExtra("skip"),
-                    posterScreen = CustomPosterScreen.SEARCH
-                ).first { it !is NetworkResult.Loading }
-                if (request != generation) return@launch
-                if (result is NetworkResult.Success) {
-                    val page = result.data.copy(items = result.data.items.distinctBy { it.apiType to it.id })
-                    guide = guide.copy(row = previous?.mergeCatalogPage(page) ?: page, loading = false)
-                } else guide = guide.copy(loading = false, failed = true)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (request == generation) guide = guide.copy(loading = false, failed = true)
+            val row = page(current, previous, extra)
+            if (request == generation) {
+                guide = guide.copy(row = row ?: previous, loading = false, failed = row == null)
             }
         }
     }
 
-    fun toggle(channel: LiveChannel) = save(channel)
-    fun claim() = save(null)
+    fun editSearch(query: String, catalogKey: String?, category: String?) {
+        val catalog = guide.searchable.find { it.key == catalogKey }
+        val genre = if (catalog?.required == true) category?.takeIf { it in catalog.categories } ?: catalog.initial else null
+        val next = ChannelSearch(query.take(128), catalog, genre)
+        if (next == guide.search.copy(loading = false, failed = false, results = null)) return
+        searchJob?.cancel()
+        guide = guide.copy(search = next)
+    }
 
-    private fun save(channel: LiveChannel?) {
+    fun cancelSearch() {
+        searchJob?.cancel()
+        if (guide.search.loading) guide = guide.copy(search = guide.search.copy(loading = false))
+    }
+
+    // Separate from browsing: one explicit action per page. Never run this on a text change.
+    fun searchPage(more: Boolean) {
+        val search = guide.search
+        if (guide.scope != stars.current()) return
+        if (more && !search.canPage || !more && !search.canSubmit) return
+        val target = search.catalog ?: return
+        val extra = buildMap {
+            put("search", search.query.trim())
+            search.category?.let { put("genre", it) }
+        }
+        val pending = search.copy(loading = true, failed = false)
+        guide = guide.copy(search = pending)
+        searchJob = viewModelScope.launch {
+            val result = page(target, search.results, extra)
+            if (guide.search === pending && guide.scope == stars.current()) {
+                guide = guide.copy(search = pending.copy(
+                    results = result ?: search.results, loading = false, failed = result == null
+                ))
+            }
+        }
+    }
+
+    private val stars = com.nuvio.tv.data.local.ChannelFavorites(profiles, factory, addons, servers)
+
+    fun toggle(channel: LiveChannel, expected: TvGuide = guide) {
+        val scope = expected.scope ?: return
+        if (scope != guide.scope) return
+        val desired = expected.lists.favorites.none { it.key == channel.key }
+        viewModelScope.launch {
+            val ok = stars.set(scope, channel, desired)
+            if (guide.scope == scope) guide = guide.copy(saveFailed = !ok)
+        }
+    }
+    fun claim() {
         val scope = guide.scope ?: return
         viewModelScope.launch {
             val ok = try {
-                channel?.safeToSave() != false && factory.editLive(scope, claim = channel == null) {
-                    if (channel == null) it else it.toggle(channel)
-                }
+                stars.current() == scope && factory.editLive(scope, claim = true) { it }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

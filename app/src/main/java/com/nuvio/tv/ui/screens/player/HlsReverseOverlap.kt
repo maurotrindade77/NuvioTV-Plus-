@@ -86,6 +86,18 @@ internal class HlsReverseOverlap(
 
     private fun expired(at: Long = now()) = at >= deadline || (natural && at >= idleUntil)
 
+    // Each refresh must preserve the same first byte in period time. Never accept a
+    // temporarily lost group merely because it reappears in a later publication.
+    fun retains(p: HlsMediaPlaylist, shiftUs: Long): Boolean {
+        if (admission != "READING" || cancelled || expired() || shiftUs < 0L) return false
+        val old = checkedWindow ?: return false
+        val previous = plan(old) ?: return false
+        val next = plan(p) ?: return false
+        if (previous.ids != next.ids || previous.startUs - next.startUs != shiftUs) return false
+        checkedWindow = p
+        return true
+    }
+
     /** Playback thread, before either renderer has received a sample. */
     fun resolveUs(p: HlsMediaPlaylist?, fallbackUs: Long): Long? {
         if (admission != "READING") return null

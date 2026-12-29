@@ -43,6 +43,28 @@ class LiveTvRemoteTest {
         }
     }
 
+    @Test fun c47FourthTabFindsLocalFavoriteWithoutRemoteRequest() {
+        val provider = Addon("tv", "Fixture", version="1", description=null, logo=null,
+            baseUrl="https://fixture.invalid/tv", catalogs=emptyList(), types=emptyList(), resources=emptyList())
+        val origin = liveOrigin(provider.baseUrl)
+        val item = LiveChannel(origin,"tv","test","Notícias HBO 2",provider.name)
+        var guide by mutableStateOf(TvGuide(1, origins=mapOf(origin to provider), loading=false,
+            lists=LiveTvLists(favorites=listOf(item)), search=ChannelSearch("noticias hbo2")))
+        compose.setContent {
+            PortugueseFixture {
+                LiveTvContent(guide, { _, _ -> error("catalog") }, { error("page") },
+                    { guide = guide.copy(lists=guide.lists.toggle(it)) },
+                    searchPage = { error("unsolicited query") }) { _, _ -> error("unexpected launch") }
+            }
+        }
+        press(R.string.live_recent)
+        press(R.string.live_search_tab)
+        compose.waitUntil(5000) { compose.onAllNodesWithText(item.title).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText(item.title).performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitUntil(5000) { compose.onAllNodesWithText(item.title).fetchSemanticsNodes().isEmpty() }
+        assertTrue(guide.lists.favorites.isEmpty())
+    }
+
     @Test fun favoritesAndFilteredRecentKeepSeparateOriginsUntilConfirmation() {
         val providers = listOf("BestCine", "Fênixtv").map {
             Addon(it, it, version = "1", description = null, logo = null, baseUrl = "https://fixture.invalid/$it",

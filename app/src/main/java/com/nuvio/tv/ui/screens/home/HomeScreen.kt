@@ -178,7 +178,7 @@ fun HomeScreen(
     val onCatalogItemLongPress: (MetaPreview, String) -> Unit = remember {
         { item, addonBaseUrl ->
             posterOptionsTarget = HomePosterOptionsTarget(item, addonBaseUrl)
-            viewModel.refreshPosterLibraryStatus(item)
+            viewModel.refreshPosterLibraryStatus(item, addonBaseUrl)
         }
     }
 

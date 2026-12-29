@@ -3628,6 +3628,18 @@
         <item quantity="other">Language unspecified for %d sources</item>
     </plurals>
     <string name="nav_live_tv">Live TV</string>
+    <string name="library_channels">Channels</string>
+    <string name="library_other">Other</string>
+    <string name="live_search_tab">Search</string>
+    <string name="live_search_hint">Search channels by name</string>
+    <string name="live_search_scope">Loaded channels, favorites and recent channels on this TV</string>
+    <string name="live_search_local">Local search only. No compatible catalog.</string>
+    <string name="live_search_action">Search catalog</string>
+    <string name="live_search_min">Type at least two characters to search a catalog.</string>
+    <string name="live_search_empty">No matching channels</string>
+    <string name="live_search_loaded">Results from this TV and the selected catalog</string>
+    <string name="live_search_error">Catalog unavailable. Local results are still shown.</string>
+    <string name="live_search_complete">Search complete</string>
     <string name="live_catalog">Catalog</string>
     <string name="live_favorites">Favorites</string>
     <string name="live_recent">Recent</string>

@@ -49,6 +49,8 @@ class PosterOptionsController @Inject constructor(
     private val watchedSeriesStateHolder: WatchedSeriesStateHolder,
     private val tmdbService: TmdbService
 ) {
+    @Inject lateinit var channelStars: com.nuvio.tv.data.local.ChannelFavorites
+    private var starScope: com.nuvio.tv.data.local.LiveScope? = null
     private val _state = MutableStateFlow(PosterOptionsState())
     val state: StateFlow<PosterOptionsState> = _state.asStateFlow()
 
@@ -138,6 +140,18 @@ class PosterOptionsController @Inject constructor(
         val launchScope = this.scope ?: return
         showJob?.cancel()
         showJob = launchScope.launch {
+            if (com.nuvio.tv.data.local.channelType(item.apiType)) {
+                targetFlow.value = null
+                starScope = channelStars.current()
+                _state.update { it.copy(target = item, originalItemId = item.id,
+                    addonBaseUrl = addonBaseUrl.orEmpty(), isInLibrary = false, isWatched = false,
+                    isLibraryPending = false, isWatchedPending = false) }
+                channelStars.observe().collect { shelf ->
+                    val key = shelf.resolve(addonBaseUrl, item.apiType, item.id, item.name)?.key
+                    _state.update { it.copy(isInLibrary = starScope == shelf.scope && shelf.favorites.any { f -> f.key == key }) }
+                }
+                return@launch
+            }
             val canonical = canonicalize(item)
             val isSeries = canonical.apiType.equals("series", ignoreCase = true) ||
                 canonical.apiType.equals("tv", ignoreCase = true) ||
@@ -204,6 +218,17 @@ class PosterOptionsController @Inject constructor(
 
         _state.update { it.copy(isLibraryPending = true) }
         scope.launch {
+            if (com.nuvio.tv.data.local.channelType(state.target.apiType)) {
+                val item = state.target
+                val expected = starScope
+                val channel = channelStars.observe().first { it.scope != null }
+                    .resolve(state.addonBaseUrl, item.apiType, item.id, item.name)
+                if (channel == null || !channelStars.set(expected, channel, !state.isInLibrary)) {
+                    android.widget.Toast.makeText(appContext, com.nuvio.tv.R.string.live_save_error, 0).show()
+                }
+                _state.update { if (it.target === item) it.copy(isLibraryPending = false) else it }
+                return@launch
+            }
             val canonical = ensureCanonical() ?: return@launch
             runCatching {
                 libraryRepository.toggleDefault(
@@ -217,6 +242,7 @@ class PosterOptionsController @Inject constructor(
     }
 
     fun openListPicker() {
+        if (com.nuvio.tv.data.local.channelType(_state.value.target?.apiType.orEmpty())) return toggleLibrary()
         val state = _state.value
         val item = state.target ?: return
         if (state.librarySourceMode == LibrarySourceMode.LOCAL) {

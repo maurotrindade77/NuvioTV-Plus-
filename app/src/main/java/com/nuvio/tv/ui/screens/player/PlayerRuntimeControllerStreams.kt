@@ -140,6 +140,7 @@ private fun Stream.isReadyForDebridPreparation(): Boolean =
         (isDirectDebrid() || (needsLocalDebridResolve() && debridCacheStatus?.state == StreamDebridCacheState.CACHED))
 
 internal fun PlayerRuntimeController.showSourcesPanel() {
+    currentLog()?.selector("OPEN")
     _uiState.update {
         it.copy(
             showSourcesPanel = true,
@@ -199,6 +200,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
 
     // Fully completed cache hit — nothing to do
     if (!forceRefresh && requestKey == sourceStreamsCacheRequestKey && hasCachedPayload && sourceStreamsFetchCompleted) {
+        currentLog()?.selector("CACHE", state.sourceAllStreams.size)
         return
     }
     // Already loading the same request — don't restart
@@ -304,6 +306,8 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
                             sourceStreamsError = null
                         ))
                     }
+                    if (_uiState.value.sourceAllStreams.isNotEmpty())
+                        currentLog()?.selector("FIRST", _uiState.value.sourceAllStreams.size)
                     launchSourceDebridPreparationIfNeeded(
                         launched = debridPreparationLaunched,
                         streams = allStreams,
@@ -341,6 +345,7 @@ internal fun PlayerRuntimeController.loadSourceStreams(forceRefresh: Boolean) {
                 ))
             }
         }
+        currentLog()?.selector("COMPLETE", _uiState.value.sourceAllStreams.size)
         markRemainingSourceChipsAsError()
     }
 }
@@ -1069,6 +1074,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         if (review == null || liveSceneOffer !== review || !review.valid() ||
             !HlsSceneProbe.canCommit(review.until, android.os.SystemClock.elapsedRealtime())) {
             currentLog()?.observation("SCENE KEEP reason=COMMIT_EXPIRED")
+            currentLog()?.abortTiming()
             return
         }
         beginLiveSelection(stream)
@@ -1082,6 +1088,7 @@ internal fun PlayerRuntimeController.switchToSourceStream(
                 now.currentStreamUrl == url && now.sourceAllStreams.any { it === stream }
         }
         checked.accepted = true
+        currentLog()?.observation("SCENE COMMIT remainingMs=" + (review.until - android.os.SystemClock.elapsedRealtime()))
     }
     resetLoadingOverlayForNewStream()
     val sourceLog = if (renewalResume == null) currentLog() else null

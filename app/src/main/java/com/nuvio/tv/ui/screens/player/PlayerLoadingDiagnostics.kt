@@ -128,6 +128,7 @@ internal fun PlayerRuntimeController.finishExoFirstFrameLoading(player: Player, 
         )
     ) return
 
+    currentLog()?.milestone("OVERLAY_OFF")
     finishLoadingDiagnostics(phase)
     _uiState.update {
         it.copy(

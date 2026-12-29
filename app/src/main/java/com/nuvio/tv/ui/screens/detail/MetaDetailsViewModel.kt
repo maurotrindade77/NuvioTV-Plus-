@@ -131,6 +131,7 @@ class MetaDetailsViewModel @Inject constructor(
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     private val simklSyncRepository: com.nuvio.tv.data.simkl.SimklSyncRepository,
     private val simklTrackingHistoryWriter: com.nuvio.tv.data.simkl.SimklTrackingHistoryWriter,
+    private val stars: com.nuvio.tv.data.local.ChannelFavorites,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val itemId: String = savedStateHandle["itemId"] ?: ""
@@ -138,6 +139,17 @@ class MetaDetailsViewModel @Inject constructor(
     private val itemType: String = savedStateHandle["itemType"] ?: ""
     private val fromLiveTv = savedStateHandle.get<String>("liveChannel") != null
     private val preferredAddonBaseUrl: String? = savedStateHandle["addonBaseUrl"]
+
+    private val isChannel = fromLiveTv || com.nuvio.tv.data.local.channelType(itemType)
+    private val starScope = if (isChannel) stars.current() else null
+    private val liveIdentity = savedStateHandle.get<String>("liveChannel")?.let { raw ->
+        runCatching { kotlinx.serialization.json.Json.decodeFromString<com.nuvio.tv.data.local.LiveChannel>(raw) }.getOrNull()
+    }
+    private var starShelf = com.nuvio.tv.data.local.ChannelShelf()
+    private fun channel() = starShelf.resolve(preferredAddonBaseUrl, itemType, itemId,
+        liveIdentity?.title ?: _uiState.value.meta?.name.orEmpty())?.takeIf {
+            starScope == starShelf.scope && (!fromLiveTv || it.key == liveIdentity?.key)
+        }
 
     private val _uiState = MutableStateFlow(MetaDetailsUiState())
     private val shuffleVisit = System.nanoTime()
@@ -459,6 +471,19 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private fun observeLibraryState() {
+        if (isChannel) {
+            viewModelScope.launch {
+                stars.observe().collect { shelf ->
+                    starShelf = shelf
+                    val origin = preferredAddonBaseUrl?.let { com.nuvio.tv.data.local.liveOrigin(it) }
+                    val saved = shelf.scope == starScope && shelf.favorites.any {
+                        it.origin == origin && it.type == itemType && it.id == itemId
+                    }
+                    _uiState.update { it.copy(isInLibrary = saved, isInWatchlist = saved) }
+                }
+            }
+            return
+        }
         viewModelScope.launch {
             libraryRepository.sourceMode
                 .distinctUntilChanged()
@@ -2346,6 +2371,19 @@ class MetaDetailsViewModel @Inject constructor(
     private fun shouldResumeProgress(progress: WatchProgress): Boolean = progress.isInProgress()
 
     private fun toggleLibrary() {
+        if (isChannel) {
+            if (_uiState.value.defaultLibraryTogglePending) return
+            val item = channel()
+            val desired = !_uiState.value.isInLibrary
+            _uiState.update { it.copy(defaultLibraryTogglePending = true) }
+            viewModelScope.launch {
+                if (item == null || !stars.set(starScope, item, desired)) {
+                    showMessage(context.getString(R.string.live_save_error), isError = true)
+                }
+                _uiState.update { it.copy(defaultLibraryTogglePending = false) }
+            }
+            return
+        }
         if (
             _uiState.value.defaultLibraryTogglePending ||
             _uiState.value.removalConfirmations.isNotEmpty()
@@ -2391,6 +2429,7 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private fun openListPicker() {
+        if (isChannel) return toggleLibrary()
         val meta = _uiState.value.meta ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(pickerPending = true, pickerError = null) }

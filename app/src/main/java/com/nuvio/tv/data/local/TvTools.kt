@@ -12,14 +12,14 @@ import kotlinx.serialization.json.Json
 
 @Serializable internal data class IncidentLine(val ms: Long, val fact: String, val attempt: Long)
 @Serializable internal data class TvIncident(
-    val id: String, val time: Long, val reason: String, val partial: Boolean, val lines: List<IncidentLine>
+    val id: String, val time: Long, val reason: String, val partial: Boolean, val lines: List<IncidentLine>, val versionCode: Int? = null
 )
 @Serializable internal enum class ToolStage { CATALOG, SOURCES, LINK, MEDIA, MANIFEST, PREVIEW, RETRY }
 @Serializable internal enum class ToolOutcome { OK, EMPTY, FAILURE, TIMEOUT, CANCEL }
 @Serializable internal data class AddonObservation(
     val time: Long, val key: String, val stage: ToolStage, val outcome: ToolOutcome, val elapsed: Long,
     val exchanges: Int? = null, val paused: Boolean = false, val cache: Boolean = false,
-    val conditional: Boolean = false
+    val conditional: Boolean = false, val versionCode: Int? = null
 )
 
 @Serializable internal data class ToolHistory(
@@ -291,7 +291,7 @@ internal class TvTools(private val factory: ProfileDataStoreFactory, private val
         return { result ->
             if (completed.compareAndSet(false,true) && version==revision && allowed(owner)) {
                 val row=AddonObservation(System.currentTimeMillis(),id,stage,result,android.os.SystemClock.elapsedRealtime()-start,
-                    dispatch?.exchanges, dispatch?.paused == true, dispatch?.cache == true, dispatch?.conditional == true)
+                    dispatch?.exchanges, dispatch?.paused == true, dispatch?.cache == true, dispatch?.conditional == true, com.nuvio.tv.BuildConfig.VERSION_CODE)
                 queue.trySend {
                     change(owner) { if (version==revision && allowed(owner)) it.withAddon(row,System.currentTimeMillis()) else it }
                 }

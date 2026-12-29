@@ -1,0 +1,6 @@
+<resources>
+    <string name="c47_find_channels">Find channels on Live TV</string>
+    <string name="c47_tv_hint">Live TV · Hold OK on a favorite to remove it</string>
+    <string name="c47_unknown">Older entry · Find %1$s on Live TV to verify its provider</string>
+    <string name="c47_link">Link saved channel · %1$s · %2$s</string>
+</resources>

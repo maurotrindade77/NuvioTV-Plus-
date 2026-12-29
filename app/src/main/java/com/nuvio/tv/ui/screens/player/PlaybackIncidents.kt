@@ -49,7 +49,7 @@ internal class IncidentRecorder(private val session: String, private val save: (
     }
     private fun flush(now: Long, partial: Boolean) {
         lastSaved=now
-        save(TvIncident("$session-$start",wall,reason,partial,lines.toList()))
+        save(TvIncident("$session-$start",wall,reason,partial,lines.toList(), com.nuvio.tv.BuildConfig.VERSION_CODE))
         if (!partial) lines.clear()
     }
     fun finish(now: Long, why: String) {

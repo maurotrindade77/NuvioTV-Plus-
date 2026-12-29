@@ -24,14 +24,14 @@ private fun toolLabel(tool: PlayerTool) = when (tool) {
 }
 
 internal fun addonRows(history: ToolHistory, names: Map<String,String>, stages: List<String>): List<String> =
-    history.addons.groupBy { it.key to it.stage }.map { (key, rows) ->
+    history.addons.groupBy { Triple(it.key, it.stage, it.versionCode) }.map { (key, rows) ->
         val name = names[key.first] ?: "·"+key.first.takeLast(4)
         val counts = ToolOutcome.entries.joinToString(" / ") { outcome -> rows.count { it.outcome == outcome }.toString() }
         val average = rows.sumOf { it.elapsed } / rows.size
         val dispatch = if (rows.none { it.exchanges != null }) "" else
             " · HTTP " + rows.sumOf { it.exchanges ?: 0 } + " / " + rows.count { it.cache } +
                 " / " + rows.count { it.paused } + " / " + rows.count { it.conditional }
-        "$name · ${stages[key.second.ordinal]} · ${rows.size} · $counts · $average ms$dispatch"
+        "v${key.third ?: "?"} · $name · ${stages[key.second.ordinal]} · ${rows.size} · $counts · $average ms$dispatch"
     }
 
 @Composable
@@ -209,7 +209,7 @@ private fun PlayerToolSettingsForOwner(model: PlaybackSettingsViewModel, owner: 
         val date = selected?.let { DateFormat.getDateTimeInstance().format(Date(it.time)) }.orEmpty()
         val status = stringResource(if (selected?.partial==true) R.string.live_trace_partial else R.string.live_trace_closed)
         TraceReader(stringResource(R.string.plus_incidents),selected?.id.orEmpty(),
-            if (selected==null) "—" else "$date · $status · ${selected.reason}",
+            if (selected==null) "—" else "v${selected.versionCode ?: "?"} · $date · $status · ${selected.reason}",
             selected?.lines.orEmpty().map { "${it.ms} ms · #${it.attempt} · ${it.fact}" },
             stringResource(R.string.plus_outputs),
             if (entries.size>1) stringResource(R.string.live_trace_next_session) else null,

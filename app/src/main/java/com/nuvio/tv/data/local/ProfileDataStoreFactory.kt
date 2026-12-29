@@ -64,6 +64,24 @@ class ProfileDataStoreFactory @Inject constructor(
     internal val usageMeter by lazy { PlaybackUsageMeter(context,liveSessions) }
     private val liveWrites = kotlinx.coroutines.sync.Mutex()
 
+    // Serialize stars with visit writes. A legacy acknowledgement and its favorite
+    // must survive or fail together, including after process death.
+    internal suspend fun editChannel(scope: LiveScope, item: LiveChannel, desired: Boolean,
+                                     link: String?, active: () -> Boolean): Boolean = liveWrites.withLock {
+        fun current() = active() && !isProfileDeleted(scope.profile) &&
+            liveSessions.state.value.scope(scope.profile) == scope
+        if (!current() || !item.safeToSave()) return@withLock false
+        var saved = false
+        get(scope.profile, LiveTvLists.FEATURE).edit { data ->
+            if (!current()) return@edit
+            val links = data[scope.links].orEmpty()
+            if (link != null && (link in links || links.size >= 5000)) return@edit
+            saved = LiveLocal.edit(data, scope, liveTime()) { it.withFavorite(item, desired) }
+            if (saved && link != null) data[scope.links] = links + link
+        }
+        saved && current()
+    }
+
     internal suspend fun editLive(scope: LiveScope, claim: Boolean = false, change: (LiveTvLists) -> LiveTvLists): Boolean =
         liveWrites.withLock {
             fun current() = !isProfileDeleted(scope.profile) && liveSessions.state.value.scope(scope.profile) == scope

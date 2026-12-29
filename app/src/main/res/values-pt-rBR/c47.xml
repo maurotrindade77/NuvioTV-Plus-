@@ -1,0 +1,6 @@
+<resources>
+    <string name="c47_find_channels">Encontrar canais na TV ao vivo</string>
+    <string name="c47_tv_hint">TV ao vivo · Segure OK no favorito para remover</string>
+    <string name="c47_unknown">Registro anterior · Procure %1$s na TV ao vivo para confirmar a origem</string>
+    <string name="c47_link">Vincular canal salvo · %1$s · %2$s</string>
+</resources>

@@ -9,7 +9,7 @@
     <string name="plus_incidents">Issues</string>
     <string name="plus_keep">Up to 3 per profile for 24 h</string>
     <string name="plus_addons">Add-on history</string>
-    <string name="plus_period">Up to 160 outcomes over 7 days per profile</string>
+    <string name="plus_period">Up to 160 outcomes over 7 days per profile · OK / empty / failure / timeout / canceled · v? unknown · media shows first outcome</string>
     <string name="plus_record">Record issues and responses</string>
     <string name="plus_control">Also requires active usage measurement</string>
     <string name="plus_outputs">Output counters cannot verify audible sound or continuity. Times in ms relative to mark or failure.</string>

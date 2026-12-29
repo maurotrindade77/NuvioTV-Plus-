@@ -3480,6 +3480,18 @@
         <item quantity="other">Idioma não informado nas %d fontes</item>
     </plurals>
     <string name="nav_live_tv">TV ao vivo</string>
+    <string name="library_channels">Canais</string>
+    <string name="library_other">Outros</string>
+    <string name="live_search_tab">Busca</string>
+    <string name="live_search_hint">Buscar canal pelo nome</string>
+    <string name="live_search_scope">Canais carregados, favoritos e recentes desta TV</string>
+    <string name="live_search_local">Busca local. Nenhum catálogo aceita consultas.</string>
+    <string name="live_search_action">Consultar catálogo</string>
+    <string name="live_search_min">Digite pelo menos dois caracteres para consultar um catálogo.</string>
+    <string name="live_search_empty">Nenhum canal encontrado</string>
+    <string name="live_search_loaded">Resultados desta TV e do catálogo selecionado</string>
+    <string name="live_search_error">Catálogo indisponível. Os resultados locais continuam visíveis.</string>
+    <string name="live_search_complete">Consulta concluída</string>
     <string name="live_catalog">Catálogo</string>
     <string name="live_favorites">Favoritos</string>
     <string name="live_recent">Recentes</string>

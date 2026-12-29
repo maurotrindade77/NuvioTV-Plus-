@@ -39,8 +39,11 @@ internal class LiveRepeat(
             !player.isCurrentMediaItemSeekable || player.playerError != null) return null
         val manifest = player.currentManifest as? HlsManifest ?: return null
         val overlap = attempt.hls?.repair?.overlap ?: return null
+        if (!overlap.currentSingle(manifest) || owner.isInBackground || owner.userPausedManually) return null
         val current = player.currentPosition
         val target = transfer.repeatedTarget(manifest, overlap, current) ?: return null
+        if (!valid() || !overlap.currentSingle(manifest) || player !== owner._exoPlayer ||
+            player.currentPosition > target - 2000L) return null
         return Point(target, current, manifest.mediaPlaylist.durationUs / 1000, SystemClock.elapsedRealtime() - started)
     }
 }
@@ -93,7 +96,7 @@ internal fun PlayerRuntimeController.watchLiveRepeat(transfer: HlsSourceHandoff,
 
 internal fun PlayerRuntimeController.skipLiveRepeat() {
     if (!_uiState.value.showSourcesPanel || !_uiState.value.canSkipLiveRepeat) return
-    val target = liveRepeat?.target()
+    val target = liveRepeat?.target()?.takeIf { !isInBackground && !isReleasingPlayer }
     clearLiveRepeat()
     if (target == null) {
         currentLog()?.observation("REPEAT REJECTED")

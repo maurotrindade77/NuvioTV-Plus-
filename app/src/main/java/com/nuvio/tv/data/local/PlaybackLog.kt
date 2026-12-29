@@ -81,7 +81,11 @@ internal class PlaybackContext {
     private val saved = ArrayDeque<LogSample>()
     private val events = ArrayDeque<LogFact>()
     private val highlights = ArrayDeque<Long>()
-    private fun LogFact.critical() = detail == "USER MARK" || detail.startsWith("LOAD cause=") ||
+    private var longest: LogFact? = null
+    private var worstMs = -1L
+    private fun LogFact.anchor() = this === longest || detail.startsWith("START ") ||
+        detail.startsWith("SCENE ") || detail.startsWith("SOURCE ms ") || detail.startsWith("PICKER ")
+    private fun LogFact.critical() = anchor() || detail == "USER MARK" || detail.startsWith("LOAD cause=") ||
         detail.startsWith("PLAYER ") || detail.startsWith("AUTO ") || detail.startsWith("HTTP 404 ") ||
         detail.startsWith("MEDIA HLS LOOKUP")
     var until = -1L
@@ -92,9 +96,14 @@ internal class PlaybackContext {
     fun samples() = saved.toList()
 
     fun event(row: LogFact, incident: Boolean = false) {
+        if (" waitMs=" in row.detail && !row.detail.startsWith("AUTO ")) {
+            val ms = row.detail.substringAfter(" waitMs=").substringBefore(' ').toLongOrNull()
+            if (ms != null && ms > worstMs) { longest = row; worstMs = ms }
+        }
         if (events.size == 96) {
             val i = events.indexOfFirst { !it.critical() }.takeIf { it >= 0 }
-                ?: events.indexOfFirst { it.detail != "USER MARK" }
+                ?: events.indexOfFirst { it.detail != "USER MARK" && !it.anchor() }.takeIf { it >= 0 }
+                ?: events.indexOfFirst { it !== longest && it.detail != "USER MARK" }
             events.removeAt(i.coerceAtLeast(0))
             omitted++
         }

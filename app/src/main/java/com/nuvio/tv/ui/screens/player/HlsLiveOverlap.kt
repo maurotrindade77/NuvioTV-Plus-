@@ -161,6 +161,9 @@ internal class HlsLiveOverlap {
         parts.addLast(part)
     }
 
+    @Synchronized fun currentSingle(manifest: HlsManifest): Boolean =
+        playlist?.mediaPlaylist === manifest.mediaPlaylist && manifest.multivariantPlaylist.variants.size == 1
+
     @Synchronized fun uniqueBody(p: HlsMediaPlaylist, targetMs: Long, source: Part): Boolean {
         val i = p.segments.indexOfLast { it.relativeStartTimeUs <= targetMs * 1000 }
         if (i < 0) return false
