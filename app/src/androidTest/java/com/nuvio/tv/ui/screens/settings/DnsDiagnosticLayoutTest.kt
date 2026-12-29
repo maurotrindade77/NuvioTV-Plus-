@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -31,10 +34,19 @@ class DnsDiagnosticLayoutTest {
         val row = CloudflareDns.QueryProbe(CloudflareDns.QueryState.ADDRESSES, "1.1.1.1", 60, ips)
         compose.setContent { NuvioTheme { Column(Modifier.width(480.dp)) { DnsQueryResult("A", row) } } }
         val third = context.getString(R.string.dns_query_resolved_address, ips.last())
+        fun pressRemote(label: Int) {
+            val button = compose.onNodeWithText(context.getString(label))
+            button.assertIsDisplayed().performSemanticsAction(SemanticsActions.RequestFocus)
+            button.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+        }
+        for (address in ips.take(2)) {
+            compose.onNodeWithText(context.getString(R.string.dns_query_resolved_address, address)).assertIsDisplayed()
+        }
         compose.onNodeWithText(third).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.dns_show_all)).performClick()
+        pressRemote(R.string.dns_show_all)
         compose.onNodeWithText(third).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.dns_show_less)).performClick()
+        pressRemote(R.string.dns_show_less)
         compose.onNodeWithText(third).assertDoesNotExist()
     }
 
