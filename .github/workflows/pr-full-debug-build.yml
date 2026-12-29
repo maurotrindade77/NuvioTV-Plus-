@@ -401,7 +401,7 @@ jobs:
                        "WatchRefreshSchedulerTest", "TrackingSourceMemoryTest", "TrackingSourcePendingMarksTest", "TrackingSourcesTest",
                        "ManualStreamFiltersTest", "PlayerSourcePanelProjectionTest",
                        "C21WindowStudyTest", "C21AttemptSummaryTest", "C21ProgressiveRangeTest", "C22IncidentTest", "C22SearchTest", "C22RecoveryIntentTest", "C22ToolTest", "C22PassiveTest", "ParallelRangeChunkLeaseTest"]
-              cases = sorted(file.stem for pattern in ("C2[456789]*Test.kt", "C3[0123456789]*Test.kt", "C4[01234567]*Test.kt")
+              cases = sorted(file.stem for pattern in ("C2[456789]*Test.kt", "C3[0123456789]*Test.kt", "C4[012345678]*Test.kt")
                              for file in Path("app/src/test").rglob(pattern))
               if not {"C48PlaybackTest","C48SportsTest","C47PlaybackTest","C45PlaybackTest","C46GatewayTest","C46RenewalTest","C46ManifestTest","C46PlaybackTest","C44HlsPlaybackTest","C44VodPlaybackTest","C44HttpPlaybackTest","C43PlaybackTest","C42PlaybackTest","C41PlaybackTest","C40PlaybackTest","C39PlaybackTest","C38HandoffTest","C36PlaybackTest","C35PlaybackTest","C34PlaybackTest","C33OriginTest","C33SearchTrafficTest","C33StreamTrafficTest","C33LimitsTest","C32OrderTest","C32NextEpisodeTest","C32IntroTest","C32PlaybackTest","C32HandoffTest","C31PlaybackTest","C30PlaybackTest","C29PlaybackTest","C28IncidentTest","C28LogTest","C27PlaybackTest","C26ContinuityTest","C25PlaybackRepairTest","C24RecoveryTest","C24ReadProgressTest","C24SupervisionTest","C24NetworkTest"}.issubset(cases):
                   raise SystemExit(f"{task}: missing C24–C48 test classes")
