@@ -1,0 +1,56 @@
+{
+  "film-A": {
+    "version": "C46",
+    "elapsed": 9897487,
+    "playing": 9897305,
+    "advance": 9600446,
+    "frames": 228948,
+    "audio": 450558,
+    "position": 9601402,
+    "served": 3269,
+    "commands": 3,
+    "t": 9897308,
+    "cumulativeDrops": 811,
+    "attempts": 1,
+    "pssKiB": 406288
+  },
+  "film-C": {
+    "version": "C47",
+    "elapsed": 9892100,
+    "playing": 9892073,
+    "advance": 9599127,
+    "frames": 229169,
+    "audio": 450472,
+    "position": 9600234,
+    "served": 3269,
+    "commands": 3,
+    "t": 9892077,
+    "cumulativeDrops": 647,
+    "attempts": 1,
+    "pssKiB": 395290
+  },
+  "hour-A": {
+    "version": "C46",
+    "elapsed": 3670656,
+    "hits": 0,
+    "interruptedMs": 0
+  },
+  "hour-B": {
+    "version": "C46",
+    "elapsed": 3670795,
+    "hits": 0,
+    "interruptedMs": 0
+  },
+  "hour-C": {
+    "version": "C47",
+    "elapsed": 3670162,
+    "hits": 0,
+    "interruptedMs": 0
+  },
+  "hour-D": {
+    "version": "C47",
+    "elapsed": 3671289,
+    "hits": 0,
+    "interruptedMs": 0
+  }
+}

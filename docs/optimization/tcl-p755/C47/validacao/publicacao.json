@@ -1,0 +1,10 @@
+{
+  "apk": "NuvioTV-Plus-TCL-P755-Candidato-47.apk",
+  "bytes": 72856049,
+  "sha256": "0367fec555980deddfe314f2cdfcd8674edf7422079b1900c6fd0e8109dc3b96",
+  "source": "460574a0431c7ee7d79cec2e2cb649e9f1af76cd",
+  "package": "package: name='com.nuvioplus.tv.tclp755' versionCode='1132' versionName='1.2.0-beta.4-tcl-c47' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'",
+  "cert_sha256": "d5cee02485d25b4f526ba1a86b7f2c33aa667ffef11f0c170f533a23ce816a2d",
+  "permissions": 10,
+  "libraries_unchanged": 28
+}

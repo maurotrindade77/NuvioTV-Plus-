@@ -1,0 +1,50 @@
+{
+  "Debug": {
+    "C46": 4327,
+    "C47": 4344,
+    "new": 17,
+    "newMethods": [
+      "legacyLinkIsNotRecreatedWhenRemoved",
+      "remoteIsOptInAndRequiresACompatibleTvCatalog",
+      "distinctOriginsIdempotentRemovalAndVisitsStayIndependent",
+      "localDataBoundToOneAccountWithNoSilentClaim",
+      "sectionsIndependentOfEmptyVodFiltersAndExternalLists",
+      "scopedSearchIncludesAccentsAliasesAndBothProviders",
+      "ambiguousTvAndAnimeRespectActualMediaType",
+      "libraryFiltersSortAndRemovalFeedOnlySavedItems",
+      "onlyNonemptySectionsIncludeAHeadingAndTheExactFocusOffset",
+      "groupsOnlyVisibleItemsInFixedOrderWithoutSortingOrDroppingAny",
+      "c47SearchIsExplicitSingleFlightCancellableAndBoundToOneProfile",
+      "preservePairAndWorstWaitUnderPressure",
+      "noLatePermissionAfterReplacementOrSeek",
+      "attachOnDestinationOnlyWithTimeAndOwnership",
+      "errorClassificationDoesNotInventHttpStatusOrCopyExceptionText",
+      "variableDurationsOnlyAdmitAnExactBoundedPartition",
+      "c47CheckedReturnHoldsBothTracksUntilExactSeekOnRetainedPublication"
+    ]
+  },
+  "Release": {
+    "C46": 958,
+    "C47": 975,
+    "new": 17,
+    "newMethods": [
+      "legacyLinkIsNotRecreatedWhenRemoved",
+      "remoteIsOptInAndRequiresACompatibleTvCatalog",
+      "distinctOriginsIdempotentRemovalAndVisitsStayIndependent",
+      "localDataBoundToOneAccountWithNoSilentClaim",
+      "sectionsIndependentOfEmptyVodFiltersAndExternalLists",
+      "scopedSearchIncludesAccentsAliasesAndBothProviders",
+      "ambiguousTvAndAnimeRespectActualMediaType",
+      "libraryFiltersSortAndRemovalFeedOnlySavedItems",
+      "onlyNonemptySectionsIncludeAHeadingAndTheExactFocusOffset",
+      "groupsOnlyVisibleItemsInFixedOrderWithoutSortingOrDroppingAny",
+      "c47SearchIsExplicitSingleFlightCancellableAndBoundToOneProfile",
+      "preservePairAndWorstWaitUnderPressure",
+      "noLatePermissionAfterReplacementOrSeek",
+      "attachOnDestinationOnlyWithTimeAndOwnership",
+      "errorClassificationDoesNotInventHttpStatusOrCopyExceptionText",
+      "variableDurationsOnlyAdmitAnExactBoundedPartition",
+      "c47CheckedReturnHoldsBothTracksUntilExactSeekOnRetainedPublication"
+    ]
+  }
+}
