@@ -24,7 +24,18 @@ class C33OriginTest {
   val temp=Files.createTempDirectory("fixture").toFile()
   val ctx=mockk<Context>(relaxed=true) {every { cacheDir } returns temp}
   val basic=NetworkModule.provideOkHttpClient(ctx)
-  val client=NetworkModule.provideAddonValidatedOkHttpClient(ctx,basic).newBuilder().proxy(java.net.Proxy.NO_PROXY).build()
+  // A previous server's port can be recycled during the process-wide Retry-After.
+  // Both ports in this trace still share one hostname and the real traffic guard.
+  val host = "c33-${java.util.UUID.randomUUID()}.invalid"
+  val loopback = java.net.InetAddress.getLoopbackAddress()
+  val client = NetworkModule.provideAddonValidatedOkHttpClient(ctx,basic).newBuilder()
+   .proxy(java.net.Proxy.NO_PROXY)
+   .dns(object : okhttp3.Dns {
+    override fun lookup(hostname: String): List<java.net.InetAddress> {
+     check(hostname == host)
+     return listOf(loopback)
+    }
+   }).build()
   try {
    val retrofit=NetworkModule.provideRetrofit(client,NetworkModule.provideMoshi())
    val streams=createPlaybackAddonApi(retrofit,client)
@@ -32,15 +43,18 @@ class C33OriginTest {
    PlaybackHttpModeFixture().use { config ->
     runBlocking { config.save(PlaybackHttpMode.ALLOW) }
     MockWebServer().use { a -> MockWebServer().use { b ->
+     a.start(loopback, 0)
+     b.start(loopback, 0)
+     fun MockWebServer.endpoint(path: String) = url(path).newBuilder().host(host).build().toString()
      a.enqueue(MockResponse().setResponseCode(status).setHeader("Retry-After",wait))
      for(s in listOf(a,b))repeat(5){s.enqueue(MockResponse().setHeader("Cache-Control","no-store").setBody("""{"streams":[],"metas":[]}"""))}
      suspend fun stream(s:MockWebServer,id:String):Int {
-      val r=streams.getStreamsForPlayback(s.url("/stream/tv/$id.json").toString(),config.preferences,forceRefresh=true)
+      val r=streams.getStreamsForPlayback(s.endpoint("/stream/tv/$id.json"),config.preferences,forceRefresh=true)
       r.errorBody()?.close()
       return r.code()
      }
      suspend fun cat(id:String):Int {
-      val r=catalog.getCatalog(a.url("/catalog/tv/$id.json").toString())
+      val r=catalog.getCatalog(a.endpoint("/catalog/tv/$id.json"))
       r.errorBody()?.close()
       return r.code()
      }
