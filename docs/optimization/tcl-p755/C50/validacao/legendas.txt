@@ -1,0 +1,4 @@
+Duração aberta e sobreposição | 1001 comparações OK
+SRT simulado | 480 entradas | 24320 comparações | mediana das médias de 9 rodadas | C49 1.221 us | índice 0.150 us | 3840 bytes vetor
+SRT simulado | 2400 entradas | 32000 comparações | mediana das médias de 9 rodadas | C49 5.934 us | índice 0.404 us | 19200 bytes vetor
+SRT simulado | 6000 entradas | 46400 comparações | mediana das médias de 9 rodadas | C49 23.097 us | índice 5.776 us | 48000 bytes vetor
