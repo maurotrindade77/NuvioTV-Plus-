@@ -4,7 +4,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.core.offline.LocalVideos
@@ -36,7 +41,13 @@ class C52OfflineAndroidTest {
                 if (mounted.value) OfflineShelf(reopened, {}, { rendered.set(true) })
             }
             rule.waitUntil(10_000) { rule.onAllNodesWithText("Teste C52").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithText("Teste C52").performClick()
+            // TV Material's button handles DPAD_CENTER. A touch injection need not activate it.
+            val video = rule.onNodeWithText("Teste C52")
+            video.performSemanticsAction(SemanticsActions.RequestFocus)
+            video.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+            rule.waitUntil(5_000) {
+                rule.onAllNodesWithText("Teste C52").fetchSemanticsNodes().isEmpty()
+            }
             rule.waitUntil(30_000) { rendered.get() }
             rule.runOnIdle { mounted.value = false }
             rule.waitForIdle()
