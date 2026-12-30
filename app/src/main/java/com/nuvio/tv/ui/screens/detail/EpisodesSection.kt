@@ -103,7 +103,6 @@ import coil3.request.crossfade
 import coil3.request.transformations
 import com.nuvio.tv.R
 import com.nuvio.tv.core.tracking.TrackingMediaReference
-import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.nuvio.tv.ui.components.FocusMarqueeText
@@ -148,16 +147,6 @@ internal fun seasonTabOrder(seasons: List<Int>): List<Int> {
     val regularSeasons = seasons.filter { it > 0 }.sorted()
     val specials = seasons.filter { it == 0 }
     return regularSeasons + specials
-}
-
-internal fun resolveSeasonPosters(meta: Meta, seasons: List<Int>): Map<Int, String>? {
-    val posters = seasons.mapNotNull { season ->
-        val poster = meta.videos.firstNotNullOfOrNull { video ->
-            video.seasonPoster?.takeIf { video.season == season && it.isNotBlank() }
-        } ?: meta.seasonPosters[season]?.takeIf { it.isNotBlank() }
-        poster?.let { season to it }
-    }.toMap()
-    return posters.takeIf { it.isNotEmpty() }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)

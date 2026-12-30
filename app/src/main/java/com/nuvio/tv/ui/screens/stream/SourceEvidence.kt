@@ -21,7 +21,11 @@ internal data class SourceEvidence(
     val formats: Set<String>,
     val depth: Set<String>
 ) {
-    val subs = declaredSubs + returnedSubs
+    val subs = when {
+        declaredSubs.isEmpty() -> returnedSubs
+        returnedSubs.isEmpty() -> declaredSubs
+        else -> declaredSubs + returnedSubs
+    }
 }
 
 internal object SourceClassifier {
@@ -36,6 +40,8 @@ internal object SourceClassifier {
         "zho" to "zh", "chi" to "zh", "hin" to "hi", "ara" to "ar"
     )
     private val iso = Locale.getISOLanguages().toSet() - setOf("br", "em", "in", "no", "as", "de", "do")
+    private val ambiguousWords = setOf("em","in","de","do","no","as","is","br","se","os","ou","da","it")
+    private val vagueResolution = Regex("""\b(?:uhd|hd|sd|2k)\b""")
     private val token = Regex("""(?<![\p{L}\d])(?:[a-z]{2}[-_.](?:[a-z]{2}|\d{3})|[\p{L}]+)(?![\p{L}\d])""")
     private val brazil = Regex("""portugu[eê]s\s*(?:do\s+brasil|brasileiro|\(brasil\))""")
     private val portugal = Regex("""portugu[eê]s\s*(?:de\s+portugal|europeu|\(portugal\))""")
@@ -73,12 +79,14 @@ internal object SourceClassifier {
 
     private fun languages(text: String): Set<String> =
         token.findAll(text).mapNotNull { match ->
-            if (match.value in setOf("em","in","de","do","no","as","is","br","se","os","ou","da","it") &&
+            if (match.value in ambiguousWords &&
                 text.trim() != match.value && !text.contains('/')) null else language(match.value)
         }.toSet()
 
     private fun clean(value: String) = negative.replace(link.replace(value.take(2048)," ").lowercase(Locale.ROOT)," ")
-    private fun Map<String,Regex>.hits(text: String) = filterValues { it.containsMatchIn(text) }.keys
+    private fun Map<String,Regex>.hits(text: String): Set<String> = buildSet {
+        for ((key, regex) in this@hits) if (regex.containsMatchIn(text)) add(key)
+    }
 
     fun read(stream: Stream): SourceEvidence {
         val parsed = stream.clientResolve?.stream?.raw?.parsed
@@ -87,16 +95,19 @@ internal object SourceClassifier {
         val subtitles = linkedSetOf<String>()
         val types = linkedSetOf<String>()
         // A bare locale is credible in a language line, never in the release title or path.
-        for (text in listOfNotNull(stream.description,stream.name,stream.title).distinct()) {
-            for (raw in delimiter.split(clean(text))) {
+        val description = stream.description?.let(::clean)
+        val name = stream.name?.let(::clean)
+        val title = stream.title?.let(::clean)
+        for (text in listOfNotNull(description, name, title).distinct()) {
+            for (raw in delimiter.split(text)) {
                 val line = brazil.replace(portugal.replace(raw,"pt-PT".lowercase()),"pt-br").trim()
                 val markers = block.findAll(line).toList()
                 val prefix = line.take(markers.firstOrNull()?.range?.first ?: line.length).trim(' ','[',']','(',')')
-                if (text == stream.description && prefix.isNotEmpty() &&
+                if (text == description && prefix.isNotEmpty() &&
                     token.findAll(prefix).all { language(it.value) != null } && !prefix.any(Char::isDigit)) {
                     labelled += languages(prefix)
                 }
-                if (markers.isNotEmpty() || text == stream.description) types += kinds.hits(line)
+                if (markers.isNotEmpty() || text == description) types += kinds.hits(line)
                 markers.forEachIndexed { index, marker ->
                     val segment = line.substring(marker.range.last+1,markers.getOrNull(index+1)?.range?.first ?: line.length)
                     val destination = if (marker.value.startsWith("leg") || marker.value.startsWith("sub")) subtitles else labelled
@@ -109,8 +120,10 @@ internal object SourceClassifier {
         val conflict = regions.size > 1 && structured.count { it.startsWith("pt-") } == 1 &&
             labelled.count { it.startsWith("pt-") } == 1 && types.none { it == "dual" || it == "multi" }
         val audio = all.filterNot { (it == "pt" && regions.isNotEmpty()) || (conflict && it.startsWith("pt-")) }.toSet()
-        val technical = listOfNotNull(stream.name,stream.title,stream.description,stream.quality,stream.behaviorHints?.filename,
-            parsed?.resolution,parsed?.quality,parsed?.codec,parsed?.hdr?.joinToString(" "),parsed?.bitDepth).joinToString("\n") { clean(it) }
+        val technical = listOfNotNull(name, title, description, stream.quality?.let(::clean),
+            stream.behaviorHints?.filename?.let(::clean), parsed?.resolution?.let(::clean),
+            parsed?.quality?.let(::clean), parsed?.codec?.let(::clean),
+            parsed?.hdr?.joinToString(" ")?.let(::clean), parsed?.bitDepth?.let(::clean)).joinToString("\n")
         val dimensions = linkedSetOf<String>()
         val heights = linkedSetOf<Int>()
         val scans = linkedSetOf<String>()
@@ -134,7 +147,7 @@ internal object SourceClassifier {
         listOfNotNull(parsed?.resolution?.toIntOrNull(),stream.quality?.toIntOrNull()).filter { it in standards }
             .forEach { heights += it }
         if (terms.isEmpty() && heights.isEmpty() && stream.qualityValue in standards && stream.quality.isNullOrBlank() &&
-            !Regex("""\b(?:uhd|hd|sd|2k)\b""").containsMatchIn(technical)) heights += stream.qualityValue
+            !vagueResolution.containsMatchIn(technical)) heights += stream.qualityValue
         terms += scans
         val explicit = terms.singleOrNull()
         val pixels = explicit?.dropLast(1)?.toInt() ?: heights.singleOrNull() ?: 0
@@ -147,8 +160,9 @@ internal object SourceClassifier {
             dimensions.isNotEmpty() -> "other"
             else -> "unknown"
         }
-        return SourceEvidence(structured,labelled,audio,conflict,subtitles,
-            stream.subtitles.mapNotNull { language(it.lang) }.toSet(),types,quality,dimensions,terms,
+        return SourceEvidence(structured,labelled.ifEmpty { emptySet() },audio,conflict,subtitles.ifEmpty { emptySet() },
+            stream.subtitles.mapNotNull { language(it.lang) }.toSet(),types.ifEmpty { emptySet() },quality,
+            dimensions.ifEmpty { emptySet() },terms.ifEmpty { emptySet() },
             if (ambiguous) 0 else pixels,color.hits(technical),video.hits(technical),format.hits(technical),
             depth.findAll(technical).map { it.groupValues[1]+" bit" }.toSet())
     }

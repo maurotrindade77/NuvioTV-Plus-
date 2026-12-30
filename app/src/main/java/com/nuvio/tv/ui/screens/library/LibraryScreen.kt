@@ -200,10 +200,9 @@ fun LibraryScreen(
         // Header, mode selector, filters and optional tracking actions precede the sections.
         sections.posterPositions(leadingRows = (if (showListActions) 4 else 3) + (if (reviewRow) 1 else 0))
     }
-    val visibleItemKeys = remember(sections) { sections.flatMap { group -> group.entries.map { it.posterKey } } }
-    val posterFocusRequesters = remember(visibleItemKeys) {
-        visibleItemKeys.associateWith { FocusRequester() }
-    }
+    // posterPositions preserves insertion order across sections. Reuse the keys.
+    val visibleItemKeys = remember(visibleItemIndexByKey) { visibleItemIndexByKey.keys.toList() }
+    val posterFocusRequesters = remember(shelf.scope) { PosterFocusRegistry() }
     LaunchedEffect(visibleItemKeys) {
         val index = removedIndex ?: return@LaunchedEffect
         removedIndex = null
@@ -213,7 +212,7 @@ fun LibraryScreen(
         gridState.scrollToItem(visibleItemIndexByKey[neighbor] ?: 0)
         repeat(5) {
             androidx.compose.runtime.withFrameNanos { }
-            val requester = posterFocusRequesters[neighbor] ?: selectorFocusRequester
+            val requester = if (neighbor == null) selectorFocusRequester else posterFocusRequesters[neighbor] ?: return@repeat
             if (runCatching { requester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
         }
         runCatching { primaryFocusRequester.requestFocus() }
@@ -271,17 +270,17 @@ fun LibraryScreen(
         if (!loadingLibrary && pendingPrimaryFocus) {
             val restoreKey = lastFocusedPosterKey.takeIf { viewMode == LibraryViewMode.Saved }
             val restoreIndex = restoreKey?.let { visibleItemIndexByKey[it] }
-            val restoreRequester = restoreKey?.let { posterFocusRequesters[it] }
-
             var focused = false
-            if (restoreIndex != null && restoreRequester != null) {
+            if (restoreIndex != null) {
                 if (gridState.layoutInfo.visibleItemsInfo.none { it.index == restoreIndex }) {
                     runCatching { gridState.scrollToItem(restoreIndex) }
                 }
-                focused = runCatching { restoreRequester.requestFocus() }.getOrDefault(false)
-                if (!focused) {
-                    delay(16)
-                    focused = runCatching { restoreRequester.requestFocus() }.getOrDefault(false)
+                // Resolve after scrolling. The target can be outside the composed grid.
+                for (attempt in 0..5) {
+                    if (attempt > 0) androidx.compose.runtime.withFrameNanos { }
+                    val requester = posterFocusRequesters[restoreKey] ?: continue
+                    focused = runCatching { requester.requestFocus() }.getOrDefault(false)
+                    if (focused) break
                 }
             }
 
@@ -359,12 +358,9 @@ fun LibraryScreen(
             .fillMaxSize()
             .background(NuvioTheme.colors.Background)
             .focusRestorer {
-                val lastKey = lastFocusedPosterKey
-                (if (lastKey != null && lastKey in posterFocusRequesters) {
-                    posterFocusRequesters[lastKey]
-                } else {
-                    posterFocusRequesters[firstVisibleCardKey]
-                }) ?: FocusRequester()
+                posterFocusRequesters[lastFocusedPosterKey]
+                    ?: posterFocusRequesters[firstVisibleCardKey]
+                    ?: FocusRequester.Default
             }
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
@@ -542,11 +538,12 @@ fun LibraryScreen(
 
             savedLibraryItems(sections) { item ->
                 val focusKey = item.posterKey
+                val cardFocus = posterFocusRequesters.requester(focusKey)
                 val channel = projection.channels[item.id]?.takeIf { item.type == "channel" }
                 if (channel != null) {
                     val provider = shelf.origins[channel.origin]
                     com.nuvio.tv.ui.screens.livetv.ChannelCard(channel, provider?.displayName, null, true,
-                        Modifier.focusRequester(posterFocusRequesters.getValue(focusKey)).onFocusChanged {
+                        Modifier.focusRequester(cardFocus).onFocusChanged {
                             if (it.isFocused) lastFocusedPosterKey = focusKey
                         },
                         onClick = {
@@ -573,7 +570,7 @@ fun LibraryScreen(
                         SavedKind.CHANNELS -> false
                         else -> item.id in watchedMovieIds
                     },
-                    focusRequester = posterFocusRequesters[focusKey],
+                    focusRequester = cardFocus,
                     showLabel = true,
                     onFocused = {
                         lastFocusedPosterKey = focusKey

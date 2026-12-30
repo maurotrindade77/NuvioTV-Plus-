@@ -204,7 +204,7 @@ internal fun LiveTvContent(
                 var gridFocused by remember { mutableStateOf(false) }
                 val target = remember { FocusRequester() }
                 val activeTab = tabs.getValue(tab)
-                val restoreIndex = if (channels.getOrNull(lastIndex)?.key == lastKey) lastIndex else
+                val restoreIndex = if (lastKey == null || channels.getOrNull(lastIndex)?.key == lastKey) lastIndex else
                     channels.indexOfFirst { it.key == lastKey }.takeIf { it >= 0 }
                         ?: lastIndex.coerceAtMost(channels.lastIndex)
                 val missing = lastKey != null && channels.getOrNull(restoreIndex)?.key != lastKey

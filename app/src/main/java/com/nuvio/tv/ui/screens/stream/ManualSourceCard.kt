@@ -139,7 +139,7 @@ internal fun CardBody(
         if (tags.quality != "unknown") add(quality)
         if (tags.quality == "uncertain") addAll(tags.declarations)
         addAll(tags.dimensions)
-        for (lang in card.values.getValue(SourceField.AUDIO)) {
+        for (lang in card.audio) {
             if (lang != "unknown") add(label(SourceField.AUDIO, lang, emptyMap()))
         }
         if (tags.conflict) add("⚠")

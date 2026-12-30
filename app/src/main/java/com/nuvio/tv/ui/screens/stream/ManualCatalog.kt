@@ -47,16 +47,33 @@ internal data class SourceCard(
     val eligible = direct || stream.serverTarget != null || stream.isUsenet() || stream.isDirectDebrid() ||
         !stream.externalUrl.isNullOrBlank() || !stream.ytId.isNullOrBlank() ||
         (stream.isTorrent() && access != 2 && stream.debridCacheStatus?.state != StreamDebridCacheState.NOT_CACHED)
-    val values = mapOf(
-        SourceField.ORIGIN to setOf(origin),
-        SourceField.AUDIO to tags.audio.ifEmpty { setOf(if (tags.conflict) "uncertain" else "unknown") },
-        SourceField.QUALITY to setOf(tags.quality),
-        SourceField.SUBTITLE to tags.subs.ifEmpty { setOf("unknown") },
-        SourceField.TYPE to tags.types.ifEmpty { setOf("unknown") },
-        SourceField.IMAGE to tags.image.ifEmpty { setOf("unknown") },
-        SourceField.CODEC to tags.codecs.ifEmpty { setOf("unknown") },
-        SourceField.FORMAT to tags.formats.ifEmpty { setOf("unknown") }
-    )
+    val audio get() = tags.audio.ifEmpty { if (tags.conflict) uncertain else unknown }
+
+    // Read directly from evidence instead of retaining an eight-entry map and
+    // per-field placeholder sets on every card, including those off screen.
+    inline fun visit(field: SourceField, emit: (String) -> Unit) {
+        val options = when (field) {
+            SourceField.ORIGIN -> return emit(origin)
+            SourceField.QUALITY -> return emit(tags.quality)
+            SourceField.AUDIO -> audio
+            SourceField.SUBTITLE -> tags.subs
+            SourceField.TYPE -> tags.types
+            SourceField.IMAGE -> tags.image
+            SourceField.CODEC -> tags.codecs
+            SourceField.FORMAT -> tags.formats
+        }
+        if (options.isEmpty()) emit("unknown") else for (value in options) emit(value)
+    }
+
+    fun matches(field: SourceField, key: String): Boolean {
+        visit(field) { if (it == key) return true }
+        return false
+    }
+
+    private companion object {
+        val unknown = setOf("unknown")
+        val uncertain = setOf("uncertain")
+    }
 }
 
 private inline fun <T, K> List<T>.keepBrowsedRows(order: List<K>, key: (T) -> K): List<T> {
@@ -200,7 +217,10 @@ internal class ManualCatalog {
                 }
             }
         }
-        val counts = SourceField.entries.associateWith { field ->
+        val fields = SourceField.entries
+        val totals = IntArray(fields.size)
+        val counts = Array(fields.size) { index ->
+            val field = fields[index]
             mutableMapOf<String?,Int>(null to 0).also { map -> selected[field]?.let { map[it] = 0 } }
         }
         val eligible = mutableSetOf<String>()
@@ -209,7 +229,7 @@ internal class ManualCatalog {
             var missed: SourceField? = null
             var multiple = false
             for ((field, key) in selected) {
-                if (key in card.values.getValue(field)) continue
+                if (card.matches(field, key)) continue
                 if (missed != null) {
                     multiple = true
                     break
@@ -220,14 +240,23 @@ internal class ManualCatalog {
                 if (card.eligible) eligible += card.origin
                 else if (card.access == 2) checking += card.origin
             }
-            for ((field, options) in card.values) {
-                val aggregate = counts.getValue(field)
-                val increment = if (!multiple && (missed == null || missed == field)) 1 else 0
-                aggregate[null] = aggregate.getValue(null) + increment
-                for (key in options) aggregate[key] = (aggregate[key] ?: 0) + increment
+            for (i in fields.indices) {
+                val field = fields[i]
+                val aggregate = counts[i]
+                val contributes = !multiple && (missed == null || missed == field)
+                if (contributes) totals[i]++
+                card.visit(field) { key ->
+                    // Preserve even unavailable options and their encounter order.
+                    val previous = aggregate[key]
+                    if (contributes) aggregate[key] = (previous ?: 0) + 1
+                    else if (previous == null) aggregate[key] = 0
+                }
             }
             missed == null
         }
-        return SourceView(matches, counts, eligible, checking)
+        val result = fields.associateWith { field ->
+            counts[field.ordinal].apply { put(null, totals[field.ordinal]) }
+        }
+        return SourceView(matches, result, eligible, checking)
     }
 }

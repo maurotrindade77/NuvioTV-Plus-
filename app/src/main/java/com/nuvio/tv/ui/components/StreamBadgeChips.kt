@@ -48,18 +48,18 @@ import com.nuvio.tv.domain.model.StreamBadge
 import okio.Path.Companion.toOkioPath
 import kotlin.math.round
 
-/**
- * Shared badge ImageRequest cache. Badges with the same URL and target decode
- * dimensions share a single [ImageRequest] instance across all composables in
- * the stream list. This avoids per-item allocations of builder objects and
- * intermediate strings that pressure the GC on low-memory TV devices.
- *
- * The cache is keyed by the Coil memory-cache key (url + dimensions) and is
- * bounded by the number of unique badge images (typically 10-30 in practice).
- * Entries are never evicted — they live for the process lifetime which is fine
- * because they hold no bitmaps, only request metadata.
- */
-private val badgeImageRequestCache = HashMap<String, ImageRequest>(32)
+// A provider may rotate its URLs indefinitely. Only metadata is bounded here,
+// Coil continues to own both the bitmap and disk caches.
+internal class BadgeRequests<T : Any> {
+    private val entries = object : LinkedHashMap<String, T>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?) = size > 64
+    }
+
+    @Synchronized
+    fun getOrPut(key: String, create: () -> T): T = entries.getOrPut(key, create)
+}
+
+private val badgeImageRequestCache = BadgeRequests<ImageRequest>()
 
 private var badgeImageLoader: ImageLoader? = null
 
@@ -206,7 +206,7 @@ private fun StreamLabelBadgeChip(badge: StreamBadge) {
 
 @Composable
 internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = false) {
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
     val density = LocalDensity.current
     val backgroundColor = remember(badge.tagColor, badge.tagStyle) {
         badge.tagColor.toBadgeColorOrNull()
@@ -224,12 +224,8 @@ internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = fa
     val decodeWidth = remember(density) {
         with(density) { 92.dp.roundToPx() } * 2
     }
-    // Reuse ImageRequest instances across composables via a shared HashMap.
-    // This avoids creating a new Builder + intermediate strings per badge per
-    // recomposition and ensures Coil's internal equality checks hit the same
-    // object reference — preventing redundant decode dispatches.
-    val cacheKey = "${badge.imageURL}_${decodeWidth}x${decodeHeight}"
-    val imageRequest = remember(cacheKey) {
+    val imageRequest = remember(badge.imageURL, decodeWidth, decodeHeight) {
+        val cacheKey = "${badge.imageURL}_${decodeWidth}x${decodeHeight}"
         badgeImageRequestCache.getOrPut(cacheKey) {
             ImageRequest.Builder(context)
                 .data(badge.imageURL)

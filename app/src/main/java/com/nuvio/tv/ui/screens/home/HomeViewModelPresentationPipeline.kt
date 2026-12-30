@@ -376,6 +376,7 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                             input = input,
                             cache = modernCarouselRowBuildCache,
                             context = appContext,
+                            previousLookups = _modernHomePresentation.value.lookups,
                             maxCatalogRows = warmStartCatalogRowCount
                         )
                     }
@@ -388,7 +389,8 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     buildModernHomePresentation(
                         input = input,
                         cache = modernCarouselRowBuildCache,
-                        context = appContext
+                        context = appContext,
+                        previousLookups = _modernHomePresentation.value.lookups
                     )
                 }
                 if (_modernHomePresentation.value != presentation) {

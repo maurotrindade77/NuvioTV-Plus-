@@ -13,12 +13,15 @@ private fun String.channelWords() = Normalizer.normalize(lowercase(Locale.ROOT),
     .replace(marks, "").replace(separators, " ").trim()
 
 internal data class ChannelHit(val channel: LiveChannel, val image: String? = null) {
-    val words = channel.title.channelWords()
-    val compact = words.replace(" ", "")
+    // Visiting a category also feeds sports and favorites, which never need search tokens.
+    val words by lazy { channel.title.channelWords() }
+    val compact by lazy { words.replace(" ", "") }
 }
 
+private val nonChannelTypes = setOf("movie", "series", "anime", "episode", "film", "show")
+
 internal fun TvCatalog.channelHits(row: CatalogRow?) = row?.items.orEmpty().filterNot {
-    it.apiType.lowercase() in setOf("movie", "series", "anime", "episode", "film", "show")
+    it.apiType.lowercase() in nonChannelTypes
 }.map { item ->
     ChannelHit(LiveChannel(origin, item.apiType, item.id, item.name, addon.displayName), item.logo ?: item.poster)
 }
@@ -34,26 +37,44 @@ internal fun TvGuide.channelIndex(): List<ChannelHit> = buildList {
     lists.recent.forEach { add(ChannelHit(it)) }
 }.distinctBy { it.channel.key }
 
+// Both inputs have already been folded and whitespace collapsed by channelWords.
+// Check whole tokens or a contiguous phrase without splitting every station name.
+private fun String.containsPhrase(phrase: String): Boolean {
+    var from = 0
+    while (true) {
+        val at = indexOf(phrase, from)
+        if (at < 0) return false
+        val end = at + phrase.length
+        if ((at == 0 || this[at - 1] == ' ') && (end == length || this[end] == ' ')) return true
+        from = at + 1
+    }
+}
+
 internal fun List<ChannelHit>.matchingChannels(query: String): List<ChannelHit> {
     val words = query.channelWords()
     if (words.isEmpty()) return emptyList()
     val compact = words.replace(" ", "")
     val parts = words.split(' ')
-    return filter { hit ->
-        // Short station names such as GE TV must match whole tokens, including GETV.
-        val tokens = hit.words.split(' ')
-        if (parts.size > 1 && parts.all { it.length <= 2 }) {
-            compact in tokens || tokens.windowed(parts.size).any { it == parts }
-        } else hit.compact.contains(compact) || parts.all { part ->
-            if (part.length <= 2 && parts.size > 1) part in tokens else hit.words.contains(part)
-        }
-    }.sortedBy {
+    val initials = parts.size > 1 && parts.all { it.length <= 2 }
+    // Stable exact / prefix / other ordering in a single pass.
+    val exact = ArrayList<ChannelHit>()
+    val prefixes = ArrayList<ChannelHit>()
+    val others = ArrayList<ChannelHit>()
+    for (hit in this) {
+        if (initials) {
+            if (!hit.words.containsPhrase(compact) && !hit.words.containsPhrase(words)) continue
+        } else if (!hit.compact.contains(compact) && !parts.all { part ->
+            if (part.length <= 2 && parts.size > 1) hit.words.containsPhrase(part) else hit.words.contains(part)
+        }) continue
         when {
-            it.compact == compact -> 0
-            it.compact.startsWith(compact) -> 1
-            else -> 2
+            hit.compact == compact -> exact.add(hit)
+            hit.compact.startsWith(compact) -> prefixes.add(hit)
+            else -> others.add(hit)
         }
     }
+    if (prefixes.isNotEmpty()) exact.addAll(prefixes)
+    if (others.isNotEmpty()) exact.addAll(others)
+    return exact
 }
 
 // Only offer endpoints that explicitly advertise search, including search-only catalogs.

@@ -176,6 +176,7 @@ internal data class ModernCatalogRowBuildCacheEntry(
     val source: CatalogRow,
     val useLandscapePosters: Boolean,
     val showCatalogTypeSuffix: Boolean,
+    val showFullReleaseDate: Boolean,
     val showImdbRatings: Boolean,
     val localeTag: String,
     val mappedRow: HeroCarouselRow
@@ -201,17 +202,7 @@ class ModernCarouselRowBuildCache {
     var upcomingRow: HeroCarouselRow? = null
     internal val catalogRows = java.util.concurrent.ConcurrentHashMap<String, ModernCatalogRowBuildCacheEntry>()
     internal val collectionRows = java.util.concurrent.ConcurrentHashMap<String, ModernCollectionRowBuildCacheEntry>()
-    // per-item cache: rowKey -> (itemId -> cached carousel item + source MetaPreview)
-    internal val catalogItemCache = java.util.concurrent.ConcurrentHashMap<String, MutableMap<String, CachedCarouselItem>>()
 }
-
-internal data class CachedCarouselItem(
-    val source: MetaPreview,
-    val useLandscapePosters: Boolean,
-    val showFullReleaseDate: Boolean,
-    val showImdbRatings: Boolean,
-    val carouselItem: ModernCarouselItem
-)
 
 @Immutable
 internal data class ModernCatalogCardMetrics(

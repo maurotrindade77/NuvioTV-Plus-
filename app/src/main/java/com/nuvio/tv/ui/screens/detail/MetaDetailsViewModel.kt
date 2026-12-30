@@ -171,6 +171,7 @@ class MetaDetailsViewModel @Inject constructor(
         .distinctUntilChanged()
 
     private var idleTimerJob: Job? = null
+    private var detailLoadJob: Job? = null
     private var trailerFetchJob: Job? = null
     private var moreLikeThisJob: Job? = null
     private var collectionJob: Job? = null
@@ -658,7 +659,7 @@ class MetaDetailsViewModel @Inject constructor(
                 combine(
                     watchedItemsPreferences.getWatchedEpisodesForContent(cid),
                     watchProgressRepository.getAllEpisodeProgress(cid),
-                    _uiState.map { it.meta?.videos }.distinctUntilChanged(),
+                    _uiState.map { it.meta?.videos }.distinctUntilChanged(::sameEpisodeKeys),
                 ) { localWatched, progressMap, videos ->
                     val fromProgress = progressMap.filterValues { it.isCompleted() }.keys
                     val merged = (localWatched + fromProgress).toMutableSet()
@@ -852,7 +853,9 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private fun loadMeta() {
-        viewModelScope.launch {
+        detailLoadJob?.cancel()
+        val profileId = profileManager.activeProfileId.value
+        detailLoadJob = viewModelScope.launch {
             cancelCommentsRequests()
             val mdbListSettings = mdbListSettingsDataStore.settings.first()
             mdbListSettingsAtLoad = mdbListSettings
@@ -903,6 +906,7 @@ class MetaDetailsViewModel @Inject constructor(
                 id = metaLookupId,
                 preferredAddonBaseUrl = preferredAddonBaseUrl?.takeIf { !preferExternal && it.isNotBlank() }
             ).collect { result ->
+                if (profileId != profileManager.activeProfileId.value) return@collect
                 when (result) {
                     is NetworkResult.Success -> applyMetaWithEnrichment(result.data)
                     is NetworkResult.Error -> if (!tryApplyTmdbFallbackMeta()) {
@@ -1020,8 +1024,7 @@ class MetaDetailsViewModel @Inject constructor(
                 .sorted()
         } else {
             meta.videos
-                .mapNotNull { it.season }
-                .distinct()
+                .mapNotNullTo(linkedSetOf()) { it.season }
                 .sorted()
                 .ifEmpty {
                     // For "other" type content videos lack season/episode numbers.
@@ -1069,63 +1072,93 @@ class MetaDetailsViewModel @Inject constructor(
         // Calculate next to watch after meta is loaded
         reevaluateSeriesWatchedBadge()
 
-        // Start fetching trailer after meta is loaded
-        fetchTrailerUrl()
-
         if (traktCommentsEnabled && traktAuthenticated && supportsComments(meta)) {
             loadComments(meta)
         }
     }
 
-    private suspend fun applyMetaWithEnrichment(meta: Meta) {
+    private suspend fun applyMetaWithEnrichment(meta: Meta) = coroutineScope {
+        val profileId = profileManager.activeProfileId.value
+        fun current() = profileId == profileManager.activeProfileId.value
         if (!isServerItem) loadMoreLikeThisAsync(meta)
-        val enriched = if (isServerItem) meta else enrichMeta(meta)
+        var shownEarly = false
+        var cachedRatings: CachedMdbListRatings? = null
 
-        syncEffectiveContentId(enriched)
-        val cachedNextToWatch = metaDetailsSessionState.getNextToWatch(
-            profileId = profileManager.activeProfileId.value,
-            progressSource = traktSettingsDataStore.watchProgressSource.value.name,
-            contentId = _effectiveContentId.value,
-            contentType = enriched.apiType
-        )?.resolveForMeta(enriched)
-
-        // Home rows usually fetched this title's ratings already. Showing them with the meta avoids a second
-        // layout and draw of the hero when they would land a moment later, which froze a playing trailer.
-        val cachedMdbListRatings = if (isServerItem) null else cachedMdbListRatings(enriched)
-        applyMeta(
-            meta = withHandoffTrailer(enriched),
-            initialNextToWatch = cachedNextToWatch,
-            cachedMdbListRatings = cachedMdbListRatings
-        )
-
-        val contentId = _effectiveContentId.value
-
-        // Ratings don't depend on watch progress, so start them before the remote
-        // progress wait below, which can take long or never finish if the sync keeps failing.
-        if (!isServerItem) {
-            loadEpisodeRatingsAsync(enriched)
-            if (cachedMdbListRatings == null) viewModelScope.launch { loadMDBListRatings(enriched) }
+        fun present(value: Meta) {
+            syncEffectiveContentId(value)
+            val next = metaDetailsSessionState.getNextToWatch(
+                profileId = profileId,
+                progressSource = traktSettingsDataStore.watchProgressSource.value.name,
+                contentId = _effectiveContentId.value,
+                contentType = value.apiType
+            )?.resolveForMeta(value)
+            cachedRatings = if (isServerItem) null else cachedMdbListRatings(value)
+            applyMeta(withHandoffTrailer(value), next, cachedRatings)
         }
 
+        val enriched = when {
+            isServerItem -> meta
+            isChannel || !meta.canPresentBeforeEnrichment() -> enrichMeta(meta, profileId)
+            else -> resolveDetailPresentation(
+                base = meta,
+                isCurrent = ::current,
+                allowEarlyDisplay = {
+                    val settings = playerSettingsDataStore.playerSettings.first()
+                    !waitsForOriginalLanguage(settings.preferredAudioLanguage, settings.secondaryPreferredAudioLanguage)
+                },
+                presentEarly = {
+                    present(it)
+                    shownEarly = true
+                    launch { loadInitialProgress(meta, profileId) }
+                },
+                enrich = { enrichMeta(meta, profileId) }
+            ) ?: return@coroutineScope
+        }
+        if (!current()) return@coroutineScope
+        if (!shownEarly) {
+            present(enriched)
+        } else if (meta !== enriched) {
+            val updated = withHandoffTrailer(enriched)
+            _uiState.update { it.withDetailArtwork(updated) }
+        }
+        // Use the final trailer list once, even if the user could already start playback.
+        fetchTrailerUrl()
+        if (!isServerItem) {
+            loadEpisodeRatingsAsync(enriched)
+            if (cachedRatings == null) viewModelScope.launch { loadMDBListRatings(enriched) }
+        }
+        if (!shownEarly) loadInitialProgress(enriched, profileId)
+    }
+
+    private suspend fun loadInitialProgress(enriched: Meta, profileId: Int) = coroutineScope {
+        val contentId = _effectiveContentId.value
         // Wait for remote progress provider (Simkl/Trakt) to finish initial load.
         watchProgressRepository.observeRemoteProgressLoaded().first { it }
 
+        if (profileManager.activeProfileId.value != profileId) return@coroutineScope
+        // Movie resume reads a single title, never wait for a non-existent episode map.
+        if (enriched.type == ContentType.MOVIE && !isChannel && !isServerItem) {
+            val next = computeNextToWatch(enriched)
+            if (profileManager.activeProfileId.value == profileId) updateNextToWatch(next)
+            return@coroutineScope
+        }
+
         // After remote is loaded, getAllEpisodeProgress may start with an onStart{emptyMap()}
         // then emit real data. Take the first non-empty emission, or fallback to empty after timeout.
-        val progressDeferred = viewModelScope.async {
+        val progressDeferred = async {
             val flow = watchProgressRepository.getAllEpisodeProgress(contentId)
             // Try to get a non-empty result within 150ms; fall back to whatever is available.
             withTimeoutOrNull(150L) {
                 flow.first { it.isNotEmpty() }
             } ?: flow.first()
         }
-        val watchedDeferred = viewModelScope.async {
+        val watchedDeferred = async {
             watchedItemsPreferences.getWatchedEpisodesForContent(contentId).first()
         }
         val progressMap = progressDeferred.await()
         val watchedEpisodes = watchedDeferred.await()
         val precomputedNextToWatch = computeNextToWatch(enriched, progressMap, watchedEpisodes)
-        updateNextToWatch(precomputedNextToWatch)
+        if (profileId == profileManager.activeProfileId.value) updateNextToWatch(precomputedNextToWatch)
     }
 
     private fun NextToWatch.resolveForMeta(meta: Meta): NextToWatch? {
@@ -1638,7 +1671,7 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun enrichMeta(meta: Meta): Meta {
+    private suspend fun enrichMeta(meta: Meta, profileId: Int): Meta {
         val settings = tmdbSettingsDataStore.settings.first()
         if (!settings.enabled) return meta
 
@@ -1662,7 +1695,7 @@ class MetaDetailsViewModel @Inject constructor(
             }
             val episodes = if (needsEpisodes) {
                 async(Dispatchers.IO) {
-                    val seasonNumbers = meta.videos.mapNotNull { it.season }.distinct()
+                    val seasonNumbers = meta.videos.mapNotNullTo(linkedSetOf()) { it.season }.toList()
                     tmdbMetadataService.fetchEpisodeEnrichment(
                         tmdbId = tmdbId,
                         seasonNumbers = seasonNumbers,
@@ -1673,6 +1706,7 @@ class MetaDetailsViewModel @Inject constructor(
             main.await() to episodes?.await()
         }
 
+        if (profileManager.activeProfileId.value != profileId) return meta
         var updated = meta
 
         if (enrichment != null && settings.useArtwork) {
@@ -1754,6 +1788,7 @@ class MetaDetailsViewModel @Inject constructor(
                 videos = meta.videos.map { video ->
                     val key = if (video.season != null && video.episode != null) video.season to video.episode else null
                     val ep = key?.let { episodeMap[it] }
+                    if (ep == null && video.released == video.released?.trim()?.takeIf { it.isNotEmpty() }) return@map video
                     video.copy(
                         title = if (settings.useEpisodes) ep?.title ?: video.title else video.title,
                         overview = if (settings.useEpisodes) ep?.overview ?: video.overview else video.overview,
@@ -1810,30 +1845,6 @@ class MetaDetailsViewModel @Inject constructor(
                 episodesForSeason = episodes
             )
         }
-    }
-
-    private fun getEpisodesForSeason(meta: Meta, season: Int): List<Video> {
-        val videos = meta.videos
-        if (meta.apiType.equals("tv", ignoreCase = true)) {
-            // Match Mobile's groupedEpisodesForDisplay: ignore unnumbered EPG
-            // rows and group videos without a season under specials (season 0).
-            return videos
-                .filter { it.season != null || it.episode != null }
-                .filter { (it.season ?: 0) == season }
-                .map { if (it.season == null) it.copy(season = 0) else it }
-                .sortedBy { it.episode }
-        }
-        val filtered = videos.filter { it.season == season }
-        if (filtered.isNotEmpty()) return filtered.sortedBy { it.episode }
-        // Fallback: if no videos match the season (e.g. "other" type with
-        // null seasons), return all videos with synthetic season/episode
-        // numbers so the episode UI can track watched state.
-        if (videos.isNotEmpty() && videos.all { it.season == null }) {
-            return videos.mapIndexed { index, video ->
-                video.copy(season = 1, episode = index + 1)
-            }
-        }
-        return emptyList()
     }
 
     private fun selectCommentsMode(mode: CommentsMode) {
@@ -2033,8 +2044,7 @@ class MetaDetailsViewModel @Inject constructor(
         }
 
         val allEpisodes = meta.videos
-            .filter { it.season != null && it.episode != null }
-            .filter { it.available != false }
+            .filter { it.season != null && it.episode != null && it.available != false }
             .sortedWith(compareBy({ it.season }, { it.episode }))
 
         if (allEpisodes.isEmpty()) {

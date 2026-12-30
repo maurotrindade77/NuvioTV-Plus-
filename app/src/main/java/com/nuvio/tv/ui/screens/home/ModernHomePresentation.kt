@@ -2,7 +2,6 @@ package com.nuvio.tv.ui.screens.home
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
-import com.nuvio.tv.LocaleCache
 import com.nuvio.tv.R
 import com.nuvio.tv.core.util.withAppLocale
 import com.nuvio.tv.domain.model.CatalogRow
@@ -11,7 +10,6 @@ import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import com.nuvio.tv.domain.model.stableItemKey
 import com.nuvio.tv.ui.util.StableList
 import com.nuvio.tv.ui.util.asStable
-import kotlinx.coroutines.withContext
 
 @Immutable
 internal data class ModernHomePresentationInput(
@@ -32,7 +30,8 @@ internal fun buildModernHomePresentation(
     input: ModernHomePresentationInput,
     cache: ModernCarouselRowBuildCache,
     context: Context,
-    maxCatalogRows: Int? = null
+    maxCatalogRows: Int? = null,
+    previousLookups: CarouselRowLookups? = null
 ): ModernHomePresentationState {
     val visibleHomeRows = resolveVisibleHomeRows(input)
     val localizedContext = context.withAppLocale()
@@ -140,91 +139,11 @@ internal fun buildModernHomePresentation(
                     renderedCatalogRows++
                     val rowKey = catalogRowKey(row)
                     activeCatalogKeys += rowKey
-                    val cached = cache.catalogRows[rowKey]
-                    val currentLocaleTag = LocaleCache.localeTag
-                    val canReuseMappedRow =
-                        cached != null &&
-                            cached.source == row &&
-                            cached.useLandscapePosters == input.useLandscapePosters &&
-                            cached.showCatalogTypeSuffix == input.showCatalogTypeSuffix &&
-                            cached.showImdbRatings == input.showImdbRatings &&
-                            cached.localeTag == currentLocaleTag
-
-                    val mappedRow = if (canReuseMappedRow) {
-                        val cachedMappedRow = checkNotNull(cached).mappedRow
-                        if (cachedMappedRow.globalRowIndex == index) {
-                            cachedMappedRow
-                        } else {
-                            cachedMappedRow.copy(globalRowIndex = index)
-                        }
-                    } else {
-                        val rowItemOccurrenceCounts = mutableMapOf<String, Int>()
-                        val rowItemCache = cache.catalogItemCache.getOrPut(rowKey) { mutableMapOf() }
-                        HeroCarouselRow(
-                            key = rowKey,
-                            title = catalogRowTitle(
-                                row = row,
-                                showCatalogTypeSuffix = input.showCatalogTypeSuffix,
-                                strTypeMovie = strTypeMovie,
-                                strTypeSeries = strTypeSeries
-                            ),
-                            globalRowIndex = index,
-                            catalogId = row.catalogId,
-                            addonId = row.addonId,
-                            apiType = row.apiType,
-                            supportsSkip = row.supportsSkip,
-                            hasMore = row.hasMore,
-                            isLoading = row.isLoading,
-                            items = row.items.mapIndexed { itemIndex, item ->
-                                val occurrence = rowItemOccurrenceCounts.getOrDefault(item.id, 0)
-                                rowItemOccurrenceCounts[item.id] = occurrence + 1
-                                val cacheKey = "${item.id}_$occurrence"
-                                val cachedItem = rowItemCache[cacheKey]
-                                if (cachedItem != null &&
-                                    cachedItem.source == item &&
-                                    cachedItem.useLandscapePosters == input.useLandscapePosters &&
-                                    cachedItem.showFullReleaseDate == input.showFullReleaseDate &&
-                                    cachedItem.showImdbRatings == input.showImdbRatings
-                                ) {
-                                    cachedItem.carouselItem.let { cached ->
-                                        val stableItemKey = row.stableItemKey(item, occurrence)
-                                        if (cached.key == stableItemKey) cached
-                                        else cached.copy(key = stableItemKey)
-                                    }
-                                } else {
-                                    val built = buildCatalogItem(
-                                        item = item,
-                                        row = row,
-                                        useLandscapePosters = input.useLandscapePosters,
-                                        occurrence = occurrence,
-                                        strTypeMovie = strTypeMovie,
-                                        strTypeSeries = strTypeSeries,
-                                        showFullReleaseDate = input.showFullReleaseDate,
-                                        showImdbRatings = input.showImdbRatings,
-                                        previousCachedItem = cachedItem?.carouselItem
-                                    ).copy(key = row.stableItemKey(item, occurrence))
-                                    rowItemCache[cacheKey] = CachedCarouselItem(
-                                        source = item,
-                                        useLandscapePosters = input.useLandscapePosters,
-                                        showFullReleaseDate = input.showFullReleaseDate,
-                                        showImdbRatings = input.showImdbRatings,
-                                        carouselItem = built
-                                    )
-                                    built
-                                }
-                            }.asStable()
-                        )
-                    }
-
-                    cache.catalogRows[rowKey] = ModernCatalogRowBuildCacheEntry(
-                        source = row,
-                        useLandscapePosters = input.useLandscapePosters,
-                        showCatalogTypeSuffix = input.showCatalogTypeSuffix,
-                        showImdbRatings = input.showImdbRatings,
-                        localeTag = currentLocaleTag,
-                        mappedRow = mappedRow
+                    val entry = catalogPresentation(
+                        row, rowKey, index, input, cache.catalogRows[rowKey], strTypeMovie, strTypeSeries
                     )
-                    add(mappedRow)
+                    cache.catalogRows[rowKey] = entry
+                    add(entry.mappedRow)
                 }
 
                 is HomeRow.CollectionRow -> {
@@ -324,14 +243,87 @@ internal fun buildModernHomePresentation(
         }
 
         cache.catalogRows.keys.retainAll(activeCatalogKeys)
-        cache.catalogItemCache.keys.retainAll(activeCatalogKeys)
         cache.collectionRows.keys.retainAll(activeCollectionKeys)
     }
 
-    val lookups = buildCarouselRowLookups(rows)
+    val lookups = buildCarouselRowLookups(rows, previousLookups)
     return ModernHomePresentationState(
         rows = rows.asStable(),
         lookups = lookups
+    )
+}
+
+// The preceding row already owns the previews and their original artwork.
+// Index it only when rebuilding. Removed cards leave with their old row instead
+// of accumulating in an unbounded second cache as the catalog rotates.
+internal fun catalogPresentation(
+    row: CatalogRow,
+    rowKey: String,
+    index: Int,
+    input: ModernHomePresentationInput,
+    previous: ModernCatalogRowBuildCacheEntry?,
+    strTypeMovie: String,
+    strTypeSeries: String
+): ModernCatalogRowBuildCacheEntry {
+    val sameOrigin = previous?.takeIf {
+        it.source.addonBaseUrl == row.addonBaseUrl && it.source.addonId == row.addonId &&
+            it.source.apiType == row.apiType && it.source.catalogId == row.catalogId
+    }
+    val reuseItems = sameOrigin != null &&
+        sameOrigin.useLandscapePosters == input.useLandscapePosters &&
+        sameOrigin.showFullReleaseDate == input.showFullReleaseDate &&
+        sameOrigin.showImdbRatings == input.showImdbRatings &&
+        sameOrigin.localeTag == input.localeTag
+    if (reuseItems && sameOrigin.source == row &&
+        sameOrigin.showCatalogTypeSuffix == input.showCatalogTypeSuffix
+    ) {
+        return if (sameOrigin.mappedRow.globalRowIndex == index) sameOrigin
+        else sameOrigin.copy(mappedRow = sameOrigin.mappedRow.copy(globalRowIndex = index))
+    }
+
+    val items = if (reuseItems && sameOrigin.source.items == row.items) {
+        sameOrigin.mappedRow.items
+    } else {
+        val old = sameOrigin?.mappedRow?.items?.list?.associateBy { it.key }
+        val occurrences = HashMap<String, Int>()
+        row.items.map { item ->
+            val occurrence = occurrences.getOrDefault(item.id, 0)
+            occurrences[item.id] = occurrence + 1
+            val key = row.stableItemKey(item, occurrence)
+            val cached = old?.get(key)?.takeIf { it.metaPreview?.id == item.id }
+            if (reuseItems && cached?.metaPreview == item) cached
+            else buildCatalogItem(
+                item = item,
+                row = row,
+                useLandscapePosters = input.useLandscapePosters,
+                occurrence = occurrence,
+                strTypeMovie = strTypeMovie,
+                strTypeSeries = strTypeSeries,
+                showFullReleaseDate = input.showFullReleaseDate,
+                showImdbRatings = input.showImdbRatings,
+                previousCachedItem = cached
+            ).copy(key = key)
+        }.asStable()
+    }
+    return ModernCatalogRowBuildCacheEntry(
+        source = row,
+        useLandscapePosters = input.useLandscapePosters,
+        showCatalogTypeSuffix = input.showCatalogTypeSuffix,
+        showFullReleaseDate = input.showFullReleaseDate,
+        showImdbRatings = input.showImdbRatings,
+        localeTag = input.localeTag,
+        mappedRow = HeroCarouselRow(
+            key = rowKey,
+            title = catalogRowTitle(row, input.showCatalogTypeSuffix, strTypeMovie, strTypeSeries),
+            globalRowIndex = index,
+            catalogId = row.catalogId,
+            addonId = row.addonId,
+            apiType = row.apiType,
+            supportsSkip = row.supportsSkip,
+            hasMore = row.hasMore,
+            isLoading = row.isLoading,
+            items = items
+        )
     )
 }
 
@@ -368,7 +360,10 @@ private fun Collection.hasVisibleFolders(): Boolean {
     return folders.isNotEmpty()
 }
 
-internal fun buildCarouselRowLookups(carouselRows: List<HeroCarouselRow>): CarouselRowLookups {
+internal fun buildCarouselRowLookups(
+    carouselRows: List<HeroCarouselRow>,
+    previous: CarouselRowLookups? = null
+): CarouselRowLookups {
     val rowIndexByKey = LinkedHashMap<String, Int>(carouselRows.size)
     val rowByKey = LinkedHashMap<String, HeroCarouselRow>(carouselRows.size)
     val rowKeyByGlobalRowIndex = LinkedHashMap<Int, String>(carouselRows.size)
@@ -390,6 +385,17 @@ internal fun buildCarouselRowLookups(carouselRows: List<HeroCarouselRow>): Carou
             item.heroPreview.backdrop?.takeIf { it.isNotBlank() }
         }?.let { fallbackBackdropByRow[row.key] = it }
         activeRowKeys += row.key
+
+        // The presentation builds immutable item lists. A moved row can keep
+        // its item identities, but its position and global membership are fresh.
+        if (previous != null && previous.rowByKey[row.key]?.items === row.items) {
+            activeItemKeysByRow[row.key] = previous.activeItemKeysByRow.getValue(row.key)
+            itemIdentitiesByRow[row.key] = previous.itemIdentitiesByRow.getValue(row.key)
+            row.items.list.forEach { item ->
+                (item.payload as? ModernPayload.Catalog)?.let { activeCatalogItemIds += it.itemId }
+            }
+            return@forEachIndexed
+        }
 
         val itemKeys = LinkedHashSet<String>(row.items.list.size)
         val itemIdentities = ArrayList<String>(row.items.list.size)

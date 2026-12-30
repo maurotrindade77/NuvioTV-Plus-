@@ -36,8 +36,27 @@ internal data class SportsEvent(
     }
     val key = "$start/$stop/$sport/${match.foldText()}/${competition.foldText()}/$repeat/$postponed"
     private val terms = (title + " " + channels.joinToString(" ")).foldText()
-    fun includes(query: String) = query.trim().foldText().split(space).all { it in terms }
+    fun includes(query: String) = includes(query.trim().foldText().split(space))
+    fun includes(parts: List<String>) = parts.all { it in terms }
     fun current(time: Long) = time in start until stop && !postponed
+}
+
+internal fun List<SportsEvent>.searchSports(query: String): List<SportsEvent> {
+    if (query.isBlank()) return this
+    val parts = query.trim().foldText().split(space)
+    return filter { it.includes(parts) }
+}
+
+internal val sportsFilters = listOf("Todos", "Futebol", "Basquete", "Outros", "Neste horário")
+
+internal fun List<SportsEvent>.sportsCounts(now: Long): IntArray {
+    val counts = IntArray(sportsFilters.size)
+    counts[0] = size
+    for (event in this) {
+        counts[sportsFilters.indexOf(event.sport)]++
+        if (event.current(now)) counts[4]++
+    }
+    return counts
 }
 
 internal fun List<SportsEvent>.forDay(now: Long, zone: ZoneId): List<SportsEvent> {

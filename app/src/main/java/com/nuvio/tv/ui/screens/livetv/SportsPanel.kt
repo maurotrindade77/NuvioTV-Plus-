@@ -94,9 +94,10 @@ internal fun SportsPanel(
     var focusKey by rememberSaveable { mutableStateOf<String?>(null) }
     var restore by remember { mutableStateOf(focusKey != null) }
     val zone = remember(now) { ZoneId.systemDefault() }
-    val daily = remember(data, zone, now) { data.events.forDay(now, zone) }
-    val results = remember(daily, query) { daily.filter { it.includes(query) } }
-    val selected = results.find { it.key == chosen }
+    val day = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val daily = remember(data.events, zone, day) { data.events.forDay(now, zone) }
+    val results = remember(daily, query) { daily.searchSports(query) }
+    val selected = chosen?.let { id -> results.find { it.key == id } }
     val list = rememberLazyListState()
     val focus = remember { FocusRequester() }
     var lastOpen by remember { mutableLongStateOf(-1000L) }
@@ -149,7 +150,8 @@ internal fun SportsPanel(
         }
         return
     }
-    val filters = listOf("Todos", "Futebol", "Basquete", "Outros", "Neste horário")
+    val filters = sportsFilters
+    val counts = remember(results, now) { results.sportsCounts(now) }
     fun accepts(event: SportsEvent, id: Int) = when (id) {
         0 -> true
         4 -> event.current(now)
@@ -171,7 +173,7 @@ internal fun SportsPanel(
     }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
         items(filters.size) { i ->
-            val count = results.count { accepts(it, i) }
+            val count = counts[i]
             Button(onClick = { filter = i; focusKey = null; jobs.launch { list.scrollToItem(0) } },
                 colors = ButtonDefaults.colors(containerColor = if (i == filter) Color(0xff145c58) else Color(0xff202d40),
                     contentColor = Color.White)) {
@@ -194,8 +196,9 @@ internal fun SportsPanel(
         return
     }
     LaunchedEffect(restore, schedule) {
+        if (!restore) return@LaunchedEffect
         val pos = schedule.indexOfFirst { it.key == focusKey }
-        if (restore && pos >= 0) {
+        if (pos >= 0) {
             list.scrollToItem(pos)
             focus.requestFocusAfterFrames()
             restore = false
