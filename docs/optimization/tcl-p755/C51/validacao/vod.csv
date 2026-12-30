@@ -1,0 +1,4 @@
+version,execution,scenario,origin,target,firstScheduledVideoUs,errors,pendingMs,rebuilt,video,audio,playMs,positionMs,http502,saved,reopened
+C51,suite,persistent,152289,142138,,2,142000,true,13,61,24398,143012,6,142000,144061
+C51,suite,direct,152341,142138,142000000,0,,,,,1473,143038,0,142285,143763
+C51,suite,transient,152331,142138,142000000,0,,,,,1649,143101,1,142193,143931

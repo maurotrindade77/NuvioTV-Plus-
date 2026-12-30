@@ -1,0 +1,69 @@
+{
+  "Debug": {
+    "C50": 4394,
+    "C51": 4419,
+    "new": 25,
+    "newMethods": [
+      "searchKeepsCompactAndOutOfOrderMatches",
+      "fullSearchMatchesPreviousTokenRulesAndStableOrder",
+      "eventsKeepStatusAndCombinedSearchWhenClockChanges",
+      "badgeRequestsAreBoundedAndFavorRecentlySeenBadges",
+      "wholeTokensRankingAndProviderDuplicatesSurviveSearch",
+      "lateBatchesPreserveFocusAndClearOutdatedCounts",
+      "normalizationKeepsLanguageOrderAndIgnoresLinks",
+      "everyCombinationKeepsDisjunctiveCountsAndOptionOrder",
+      "switchedProfileReceivesNeitherEarlyNorLateData",
+      "earlyDisplayRequiresUsableMovieOrSeries",
+      "watchedProjectionIgnoresArtButDetectsNumberingReorderOrIdentityChanges",
+      "failedOptionalLookupPreservesBase",
+      "slowEnrichmentDoesNotBlockFirstUsableSeriesOrRepeatLookup",
+      "cancellationStopsLookupOnNavigation",
+      "settingsForOriginalLanguagePreserveEnrichmentOrder",
+      "postersFavorFirstUsefulEpisodeThenFallbackInRequestedOrder",
+      "lateArtworkKeepsSelectedSeasonAndProgress",
+      "posterLookupReadsEachEpisodeOnceForHundredSeasons",
+      "fastCacheRendersOnlyFinalResult",
+      "enrichmentPreservesTheOriginalArtworkButAnUnrelatedAddonDoesNot",
+      "duplicateOccurrencesSurviveInsertionAndContraction",
+      "movedRowsReuseOnlyTheItemIndexesAndKeepTheGlobalOrderFresh",
+      "rotatingRowRetainsOnlyItsCurrentCardsAndFocusKeys",
+      "dateAndLocaleChangesInvalidateTheCardPresentation",
+      "changingPageStatusReusesCardsButNotTheOldLoadingState"
+    ]
+  },
+  "Release": {
+    "C50": 1025,
+    "C51": 1050,
+    "new": 25,
+    "newMethods": [
+      "searchKeepsCompactAndOutOfOrderMatches",
+      "fullSearchMatchesPreviousTokenRulesAndStableOrder",
+      "eventsKeepStatusAndCombinedSearchWhenClockChanges",
+      "badgeRequestsAreBoundedAndFavorRecentlySeenBadges",
+      "wholeTokensRankingAndProviderDuplicatesSurviveSearch",
+      "lateBatchesPreserveFocusAndClearOutdatedCounts",
+      "normalizationKeepsLanguageOrderAndIgnoresLinks",
+      "everyCombinationKeepsDisjunctiveCountsAndOptionOrder",
+      "switchedProfileReceivesNeitherEarlyNorLateData",
+      "earlyDisplayRequiresUsableMovieOrSeries",
+      "watchedProjectionIgnoresArtButDetectsNumberingReorderOrIdentityChanges",
+      "failedOptionalLookupPreservesBase",
+      "slowEnrichmentDoesNotBlockFirstUsableSeriesOrRepeatLookup",
+      "cancellationStopsLookupOnNavigation",
+      "settingsForOriginalLanguagePreserveEnrichmentOrder",
+      "postersFavorFirstUsefulEpisodeThenFallbackInRequestedOrder",
+      "lateArtworkKeepsSelectedSeasonAndProgress",
+      "posterLookupReadsEachEpisodeOnceForHundredSeasons",
+      "fastCacheRendersOnlyFinalResult",
+      "enrichmentPreservesTheOriginalArtworkButAnUnrelatedAddonDoesNot",
+      "duplicateOccurrencesSurviveInsertionAndContraction",
+      "movedRowsReuseOnlyTheItemIndexesAndKeepTheGlobalOrderFresh",
+      "rotatingRowRetainsOnlyItsCurrentCardsAndFocusKeys",
+      "dateAndLocaleChangesInvalidateTheCardPresentation",
+      "changingPageStatusReusesCardsButNotTheOldLoadingState"
+    ]
+  },
+  "skipped": [
+    "live test real extensionless debrid MP4 URL detects frame rate"
+  ]
+}
