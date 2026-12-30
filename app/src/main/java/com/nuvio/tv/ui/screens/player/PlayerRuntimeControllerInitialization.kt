@@ -156,6 +156,7 @@ private suspend fun PlayerRuntimeController.resolveClipPlaylist(
 private const val CLIP_PLAYLIST_TIMEOUT_MS = 8_000L
 
 private fun PlayerRuntimeController.disposeExoPlayerBeforeRebuild() {
+    stopExternalAss()
     (_loadControl as? BitrateAwareLoadControl)?.retireOverrides()
     notifyAudioSessionUpdate(false)
     releaseMediaSession()
@@ -1388,6 +1389,8 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                         if (isCurrentAttempt()) {
+                            if (!bandwidthMeter.vod.eligible(this@apply, playbackRecoverySession.continuity.continuousLive))
+                                bandwidthMeter.vod.reset()
                             currentLog()?.manifest(this@apply)
                             exoAttempt.hls?.applied(currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)
                             alignBeforeReady()
@@ -1809,6 +1812,8 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (_exoPlayer === this@apply) incidents.invalidate("SURFACE")
                     }
                     override fun onTracksChanged(tracks: Tracks) {
+                        if (isCurrentAttempt() && !bandwidthMeter.vod.eligible(this@apply, playbackRecoverySession.continuity.continuousLive))
+                            bandwidthMeter.vod.reset()
                         if (isCurrentAttempt() && tracks.groups.any { it.isSelected }) currentLog()?.milestone("TRACKS")
                         exoAttempt.hls?.repair?.invalidate()
                         if (_exoPlayer === this@apply) incidents.invalidate("TRACKS")
@@ -1817,6 +1822,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                                 SystemClock.elapsedRealtime(), tracks.liveTraceSelection(), tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)
                             )
                             updateAvailableTracks(tracks)
+                            // The libass listener handles the real selection before this listener.
+                            // Reassert a separate external subtitle after an audio or format change.
+                            refreshExternalAss()
                         }
                     }
 
@@ -2339,7 +2347,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         droppedFrames: Int,
                         elapsedMs: Long
                     ) {
-                        if (currentRecord() != null) currentLog()?.drop(droppedFrames)
+                        if (currentRecord() != null) currentLog()?.drop(droppedFrames, elapsedMs)
                         playbackAnalyticsDiagnostics.onDroppedVideoFrames(eventTime, droppedFrames, elapsedMs)
                     }
 
@@ -2426,6 +2434,18 @@ internal fun PlayerRuntimeController.initializePlayer(
                         totalBytesLoaded: Long,
                         bitrateEstimate: Long
                     ) {
+                        if (isHls && _exoPlayer === this@apply && !isReleasingPlayer &&
+                            playbackHttpConsent.isCurrent(exoAttempt)) {
+                            val policy = bandwidthMeter.vod
+                            val live = playbackRecoverySession.continuity.continuousLive ||
+                                LivePlaybackUiPolicy.isLiveContentType(contentType)
+                            if (policy.eligible(this@apply, live)) {
+                                policy.sample(SystemClock.elapsedRealtime(), totalLoadTimeMs,
+                                    totalBytesLoaded, bitrateEstimate, totalBufferedDuration)?.let {
+                                    currentLog()?.transport(it)
+                                }
+                            } else policy.reset()
+                        }
                         playbackAnalyticsDiagnostics.onBandwidthEstimate(
                             eventTime = eventTime,
                             totalLoadTimeMs = totalLoadTimeMs,
@@ -2704,6 +2724,9 @@ internal fun PlayerRuntimeController.resetAddonSubtitleStateForNewStream() {
     stopSidecarAddonSubtitle(clearView = true)
     _uiState.update {
         it.copy(
+            subtitleTracks = emptyList(),
+            audioTracks = emptyList(),
+            selectedAudioTrackIndex = -1,
             addonSubtitles = emptyList(),
             selectedAddonSubtitle = null,
             selectedSubtitleTrackIndex = -1,
@@ -3344,10 +3367,9 @@ private class SafeBandwidthMeter(
     private val delegate: BandwidthMeter,
     private val isHls: Boolean
 ) : BandwidthMeter {
-    override fun getBitrateEstimate(): Long {
-        val raw = delegate.bitrateEstimate
-        return if (isHls) maxOf(raw, 25_000_000L) else raw
-    }
+    val vod = VodHlsEstimate(isHls)
+
+    override fun getBitrateEstimate(): Long = vod.effective(delegate.bitrateEstimate)
 
     override fun getTimeToFirstByteEstimateUs(): Long = delegate.timeToFirstByteEstimateUs
 

@@ -2018,7 +2018,8 @@ internal fun PlayerRuntimeController.applySubtitlePreferences(preferred: String,
             // our custom logic handles track selection.
             val useForcedSubtitles = _uiState.value.subtitleStyle.useForcedSubtitles
             val shouldSuppressExoAutoSelect = useForcedSubtitles && !autoSubtitleSelected
-            if (!userDisabledSubtitles && !shouldSuppressExoAutoSelect) {
+            if (!userDisabledSubtitles && !shouldSuppressExoAutoSelect &&
+                !isSidecarAddonSubtitleActive() && externalAss == null) {
                 builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             }
             if (!shouldSuppressExoAutoSelect) {

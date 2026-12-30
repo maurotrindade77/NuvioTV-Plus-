@@ -85,6 +85,7 @@ internal fun PlayerRuntimeController.isSidecarAddonSubtitleActive(): Boolean {
 
 internal fun PlayerRuntimeController.bindExoSubtitleView(subtitleView: SubtitleView?) {
     exoSubtitleViewRef = subtitleView?.let { WeakReference(it) }
+    bindExternalAssStyle()
     if (subtitleView == null && activeSidecarSubtitleKey != null) {
         // View unbound while sidecar still active; ticker will no-op until rebound.
         return
@@ -95,6 +96,7 @@ internal fun PlayerRuntimeController.bindExoSubtitleView(subtitleView: SubtitleV
 }
 
 internal fun PlayerRuntimeController.stopSidecarAddonSubtitle(clearView: Boolean = true) {
+    stopExternalAss()
     sidecarSubtitleJob?.cancel()
     sidecarSubtitleJob = null
     activeSidecarSubtitleKey = null
@@ -259,7 +261,8 @@ internal fun PlayerRuntimeController.renderSidecarCuesAtCurrentPosition() {
             audioDelayUs.get() -
             subtitleDelayUs.get()
         ).coerceAtLeast(0L)
-    val active = collectActiveSidecarCues(cues, positionUs)
+    val active = sidecarCueIndex?.takeIf { it.cues === cues }?.at(positionUs)
+        ?: collectActiveSidecarCues(cues, positionUs)
     val stripSdh = currentPlayerSettingsForReport.subtitleStyle.stripSdh
     // Sign before sanitising, filtering and merging to skip that work while cues are
     // unchanged. stripSdh is included because it changes what filtering removes.
@@ -403,6 +406,44 @@ internal fun parseSidecarTimedCuesLenient(rawText: String, sourceUrl: String): L
     // has to be ordered. PlayerSubtitleCueParser emits cues in file order.
     out.sortBy { it.startTimeUs }
     return out
+}
+
+/**
+ * A binary search on starts alone misses long overlapping cues. A prefix maximum of end
+ * timestamps skips only intervals known to have ended. Rebuilt on every timeline replacement.
+ */
+internal class ActiveCueIndex(val cues: List<CuesWithTiming>) {
+    private val endPrefix = LongArray(cues.size)
+    init {
+        var max = Long.MIN_VALUE
+        for (i in cues.indices) {
+            max = maxOf(max, cues[i].effectiveEnd())
+            endPrefix[i] = max
+        }
+    }
+
+    fun at(positionUs: Long): List<Cue> {
+        var lo = 0
+        var hi = endPrefix.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (endPrefix[mid] <= positionUs) lo = mid + 1 else hi = mid
+        }
+        if (lo == cues.size || cues[lo].startTimeUs > positionUs) return emptyList()
+        val active = ArrayList<Cue>(4)
+        while (lo < cues.size) {
+            val entry = cues[lo++]
+            if (entry.startTimeUs > positionUs) break
+            if (positionUs < entry.effectiveEnd()) active.addAll(entry.cues)
+        }
+        return active
+    }
+}
+
+private fun CuesWithTiming.effectiveEnd() = when {
+    endTimeUs != C.TIME_UNSET -> endTimeUs
+    durationUs != C.TIME_UNSET -> startTimeUs + durationUs
+    else -> Long.MAX_VALUE
 }
 
 /** [cues] must be ordered by [CuesWithTiming.startTimeUs]; the scan stops at the first later cue. */

@@ -691,6 +691,22 @@ private suspend fun PlayerRuntimeController.applyLibassAutoSyncResult(
         )
     } ?: return false
     if (!stillApplicable()) return false
+    val external = if (chosenSubtitle.url != selectedUrl) {
+        startExternalAss(chosenSubtitle, fetch = false)
+    } else externalAss
+    if (external != null) {
+        // The retimed body supersedes the initial download. The same slot and native
+        // lock serialize both paths, and a later selection invalidates this instance.
+        external.download?.cancel()
+        try {
+            if (!external.install(retimed) || externalAss !== external || !stillApplicable()) return false
+            external.loaded = true
+            refreshExternalAss()
+            return true
+        } finally {
+            if (!external.loaded) rejectExternalAss(external)
+        }
+    }
     if (chosenSubtitle.url != selectedUrl) selectAddonSubtitle(chosenSubtitle)
     AutoSyncLibassSubtitles.apply(
         assHandler = assHandler,

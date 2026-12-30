@@ -329,6 +329,7 @@ tests=(
     com.nuvio.tv.ui.screens.player.ProductionPlaybackRecoveryTest
     com.nuvio.tv.ui.screens.player.DashPreambleIntegrationTest
     com.nuvio.tv.ui.screens.player.LiveTvRemoteTest
+    com.nuvio.tv.ui.screens.player.C50AssAndroidTest
     com.nuvio.tv.ui.screens.player.StreamSourcesPanelRemoteTest
     com.nuvio.tv.ui.screens.player.EpisodeSourcesRemoteTest
     com.nuvio.tv.ui.screens.stream.StreamFilterRemoteTest

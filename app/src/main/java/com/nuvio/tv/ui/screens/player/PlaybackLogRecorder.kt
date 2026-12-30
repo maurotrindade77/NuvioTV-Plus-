@@ -49,6 +49,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     private val started = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - start)
     private val cpuStart = android.os.Process.getElapsedCpuTime()
     private val history = PlaybackContext()
+    private var flow = VodFlowDiagnostics(::flowFact)
     private val prior = ArrayDeque<LogAttempt>()
     private var oldResponses = 0
     private var oldMisses = 0
@@ -162,6 +163,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         }
         publications = PublicationClock()
         attempt = record
+        flow = VodFlowDiagnostics(::flowFact)
         preparations++
         pendingSeek = false
         previousState = null
@@ -189,6 +191,29 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
     private fun fact(label: String, incident: Boolean = false, now: Long = SystemClock.elapsedRealtime()) {
         history.event(LogFact(now - start, attempt?.id ?: 0, label.take(200)), incident)
     }
+
+    private fun eligibleVod(p: Player): Boolean =
+        firstPlay && !pendingSeek && !terminal && !live && !c.livePlaybackLatched &&
+            !c.playbackRecoverySession.continuity.continuousLive && !LivePlaybackUiPolicy.isLiveContentType(c.contentType) &&
+            !p.isCurrentMediaItemLive && !p.isCurrentMediaItemDynamic && !p.isPlayingAd &&
+            !c.userPausedManually && !c.isInBackground && c.pendingPreviewSeekPosition == null &&
+            p.playWhenReady && p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+
+    private fun flowFact(at: Long, label: String) {
+        val p = c._exoPlayer ?: return
+        val kbps = p.videoFormat?.bitrate?.takeIf { it > 0 }?.div(1000)
+        val ui = c.uiState.value
+        val sub = when {
+            ui.selectedAddonSubtitle != null -> if (ui.isAssSubtitleSelected) "ASS_ADDON" else "ADDON"
+            ui.subtitleTracks.any { it.isSelected } -> if (ui.isAssSubtitleSelected) "ASS_TRACK" else "TRACK"
+            else -> UNKNOWN
+        }
+        fact("$label posMs=${p.currentPosition} bufferMs=${p.totalBufferedDuration} load=${p.isLoading}" +
+            " visitBytes=${c.usageVisit?.receivedBytes().timeLog()} kbps=${kbps ?: UNKNOWN} sub=$sub",
+            incident = true, now = start + at)
+    }
+
+    fun interruptFlow() = flow.interrupt(SystemClock.elapsedRealtime() - start)
 
     fun mark(): Deferred<Boolean>? {
         val now = SystemClock.elapsedRealtime()
@@ -244,6 +269,7 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         fact("AUTO ${action.name} waitMs=${wait.timeLog()} bufferMs=${c._exoPlayer?.totalBufferedDuration.timeLog()}", action != TraceRecoveryAction.STABLE_PROGRESS)
 
     fun observation(value: String) {
+        if (value.startsWith("DISCONTINUITY ")) interruptFlow()
         if (value.startsWith("SEEK ")) {
             outcome("SEEK")
             pendingSeek = true
@@ -344,6 +370,12 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         if (state == previousState) return
         previousState = state
         val now = SystemClock.elapsedRealtime()
+        if (!eligibleVod(player)) flow.interrupt(now - start)
+        else when (state) {
+            Player.STATE_BUFFERING -> flow.buffer(now - start, ahead)
+            Player.STATE_READY -> flow.ready(now - start)
+            else -> flow.interrupt(now - start)
+        }
         if (state == Player.STATE_BUFFERING && firstPlay && player.playWhenReady) {
             if (pendingSeek) {
                 fact("SEEK BUFFER posMs=$position bufferMs=$ahead", true, now)
@@ -423,10 +455,19 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         fact((if (video) "VIDEO " else "AUDIO ") + value)
     }
 
-    fun drop(count: Int) { dropped = (dropped ?: 0) + count }
+    fun drop(count: Int, elapsedMs: Long = 0L) {
+        dropped = (dropped ?: 0) + count
+        val p = c._exoPlayer ?: return
+        if (p.isPlaying && eligibleVod(p)) flow.drops(SystemClock.elapsedRealtime() - start, count, elapsedMs)
+    }
+
     fun underrun() {
         underruns = (underruns ?: 0) + 1
         fact("AUDIO UNDERRUN", true)
+        val p = c._exoPlayer
+        if (p != null && p.isPlaying && eligibleVod(p)) {
+            flow.underrun(SystemClock.elapsedRealtime() - start)
+        }
     }
 
     fun sample(now: Long, player: ExoPlayer?, state: String, position: Long, video: Int?, sound: Int?, bytes: Long) {
@@ -456,6 +497,14 @@ internal class PlaybackLogRecorder(private val c: PlayerRuntimeController, val v
         }
         val sample = LogSample(now-start, attempt?.id ?: 0, state, position, player?.totalBufferedDuration,
             video, sound, bytes, sequence, player?.isLoading)
+        // An in-buffer seek can leave isPlaying true with no new playing() callback.
+        if (pendingSeek && state == "PLAY" && player?.isPlaying == true &&
+            c.pendingPreviewSeekPosition == null && c.lastExoSeekAtMs?.let { now - it >= 1_500L } != false
+        ) pendingSeek = false
+        if (player != null && eligibleVod(player)) {
+            val dropCount = if (video != null) player.videoDecoderCounters?.droppedBufferCount else null
+            flow.sample(sample, dropCount)
+        } else flow.interrupt(now - start)
         val previous = windowSample
         if (live && protocol == "HLS" && previous != null && sample.windowMovedWithOutput(previous) &&
             lastWindowNotice?.let { now - it >= 60_000L } != false) {

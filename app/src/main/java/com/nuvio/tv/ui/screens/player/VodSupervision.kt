@@ -24,7 +24,8 @@ internal fun PlayerRuntimeController.vodSample(): VodSample? {
     val p = _exoPlayer ?: return null
     return VodSample(p.currentPosition, p.bufferedPosition, p.totalBufferedDuration, p.duration,
         p.currentPeriodIndex, p.currentMediaItemIndex, exoHttpAttempt?.reads?.edge ?: -1,
-        p.videoDecoderCounters?.renderedOutputBufferCount, p.audioDecoderCounters?.renderedOutputBufferCount)
+        p.videoDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount },
+        p.audioDecoderCounters?.run { ensureUpdated(); renderedOutputBufferCount })
 }
 
 internal class VodSupervision(private val start: Long, first: VodSample) {
@@ -139,6 +140,6 @@ internal fun PlayerRuntimeController.chooseFailedVod(choice: FailedVod?, sources
     incidents.invalidate("USER RETRY")
     failedVod = null
     _uiState.update { it.copy(playbackWait = null) }
-    startPlaybackRecovery(incident.failure.copy(retryAfterMs = null, stalledAtPosition = null),
+    startPlaybackRecovery(incident.failure.copy(retryAfterMs = null, stalledAtPosition = null, retainedVod = null),
         RenewalResume(incident.resumePosition, paused = false))
 }

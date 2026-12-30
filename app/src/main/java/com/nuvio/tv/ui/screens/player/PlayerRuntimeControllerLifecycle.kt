@@ -27,13 +27,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     attemptDiagnostics.close()
     playbackHttpConsent.beginAttempt()
     clearLiveWindowRecovery()
-    if (keepPlaybackRecovery) {
-        // The current track groups belong to the discarded player/URL. Restore
-        // the same selections by language/ID when its replacement discovers tracks.
-        persistedTrackPreference = rememberedTrackPreference ?: loadedTrackPreference ?: persistedTrackPreference
-    } else {
-        cancelPlaybackSourceRenewal()
-    }
+    if (!keepPlaybackRecovery) cancelPlaybackSourceRenewal()
     _uiState.update { it.copy(httpPlaybackOffer = null, canRetryPlaybackNotFound = false, liveSourceReturn = null, interruptedSwitch = null) }
     if (flushPlaybackState) {
         cancelStreamFallback()
@@ -47,39 +41,10 @@ internal fun PlayerRuntimeController.releasePlayer(
     }
     logScrobbleDiagnostic("release_player", "flushPlaybackState=$flushPlaybackState")
 
-    // Preserve current subtitle selection across any rebuild. When the user explicitly
-    // selected a track, persistedTrackPreference was nulled and the choice lives only
-    // in the UI state. Capture it so applyPersistedTrackPreference restores it.
-    if (keepPlaybackRecovery) {
-        persistedTrackPreference = rememberedTrackPreference ?: persistedTrackPreference ?: loadedTrackPreference
-    }
-    if (persistedTrackPreference == null) {
-        val currentSubIdx = _uiState.value.selectedSubtitleTrackIndex
-        val currentAddon = _uiState.value.selectedAddonSubtitle
-        val currentTracks = _uiState.value.subtitleTracks
-        val currentSubTrack = currentTracks.getOrNull(currentSubIdx)
-        if (currentSubTrack != null) {
-            persistedTrackPreference = PlayerRuntimeController.TrackPreference(
-                subtitle = PlayerRuntimeController.RememberedSubtitleSelection.Internal(
-                    track = PlayerRuntimeController.RememberedTrackSelection(
-                        language = currentSubTrack.language,
-                        name = currentSubTrack.name,
-                        indexHint = currentSubIdx,
-                        isForcedHint = currentSubTrack.isForced
-                    )
-                )
-            )
-        } else if (currentAddon != null) {
-            persistedTrackPreference = PlayerRuntimeController.TrackPreference(
-                subtitle = PlayerRuntimeController.RememberedSubtitleSelection.Addon(
-                    id = currentAddon.id,
-                    url = currentAddon.url,
-                    language = currentAddon.lang,
-                    addonName = currentAddon.addonName
-                )
-            )
-        }
-    }
+    persistedTrackPreference = rebuildTracks(
+        _uiState.value, persistedTrackPreference, rememberedTrackPreference, loadedTrackPreference,
+        keepPlaybackRecovery
+    )
 
     isReleasingPlayer = true
     com.nuvio.tv.core.recommendations.TvRecommendationManager.isPlaybackActive.value = false
@@ -180,4 +145,37 @@ internal fun PlayerRuntimeController.notifyAudioSessionUpdate(active: Boolean) {
             e.printStackTrace()
         }
     }
+}
+
+// A partial pending restore must not erase the other track. Carry identities,
+// never renderer groups or indices from the previous player as overrides.
+internal fun rebuildTracks(
+    state: PlayerUiState,
+    pending: PlayerRuntimeController.TrackPreference?,
+    remembered: PlayerRuntimeController.TrackPreference?,
+    loaded: PlayerRuntimeController.TrackPreference?,
+    recovering: Boolean,
+): PlayerRuntimeController.TrackPreference? {
+    val activeAudio = state.audioTracks.getOrNull(state.selectedAudioTrackIndex)
+    val activeSubtitle = state.subtitleTracks.getOrNull(state.selectedSubtitleTrackIndex)
+    val addon = state.selectedAddonSubtitle
+    val explicit = if (recovering) remembered else pending
+    val audio = explicit?.audio ?: pending?.audio ?: remembered?.audio ?: loaded?.audio ?:
+        activeAudio?.takeIf { recovering }?.let {
+            PlayerRuntimeController.RememberedTrackSelection(it.language, it.name, it.trackId,
+                indexHint = state.selectedAudioTrackIndex)
+        }
+    val subtitle = explicit?.subtitle ?: pending?.subtitle ?: when {
+        addon != null -> PlayerRuntimeController.RememberedSubtitleSelection.Addon(
+            id = addon.id, url = addon.url, language = addon.lang, addonName = addon.addonName
+        )
+        activeSubtitle != null -> PlayerRuntimeController.RememberedSubtitleSelection.Internal(
+            PlayerRuntimeController.RememberedTrackSelection(
+                activeSubtitle.language, activeSubtitle.name, activeSubtitle.trackId,
+                indexHint = state.selectedSubtitleTrackIndex, isForcedHint = activeSubtitle.isForced
+            )
+        )
+        else -> remembered?.subtitle ?: loaded?.subtitle?.takeIf { recovering }
+    }
+    return if (audio == null && subtitle == null) null else PlayerRuntimeController.TrackPreference(audio, subtitle)
 }

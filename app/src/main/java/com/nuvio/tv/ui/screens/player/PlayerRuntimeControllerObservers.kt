@@ -862,6 +862,7 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
         var lastPosition = player.currentPosition
         var lastAdvanceAtMs = android.os.SystemClock.elapsedRealtime()
         var watch = vodSample()?.let { VodSupervision(lastAdvanceAtMs, it) }
+        val retained = RetainedVodProbe()
         while (isActive) {
             delay(PlayerRuntimeController.STALL_WATCHDOG_POLL_INTERVAL_MS)
             if (_exoPlayer !== player || generation != playbackHttpConsent.generation ||
@@ -881,6 +882,7 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
                 lastPosition = position
                 lastAdvanceAtMs = now
                 watch = null
+                retained.observe(now, null)
                 if (_uiState.value.playbackWait == PlaybackWait.SLOW) _uiState.update { it.copy(playbackWait = null) }
                 continue
             }
@@ -891,7 +893,14 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
             }
             val sample = vodSample() ?: return@launch
             val current = watch ?: VodSupervision(lastAdvanceAtMs, sample).also { watch = it }
-            when (current.step(now, sample)) {
+            val stationary = if (playbackRecovery == null && !playbackRecoverySession.retainedVodUsed)
+                retainedVodSample(sample, now) else null
+            val decision = current.step(now, sample)
+            if (retained.observe(now, stationary) && stationary != null &&
+                decision == VodSupervision.Action.WAIT && intent.valid() &&
+                handleStalledPlayback(position, false, RetainedVodProof(stationary, now))
+            ) return@launch
+            when (decision) {
                 VodSupervision.Action.WAIT -> Unit
                 VodSupervision.Action.REASSESS -> {
                     watch = VodSupervision(now, sample)

@@ -525,9 +525,13 @@ class PlayerRuntimeController(
     internal var sidecarGenerationCounter: Long = 0L // AutoSync hook
     internal var activeSidecarGeneration: Long = 0L // AutoSync hook
     internal var activeSidecarSubtitleKey: String? = null
+    internal var externalAss: ExternalAssSelection? = null
+    internal var sidecarCueIndex: ActiveCueIndex? = null
+        private set
     internal var sidecarTimedCues: List<androidx.media3.extractor.text.CuesWithTiming> = emptyList()
         set(value) {
             field = value
+            sidecarCueIndex = if (value.isEmpty()) null else ActiveCueIndex(value)
             subtitleCueTracker.setPrescannedTexts(
                 value.flatMap { it.cues }.mapNotNull { it.text?.toString()?.takeIf(String::isNotBlank) }
             )

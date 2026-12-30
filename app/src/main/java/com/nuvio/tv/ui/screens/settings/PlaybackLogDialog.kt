@@ -19,6 +19,16 @@ import kotlinx.coroutines.withContext
 private fun elapsed(ms: Long) = "%02d:%02d:%02d".format(Locale.ROOT, ms/3600000, ms/60000%60, ms/1000%60)
 private fun decimal(ms: Long) = "%.3f s".format(Locale.forLanguageTag("pt-BR"), ms/1000.0)
 
+private fun flowLabel(detail: String): String = when (detail.substringAfter("FLOW ").substringBefore(' ')) {
+    "SHORT" -> "Espera breve"
+    "DROPS" -> "Descartes de vídeo"
+    "AUDIO" -> "Interrupção de áudio"
+    "QUIET" -> "Posição e saídas sem avanço"
+    "VIDEO" -> "Contador de vídeo parado com áudio em progresso"
+    "SOUND" -> "Contador de áudio parado com vídeo em progresso"
+    else -> "Observação de reprodução"
+}
+
 // Short first screen for photographs. Subsequent pages are stable for filming.
 // Keep the visit identifier private. A visible title is a separate, temporary choice.
 internal fun playbackLogLines(log: PlaybackLog, usage: UsageItem?, reveal: Boolean): List<String> = buildList {
@@ -35,6 +45,9 @@ internal fun playbackLogLines(log: PlaybackLog, usage: UsageItem?, reveal: Boole
     add("HTTP 404 ${if (log.responses == 0) "—" else log.misses} · Reparos HLS recebidos ${log.recovered}")
     add("Falhas de carga ${log.failures} · Erros do player ${log.errors} · Marcas ${log.marks}")
     log.facts.lastOrNull { it.detail.startsWith("BUFFER ") }?.let { add("Última espera em ${elapsed(it.at)}") }
+    log.facts.lastOrNull { it.detail.startsWith("FLOW ") }?.let {
+        add("Último indício em ${elapsed(it.at)} · ${flowLabel(it.detail)}")
+    }
     if (log.contextPending) add("Contexto posterior incompleto")
     if (log.omitted > 0 || log.preparations > log.attempts.size)
         add("Detalhes limitados · ${log.omitted} eventos/amostras omitidos · ${log.attempts.size} tentativas mantidas")
@@ -57,6 +70,7 @@ internal fun playbackLogLines(log: PlaybackLog, usage: UsageItem?, reveal: Boole
             event.detail == "USER MARK" -> "Marcação manual · USER MARK"
             event.detail.startsWith("BUFFER ") -> "Início da espera · " + event.detail
             event.detail.startsWith("READY ") -> "Pronto · " + event.detail
+            event.detail.startsWith("FLOW ") -> "${flowLabel(event.detail)} · ${event.detail}"
             event.detail.startsWith("GAP ") -> "Intervalo sem amostra · " + event.detail
             else -> event.detail
         }

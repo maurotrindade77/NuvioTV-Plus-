@@ -121,6 +121,7 @@ internal data class PlaybackRecoveryFailure(
     val liveWindow: Boolean = false,
     val freshRepresentation: Boolean = false,
     val liveMiss: LiveSegmentMiss? = null,
+    val retainedVod: RetainedVodProof? = null,
 )
 
 // Media3 can prepare a failed, idle player with its existing item. Keep the
@@ -138,6 +139,16 @@ internal class PlaybackRecoverySession {
         private set
     var lookup: LivePlaylistLookup? = null
     val liveWindow = LiveWindowRecoveryBudget()
+    // Remains spent across READY, URL rotations and replacement HTTP attempts.
+    var retainedVodUsed = false
+        private set
+
+    fun reserveRetainedVod(): Boolean {
+        if (retainedVodUsed) return false
+        retainedVodUsed = true
+        return true
+    }
+
     private var restartedFile = false
     fun reserveFileRestart(): Boolean {
         if (restartedFile) return false
@@ -188,6 +199,7 @@ internal class PlaybackRecoverySession {
         attemptedUrls.clear()
         userLiveDelay = false
         restartedFile = false
+        retainedVodUsed = false
         continuity = PlaybackSourceContinuity()
         playbackNetwork = null
     }
@@ -500,14 +512,19 @@ internal fun PlayerRuntimeController.handleUnexpectedPlaybackEnd(reason: Playbac
     }
 }
 
-internal fun PlayerRuntimeController.handleStalledPlayback(position: Long, live: Boolean): Boolean {
+internal fun PlayerRuntimeController.handleStalledPlayback(
+    position: Long, live: Boolean, proof: RetainedVodProof? = null,
+): Boolean {
     val url = currentStreamUrl
     val rtsp = url.startsWith("rtsp://", ignoreCase = true)
     if (!rtsp && (url.toHttpUrlOrNull() == null || PlayerMediaSourceFactory.isLoopbackUrl(url))) return false
+    if (proof != null && (live || rtsp || playbackRecovery != null ||
+            !validRetainedNetwork(proof.sample.network) || !playbackRecoverySession.reserveRetainedVod())) return false
     return startPlaybackRecovery(
         PlaybackRecoveryFailure(
             context.getString(R.string.player_source_stalled), null, null,
-            renew = !rtsp && !currentAddonSourceKey.isNullOrBlank(),
+            retainedVod = proof,
+            renew = proof == null && !rtsp && !currentAddonSourceKey.isNullOrBlank(),
             renewBeforeReopening = false,
             canReopen = true,
             stalledAtPosition = position,
@@ -657,8 +674,24 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         }
         delay(wait)
         if (!permitted()) return@launch
+        val retained = failure.retainedVod
+        fun withdraw() {
+            cancelPlaybackSourceRenewal()
+            _uiState.update { it.copy(showLoadingOverlay = false) }
+            if (token.valid() && _exoPlayer?.playbackState == Player.STATE_BUFFERING) offerVodChoice("RESERVE_CHANGED")
+        }
+        if (retained != null) {
+            val checkedAt = SystemClock.elapsedRealtime()
+            val fresh = vodSample()?.let { retainedVodSample(it, checkedAt) }
+            if (guard == null || incident.attempts != 0 || incident.resumePosition != retained.sample.media.position ||
+                checkedAt - retained.at !in 0L..3_000L || fresh != retained.sample ||
+                !validRetainedNetwork(retained.sample.network)) {
+                withdraw()
+                return@launch
+            }
+        }
         val localNetworkAllowed = failedUrl.startsWith("rtsp://", ignoreCase = true)
-        val network = awaitPlaybackNetwork(context, localNetworkAllowed) { validatedPending ->
+        val network = retained?.sample?.network ?: awaitPlaybackNetwork(context, localNetworkAllowed) { validatedPending ->
             if (permitted()) {
                 val notice = context.getString(if (validatedPending) R.string.player_validating else R.string.player_offline)
                 _uiState.update { it.copy(waitingForNetwork = true, loadingMessage = notice, showLoadingOverlay = true) }
@@ -671,12 +704,20 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         fun networkChanged(): Boolean = !localNetworkAllowed && network != null &&
             network != currentPlaybackNetwork(context)
         fun deferStaleNetwork() {
+            if (retained != null) {
+                withdraw()
+                return
+            }
             sourceRenewalJob = null
             schedulePlaybackRecovery(incident)
         }
         while (permitted()) {
             val serverWait = incident.serverWaitMs(SystemClock.elapsedRealtime())
             if (serverWait == 0L) break
+            if (retained != null) {
+                withdraw()
+                return@launch
+            }
             delay(serverWait)
         }
         if (!permitted()) return@launch
@@ -785,6 +826,7 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
         fun logRecovery(action: String) {
             if (failure.status == 404) currentLog()?.recovery404(attempt, failure.resource, action)
             else if (failure.freshRepresentation) currentLog()?.transport("ETAG $action")
+            else if (retained != null) currentLog()?.transport("STALL RESERVE $action")
             else if (stalledAt != null) currentLog()?.transport("STALL $action")
         }
         if (replacement != null) {
@@ -854,6 +896,14 @@ private fun PlayerRuntimeController.schedulePlaybackRecovery(incident: PlaybackR
                         }
                         return@launch
                     }
+                }
+                if (retained != null) {
+                    // Never turn one speculative re-prepare into an automatic retry chain.
+                    cancelPlaybackSourceRenewal()
+                    _uiState.update { it.copy(showLoadingOverlay = false) }
+                    if (prepared?.valid() == true && _exoPlayer?.playbackState == Player.STATE_BUFFERING)
+                        offerVodChoice("RESERVE_TIMEOUT")
+                    return@launch
                 }
                 if (!failure.liveWindow || incident.session.liveWindow.canReopenAfterWait) {
                     val pending = incident.pendingVodRebuild

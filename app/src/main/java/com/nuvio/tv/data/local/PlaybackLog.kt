@@ -82,6 +82,7 @@ internal class PlaybackContext {
     private val events = ArrayDeque<LogFact>()
     private val highlights = ArrayDeque<Long>()
     private var longest: LogFact? = null
+    private var latestFlow: LogFact? = null
     private var worstMs = -1L
     private fun LogFact.anchor() = this === longest || detail.startsWith("START ") ||
         detail.startsWith("SCENE ") || detail.startsWith("SOURCE ms ") || detail.startsWith("PICKER ")
@@ -100,13 +101,23 @@ internal class PlaybackContext {
             val ms = row.detail.substringAfter(" waitMs=").substringBefore(' ').toLongOrNull()
             if (ms != null && ms > worstMs) { longest = row; worstMs = ms }
         }
+        // Protect only the latest VOD observation. It can replace a routine
+        // row, never a user mark, startup anchor, longest wait or recovery.
+        val flow = row.detail.startsWith("FLOW ")
         if (events.size == 96) {
-            val i = events.indexOfFirst { !it.critical() }.takeIf { it >= 0 }
+            val expendable = events.indexOfFirst { !it.critical() && (flow || it !== latestFlow) }
+            if (flow && expendable < 0) {
+                omitted++
+                return
+            }
+            val i = expendable.takeIf { it >= 0 }
+                ?: events.indexOfFirst { it === latestFlow && !it.critical() }.takeIf { it >= 0 }
                 ?: events.indexOfFirst { it.detail != "USER MARK" && !it.anchor() }.takeIf { it >= 0 }
                 ?: events.indexOfFirst { it !== longest && it.detail != "USER MARK" }
-            events.removeAt(i.coerceAtLeast(0))
+            if (events.removeAt(i.coerceAtLeast(0)) === latestFlow) latestFlow = null
             omitted++
         }
+        if (flow) latestFlow = row
         events.addLast(row)
         if (row.critical()) {
             if (highlights.size == 8) highlights.removeFirst()
@@ -123,7 +134,8 @@ internal class PlaybackContext {
         if (saved.size == 128) {
             // Protect the closest samples on both sides of recent failures and recoveries.
             val index = saved.indexOfFirst { sample ->
-                highlights.none { at -> sample.at - at in -2_000L..2_000L }
+                latestFlow?.let { sample.at - it.at in -2_000L..2_000L } != true &&
+                    highlights.none { at -> sample.at - at in -2_000L..2_000L }
             }
             saved.removeAt(index.coerceAtLeast(0))
             omitted++

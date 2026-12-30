@@ -309,6 +309,10 @@ internal fun PlayerRuntimeController.refreshActiveSubtitleTrackAfterTimingChange
     val state = _uiState.value
     if (state.selectedAddonSubtitle == null && state.selectedSubtitleTrackIndex < 0) return
 
+    if (externalAss != null) {
+        repaintAssOverlay()
+        return
+    }
     // Sidecar path applies delay via position offset in the render loop — force a fresh paint.
     if (isSidecarAddonSubtitleActive()) {
         lastSidecarCueSignature = null
@@ -325,7 +329,7 @@ internal fun PlayerRuntimeController.refreshActiveSubtitleTrackAfterTimingChange
     subtitleTimingRefreshJob?.cancel()
     subtitleTimingRefreshJob = scope.launch {
         delay(90)
-        if (_exoPlayer !== player) return@launch
+        if (_exoPlayer !== player || externalAss != null || isSidecarAddonSubtitleActive()) return@launch
         val latestState = _uiState.value
         val latestAddon = latestState.selectedAddonSubtitle
         val latestInternalIndex = latestState.selectedSubtitleTrackIndex
@@ -502,6 +506,10 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
                 lastSidecarCueSignature = null
                 renderSidecarCuesAtCurrentPosition()
             }
+            externalAss?.let { current ->
+                if (!current.loaded && current.download?.isActive != true) startExternalAss(subtitle)
+                else refreshExternalAss()
+            }
             return@let
         }
         resetSubtitleAutoSyncState()
@@ -510,13 +518,12 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
         Log.d(
             PlayerRuntimeController.TAG,
             "Selecting ADDON subtitle addon=${subtitle.addonName} lang=${subtitle.lang} normalizedLang=$normalizedLang " +
-                "id=${subtitle.id} inferredMime=$inferredMime " +
-                "url=${subtitle.url}"
+                "id=${subtitle.id} inferredMime=$inferredMime"
         )
 
         // Prefer sidecar hot-attach so progressive/VOD buffer is not wiped (fast-startup path)
         // and subtitles pass through SubtitleCharsetDetector, SubtitleMojibakeSanitizer, and RTL formatting.
-        // ASS/SSA with libass intentionally fall through to media reload (full Ass pipeline).
+        // Styled ASS uses the existing libass renderer below when compatible.
         if (canAttachAddonSubtitleViaSidecar(subtitle)) {
             Log.d(
                 PlayerRuntimeController.TAG,
@@ -561,6 +568,8 @@ internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle) {
             }
             return@let
         }
+
+        if (startExternalAss(subtitle) != null) return@let
 
         if (inferredMime == androidx.media3.common.MimeTypes.TEXT_SSA &&
             (requestedUseLibassByUser || activePlayerUsesLibass)

@@ -165,7 +165,10 @@ internal class PlaybackIncidents(private val c: PlayerRuntimeController) {
         advancing=-1
         lastVideo=null
         lastAudio=null
-        c.currentLog()?.observation(why)
+        c.currentLog()?.let {
+            it.interruptFlow()
+            it.observation(why)
+        }
         signal(why)
     }
     fun action(value: TraceRecoveryAction, wait: Long?) {
