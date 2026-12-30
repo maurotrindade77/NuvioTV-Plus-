@@ -34,6 +34,7 @@ class ProfileManagerRemovedProfileDataTest {
         tempDir = Files.createTempDirectory("profile_manager_test").toFile()
         val context = mockk<Context>(relaxed = true) {
             every { filesDir } returns tempDir
+            every { noBackupFilesDir } returns File(tempDir, "no_backup")
         }
         val profileDataStore = mockk<ProfileDataStore>(relaxed = true) {
             every { profilesList } returns storedProfiles
@@ -94,6 +95,8 @@ class ProfileManagerRemovedProfileDataTest {
     }
 
     private fun profileFiles(id: Int) = listOf(
+        "no_backup/local-video-v1/$id/session/item-saved/video.mp4",
+        "no_backup/local-video-v1/$id/session/.part-active/entry",
         "datastore/library_preferences_p$id.preferences_pb",
         "datastore/library_preferences_p$id.preferences_pb.bak",
         "datastore/trakt_auth_store_p$id.preferences_pb.bak",
