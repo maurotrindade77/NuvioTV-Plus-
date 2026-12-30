@@ -19,12 +19,17 @@ internal class ProgressiveRangeCheck(
 ) : Interceptor {
     private var validator: ByteArray? = null
     private var size: Long? = null
+    private var minimumSize = 0L
+    // Parallel reads may go directly to the final CDN URL of the checked GET.
+    // Limit this to the exact destination learned in this factory, never a host.
+    @Volatile private var resolved: HttpUrl? = null
     private val file = entry.pathSegments.last().substringAfterLast('.', "").lowercase() in VIDEO
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val response = chain.proceed(request)
-        if (request.method != "GET" || request.url != entry || (response.code != 200 && response.code != 206)) return response
+        if (request.method != "GET" || (request.url != entry && request.url != resolved) ||
+            (response.code != 200 && response.code != 206)) return response
         val type = response.header("Content-Type").orEmpty().substringBefore(";").trim().lowercase()
         if ("mpegurl" in type || type == "application/dash+xml" || type == "video/mp2t") return response
         val progressive = type.startsWith("video/") || type.startsWith("audio/") || file
@@ -35,6 +40,9 @@ internal class ProgressiveRangeCheck(
         else validate(range, response.code, response.header("Content-Range"),
             response.body.contentLength(), if (progressive) response.header("ETag") else null, progressive)
         val call = chain.call()
+        if (issue == null && !call.isCanceled() && request.url == entry && progressive) {
+            resolved = response.request.url
+        }
         if (!call.isCanceled() && (issue != null || range != null && response.networkResponse != null)) {
             val binding = PlaybackConnectionEvents.bindingOf(call)
             if (binding != null) {
@@ -54,6 +62,7 @@ internal class ProgressiveRangeCheck(
 
     @Synchronized
     private fun validate(request: String?, code: Int, served: String?, length: Long, tag: String?, track: Boolean): IntervalIssue? {
+        var endExclusive = 0L
         val total = if (code == 206) {
             val asked = RANGE.matchEntire(request.orEmpty())?.groupValues ?: return IntervalIssue.RANGE
             val interval = CONTENT.matchEntire(served.orEmpty())?.groupValues ?: return IntervalIssue.RANGE
@@ -62,16 +71,20 @@ internal class ProgressiveRangeCheck(
             if (first != asked[1].toLongOrNull() || last < first || last == Long.MAX_VALUE) return IntervalIssue.RANGE
             if (asked[2].isNotEmpty() && last > (asked[2].toLongOrNull() ?: return IntervalIssue.RANGE)) return IntervalIssue.RANGE
             if (length >= 0 && length != last - first + 1) return IntervalIssue.RANGE
+            endExclusive = last + 1L
             if (interval[3] == "*") null else interval[3].toLongOrNull()?.takeIf { it > last } ?: return IntervalIssue.RANGE
         } else length.takeIf { it >= 0 }
         // A 200 response is read as an entire representation. Media3 performs the offset skip.
         if (!track) return null
         if (total != null && size != null && total != size) return IntervalIssue.SIZE
+        // A wildcard full length does not invalidate a previously proven bound.
+        if (endExclusive > (size ?: Long.MAX_VALUE) || (total != null && total < minimumSize)) return IntervalIssue.SIZE
         val strong = tag?.takeIf { it.length in 2..512 && it.first() == '"' && it.last() == '"' }
             ?.let { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()) }
         if (strong != null && validator != null && !strong.contentEquals(validator)) return IntervalIssue.ETAG
         if (strong != null) validator = strong
         if (total != null) size = total
+        minimumSize = maxOf(minimumSize, endExclusive)
         return null
     }
 

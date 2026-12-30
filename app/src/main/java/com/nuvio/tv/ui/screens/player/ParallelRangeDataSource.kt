@@ -185,6 +185,8 @@ internal class ParallelRangeDataSource(
         ) {
             @Volatile var resolvedUri: Uri? = null
             @Volatile var totalLength: Long = -1L
+            // Immutable array of the validated leading bytes. Never a pooled/native buffer.
+            @Volatile var firstPrefix: ByteArray? = null
             val futures = ConcurrentHashMap<Long, CompletableFuture<DownloadedChunk>>()
             val lastTouch = ConcurrentHashMap<Long, Long>()
             val abandoned = AtomicBoolean(false)
@@ -604,7 +606,7 @@ internal class ParallelRangeDataSource(
     override fun open(dataSpec: DataSpec): Long {
         val isSubtitle = dataSpec.uri.getQueryParameter("nuvio_type") == "subtitle"
         if (isSubtitle) {
-            closed.set(false)
+            if (closed.getAndSet(false)) activeInstances.incrementAndGet()
             resetLocalReadState()
 
             val cleanedUri = dataSpec.uri.buildUpon().clearQuery().let { builder ->
@@ -637,14 +639,15 @@ internal class ParallelRangeDataSource(
                        fallbackSource == null &&
                        originalDataSpec != null &&
                        originalDataSpec?.uri == dataSpec.uri &&
+                       originalDataSpec?.httpRequestHeaders == dataSpec.httpRequestHeaders &&
                        position == dataSpec.position &&
                        totalFileLength != C.LENGTH_UNSET.toLong()
 
-        closed.set(false)
+        if (closed.getAndSet(false)) activeInstances.incrementAndGet()
 
         if (isReopen) {
             position = dataSpec.position
-            bytesRemaining = (totalFileLength - position).coerceAtLeast(0L)
+            bytesRemaining = remainingFor(dataSpec, totalFileLength)
             bootstrapPrefetchDeferred = true
             Log.d(TAG, "Reusing active ParallelRangeDataSource for reopen at $position, file=${totalFileLength / 1024 / 1024}MB")
             return bytesRemaining
@@ -675,12 +678,7 @@ internal class ParallelRangeDataSource(
             resolvedUri = attachedSession.resolvedUri
             onResolvedUri(resolvedUri)
             totalFileLength = warmLength
-            val remaining = (totalFileLength - position).coerceAtLeast(0L)
-            bytesRemaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
-                minOf(dataSpec.length, remaining)
-            } else {
-                remaining
-            }
+            bytesRemaining = remainingFor(dataSpec, totalFileLength)
             bootstrapPrefetchDeferred = true
 
             val cachedTail = PrefetchWindowStore.peekTail(dataSpec.uri, position)
@@ -708,7 +706,7 @@ internal class ParallelRangeDataSource(
             resolvedUri = cached.resolvedUri
             onResolvedUri(resolvedUri)
             totalFileLength = cached.totalFileLength
-            bytesRemaining = cached.openLength
+            bytesRemaining = remainingFor(dataSpec, totalFileLength)
             bootstrapChunk = DownloadedChunk(PooledBuffer(null, ByteBuffer.wrap(cached.bootstrapData)), cached.bootstrapSize)
             bootstrapStartPosition = cached.startPosition
             bootstrapPrefetchDeferred = true
@@ -720,7 +718,7 @@ internal class ParallelRangeDataSource(
                 "Reusing bootstrap window for immediate reopen at ${cached.startPosition}, " +
                     "file=${totalFileLength / 1024 / 1024}MB, resolved=${resolvedUri?.host}"
             )
-            return cached.openLength
+            return bytesRemaining
         }
 
         val probeSource: OkHttpDataSource = upstreamFactory.createDataSource()
@@ -730,7 +728,8 @@ internal class ParallelRangeDataSource(
         var diagProbeOpenMs = -1L
         var diagBootstrapMs = -1L
 
-        var openLength: Long
+        val openLength: Long
+        val probeTotal: Long
         val boundedProbeLength = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
             minOf(dataSpec.length, BOOTSTRAP_READ_BYTES)
         } else {
@@ -741,35 +740,27 @@ internal class ParallelRangeDataSource(
             diagProbeOpenMs = SystemClock.uptimeMillis() - diagOpenStartMs
             resolvedUri = probeSource.uri
             onResolvedUri(resolvedUri)
-            val probeTotal = parseContentRangeTotal(probeSource.responseHeaders)
-            if (probeTotal != C.LENGTH_UNSET.toLong()) {
-                val remaining = (probeTotal - dataSpec.position).coerceAtLeast(0L)
-                openLength = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
-                    minOf(dataSpec.length, remaining)
-                } else {
-                    remaining
+            probeTotal = parseContentRangeTotal(probeSource.responseHeaders)
+            openLength = when {
+                probeTotal > 0L -> remainingFor(dataSpec, probeTotal)
+                dataSpec.length == boundedProbeLength -> boundedProbeLength
+                else -> {
+                    // An advertised Accept-Ranges header alone does not prove that this server
+                    // serves offsets. Fall back once and keep the sequential source for the read.
+                    probeSource.close()
+                    val actual = probeSource.open(dataSpec)
+                    resolvedUri = probeSource.uri
+                    onResolvedUri(resolvedUri)
+                    diagProbeOpenMs = SystemClock.uptimeMillis() - diagOpenStartMs
+                    actual
                 }
-            } else {
-
-                Log.w(TAG, "Bounded probe got no Content-Range; reopening unbounded")
-                try { probeSource.close() } catch (_: Exception) {}
-                openLength = probeSource.open(dataSpec)
-                diagProbeOpenMs = SystemClock.uptimeMillis() - diagOpenStartMs
             }
         } catch (e: Exception) {
             probeSource.close()
             throw e
         }
 
-        val responseHeaders = probeSource.responseHeaders
-        val acceptRangesHeader = responseHeaders.entries.firstOrNull { it.key.equals("Accept-Ranges", ignoreCase = true) }?.value
-        val contentRangeHeader = responseHeaders.entries.firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }?.value
-        val acceptsRanges = acceptRangesHeader?.any { it.contains("bytes") } == true ||
-                contentRangeHeader?.isNotEmpty() == true
-
-        if (openLength == C.LENGTH_UNSET.toLong() || !acceptsRanges) {
-
-            Log.w(TAG, "Falling back to single connection (length=${openLength}, acceptsRanges=$acceptsRanges)")
+        if (probeTotal <= 0L) {
             fallbackSource = probeSource
 
             totalFileLength = if (openLength != C.LENGTH_UNSET.toLong()) {
@@ -781,26 +772,33 @@ internal class ParallelRangeDataSource(
             return openLength
         }
 
-        totalFileLength = position + openLength
+        // A short bounded read (for example sniffing a container header) must not
+        // truncate the file for future, unbounded reopens of the same session.
+        totalFileLength = probeTotal
         bytesRemaining = openLength
-
-        attachedSession.resolvedUri = resolvedUri
-        attachedSession.totalLength = totalFileLength
 
         Log.d(TAG, "Parallel mode: ${parallelConnections} connections, ${chunkSize / 1024 / 1024}MB chunks, " +
                 "file=${totalFileLength / 1024 / 1024}MB, resolved=${resolvedUri?.host}")
 
-        val firstChunkIndex = position / chunkSize
         if (openLength > 0L) {
             val bootstrapBytes = minOf(minOf(chunkSize, BOOTSTRAP_READ_BYTES), openLength).toInt()
             val diagReadStartMs = SystemClock.uptimeMillis()
-            val chunk = readBootstrapChunk(probeSource, bootstrapBytes)
+            val chunk = try {
+                readBootstrapChunk(probeSource, bootstrapBytes)
+            } catch (error: Throwable) {
+                try { probeSource.close() } catch (_: Exception) {}
+                throw error
+            }
             diagBootstrapMs = SystemClock.uptimeMillis() - diagReadStartMs
             bootstrapChunk = chunk
             bootstrapStartPosition = position
 
             bootstrapPrefetchDeferred = true
-            if (position == 0L) {
+            if (position == 0L && chunk.size > 0) {
+                if (allowContinuationReopen && chunk.size == bootstrapBytes && chunk.size < chunkSize &&
+                    dataSpec.length == C.LENGTH_UNSET.toLong() && totalFileLength > bootstrapBytes) {
+                    attachedSession.firstPrefix = chunk.buffer.byteBuffer.array()
+                }
                 updateBootstrapCache(
                     BootstrapCacheEntry(
                         requestUri = dataSpec.uri,
@@ -834,11 +832,18 @@ internal class ParallelRangeDataSource(
             )
         }
 
+        attachedSession.resolvedUri = resolvedUri
+        attachedSession.totalLength = totalFileLength
         return openLength
     }
 
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+    private fun remainingFor(spec: DataSpec, total: Long): Long {
+        val remaining = (total - spec.position).coerceAtLeast(0L)
+        return if (spec.length == C.LENGTH_UNSET.toLong()) remaining else minOf(spec.length, remaining)
+    }
 
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
         fallbackSource?.let { source ->
             val read = source.read(buffer, offset, length)
             if (read > 0) {
@@ -1000,7 +1005,9 @@ internal class ParallelRangeDataSource(
             )
         } catch (e: Exception) {
             try { source.close() } catch (_: Exception) {}
-            Log.w(TAG, "Continuation open failed at $position; using chunk path: ${e.message}")
+            if (e.findCause<MediaIntervalFailure>() != null || e.findCause<MediaRedirectFailure>() != null ||
+                e.findRateLimitException() != null) throw e
+            Log.w(TAG, "Continuation open failed at $position; using chunk path")
             return
         }
         continuationSource = source
@@ -1059,15 +1066,15 @@ internal class ParallelRangeDataSource(
     }
 
     /**
-     * A seek can land far ahead of the download watermark. After the short
-     * in-flight check expires, bytes reaching the cursor are still usable.
+     * A seek or a sequential read after the initial probe can land ahead of the
+     * download watermark. Return bytes as soon as they reach the cursor in either API.
      * Keep the existing whole-chunk deadline. Never restart the transfer here.
      */
     private inline fun readWhileWaiting(
         owner: ChunkSession, index: Long, future: CompletableFuture<DownloadedChunk>,
         limit: Int, copy: (ByteBuffer, Int) -> Unit
     ): Int? {
-        if (com.nuvio.tv.BuildConfig.FLAVOR != "full" || (originalDataSpec?.position ?: 0L) <= 0L || limit <= 0) return null
+        if (com.nuvio.tv.BuildConfig.FLAVOR != "full" || position <= 0L || limit <= 0) return null
         val deadline = SystemClock.elapsedRealtime() + 60_000L
         val cursor = (position % chunkSize).toInt()
         while (!future.isDone) {
@@ -1187,6 +1194,11 @@ internal class ParallelRangeDataSource(
         if (!shouldAllowBackgroundPrefetch()) return
 
         if (bytesRemaining == 0L) return
+        // A bounded sniff or a small file can be served solely from this window.
+        bootstrapChunk?.let { window ->
+            if (position >= bootstrapStartPosition &&
+                position - bootstrapStartPosition + bytesRemaining <= window.size) return
+        }
         val currentChunkIdx =
             if (continuationSource != null && continuationEndPositionExclusive != C.TIME_UNSET && position < continuationEndPositionExclusive) {
                 (continuationEndPositionExclusive + chunkSize - 1L) / chunkSize
@@ -1251,7 +1263,7 @@ internal class ParallelRangeDataSource(
             } catch (e: Exception) {
 
                 if (activeSession.abandoned.get() || future.isCancelled) throw IOException("Session abandoned or cancelled")
-                if (e.findCause<MediaRedirectFailure>() != null) throw e
+                if (e.findCause<MediaRedirectFailure>() != null || e.findCause<MediaIntervalFailure>() != null) throw e
                 lastException = e
 
                 if (e is StalledChunkException) {
@@ -1269,7 +1281,7 @@ internal class ParallelRangeDataSource(
                         } catch (_: InterruptedException) {
                         }
                     } else {
-                        Log.w(TAG, "Chunk $chunkIndex download failed (attempt 1), retrying: ${e.message}")
+                        Log.w(TAG, "Chunk $chunkIndex download failed (attempt 1), retrying: ${e.javaClass.simpleName}")
                     }
                 }
             }
@@ -1291,14 +1303,16 @@ internal class ParallelRangeDataSource(
         var activeCall: Call? = null
         try {
             val uri = activeSession.resolvedUri ?: activeSession.requestUri
+            val prefix = if (chunkIndex == 0L) activeSession.firstPrefix else null
+            val networkStart = start + (prefix?.size ?: 0)
             val spec = DataSpec.Builder()
                 .setUri(uri)
-                .setPosition(start)
-                .setLength(end - start)
+                .setPosition(networkStart)
+                .setLength(end - networkStart)
                 .build()
 
             if (future.isCancelled || activeSession.abandoned.get()) throw IOException("Cancelled")
-            Log.d(TAG, "Starting chunk download: idx=$chunkIndex, range=$start-$end")
+            Log.d(TAG, "Starting chunk download: idx=$chunkIndex, range=$networkStart-$end")
             openingChunk.set { call ->
                 activeCall = call
                 activeSession.activeCalls.add(call)
@@ -1311,7 +1325,7 @@ internal class ParallelRangeDataSource(
             }
 
             val expectedBytes = if (sessionLength > 0L) end - start else -1L
-            val chunk = readIntoChunk(activeSession, chunkIndex, ds, future, expectedBytes, allowStallRestart)
+            val chunk = readIntoChunk(activeSession, chunkIndex, ds, future, expectedBytes, allowStallRestart, prefix)
             Log.d(TAG, "Successfully downloaded chunk $chunkIndex, size=${chunk.size} bytes")
             return chunk
         } finally {
@@ -1417,7 +1431,9 @@ internal class ParallelRangeDataSource(
             ?.value?.firstOrNull()?.trim()
         val headerMs = ParallelRangeRetryAfter.parseHeaderMs(header)
         if (headerMs != null) {
-            return headerMs.coerceAtMost(RATE_LIMIT_WAIT_HARD_CAP_MS) + jitter
+            // Do not pin a worker above the cap or retry before the server allows it.
+            if (headerMs > RATE_LIMIT_WAIT_HARD_CAP_MS) throw rl
+            return headerMs + jitter
         }
         val cycleCapMs = (RATE_LIMIT_BACKOFF_CYCLE_CAP_MS shl escalation.coerceIn(0, RATE_LIMIT_ESCALATION_MAX))
             .coerceAtMost(RATE_LIMIT_WAIT_HARD_CAP_MS)
@@ -1450,11 +1466,13 @@ internal class ParallelRangeDataSource(
         ds: DataSource,
         future: CompletableFuture<*>,
         expectedBytes: Long,
-        allowStallRestart: Boolean = true
+        allowStallRestart: Boolean,
+        prefix: ByteArray?
     ): DownloadedChunk {
         val buffer = acquireBuffer()
         var returned = false
         try {
+            if (prefix != null) buffer.byteBuffer.put(prefix)
             val inFlight = InFlightChunk(buffer)
             activeSession.inFlight[chunkIndex] = inFlight
             try {
@@ -1475,7 +1493,7 @@ internal class ParallelRangeDataSource(
         expectedBytes: Long, allowStallRestart: Boolean, buffer: PooledBuffer, inFlight: InFlightChunk,
     ): Int {
         val tempArray = readBufferLocal.get()!!
-        var totalRead = 0
+        var totalRead = buffer.byteBuffer.position()
         var consecutiveZeroReads = 0
 
         if (obsAnnounced.compareAndSet(false, true)) {
@@ -1486,7 +1504,7 @@ internal class ParallelRangeDataSource(
 
         val hedgeChunkT0 = SystemClock.elapsedRealtime()
         var hedgeLastCheckT0 = hedgeChunkT0
-        var hedgeLastCheckBytes = 0
+        var hedgeLastCheckBytes = totalRead
 
         val hedgeIsUsenet = activeSession.resolvedUri?.path?.contains("/usenet/") == true
         val hedgeStallRateBps = if (hedgeIsUsenet) HEDGE_STALL_RATE_USENET else HEDGE_STALL_RATE_CDN
@@ -1550,7 +1568,8 @@ internal class ParallelRangeDataSource(
                         "usenet=$hedgeIsUsenet clamp=$hudClampLatched " +
                         "restartable=$allowStallRestart")
                     if (hedgeConsecutiveStalled >= hedgeWindowsRequired &&
-                        allowStallRestart && !hudClampLatched) {
+                        allowStallRestart && !hudClampLatched &&
+                        (expectedBytes < 0 || totalRead < expectedBytes)) {
 
                         throw StalledChunkException(chunkIndex, totalRead, hedgeRateBps)
                     }
@@ -1583,12 +1602,16 @@ internal class ParallelRangeDataSource(
     private fun readBootstrapChunk(ds: DataSource, maxBytes: Int): DownloadedChunk {
         val buffer = ByteArray(maxBytes)
         var totalRead = 0
+        var zeroReads = 0
         try {
             while (!closed.get() && totalRead < buffer.size) {
                 val maxRead = minOf(buffer.size - totalRead, READ_BUFFER_SIZE)
                 if (maxRead <= 0) break
                 val read = ds.read(buffer, totalRead, maxRead)
                 if (read == C.RESULT_END_OF_INPUT) break
+                if (read == 0) {
+                    if (++zeroReads >= MAX_CONSECUTIVE_ZERO_READS) throw IOException("No bootstrap progress")
+                } else zeroReads = 0
                 totalRead += read
             }
         } catch (e: Exception) {
@@ -1667,9 +1690,11 @@ internal class ParallelRangeDataSource(
     override fun supportsByteBufferRead(): Boolean = true
 
     override fun read(buffer: ByteBuffer, length: Int): Int {
+        val requested = minOf(length, buffer.remaining())
+        if (requested == 0) return 0
         fallbackSource?.let { source ->
             val temp = readBufferLocal.get()!!
-            val read = source.read(temp, 0, minOf(length, READ_BUFFER_SIZE))
+            val read = source.read(temp, 0, minOf(requested, READ_BUFFER_SIZE))
             if (read > 0) {
                 buffer.put(temp, 0, read)
                 position += read
@@ -1680,7 +1705,7 @@ internal class ParallelRangeDataSource(
 
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
-        val toRead = minOf(length.toLong(), bytesRemaining).toInt()
+        val toRead = minOf(requested.toLong(), bytesRemaining).toInt()
 
         val chunkIndex = position / chunkSize
         val bootstrap = bootstrapChunk
@@ -1744,7 +1769,7 @@ internal class ParallelRangeDataSource(
 
                 val blockT0 = SystemClock.elapsedRealtime()
                 val preDone = future.isDone
-                if (!preDone) readWhileWaiting(activeSession,chunkIndex,future,minOf(toRead,buffer.remaining())) { slice, _ ->
+                if (!preDone) readWhileWaiting(activeSession,chunkIndex,future,toRead) { slice, _ ->
                     buffer.put(slice)
                 }?.let { return it }
                 currentChunk = future.get(60, TimeUnit.SECONDS)

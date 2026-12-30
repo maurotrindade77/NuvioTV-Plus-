@@ -27,13 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -989,7 +983,6 @@ internal fun currentPlaybackNetwork(context: Context): Network? = try {
     null
 }
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 internal suspend fun awaitPlaybackNetwork(
     context: Context,
     localNetworkAllowed: Boolean,
@@ -1008,36 +1001,77 @@ internal suspend fun awaitPlaybackNetwork(
         val initial = status()
         if (initial.validated) return initial.network
 
-        callbackFlow {
-            // The callback may describe a previous default. Only use it as a wake-up.
-            val callback = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { trySend(Unit) }
-                override fun onLost(network: Network) { trySend(Unit) }
-                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                    trySend(Unit)
-                }
+        // A callback only wakes the waiter. Some TVs miss a handoff notification,
+        // or reject registration when Android's per-UID callback quota is full.
+        // Recheck local system state only while this recovery is waiting. No HTTP,
+        // DNS or source retries are needed to discover that connectivity returned.
+        val wake = Channel<Unit>(Channel.CONFLATED)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { wake.trySend(Unit) }
+            override fun onLost(network: Network) { wake.trySend(Unit) }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                wake.trySend(Unit)
             }
+        }
+        val registered = try {
             manager.registerDefaultNetworkCallback(callback)
-            trySend(Unit)
-            awaitClose { manager.unregisterNetworkCallback(callback) }
-        }.conflate().map { status() }.distinctUntilChanged().transformLatest { state ->
-            var current = state
-            while (true) {
-                if (!current.validated) onWait(current.network != null)
-                val network = current.network ?: return@transformLatest
-                // Local media servers can work even if Android cannot validate Internet access.
-                if (!current.validated) delay(10_000L)
-                current = status()
-                if (current.network == network) {
-                    emit(network)
-                    return@transformLatest
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: RuntimeException) {
+            // Includes the platform's hidden TooManyRequestsException.
+            false
+        }
+        try {
+            suspend fun awaitChange(previous: DefaultPlaybackNetwork): DefaultPlaybackNetwork {
+                while (true) {
+                    withTimeoutOrNull(2_000L) { wake.receive() }
+                    val sampled = status()
+                    if (sampled != previous) return sampled
                 }
             }
-        }.first()
+            var current = status() // Close the race between the initial read and registration.
+            var lastNotice: Boolean? = null
+            while (!current.validated) {
+                val pending = current.network != null
+                if (pending != lastNotice) {
+                    onWait(pending)
+                    lastNotice = pending
+                }
+                if (!pending) {
+                    current = awaitChange(current)
+                    continue
+                }
+                // Keep the existing ten seconds for a local server on unvalidated
+                // Wi-Fi. Duplicate notifications cannot extend this deadline.
+                val change = withTimeoutOrNull(10_000L) { awaitChange(current) }
+                if (change != null) {
+                    current = change
+                    continue
+                }
+                val latest = status()
+                if (latest.network == current.network) return latest.network
+                current = latest
+            }
+            current.network
+        } finally {
+            wake.close()
+            if (registered) {
+                try {
+                    manager.unregisterNetworkCallback(callback)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: RuntimeException) {
+                    // A callback already removed by the OS must not lose the verified result.
+                }
+            }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: SecurityException) {
         null
     } catch (_: IllegalStateException) {
-        // Registration may be unavailable on a device with too many callbacks.
+        // Connectivity state itself may be unavailable on this device.
         null
     }
 }

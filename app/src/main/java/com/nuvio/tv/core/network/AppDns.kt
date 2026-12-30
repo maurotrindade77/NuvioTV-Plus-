@@ -30,11 +30,43 @@ internal object AppDns {
         private val now: () -> Long = ::monotonicDnsMs,
         private val lookupMs: Long = CloudflareDns.TOTAL_MS,
     ) {
-        private var resolver: CloudflareDns? = null
-        private var reconnecting: CountDownLatch? = null
-        private var generation = 0L
+        private class Handoff(val until: Long) {
+            val ready = CountDownLatch(1)
+            var nextCheck = until
+        }
 
-        @Synchronized
+        private var resolver: CloudflareDns? = null
+        private var reconnecting: Handoff? = null
+        private var generation = 0L
+        private var hasRoute: (() -> Boolean)? = null
+
+        fun watchNetwork(routeAvailable: () -> Boolean, register: () -> Unit) {
+            synchronized(this) { hasRoute = routeAvailable }
+            try {
+                register()
+            } catch (_: RuntimeException) {
+                // Permissions or Android's callback quota can prevent monitoring.
+                // Do not latch the offline state forever. Keep the configured DNS.
+                networkChanged()
+            }
+        }
+
+        private fun recheckRoute(pending: Handoff) {
+            val probe = synchronized(this) {
+                val time = now()
+                if (reconnecting !== pending || time < pending.nextCheck) return
+                pending.nextCheck = time + RECONNECT_WAIT_MS
+                hasRoute ?: return
+            }
+            // At most one local connectivity read per second during a gap.
+            // Never call Android under the lock or override a newer onLost event.
+            val available = try { probe() } catch (_: RuntimeException) { false }
+            if (available) synchronized(this) {
+                if (reconnecting === pending) networkChanged()
+            }
+        }
+
+        // All callers hold the session monitor. Never construct a DoH transport during a gap.
         private fun resolver(): CloudflareDns =
             resolver ?: createResolver().also { resolver = it }
 
@@ -56,7 +88,7 @@ internal object AppDns {
             val requestedGeneration = generation
             diagnostic.start {
                 val current = synchronized(this) {
-                    if (requestedGeneration != generation) throw CloudflareDns.GenerationLost()
+                    if (requestedGeneration != generation || reconnecting != null) throw CloudflareDns.GenerationLost()
                     resolver()
                 }
                 current.probe(started)
@@ -65,31 +97,41 @@ internal object AppDns {
 
         private fun lookupCloudflare(hostname: String): List<InetAddress> {
             val deadline = now() + lookupMs
-            val current = resolver()
-            return try {
-                current.lookup(hostname, deadline)
-            } catch (failure: CloudflareDns.GenerationLost) {
-                if (Thread.currentThread().isInterrupted) throw failure
-                val replacement = replacementFor(current, deadline) ?: throw failure
-                replacement.lookup(hostname, deadline)
+            val current = synchronized(this) { if (reconnecting == null) resolver() else null }
+            if (current == null) {
+                // A new lookup between onLost and onAvailable shares the same bounded
+                // gate as a lookup that was running when Android withdrew the route.
+                CloudflareDns.localAddresses(CloudflareDns.normalize(hostname))?.let { return it }
+            } else {
+                try {
+                    return current.lookup(hostname, deadline)
+                } catch (failure: CloudflareDns.GenerationLost) {
+                    if (Thread.currentThread().isInterrupted) throw failure
+                }
             }
+            val replacement = replacementFor(current, deadline) ?: throw CloudflareDns.GenerationLost()
+            return replacement.lookup(hostname, deadline)
         }
 
-        private fun replacementFor(previous: CloudflareDns, deadline: Long): CloudflareDns? {
+        private fun replacementFor(previous: CloudflareDns?, deadline: Long): CloudflareDns? {
             val pending = synchronized(this) {
-                if (now() >= deadline) return null
-                reconnecting ?: return if (resolver !== previous) resolver() else null
+                if (now() >= deadline || Thread.currentThread().isInterrupted) return null
+                reconnecting ?: return if (previous == null || resolver !== previous) resolver() else null
             }
-            // A default network can be lost before Android reports its replacement.
+            // The one-second grace belongs to the handoff. A prolonged outage must not
+            // add the full wait over and over to every new catalog or media lookup.
             try {
-                val wait = minOf(RECONNECT_WAIT_MS, deadline - now())
-                if (wait <= 0 || !pending.await(wait, TimeUnit.MILLISECONDS)) return null
+                val wait = minOf(deadline, pending.until) - now()
+                if (wait <= 0 || !pending.ready.await(wait, TimeUnit.MILLISECONDS)) {
+                    if (now() >= deadline) return null
+                    recheckRoute(pending)
+                }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return null
             }
             return synchronized(this) {
-                if (reconnecting == null && resolver !== previous && now() < deadline) resolver() else null
+                if (reconnecting == null && (previous == null || resolver !== previous) && now() < deadline) resolver() else null
             }
         }
 
@@ -100,10 +142,10 @@ internal object AppDns {
             resolver?.close()
             resolver = null
             if (available) {
-                reconnecting?.countDown()
+                reconnecting?.ready?.countDown()
                 reconnecting = null
             } else if (reconnecting == null) {
-                reconnecting = CountDownLatch(1)
+                reconnecting = Handoff(now() + RECONNECT_WAIT_MS)
             }
         }
     }
@@ -124,19 +166,23 @@ internal object AppDns {
         val activeSession = Session(enabled)
         session = activeSession
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
-        val initialNetwork = connectivity.activeNetwork
-        val monitor = DnsDefaultNetwork(
-            initialNetwork, initialNetwork?.let(connectivity::getLinkProperties)
-        ) { available ->
-            activeSession.networkChanged(available)
-            defaultNetworkEvent.value = android.os.SystemClock.elapsedRealtime()
+        activeSession.watchNetwork({ connectivity.activeNetwork != null }) {
+            val initialNetwork = connectivity.activeNetwork
+            // Starting the TV offline has no preceding onLost callback.
+            if (initialNetwork == null && enabled) activeSession.networkChanged(available = false)
+            val monitor = DnsDefaultNetwork(
+                initialNetwork, initialNetwork?.let(connectivity::getLinkProperties)
+            ) { available ->
+                activeSession.networkChanged(available)
+                defaultNetworkEvent.value = android.os.SystemClock.elapsedRealtime()
+            }
+            connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = monitor.available(network)
+                override fun onLost(network: Network) = monitor.lost(network)
+                override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
+                    monitor.linkChanged(network, linkProperties)
+            })
         }
-        connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = monitor.available(network)
-            override fun onLost(network: Network) = monitor.lost(network)
-            override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
-                monitor.linkChanged(network, linkProperties)
-        })
     }
 
     fun setCloudflarePreference(enabled: Boolean): Boolean {

@@ -11,7 +11,7 @@ internal object ParallelRangeRetryAfter {
     ): Long? {
         if (header.isNullOrEmpty()) return null
         header.toLongOrNull()?.let { seconds ->
-            return (seconds * 1000L).coerceAtLeast(0L)
+            return seconds.coerceIn(0L, Long.MAX_VALUE / 1000L) * 1000L
         }
         return try {
             val target = ZonedDateTime.parse(

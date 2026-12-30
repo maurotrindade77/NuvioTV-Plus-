@@ -909,7 +909,7 @@ class MetaDetailsViewModel @Inject constructor(
                 if (profileId != profileManager.activeProfileId.value) return@collect
                 when (result) {
                     is NetworkResult.Success -> applyMetaWithEnrichment(result.data)
-                    is NetworkResult.Error -> if (!tryApplyTmdbFallbackMeta()) {
+                    is NetworkResult.Error -> if (!tryApplyTmdbFallbackMeta(profileId) && profileId == profileManager.activeProfileId.value) {
                         val message = buildMetaLoadErrorMessage(result.message, metaLookupId)
                         _uiState.update { it.copy(isLoading = false, error = message) }
                     }
@@ -919,7 +919,7 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun tryApplyTmdbFallbackMeta(): Boolean {
+    private suspend fun tryApplyTmdbFallbackMeta(profileId: Int): Boolean {
         val tmdbId = itemId
             .takeIf { it.startsWith("tmdb:", ignoreCase = true) }
             ?.substringAfter(':')
@@ -928,11 +928,14 @@ class MetaDetailsViewModel @Inject constructor(
             ?: return false
         val type = ContentType.fromString(itemType)
         val settings = tmdbSettingsDataStore.settings.first()
+        if (profileId != profileManager.activeProfileId.value) return false
         val enrichment = tmdbMetadataService.fetchEnrichment(
             tmdbId = tmdbId.toString(),
             contentType = type,
             language = settings.language
         ) ?: return false
+        // A late fallback belongs to the profile that started this lookup.
+        if (profileId != profileManager.activeProfileId.value) return false
         val meta = Meta(
             id = itemId,
             type = type,

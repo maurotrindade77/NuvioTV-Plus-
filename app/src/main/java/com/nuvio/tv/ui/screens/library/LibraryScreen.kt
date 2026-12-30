@@ -311,6 +311,9 @@ fun LibraryScreen(
         }
     }
 
+    var downloadsOpen by remember { mutableStateOf(false) }
+    if (downloadsOpen) com.nuvio.tv.ui.screens.downloads.Downloads { downloadsOpen = false }
+
     if (loadingLibrary) {
         val loadingFocusRequester = remember { FocusRequester() }
         val loadingLabel = stringResource(R.string.library_syncing_library)
@@ -335,6 +338,7 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 LoadingIndicator()
+                Button(onClick = { downloadsOpen = true }) { Text("Downloads") }
                 Text(
                     text = stringResource(R.string.library_syncing_library),
                     style = MaterialTheme.typography.bodyMedium,
@@ -437,6 +441,8 @@ fun LibraryScreen(
                             )
                         }
                     }
+                } else if (viewMode == LibraryViewMode.Saved) {
+                    { Button(onClick = { downloadsOpen = true }) { Text("Downloads") } }
                 } else {
                     null
                 }

@@ -168,13 +168,8 @@ internal class CloudflareDns(
     override fun lookup(hostname: String): List<InetAddress> = lookup(hostname, now() + TOTAL_MS)
 
     fun lookup(hostname: String, deadline: Long): List<InetAddress> {
-        val host = hostname.trimEnd('.').removeSurrounding("[", "]")
-        val literal = Address.toByteArray(host, Address.IPv4) ?: Address.toByteArray(host, Address.IPv6)
-        if (literal != null) return listOf(InetAddress.getByAddress(literal))
-        if (host.equals("localhost", true) || host.endsWith(".localhost", true)) return listOf(
-            InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)),
-            InetAddress.getByAddress(ByteArray(16).also { it[15] = 1 }),
-        )
+        val host = normalize(hostname)
+        localAddresses(host)?.let { return it }
         val name = try { Name.fromString(host, Name.root) }
         catch (_: IOException) { throw InvalidHost() }
         return resolve(name, deadline).addresses.ifEmpty { throw InvalidHost() }
@@ -202,7 +197,12 @@ internal class CloudflareDns(
 
     private fun enqueue(name: Name, deadline: Long): Flight {
         if (active >= limits.activeNames && waiting.size >= limits.waitingNames) throw Busy()
-        val flight = Flight(name, deadline, minOf(deadline, now() + limits.queueWaitMs), diagnostic = false)
+        val time = now()
+        // A full transport cooldown applies to every new name. Reject locally
+        // without scheduling either worker or evicting a good answer from the LRU.
+        // Valid cache hits and existing flights have already been handled.
+        if (cooldown.values.all { routes -> routes.all { it > time } }) throw Unavailable()
+        val flight = Flight(name, deadline, minOf(deadline, time + limits.queueWaitMs), diagnostic = false)
         flights[name] = flight
         if (active < limits.activeNames) start(flight) else waiting.addLast(flight)
         traceLoad()
@@ -484,6 +484,18 @@ internal class CloudflareDns(
         private const val MAX_CACHE = 256
         private const val MAX_ALIASES = 16
         private val sharedWorkers by lazy { Workers() }
+
+        internal fun normalize(hostname: String) = hostname.trimEnd('.').removeSurrounding("[", "]")
+
+        internal fun localAddresses(host: String): List<InetAddress>? {
+            val literal = Address.toByteArray(host, Address.IPv4) ?: Address.toByteArray(host, Address.IPv6)
+            if (literal != null) return listOf(InetAddress.getByAddress(literal))
+            if (host.equals("localhost", true) || host.endsWith(".localhost", true)) return listOf(
+                InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)),
+                InetAddress.getByAddress(ByteArray(16).also { it[15] = 1 }),
+            )
+            return null
+        }
 
         fun create(): CloudflareDns {
             val routes = CloudflareDohTransport()

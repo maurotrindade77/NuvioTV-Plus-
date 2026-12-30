@@ -869,6 +869,10 @@ internal fun RightStreamSection(
                 ManualSourceBrowser(SourceSurface.INITIAL,browser.selectorProfile,all,browser.sourceGeneration,
                     sourceChips,browser.sourceProgress,isLoading,error,selectedAddonFilter,onAddonFilterSelected,
                     onClearFilters,if (error != null) onRetry else onRefresh,onStreamSelected,onExpandStreams,
+                    downloadTitle = if (partySource == null && browser.selectorProfile > 0 &&
+                        browser.contentType.lowercase() in setOf("movie","anime","series")) {
+                        browser.title + if (browser.isEpisode) " · T${browser.season} E${browser.episode}" else ""
+                    } else null,
                     installationOrder = browser.sourceInstallations, restore=restore,restored=onRestoreFocusedStreamHandled,party={ partySource?.matches(it) == true },valid=valid,
                     showAddonLogo = showAddonLogo,
                     showFileSizeBadges = showFileSizeBadges,

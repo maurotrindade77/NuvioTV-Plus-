@@ -219,6 +219,7 @@ internal fun ManualSourceBrowser(
     showAddonLogo: Boolean = true, showFileSizeBadges: Boolean = true,
     badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
     firstFocus: () -> Unit = {},
+    downloadTitle: String? = null,
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
     val observer = LocalSourceObserver.current
@@ -226,6 +227,12 @@ internal fun ManualSourceBrowser(
     if (observer != null) DisposableEffect(observer) { onDispose { observer.disposed() } }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val focusManager = LocalFocusManager.current
+    var downloadMode by remember(profile,downloadTitle) { mutableStateOf(false) }
+    var download by remember(profile,downloadTitle) { mutableStateOf<Stream?>(null) }
+    download?.let { source ->
+        com.nuvio.tv.ui.screens.downloads.Downloads(profile,downloadTitle.orEmpty(),source) { download = null }
+    }
+    androidx.activity.compose.BackHandler(enabled = downloadMode) { downloadMode = false }
     val catalog = remember(profile) { ManualCatalog() }
     var criteria by remember { mutableStateOf<Criteria>(emptyMap()) }
     var initialized by remember { mutableStateOf(addon == null) }
@@ -370,7 +377,10 @@ internal fun ManualSourceBrowser(
         if (batch != generation || !current.eligible || menu != null || now-lastOk < 650 ||
             !valid(batch,stream)) return
         lastOk = now
-        onChoose(stream,current.position)
+        if (downloadMode) {
+            downloadMode = false
+            download = stream
+        } else onChoose(stream,current.position)
     }
 
     LaunchedEffect(origins,chosen,loading,addon) {
@@ -483,6 +493,7 @@ internal fun ManualSourceBrowser(
         }
         false
     },verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        if (downloadMode) line("Escolha a fonte para baixar   ·   Voltar cancela",16,strong = true)
         if (summary != null) line("▶ "+stringResource(R.string.sources_playing)+" · "+summary,15,Modifier.basicMarquee(iterations = 1),mint,true)
         OriginStrip(origins,names,chosen,view,strip,controls.getValue(SourceField.AUDIO),
             ::leaveCards,::chooseOrigin) { step(it) }
@@ -524,7 +535,13 @@ internal fun ManualSourceBrowser(
                     if (surface != SourceSurface.EPISODE) onClear()
                     controls.getValue(SourceField.AUDIO).requestFocus()
                 }
+                if (downloadTitle != null) Control("download",if (downloadMode) "Cancelar download" else "Baixar",
+                    applied = downloadMode) {
+                    downloadMode = !downloadMode
+                    if (downloadMode) view.nearest(focus,previous)?.let { move(it.id) }
+                }
                 Control("reload",stringResource(R.string.sources_reload)) {
+                    downloadMode = false
                     moved = true
                     leaveCards()
                     top()

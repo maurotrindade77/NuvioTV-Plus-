@@ -39,6 +39,13 @@ class ProfileManager @Inject constructor(
         .map { true }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
+    internal fun videoOwner() = if (activeProfileReady.value)
+        factory.liveSessions.state.value.scope(activeProfileId.value) else null
+
+    internal val videoOwners get() = kotlinx.coroutines.flow.combine(
+        activeProfileReady, activeProfileId, factory.liveSessions.state
+    ) { ready, id, session -> if (ready) session.scope(id) else null }
+
     internal fun liveRouteKey() = factory.liveSessions.state.value.scope(activeProfileId.value).routeKey
 
     internal fun addonObservation(key: String, stage: com.nuvio.tv.data.local.ToolStage, startedAt: Long = 0):
@@ -156,6 +163,7 @@ class ProfileManager @Inject constructor(
     private suspend fun deleteProfileDataAsync(profileId: Int) = withContext(Dispatchers.IO) {
         if (profileId == 1) return@withContext
 
+        com.nuvio.tv.core.offline.clearLocalVideos(context.noBackupFilesDir,profileId)
         factory.clearProfile(profileId)
 
         val suffixWithExtension = "_p${profileId}.preferences_pb"
