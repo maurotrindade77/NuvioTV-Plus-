@@ -40,6 +40,21 @@ class C50HlsTest {
         assertEquals(4_000_000L,hls.effective(4_000_000))
     }
 
+    @Test fun lowRateSegmentsCanRecoverEvenWhenDownloadsTakeUnder80ms() {
+        fun fast(t: Int, bytes: Long = 250000L) =
+            hls.sample(t * 1000L, 40, bytes, 50_000_000L, 16_000L)
+        repeat(5) { fast(it) }
+        assertEquals(25_000_000L, hls.effective(2_000_000L))
+        add(6,2)
+        add(7,2)
+        repeat(5) { fast(8 + it, 4_000L) }
+        fast(13)
+        fast(14)
+        assertEquals(2_000_000L, hls.effective(50_000_000L))
+        fast(15)
+        assertEquals(50_000_000L, hls.effective(50_000_000L))
+    }
+
     @Test fun progressiveRemainsUntouched() {
         val original = VodHlsEstimate(false)
         repeat(50) { assertNull(original.sample(it*1000L, 500, 500000L, 3_000_000, 3000)) }

@@ -53,6 +53,7 @@ internal fun PlayerRuntimeController.retainedVodSample(media: VodSample, now: Lo
     val network = session.playbackNetwork ?: return null
     val http = exoHttpAttempt ?: return null
     if (!hasRenderedFirstFrame || isInBackground || userPausedManually || isTorrentStream ||
+        livePlaybackLatched || LivePlaybackUiPolicy.isLiveContentType(contentType) ||
         session.continuity.continuousLive || p.isCurrentMediaItemLive || p.isCurrentMediaItemDynamic ||
         !p.isCurrentMediaItemSeekable || p.isPlayingAd || p.isTunnelingEnabled ||
         p.playbackState != Player.STATE_BUFFERING || p.isPlaying || p.isLoading || !p.playWhenReady ||

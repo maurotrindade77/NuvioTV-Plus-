@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * The bundled C49 libass already supports replacing a track by id. Present a single
@@ -45,6 +46,7 @@ internal fun supportsExternalAss(
 
 internal fun PlayerRuntimeController.canLoadExternalAss(subtitle: Subtitle) =
     (activePlayerUsesLibass || requestedUseLibassByUser) &&
+        subtitle.url.toHttpUrlOrNull() != null &&
         supportsExternalAss(PlayerSubtitleUtils.mimeTypeFromUrl(subtitle.url),
             _exoPlayer?.getAssHandlerCompat() != null, _uiState.value.libassRenderMode,
             activeAssVideoEffect != null)

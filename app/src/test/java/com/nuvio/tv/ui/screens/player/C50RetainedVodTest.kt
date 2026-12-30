@@ -164,6 +164,16 @@ class C50RetainedVodTest {
         }
     }
 
+    @Test fun staticChannelOrLatchedLiveSourceCannotTriggerRetainedVodRecovery() {
+        for (latch in listOf(false, true)) exercise { r ->
+            every { r.c.contentType } returns if (latch) "movie" else "channel"
+            every { r.c.livePlaybackLatched } returns latch
+            tick(24_000)
+            assertFalse(r.c.playbackRecoverySession.retainedVodUsed)
+            verify(exactly = 0) { r.p.stop() }
+        }
+    }
+
     @Test fun loadingAndTunneledPlaybackStayUnderConservativeSupervision() = exercise { r ->
         r.loading = true
         tick(23_000)

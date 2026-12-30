@@ -54,8 +54,11 @@ internal class VodHlsEstimate(private val hls: Boolean) {
     // Use Media3's estimate only after two substantial measurements. Requiring both
     // time and volume prevents tiny playlists, keys and subtitle fetches from voting.
     fun sample(now: Long, elapsed: Int, bytes: Long, estimate: Long, reserve: Long): String? {
-        if (!hls || elapsed < 80 || bytes < 64 * 1024 || estimate <= 0 || reserve < 0) return null
+        if (!hls || elapsed <= 0 || bytes < 64 * 1024 || estimate <= 0 || reserve < 0) return null
         if (lastSampleMs >= 0 && (now - lastSampleMs !in 0..60_000)) reset()
+        // After a downshift a complete low-rate segment may take only a few ms.
+        // Accept it for recovery only, still requiring three healthy observations.
+        if (elapsed < 80 && (ceiling == 0L || estimate <= ceiling)) return null
         lastSampleMs = now
         count++
         totalMs += elapsed

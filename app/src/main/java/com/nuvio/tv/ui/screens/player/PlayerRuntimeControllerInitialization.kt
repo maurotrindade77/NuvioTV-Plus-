@@ -2437,7 +2437,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (isHls && _exoPlayer === this@apply && !isReleasingPlayer &&
                             playbackHttpConsent.isCurrent(exoAttempt)) {
                             val policy = bandwidthMeter.vod
-                            val live = playbackRecoverySession.continuity.continuousLive ||
+                            val live = livePlaybackLatched || playbackRecoverySession.continuity.continuousLive ||
                                 LivePlaybackUiPolicy.isLiveContentType(contentType)
                             if (policy.eligible(this@apply, live)) {
                                 policy.sample(SystemClock.elapsedRealtime(), totalLoadTimeMs,
