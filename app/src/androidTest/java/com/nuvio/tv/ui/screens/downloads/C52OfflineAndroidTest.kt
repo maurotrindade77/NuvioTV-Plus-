@@ -25,6 +25,33 @@ import org.junit.runner.RunWith
 class C52OfflineAndroidTest {
     @get:Rule val rule = createComposeRule()
 
+    @Test fun savedVideoCanRestartFromTheBeginningUsingTheRemote() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val dir = File(inst.targetContext.cacheDir,"restart-${System.nanoTime()}")
+        val store = LocalVideos(dir, LiveScope(1,"fixture","test",0))
+        val mounted = mutableStateOf(true)
+        val rendered = AtomicBoolean()
+        try {
+            val bytes = inst.context.assets.open("c17-vod.mp4").use { it.readBytes() }
+            val video = store.save("Teste C53", bytes.size.toLong(), bytes.inputStream(), {}, { _, _ -> })
+            video.remember(125_000)
+            rule.setContent {
+                if (mounted.value) OfflineShelf(store, {}, { rendered.set(true) })
+            }
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Do início").fetchSemanticsNodes().isNotEmpty() }
+            val restart = rule.onNodeWithText("Do início")
+            restart.performSemanticsAction(SemanticsActions.RequestFocus)
+            restart.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+            rule.waitUntil(30_000) { rendered.get() }
+            rule.runOnIdle { mounted.value = false }
+            rule.waitForIdle()
+            rule.waitUntil(8_000) { video.position() in 0L..30_000L }
+        } finally {
+            mounted.value = false
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun privateCopySurvivesReopenAndRendersWithOnlyLocalData() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val dir = File(inst.targetContext.cacheDir,"offline-${System.nanoTime()}")

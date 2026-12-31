@@ -195,8 +195,8 @@ android {
         create("full") {
             dimension = "distribution"
             applicationId = "com.nuvioplus.tv.tclp755"
-            versionCode = 1137
-            versionNameSuffix = "-tcl-c52"
+            versionCode = 1138
+            versionNameSuffix = "-tcl-c53"
             manifestPlaceholders["nuvioLauncherLabel"] = "@string/tcl_app_name"
             manifestPlaceholders["nuvioDefaultIcon"] = "@mipmap/ic_launcher_tcl"
             manifestPlaceholders["nuvioDefaultBanner"] = "@mipmap/banner_tcl"

@@ -51,10 +51,13 @@ internal object AppDns {
             }
         }
 
-        private fun recheckRoute(pending: Handoff) {
+        private fun recheckRoute(pending: Handoff, diagnosticGeneration: Long? = null) {
+            val observedGeneration: Long
             val probe = synchronized(this) {
                 val time = now()
                 if (reconnecting !== pending || time < pending.nextCheck) return
+                if (diagnosticGeneration != null && diagnosticGeneration != generation) return
+                observedGeneration = generation
                 pending.nextCheck = time + RECONNECT_WAIT_MS
                 hasRoute ?: return
             }
@@ -62,7 +65,10 @@ internal object AppDns {
             // Never call Android under the lock or override a newer onLost event.
             val available = try { probe() } catch (_: RuntimeException) { false }
             if (available) synchronized(this) {
-                if (reconnecting === pending) networkChanged()
+                // A second loss preserves the original grace period and latch, but
+                // invalidates any Android read already in flight.
+                if (reconnecting !== pending || observedGeneration != generation) return
+                if (diagnosticGeneration == null) networkChanged() else completeHandoff()
             }
         }
 
@@ -86,7 +92,11 @@ internal object AppDns {
         fun test() {
             val started = now()
             val requestedGeneration = generation
+            val pending = reconnecting
             diagnostic.start {
+                // A manual check may be the first action after a missed callback.
+                // Recheck off the UI thread without invalidating this same probe.
+                if (pending != null) recheckRoute(pending, requestedGeneration)
                 val current = synchronized(this) {
                     if (requestedGeneration != generation || reconnecting != null) throw CloudflareDns.GenerationLost()
                     resolver()
@@ -135,6 +145,11 @@ internal object AppDns {
             }
         }
 
+        private fun completeHandoff() {
+            reconnecting?.ready?.countDown()
+            reconnecting = null
+        }
+
         @Synchronized
         fun networkChanged(available: Boolean = true) {
             diagnostic.networkChanged()
@@ -142,8 +157,7 @@ internal object AppDns {
             resolver?.close()
             resolver = null
             if (available) {
-                reconnecting?.ready?.countDown()
-                reconnecting = null
+                completeHandoff()
             } else if (reconnecting == null) {
                 reconnecting = Handoff(now() + RECONNECT_WAIT_MS)
             }

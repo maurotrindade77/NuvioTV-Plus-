@@ -13,10 +13,14 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
+import java.util.WeakHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -33,6 +37,7 @@ internal enum class SaveIssue(val message: String) {
     SPACE("Espaço insuficiente. É preciso manter 1 GB livre na TV."),
     BUSY("Já existe um download em andamento."),
     LENGTH("O servidor não informou o tamanho completo do arquivo."),
+    CHANGED("A fonte não confirmou o mesmo arquivo. Escolha a fonte novamente para baixar do início."),
     HTTP("O servidor não disponibilizou o vídeo. Confira a fonte."),
     FAILED("Não foi possível concluir o download. Confira a rede e o espaço disponível.")
 }
@@ -40,9 +45,81 @@ internal class SaveFailure(val issue: SaveIssue) : IOException(issue.name)
 internal data class LocalVideo(val title: String, val file: File, val bytes: Long) {
     val folder get() = file.parentFile!!
     private val bookmark get() = File(folder, "position")
-    fun position(): Long = runCatching { bookmark.readText().toLong().coerceAtLeast(0) }.getOrDefault(0L)
+
+    fun position(): Long = synchronized(foldersLock) {
+        if (!file.isFile || file.length() != bytes) return 0L
+        // An immediate reopen can precede the previous player's final disk write.
+        synchronized(pendingPositions) { pendingPositions[file]?.let { return it.ms } }
+        runCatching {
+            if (bookmark.length() in 1..19) bookmark.readText().toLong().coerceAtLeast(0) else 0L
+        }.getOrDefault(0L)
+    }
+
     fun remember(position: Long) {
-        runCatching { bookmark.writeText(position.coerceAtLeast(0).toString()) }
+        synchronized(pendingPositions) { pendingPositions[file] = PendingPosition(position.coerceAtLeast(0)) }
+        flushPosition()
+    }
+
+    internal fun flushPosition() = synchronized(foldersLock) {
+        val latest = synchronized(pendingPositions) { pendingPositions[file] } ?: return@synchronized
+        val temp = File(folder, "position.tmp")
+        try {
+            if (file.isFile && file.length() == bytes) {
+                FileOutputStream(temp).use {
+                    it.write(latest.ms.toString().toByteArray())
+                    it.fd.sync()
+                }
+                // Same-directory rename on Android. On failure leave the previous C52 file intact.
+                temp.renameTo(bookmark)
+            }
+        } catch (_: IOException) {
+            // A full disk must not interrupt playback or truncate a previous checkpoint.
+        } finally {
+            temp.delete()
+            synchronized(pendingPositions) {
+                if (pendingPositions[file] === latest) pendingPositions.remove(file)
+            }
+        }
+        Unit
+    }
+}
+
+private class PendingPosition(val ms: Long)
+private val pendingPositions = mutableMapOf<File, PendingPosition>()
+private val playingSessions = WeakHashMap<File, Any>()
+private val bookmarkWriter = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+// Only the in-memory lock is taken on the player thread. Folder removal and writes share
+// the I/O lock, so a stale task cannot recreate a removed file or commit in reverse order.
+internal class LocalBookmark(
+    private val item: LocalVideo,
+    private val writer: CoroutineScope = bookmarkWriter
+) {
+    companion object { const val INTERVAL_MS = 15_000L }
+
+    private val session = Any()
+
+    init {
+        synchronized(pendingPositions) {
+            // Replace the weak key too when a new list returns an equal File instance.
+            playingSessions.remove(item.file)
+            playingSessions[item.file] = session
+        }
+    }
+
+    fun checkpoint(position: Long) = save(position, terminal = false)
+    fun pause(position: Long) = save(position, terminal = false)
+    fun finish() = save(0L, terminal = true)
+    fun close(position: Long, ended: Boolean = false) = save(if (ended) 0L else position, terminal = true)
+
+    private fun save(position: Long, terminal: Boolean) {
+        synchronized(pendingPositions) {
+            if (playingSessions[item.file] !== session) return
+            if (terminal) playingSessions.remove(item.file)
+            if (position < 0) return
+            pendingPositions[item.file] = PendingPosition(position)
+        }
+        writer.launch { item.flushPosition() }
     }
 }
 
@@ -161,10 +238,15 @@ internal class LocalVideos(base: File, scope: LiveScope, private val free: (File
 }
 
 internal class VideoTransfer {
+    val control = DownloadControl()
+    fun pause() {
+        if (control.pause()) active?.cancel()
+    }
     private val cancelled = AtomicBoolean()
     @Volatile private var active: Call? = null
     fun cancel() {
         cancelled.set(true)
+        control.cancelWait()
         active?.cancel()
     }
 
@@ -178,7 +260,7 @@ internal class VideoTransfer {
         checkOwner()
         val url = stream.downloadAddress() ?: throw SaveFailure(SaveIssue.FORMAT)
         val headers = stream.behaviorHints?.proxyHeaders?.request.orEmpty().filterKeys {
-            !it.equals("Accept-Encoding",true) && !it.startsWith("If-",true)
+            !it.trim().equals("Accept-Encoding",true) && !it.trim().startsWith("If-",true)
         }
         val client = OkHttpClient.Builder().withAppDns().retryOnConnectionFailure(false)
             .readTimeout(25,TimeUnit.SECONDS).connectTimeout(12,TimeUnit.SECONDS)
@@ -191,9 +273,17 @@ internal class VideoTransfer {
             call.execute().use { response ->
                 if (response.code != 200 || response.header("Content-Range") != null ||
                     !response.header("Content-Encoding","identity").equals("identity",true)) throw SaveFailure(SaveIssue.HTTP)
-                val body = response.body ?: throw SaveFailure(SaveIssue.LENGTH)
+                val body = response.body
                 if (body.contentType()?.type in setOf("text","image","audio")) throw SaveFailure(SaveIssue.FORMAT)
-                store.save(title,body.contentLength(),body.byteStream(),::checkOwner,progress)
+                DownloadInput(response, control, ::checkOwner) { next ->
+                    checkOwner()
+                    val resumed = client.newCall(next)
+                    active = resumed
+                    checkOwner()
+                    resumed.execute()
+                }.use { input ->
+                    store.save(title,body.contentLength(),input,::checkOwner,progress)
+                }
             }
         } finally {
             active = null

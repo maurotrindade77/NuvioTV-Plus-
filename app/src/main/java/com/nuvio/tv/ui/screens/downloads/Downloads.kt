@@ -115,10 +115,12 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
     var transferring by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf(0L to 0L) }
+    var speed by remember { mutableLongStateOf(0) }
     val direct = remember(stream) { stream.downloadAddress() != null }
     val context = LocalContext.current.applicationContext
     val free by produceState<Long?>(null) { value = withContext(Dispatchers.IO) { context.noBackupFilesDir.usableSpace } }
     val transfer = remember { VideoTransfer() }
+    val phase by transfer.control.state.collectAsState()
     DisposableEffect(transfer) { onDispose { transfer.cancel() } }
     if (transferring) {
         val view = LocalView.current
@@ -129,7 +131,15 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
         }
         LaunchedEffect(transfer) {
             try {
-                val video = transfer.download(store,title,stream,current) { bytes,total -> progress = bytes to total }
+                val meter = DownloadRate()
+                var previous = transfer.control.state.value
+                val video = transfer.download(store,title,stream,current) { bytes,total ->
+                    val state = transfer.control.state.value
+                    if (state != previous) meter.reset()
+                    previous = state
+                    speed = meter.update(android.os.SystemClock.elapsedRealtime(), bytes)
+                    progress = bytes to total
+                }
                 result = "Salvo em Biblioteca › Downloads  ·  " + size(video.bytes)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -155,8 +165,38 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
                 Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xff354556))) {
                     Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(mint))
                 }
-                Text("Mantenha esta tela aberta. Sair interrompe o download.", color = dim)
-                Action("Cancelar") { transfer.cancel(); close() }
+                val rate = speed
+                val status = when (phase) {
+                    TransferPhase.PAUSED -> "Pausado. Mantenha esta tela aberta para continuar."
+                    TransferPhase.INTERRUPTED -> "Conexão interrompida. Retome quando a rede voltar."
+                    TransferPhase.PAUSING -> "Pausando…"
+                    TransferPhase.RESUMING -> "Conferindo o arquivo na fonte…"
+                    else -> if (rate > 0 && bytes < total) {
+                        val seconds = (total - bytes) / rate
+                        val remaining = if (seconds < 60) "menos de 1 min" else "cerca de ${(seconds + 30) / 60} min"
+                        val perSecond = if (rate < 100_000) "${(rate / 1000).coerceAtLeast(1)} kB" else size(rate)
+                        "$perSecond/s   ·   Faltam $remaining"
+                    } else "O tempo restante será estimado durante a transferência."
+                }
+                Text(status, color = mint)
+                Text("Sair desta tela cancela o download e apaga a parte incompleta.", color = dim)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val cancel = { transfer.cancel(); close() }
+                    when (phase) {
+                        TransferPhase.PAUSABLE -> {
+                            Action("Pausar") { transfer.pause() }
+                            Button(onClick = cancel) { Text("Cancelar") }
+                        }
+                        TransferPhase.PAUSED, TransferPhase.INTERRUPTED -> {
+                            Action("Retomar download") {
+                                speed = 0
+                                transfer.control.resume()
+                            }
+                            Button(onClick = cancel) { Text("Cancelar") }
+                        }
+                        else -> Action("Cancelar", cancel)
+                    }
+                }
             }
             else -> {
                 Text(stream.addonName.take(60) + (stream.behaviorHints?.videoSize?.takeIf { it > 0 }
@@ -182,10 +222,14 @@ internal fun OfflineShelf(store: LocalVideos, close: () -> Unit, onFrame: (() ->
     val files by produceState<List<LocalVideo>?>(null,store,refresh) {
         value = withContext(Dispatchers.IO) { store.list() }
     }
+    var startOver by remember { mutableStateOf(false) }
     val selected = playing
     val deleting = remove
     when {
-        selected != null -> OfflinePlayer(selected, onFrame, { playing = null }, {
+        selected != null -> OfflinePlayer(selected, startOver, onFrame, {
+            refresh++
+            playing = null
+        }, {
             playing = null
             error = "Não foi possível reproduzir este arquivo na TV."
         })
@@ -216,8 +260,21 @@ internal fun OfflineShelf(store: LocalVideos, close: () -> Unit, onFrame: (() ->
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp),contentPadding = PaddingValues(10.dp)) {
                 items(list.orEmpty(),key = { it.folder.name }) { item ->
                     Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { playing = item; error = null }, modifier = Modifier.weight(1f)) {
-                            Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val position by produceState(0L, item, refresh) {
+                            value = withContext(Dispatchers.IO) { item.position() }
+                        }
+                        Button(onClick = { startOver = false; playing = item; error = null }, modifier = Modifier.weight(1f)) {
+                            Column {
+                                Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (position > 0) {
+                                    val t = position / 1000
+                                    Text(String.format(Locale.getDefault(), "Continuar em %d:%02d:%02d",
+                                        t / 3600, (t / 60) % 60, t % 60), fontSize = 13.sp)
+                                }
+                            }
+                        }
+                        if (position > 0) Button(onClick = { startOver = true; playing = item; error = null }) {
+                            Text("Do início")
                         }
                         Text(size(item.bytes),color = dim)
                         Button(onClick = { remove = item }) { Text("Remover") }
@@ -230,9 +287,11 @@ internal fun OfflineShelf(store: LocalVideos, close: () -> Unit, onFrame: (() ->
 
 // No HTTP fallback, external subtitles, add-on requests or telemetry for local playback.
 @Composable
-private fun OfflinePlayer(item: LocalVideo, onFrame: (() -> Unit)?, done: () -> Unit, failed: () -> Unit) {
+private fun OfflinePlayer(item: LocalVideo, startOver: Boolean, onFrame: (() -> Unit)?, done: () -> Unit, failed: () -> Unit) {
     val context = LocalContext.current
-    val position by produceState<Long?>(null,item) { value = withContext(Dispatchers.IO) { item.position() } }
+    val position by produceState<Long?>(null,item) {
+        value = if (startOver) 0L else withContext(Dispatchers.IO) { item.position() }
+    }
     val start = position ?: return
     val player = remember(item) {
         ExoPlayer.Builder(context)
@@ -241,21 +300,40 @@ private fun OfflinePlayer(item: LocalVideo, onFrame: (() -> Unit)?, done: () -> 
             .setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT,true)
             .build()
     }
+    val bookmark = remember(player) { LocalBookmark(item) }
+    LaunchedEffect(player) {
+        while (isActive) {
+            delay(LocalBookmark.INTERVAL_MS)
+            if (player.isPlaying) bookmark.checkpoint(player.currentPosition)
+        }
+    }
     DisposableEffect(player) {
+        var ready = false
         val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() { onFrame?.invoke() }
+            override fun onRenderedFirstFrame() {
+                ready = true
+                onFrame?.invoke()
+            }
             override fun onPlayerError(error: PlaybackException) = failed()
-            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) done() }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (ready && !playWhenReady) bookmark.pause(player.currentPosition)
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) ready = true
+                if (state == Player.STATE_ENDED) {
+                    bookmark.finish()
+                    done()
+                }
+            }
         }
         player.addListener(listener)
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(item.file)),start)
         player.prepare()
         player.playWhenReady = true
         onDispose {
-            val saved = if (player.playbackState == Player.STATE_ENDED) 0 else player.currentPosition
+            bookmark.close(if (ready) player.currentPosition else -1L, player.playbackState == Player.STATE_ENDED)
             player.removeListener(listener)
             player.release()
-            CoroutineScope(Dispatchers.IO).launch { item.remember(saved) }
         }
     }
     AndroidView(factory = { ctx ->

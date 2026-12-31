@@ -977,8 +977,22 @@ internal fun PlayerRuntimeController.onPlaybackRecoveryReady() {
 
 private data class DefaultPlaybackNetwork(val network: Network?, val validated: Boolean)
 
+private const val NETWORK_SAMPLE_INTERVAL_MS = 2_000L
+
+// Android may report a transient connectivity service failure as a RuntimeException.
+// Restrict this guard to framework reads, never callbacks or player operations.
+private inline fun <T> connectivitySnapshot(read: () -> T): T? = try {
+    read()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (denied: SecurityException) {
+    throw denied
+} catch (_: RuntimeException) {
+    null
+}
+
 internal fun currentPlaybackNetwork(context: Context): Network? = try {
-    context.getSystemService(ConnectivityManager::class.java)?.activeNetwork
+    connectivitySnapshot { context.getSystemService(ConnectivityManager::class.java)?.activeNetwork }
 } catch (_: SecurityException) {
     null
 }
@@ -989,14 +1003,21 @@ internal suspend fun awaitPlaybackNetwork(
     onWait: (validating: Boolean) -> Unit = {},
 ): Network? {
     return try {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
-        if (localNetworkAllowed) return manager.activeNetwork
+        val manager = connectivitySnapshot { context.getSystemService(ConnectivityManager::class.java) } ?: return null
+        if (localNetworkAllowed) return connectivitySnapshot { manager.activeNetwork }
 
-        fun status(): DefaultPlaybackNetwork {
+        fun sample() = connectivitySnapshot {
             val network = manager.activeNetwork
             val validated = network != null &&
                 manager.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-            return DefaultPlaybackNetwork(network, validated)
+            DefaultPlaybackNetwork(network, validated)
+        }
+        suspend fun status(): DefaultPlaybackNetwork {
+            sample()?.let { return it }
+            // A failed read is not permission to spend an HTTP retry while offline.
+            // Resample the whole route once, then retain the unavailable-service fallback.
+            delay(NETWORK_SAMPLE_INTERVAL_MS)
+            return checkNotNull(sample())
         }
         val initial = status()
         if (initial.validated) return initial.network
@@ -1025,7 +1046,7 @@ internal suspend fun awaitPlaybackNetwork(
         try {
             suspend fun awaitChange(previous: DefaultPlaybackNetwork): DefaultPlaybackNetwork {
                 while (true) {
-                    withTimeoutOrNull(2_000L) { wake.receive() }
+                    withTimeoutOrNull(NETWORK_SAMPLE_INTERVAL_MS) { wake.receive() }
                     val sampled = status()
                     if (sampled != previous) return sampled
                 }
