@@ -11,7 +11,10 @@ import com.nuvio.tv.ui.screens.player.AttemptEvent
 import com.nuvio.tv.ui.screens.player.PlaybackAttemptHistory
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -23,6 +26,7 @@ import org.junit.rules.TemporaryFolder
 class ProfileDiagnosticsResetTest {
     @get:Rule val files = TemporaryFolder()
 
+    @OptIn(kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi::class)
     @Test fun onlyTheActiveProfileIsClearedIncludingLegacyRowsAndLateAttempts() = runBlocking {
         val context = mockk<Context>(relaxed = true) {
             every { applicationContext } returns this
@@ -30,7 +34,16 @@ class ProfileDiagnosticsResetTest {
         }
         val profile = MutableStateFlow(1)
         val factory = ProfileDataStoreFactory(context)
-        val manager = mockk<ProfileManager> { every { activeProfileId } returns profile }
+        // The store collects activeProfileId and migrates each profile inline.
+        // Signal after its real collector returns, without triggering a second migration.
+        val secondProfileHandled = CompletableDeferred<Unit>()
+        val observedProfile = object : StateFlow<Int> by profile {
+            override suspend fun collect(collector: FlowCollector<Int>): Nothing = profile.collect { id ->
+                collector.emit(id)
+                if (id == 2) secondProfileHandled.complete(Unit)
+            }
+        }
+        val manager = mockk<ProfileManager> { every { activeProfileId } returns observedProfile }
         val store = PlayerSettingsDataStore(factory, manager, context)
         val owner = store.captureLiveScope(1)
         val attempts = PlaybackAttemptHistory { 50L }
@@ -83,12 +96,15 @@ class ProfileDiagnosticsResetTest {
         profile.value = 2
         assertFalse(store.clearDiagnostics(owner, attempts::clear).await())
         assertEquals(1, attempts.read(1).size)
-        // The profile change starts an asynchronous settings migration. Wait for
-        // its transaction before JUnit removes this test's temporary directory.
+        // Read the committed snapshot instead of racing a DataStore subscription
+        // against the write or allowing JUnit to remove the directory mid-migration.
         val migrated = booleanPreferencesKey("migration_vod_cache_back_buffer_zeroed_done")
         val settings = withTimeout(10_000L) {
-            factory.get(2, "player_settings").data.first { it[migrated] == true }
+            secondProfileHandled.await()
+            factory.get(2, "player_settings").data.first()
         }
+        assertEquals(true, settings[migrated])
+        assertTrue(playerKeys.all { settings[it] == "previous" })
         assertEquals("keep", settings[otherSetting])
     }
 }
