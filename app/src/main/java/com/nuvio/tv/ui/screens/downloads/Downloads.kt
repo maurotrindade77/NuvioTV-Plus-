@@ -2,6 +2,7 @@
 package com.nuvio.tv.ui.screens.downloads
 
 import android.net.Uri
+import android.view.LayoutInflater
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +35,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
+import com.nuvio.tv.R
 import com.nuvio.tv.core.offline.*
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.domain.model.Stream
@@ -257,13 +259,10 @@ private fun OfflinePlayer(item: LocalVideo, onFrame: (() -> Unit)?, done: () -> 
         }
     }
     AndroidView(factory = { ctx ->
-        PlayerView(ctx).apply {
-            this.player = player
-            keepScreenOn = true
-            setShowSubtitleButton(true)
-            isFocusable = true
-            isFocusableInTouchMode = true
-            post { requestFocus() }
-        }
+        val view = LayoutInflater.from(ctx).inflate(R.layout.offline_video_player, null, false) as PlayerView
+        view.player = player
+        view.setShowSubtitleButton(true)
+        view.post { view.requestFocus() }
+        view
     }, modifier = Modifier.fillMaxSize().background(Color.Black))
 }
