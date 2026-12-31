@@ -1,0 +1,9 @@
+good ok
+forward ok
+unsafe MediaRedirectFailure
+short ProtocolException
+unknown SaveFailure
+half SaveFailure
+cancel CancellationException
+owner CancellationException
+gateway SaveFailure
