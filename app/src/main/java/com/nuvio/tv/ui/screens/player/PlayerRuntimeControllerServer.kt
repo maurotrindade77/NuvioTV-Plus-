@@ -24,14 +24,27 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun PlayerRuntimeController.reportServerPlayback() {
     val url = currentStreamUrl
-    if (url != reportedServerUrl) {
-        serverPlayback.stop(reportedServerUrl)
-        reportedServerUrl = url.takeIf(serverPlayback::isServerSource)
+    val previous = reportedServerUrl
+    if (url != previous) {
+        if (previous != null) serverPlayback.stop(previous)
+        val active = url.takeIf(serverPlayback::isServerSource)
+        // Both engines call this every 500 ms. A regular add-on URL never equals
+        // null, so avoid rebuilding empty track lists and copying PlayerUiState
+        // on every tick. Still check the registry for late session registration
+        // and clear any tracks left behind by stopServerPlayback().
+        if (active == null && previous == null) {
+            val state = _uiState.value
+            if (!state.isServerStream && state.serverAudioTracks.isEmpty() &&
+                state.serverSubtitleTracks.isEmpty()
+            ) return
+        }
+        reportedServerUrl = active
         refreshServerTracks()
     }
+    val active = reportedServerUrl ?: return
     val state = _uiState.value
     serverPlayback.onPlaybackSnapshot(
-        url = reportedServerUrl,
+        url = active,
         positionMs = _playbackTimeline.value.currentPosition,
         isPlaying = state.isPlaying,
         isLoading = state.isBuffering,

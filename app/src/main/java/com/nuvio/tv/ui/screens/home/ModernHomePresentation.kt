@@ -41,6 +41,7 @@ internal fun buildModernHomePresentation(
     val strTypeMovie = localizedContext.getString(R.string.type_movie)
     val strTypeSeries = localizedContext.getString(R.string.type_series)
 
+    val waiting = HashMap<HomeRow.PlaceholderCatalog, HeroCarouselRow>()
     val rows = buildList {
         val activeCatalogKeys = LinkedHashSet<String>()
         val activeCollectionKeys = LinkedHashSet<String>()
@@ -195,48 +196,10 @@ internal fun buildModernHomePresentation(
                         return@forEachIndexed
                     }
                     renderedCatalogRows++
-                    val stableRowKey = homeRow.stableCatalogKey
-                    val fakeItemCount = 8
-                    val fakeItems = (0 until fakeItemCount).map { i ->
-                        val fakeId = "__placeholder_${homeRow.catalogKey}_$i"
-                        ModernCarouselItem(
-                            key = "${stableRowKey}_$i",
-                            title = "",
-                            subtitle = null,
-                            // Dummy URL triggers shimmer instead of MonochromePosterPlaceholder
-                            imageUrl = PLACEHOLDER_IMAGE_URL,
-                            heroPreview = HeroPreview(
-                                title = "", logo = null, description = null,
-                                contentTypeText = null, yearText = null, imdbText = null,
-                                genres = com.nuvio.tv.ui.util.StableList(emptyList()), poster = null, backdrop = null,
-                                imageUrl = PLACEHOLDER_IMAGE_URL
-                            ),
-                            payload = ModernPayload.Catalog(
-                                focusKey = "placeholder_${homeRow.catalogKey}_$i",
-                                itemId = fakeId,
-                                itemType = homeRow.apiType,
-                                addonBaseUrl = homeRow.addonBaseUrl,
-                                trailerTitle = "",
-                                trailerReleaseInfo = null,
-                                trailerApiType = homeRow.apiType
-                            )
-                        )
-                    }.asStable()
-                    val placeholderTitle = if (input.showCatalogTypeSuffix) {
-                        homeRow.displayTitle
-                    } else {
-                        homeRow.catalogName.replaceFirstChar { it.uppercase() }
-                    }
-                    val placeholderRow = HeroCarouselRow(
-                        key = stableRowKey,
-                        title = placeholderTitle,
-                        globalRowIndex = index,
-                        catalogId = homeRow.catalogId,
-                        addonId = homeRow.addonId,
-                        apiType = homeRow.apiType,
-                        items = fakeItems,
-                        isLoading = true
+                    val placeholderRow = placeholderPresentation(
+                        homeRow, index, input.showCatalogTypeSuffix, cache.placeholderRows
                     )
+                    waiting[homeRow] = placeholderRow
                     add(placeholderRow)
                 }
             }
@@ -246,10 +209,68 @@ internal fun buildModernHomePresentation(
         cache.collectionRows.keys.retainAll(activeCollectionKeys)
     }
 
+    cache.placeholderRows = waiting
     val lookups = buildCarouselRowLookups(rows, previousLookups)
     return ModernHomePresentationState(
         rows = rows.asStable(),
         lookups = lookups
+    )
+}
+
+// Catalog arrivals trigger multiple presentations. Preserve the eight immutable
+// cards and their focus indexes for each row still waiting for the same source.
+internal fun placeholderPresentation(
+    homeRow: HomeRow.PlaceholderCatalog,
+    index: Int,
+    showCatalogTypeSuffix: Boolean,
+    previous: Map<HomeRow.PlaceholderCatalog, HeroCarouselRow>
+): HeroCarouselRow {
+    val placeholderTitle = if (showCatalogTypeSuffix) {
+        homeRow.displayTitle
+    } else {
+        homeRow.catalogName.replaceFirstChar { it.uppercase() }
+    }
+    previous[homeRow]?.let { row ->
+        return if (row.globalRowIndex == index && row.title == placeholderTitle) row
+        else row.copy(globalRowIndex = index, title = placeholderTitle)
+    }
+
+    val stableRowKey = homeRow.stableCatalogKey
+    val fakeItemCount = 8
+    val fakeItems = (0 until fakeItemCount).map { i ->
+        val fakeId = "__placeholder_${homeRow.catalogKey}_$i"
+        ModernCarouselItem(
+            key = "${stableRowKey}_$i",
+            title = "",
+            subtitle = null,
+            // Dummy URL triggers shimmer instead of MonochromePosterPlaceholder
+            imageUrl = PLACEHOLDER_IMAGE_URL,
+            heroPreview = HeroPreview(
+                title = "", logo = null, description = null,
+                contentTypeText = null, yearText = null, imdbText = null,
+                genres = StableList(emptyList()), poster = null, backdrop = null,
+                imageUrl = PLACEHOLDER_IMAGE_URL
+            ),
+            payload = ModernPayload.Catalog(
+                focusKey = "placeholder_${homeRow.catalogKey}_$i",
+                itemId = fakeId,
+                itemType = homeRow.apiType,
+                addonBaseUrl = homeRow.addonBaseUrl,
+                trailerTitle = "",
+                trailerReleaseInfo = null,
+                trailerApiType = homeRow.apiType
+            )
+        )
+    }.asStable()
+    return HeroCarouselRow(
+        key = stableRowKey,
+        title = placeholderTitle,
+        globalRowIndex = index,
+        catalogId = homeRow.catalogId,
+        addonId = homeRow.addonId,
+        apiType = homeRow.apiType,
+        items = fakeItems,
+        isLoading = true
     )
 }
 

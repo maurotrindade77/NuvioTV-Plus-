@@ -51,7 +51,11 @@ internal data class LocalVideo(val title: String, val file: File, val bytes: Lon
         // An immediate reopen can precede the previous player's final disk write.
         synchronized(pendingPositions) { pendingPositions[file]?.let { return it.ms } }
         runCatching {
-            if (bookmark.length() in 1..19) bookmark.readText().toLong().coerceAtLeast(0) else 0L
+            val length = bookmark.length()
+            if (length !in 1..19) return@runCatching 0L
+            val digits = ByteArray(length.toInt())
+            DataInputStream(bookmark.inputStream()).use { it.readFully(digits) }
+            String(digits, Charsets.US_ASCII).toLongOrNull()?.coerceAtLeast(0L) ?: 0L
         }.getOrDefault(0L)
     }
 
@@ -142,11 +146,23 @@ internal fun clearLocalVideos(base: File, profile: Int) {
 }
 
 // Keep media in noBackupFilesDir. Metadata contains no headers, URLs, add-on keys or account names.
-internal class LocalVideos(base: File, scope: LiveScope, private val free: (File) -> Long = { it.usableSpace }) {
+internal data class DownloadRow(val video: LocalVideo, val positionMs: Long)
+
+internal class DownloadShelf(val rows: List<DownloadRow>, val freeBytes: Long) {
+    val usedBytes = rows.sumOf { it.video.bytes }
+    val started = rows.count { it.positionMs > 0L }
+
+    fun visible(inProgress: Boolean, largestFirst: Boolean): List<DownloadRow> {
+        val selection = if (inProgress) rows.filter { it.positionMs > 0L } else rows
+        return if (largestFirst) selection.sortedByDescending { it.video.bytes } else selection
+    }
+}
+
+internal class LocalVideos(private val base: File, scope: LiveScope, private val free: (File) -> Long = { it.usableSpace }) {
     private val directory = File(parent(base,scope.profile), liveOrigin(scope.account + "/" + scope.binding))
     private val extensions = listOf("mp4","mkv","webm")
     private fun read(folder: File): LocalVideo? = runCatching {
-        DataInputStream(File(folder,"entry").inputStream().buffered()).use { input ->
+        DataInputStream(File(folder,"entry").inputStream().buffered(640)).use { input ->
             val suffix = input.readUTF()
             require(suffix in extensions)
             val file = File(folder,"video.$suffix")
@@ -160,8 +176,12 @@ internal class LocalVideos(base: File, scope: LiveScope, private val free: (File
         directory.listFiles().orEmpty().mapNotNull { dir ->
             if (dir.name.startsWith(".part-") && !waiting.get()) dir.deleteRecursively()
             if (!dir.name.startsWith("item-")) null else read(dir)
-        }.sortedByDescending { it.file.lastModified() }
+        // A filesystem stat per comparison makes scrolling back to a large shelf expensive.
+        }.map { it to it.file.lastModified() }.sortedByDescending { it.second }.map { it.first }
     }
+
+    // One IO pass per refresh. Scrolling, filtering and sorting need no further disk reads.
+    fun shelf(): DownloadShelf = DownloadShelf(list().map { DownloadRow(it, it.position()) }, free(base))
 
     fun remove(item: LocalVideo): Boolean = synchronized(foldersLock) {
         item.folder.parentFile == directory && item.folder.name.startsWith("item-") && item.folder.deleteRecursively()
@@ -195,21 +215,27 @@ internal class LocalVideos(base: File, scope: LiveScope, private val free: (File
             }
             val file = File(tmp,"video.$suffix")
             FileOutputStream(file).use { out ->
-                out.write(buffer,0,12)
+                // Coalesce short network reads in the existing buffer, including the header.
+                // The verified offset includes these bytes even when paused before a flush.
+                var buffered = 12
                 var received = 12L
                 var nextCheck = 0L
                 var tick = 0L
                 while (true) {
                     check()
                     if (received >= nextCheck) {
-                        room(total - received)
+                        room(total - received + buffered)
                         nextCheck = received + 8 * 1024 * 1024
                     }
-                    val n = header.read(buffer)
+                    val n = header.read(buffer, buffered, buffer.size - buffered)
                     if (n < 0) break
                     if (n.toLong() > total - received) throw SaveFailure(SaveIssue.LENGTH)
-                    out.write(buffer,0,n)
+                    buffered += n
                     received += n
+                    if (buffered == buffer.size) {
+                        out.write(buffer, 0, buffered)
+                        buffered = 0
+                    }
                     val now = System.nanoTime()
                     if (tick == 0L || now - tick >= 300_000_000L) {
                         tick = now
@@ -217,6 +243,8 @@ internal class LocalVideos(base: File, scope: LiveScope, private val free: (File
                     }
                 }
                 if (received != total) throw SaveFailure(SaveIssue.LENGTH)
+                check()
+                if (buffered > 0) out.write(buffer, 0, buffered)
                 out.fd.sync()
             }
             val label = title.trim().take(180).ifBlank { "Vídeo" }

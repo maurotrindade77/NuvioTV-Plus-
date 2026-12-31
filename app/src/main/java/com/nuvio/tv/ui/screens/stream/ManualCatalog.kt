@@ -175,31 +175,51 @@ internal class ManualCatalog {
             snapshot = input
             return
         }
+        // Reserve exact matches in occurrence order before considering any changed links.
+        // A late batch can add rows anywhere, including before the current selection.
+        val exact = HashMap<Stream, ArrayDeque<SourceCard>>(old.size)
+        val cache = HashMap<Stream, SourceEvidence>(input.size)
+        for (card in old) {
+            exact.getOrPut(card.stream) { ArrayDeque(1) }.addLast(card)
+            cache[card.stream] = card.tags
+        }
+        var matched = 0
+        val unchanged = input.map { exact[it]?.removeFirstOrNull()?.also { matched++ } }
+        // If either side is exhausted there cannot be a replacement. Avoid building
+        // the identity, slot and template indexes for insertions, removals and moves.
+        val replacement = if (matched < minOf(old.size, input.size))
+            replacementLookup(old, input, unchanged) else null
+        cards = input.mapIndexed { index, s ->
+            val exactCard = unchanged[index]
+            if (exactCard?.stream === s && exactCard.position == index) return@mapIndexed exactCard
+            val prior = exactCard ?: replacement?.invoke(s)
+            val evidence = exactCard?.tags
+                ?: cache.getOrPut(s) { classified++; SourceClassifier.read(s) }
+            SourceCard(prior?.id ?: ++serial, s, evidence, index)
+        }
+        snapshot = input
+    }
+
+    private fun replacementLookup(
+        old: List<SourceCard>, input: List<Stream>, unchanged: List<SourceCard?>
+    ): (Stream) -> SourceCard? {
+        val used = unchanged.mapNotNullTo(HashSet()) { it?.id }
         val byIdentity = old.groupBy { identity(it.stream) }
         val bySlot = old.filter { it.stream.responseIndex != null }
             .groupBy { identity(it.stream) to it.stream.responseIndex }
         val byTemplate = old.groupBy { template(it.stream) }
         val newIds = input.groupingBy(::identity).eachCount()
         val newTemplates = input.groupingBy(::template).eachCount()
-        val used = mutableSetOf<Long>()
-        val cache = old.associate { it.stream to it.tags }.toMutableMap()
-        val exact = old.groupBy { it.stream }.mapValues { ArrayDeque(it.value) }
-        val unchanged = input.map { exact[it]?.removeFirstOrNull()?.also { c -> used.add(c.id) } }
-        cards = input.mapIndexed { index, s ->
-            val exactCard = unchanged[index]
-            if (exactCard?.stream === s && exactCard.position == index) return@mapIndexed exactCard
+        return { s ->
             val key = identity(s)
             val label = template(s)
-            val prior = exactCard ?: (
+            (
                 byIdentity[key]?.singleOrNull()?.takeIf { newIds[key] == 1 && key[2] != null } ?:
                 bySlot[key to s.responseIndex]?.singleOrNull()?.takeIf { key[2] != null } ?:
                 byTemplate[label]?.singleOrNull()?.takeIf { newTemplates[label] == 1 && s.name != null &&
                     (s.description != null || s.title != null) && s.getEffectiveInfoHash() == null }
             )?.takeIf { used.add(it.id) }
-            val evidence = cache.getOrPut(s) { classified++; SourceClassifier.read(s) }
-            SourceCard(prior?.id ?: ++serial,s,evidence,index)
         }
-        snapshot = input
     }
 
     // Keep cards in the caller's index space for playing, restoring and confirming.

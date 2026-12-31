@@ -5,14 +5,14 @@ set -euo pipefail
 root=$PWD
 git rev-parse 'HEAD^{tree}' > "$results/tree.txt"
 "${adb[@]}" shell getprop ro.build.version.sdk > "$results/android-sdk.txt"
-# Compare against the code actually shipped as C52, before the reporting commit.
-base=f4d9d8e673118df84651d72b20eb225d7a27dad1
-control_code=1137
+# Compare against the code actually shipped as C53, before the reporting commit.
+base=bacd5083019269b16c67f74f5011fe28ea7e7b88
+control_code=1138
 if [[ "$C17_LAB" == selector-A ]]; then
     base=b45d8c4d21190266155b19e99940cd7caaaf7704
     control_code=1106
 fi
-candidate_code=1138
+candidate_code=1139
 if [[ "$TCL_LAB_STAGE" == baseline || "$TCL_LAB_STAGE" == calibration ]]; then
     git fetch --no-tags --depth=1 origin "$base"
     git diff --exit-code "$base" -- app/src/main app/build.gradle.kts gradle

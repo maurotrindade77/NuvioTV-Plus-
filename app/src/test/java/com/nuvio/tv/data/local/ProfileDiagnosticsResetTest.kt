@@ -14,6 +14,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -82,5 +83,12 @@ class ProfileDiagnosticsResetTest {
         profile.value = 2
         assertFalse(store.clearDiagnostics(owner, attempts::clear).await())
         assertEquals(1, attempts.read(1).size)
+        // The profile change starts an asynchronous settings migration. Wait for
+        // its transaction before JUnit removes this test's temporary directory.
+        val migrated = booleanPreferencesKey("migration_vod_cache_back_buffer_zeroed_done")
+        val settings = withTimeout(10_000L) {
+            factory.get(2, "player_settings").data.first { it[migrated] == true }
+        }
+        assertEquals("keep", settings[otherSetting])
     }
 }

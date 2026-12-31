@@ -17,11 +17,17 @@ internal class DownloadControl {
     val state = phase.asStateFlow()
     private val signal = Semaphore(0)
 
+    @Volatile var resumptions = 0
+        private set
+
     fun pause() = phase.compareAndSet(TransferPhase.PAUSABLE, TransferPhase.PAUSING)
 
     fun resume() {
         if (phase.compareAndSet(TransferPhase.PAUSED, TransferPhase.RESUMING) ||
-            phase.compareAndSet(TransferPhase.INTERRUPTED, TransferPhase.RESUMING)) signal.release()
+            phase.compareAndSet(TransferPhase.INTERRUPTED, TransferPhase.RESUMING)) {
+            resumptions++
+            signal.release()
+        }
     }
 
     fun cancelWait() = signal.release()
@@ -118,13 +124,19 @@ internal class DownloadInput(
 internal class DownloadRate {
     private var start = -1L
     private var bytesAtStart = 0L
+    private var lastPass = 0
     var bytesPerSecond = 0L
         private set
     fun reset() {
         start = -1L
         bytesPerSecond = 0L
     }
-    fun update(now: Long, bytes: Long): Long {
+    fun update(now: Long, bytes: Long, pass: Int = 0): Long {
+        // Progress is throttled. A pause and a resume can occur between two samples.
+        if (lastPass != pass) {
+            lastPass = pass
+            reset()
+        }
         if (start < 0 || now < start || bytes < bytesAtStart) {
             bytesAtStart = bytes
             start = now

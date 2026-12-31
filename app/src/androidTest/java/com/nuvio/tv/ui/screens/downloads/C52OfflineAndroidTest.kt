@@ -24,6 +24,40 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class C52OfflineAndroidTest {
     @get:Rule val rule = createComposeRule()
+    @Test fun downloadControlsFilterAndSortWithoutChangingFiles() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val dir = File(inst.targetContext.cacheDir,"filter-${System.nanoTime()}")
+        val store = LocalVideos(dir, LiveScope(1,"fixture","test",0))
+        val mounted = mutableStateOf(true)
+        fun click(label: String) {
+            rule.waitUntil(10_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+            val button = rule.onNodeWithText(label)
+            button.performSemanticsAction(SemanticsActions.RequestFocus)
+            button.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+            rule.waitForIdle()
+        }
+        try {
+            fun save(name: String, bytes: Int) = store.save(name, bytes.toLong(),
+                ByteArray(bytes).also { "ftyp".toByteArray().copyInto(it, 4) }.inputStream(), {}, { _, _ -> })
+            val first = save("Vídeo maior", 2048)
+            first.remember(75_000L)
+            val second = save("Vídeo novo", 1024)
+            rule.setContent { if (mounted.value) OfflineShelf(store, {}) }
+            click("Em andamento (1)")
+            rule.onNodeWithText("Vídeo maior").assertExists()
+            rule.onNodeWithText("Vídeo novo").assertDoesNotExist()
+            click("Mostrar todos")
+            click("Maiores primeiro")
+            rule.onNodeWithText("Mais recentes").assertExists()
+            rule.onNodeWithText("Vídeo maior").assertExists()
+            assertEquals(setOf(first, second), store.list().toSet())
+            assertEquals(75_000L, first.position())
+        } finally {
+            mounted.value = false
+            rule.waitForIdle()
+            dir.deleteRecursively()
+        }
+    }
 
     @Test fun savedVideoCanRestartFromTheBeginningUsingTheRemote() {
         val inst = InstrumentationRegistry.getInstrumentation()

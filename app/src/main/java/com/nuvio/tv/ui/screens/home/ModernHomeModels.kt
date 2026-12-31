@@ -200,6 +200,8 @@ class ModernCarouselRowBuildCache {
     var upcomingUseLandscapePosters: Boolean = false
     var upcomingShowImdbRatings: Boolean = true
     var upcomingRow: HeroCarouselRow? = null
+    // Only the waiting rows of the latest presentation, keyed by the complete source.
+    internal var placeholderRows: Map<HomeRow.PlaceholderCatalog, HeroCarouselRow> = emptyMap()
     internal val catalogRows = java.util.concurrent.ConcurrentHashMap<String, ModernCatalogRowBuildCacheEntry>()
     internal val collectionRows = java.util.concurrent.ConcurrentHashMap<String, ModernCollectionRowBuildCacheEntry>()
 }

@@ -132,12 +132,8 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
         LaunchedEffect(transfer) {
             try {
                 val meter = DownloadRate()
-                var previous = transfer.control.state.value
                 val video = transfer.download(store,title,stream,current) { bytes,total ->
-                    val state = transfer.control.state.value
-                    if (state != previous) meter.reset()
-                    previous = state
-                    speed = meter.update(android.os.SystemClock.elapsedRealtime(), bytes)
+                    speed = meter.update(android.os.SystemClock.elapsedRealtime(), bytes, transfer.control.resumptions)
                     progress = bytes to total
                 }
                 result = "Salvo em Biblioteca › Downloads  ·  " + size(video.bytes)
@@ -219,8 +215,10 @@ internal fun OfflineShelf(store: LocalVideos, close: () -> Unit, onFrame: (() ->
     var remove by remember { mutableStateOf<LocalVideo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val tasks = rememberCoroutineScope()
-    val files by produceState<List<LocalVideo>?>(null,store,refresh) {
-        value = withContext(Dispatchers.IO) { store.list() }
+    var inProgress by remember(store) { mutableStateOf(false) }
+    var largestFirst by remember(store) { mutableStateOf(false) }
+    val files by produceState<DownloadShelf?>(null,store,refresh) {
+        value = withContext(Dispatchers.IO) { store.shelf() }
     }
     var startOver by remember { mutableStateOf(false) }
     val selected = playing
@@ -234,7 +232,8 @@ internal fun OfflineShelf(store: LocalVideos, close: () -> Unit, onFrame: (() ->
             error = "Não foi possível reproduzir este arquivo na TV."
         })
         deleting != null -> Sheet("Remover o download?") {
-            Text(deleting.title, color = Color.White)
+            Text(deleting.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Espaço a liberar  ·  " + size(deleting.bytes), color = mint)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Action("Voltar") { remove = null }
                 Button(onClick = {
@@ -248,21 +247,37 @@ internal fun OfflineShelf(store: LocalVideos, close: () -> Unit, onFrame: (() ->
             }
         }
         else -> Sheet("Downloads") {
-            val list = files
-            if (list.isNullOrEmpty()) {
-                Text(if (list == null) "Lendo arquivos…" else
-                    "Para salvar um vídeo, abra as fontes de um filme ou episódio, escolha Baixar e selecione a fonte.",color = dim)
+            val shelf = files
+            val visible = remember(shelf, inProgress, largestFirst) {
+                shelf?.visible(inProgress, largestFirst).orEmpty()
+            }
+            if (shelf == null) {
+                Text("Lendo arquivos…", color = dim)
             } else {
-                Text("${list.size} na TV  ·  ${size(list.sumOf { it.bytes })}  ·  Reprodução local",color = mint)
+                Text("${shelf.rows.size} na TV  ·  ${size(shelf.usedBytes)} usados  ·  ${size(shelf.freeBytes)} livres", color = mint)
             }
             error?.let { Text(it, color = dim) }
-            Action("Fechar",close)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Action("Fechar",close)
+                if (shelf != null && shelf.rows.isNotEmpty()) {
+                    Button(onClick = { inProgress = !inProgress }) {
+                        Text(if (inProgress) "Mostrar todos" else "Em andamento (${shelf.started})")
+                    }
+                    Button(onClick = { largestFirst = !largestFirst }) {
+                        Text(if (largestFirst) "Mais recentes" else "Maiores primeiro")
+                    }
+                }
+            }
+            if (shelf != null && visible.isEmpty()) {
+                Text(if (shelf.rows.isEmpty())
+                    "Para salvar um vídeo, abra as fontes de um filme ou episódio, escolha Baixar e selecione a fonte."
+                    else "Nenhum vídeo em andamento. Selecione Mostrar todos para voltar à lista completa.", color = dim)
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp),contentPadding = PaddingValues(10.dp)) {
-                items(list.orEmpty(),key = { it.folder.name }) { item ->
+                items(visible, key = { it.video.folder.name }) { row ->
+                    val item = row.video
+                    val position = row.positionMs
                     Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val position by produceState(0L, item, refresh) {
-                            value = withContext(Dispatchers.IO) { item.position() }
-                        }
                         Button(onClick = { startOver = false; playing = item; error = null }, modifier = Modifier.weight(1f)) {
                             Column {
                                 Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
