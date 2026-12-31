@@ -24,6 +24,36 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class C52OfflineAndroidTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun failedLocalPlaybackRefreshesTheVisibleShelf() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val dir = File(inst.targetContext.cacheDir, "missing-${System.nanoTime()}")
+        val store = LocalVideos(dir, LiveScope(1, "fixture", "test", 0))
+        val mounted = mutableStateOf(true)
+        try {
+            val bytes = ByteArray(2048).also { "ftyp".toByteArray().copyInto(it, 4) }
+            val video = store.save("Teste ausente", bytes.size.toLong(), bytes.inputStream(), {}, { _, _ -> })
+            video.remember(75_000L)
+            rule.setContent { if (mounted.value) OfflineShelf(store, {}) }
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Do início").fetchSemanticsNodes().isNotEmpty() }
+            // Reproduce a file going away after the shelf snapshot but before opening.
+            assertTrue(store.remove(video))
+            val item = rule.onNodeWithText(video.title)
+            item.performSemanticsAction(SemanticsActions.RequestFocus)
+            item.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+            rule.waitUntil(30_000) {
+                rule.onAllNodesWithText("Não foi possível reproduzir este arquivo na TV.").fetchSemanticsNodes().isNotEmpty() &&
+                    rule.onAllNodesWithText(video.title).fetchSemanticsNodes().isEmpty()
+            }
+            rule.onNodeWithText("Do início").assertDoesNotExist()
+            rule.onNodeWithText("Fechar").assertIsFocused()
+        } finally {
+            mounted.value = false
+            rule.waitForIdle()
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun downloadControlsFilterAndSortWithoutChangingFiles() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val dir = File(inst.targetContext.cacheDir,"filter-${System.nanoTime()}")

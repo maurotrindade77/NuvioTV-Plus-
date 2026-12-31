@@ -228,6 +228,8 @@ internal fun OfflineShelf(store: LocalVideos, close: () -> Unit, onFrame: (() ->
             refresh++
             playing = null
         }, {
+            // The file may have disappeared or the player saved a newer position.
+            refresh++
             playing = null
             error = "Não foi possível reproduzir este arquivo na TV."
         })
