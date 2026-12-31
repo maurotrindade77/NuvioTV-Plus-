@@ -1,0 +1,73 @@
+{
+  "Debug": {
+    "C52": 4453,
+    "C53": 4480,
+    "new": 27,
+    "newMethods": [
+      "refusesEntireResponse",
+      "interruptedWaitsForRemoteAndResumesOnce",
+      "weakOrMissingValidatorsNeverOfferResume",
+      "rejectsDifferentTotalOrEnd",
+      "pauseAndContinueWithExplicitChoice",
+      "estimateExcludesStartupAndResetsAfterPause",
+      "rejectsOverlappingPartOrGap",
+      "refusesChangedFile",
+      "cancellingDoesNotReopenConnection",
+      "refusesDifferentTarget",
+      "explicitProbeCanBeTheFirstActionAfterSilentReturn",
+      "offlineDiagnosticSharesTheLookupLimitEvenWhenReadingConnectivityFails",
+      "stalePositiveReadCannotUndoMoreRecentNetworkLoss",
+      "finishCannotBeOverwrittenByDisposalOrPause",
+      "failureToWritePreservesPreviousBookmark",
+      "checkpointAndPauseWriteOffPlayerThreadAndAreVisibleImmediately",
+      "readsC52AndIgnoresTornOrMalformedRecords",
+      "multiplePlayersForSameFileOnlyNewestCanAdvancePosition",
+      "removedFilesAndProfilesStayRemovedWithQueuedWrites",
+      "rapidSeekBackWinsOverEarlierHighPositionAndLateCallbacks",
+      "missedSignalAndFailedReadDoNotSpendAnOfflineRetry",
+      "snapshotCannotCrashThePlayerOnTransientSystemFailure",
+      "deniedPermissionKeepsOriginalNoMonitorBehavior",
+      "failedCapabilitiesAreRecheckedOnCurrentRouteNotStaleWifi",
+      "unavailableInitialSnapshotDoesNotImmediatelyReopenWhileOffline",
+      "snapshotPropagatesCancellation",
+      "pauseDuringFailedNetworkReadCancelsTheRecheck"
+    ]
+  },
+  "Release": {
+    "C52": 1084,
+    "C53": 1111,
+    "new": 27,
+    "newMethods": [
+      "refusesEntireResponse",
+      "interruptedWaitsForRemoteAndResumesOnce",
+      "weakOrMissingValidatorsNeverOfferResume",
+      "rejectsDifferentTotalOrEnd",
+      "pauseAndContinueWithExplicitChoice",
+      "estimateExcludesStartupAndResetsAfterPause",
+      "rejectsOverlappingPartOrGap",
+      "refusesChangedFile",
+      "cancellingDoesNotReopenConnection",
+      "refusesDifferentTarget",
+      "explicitProbeCanBeTheFirstActionAfterSilentReturn",
+      "offlineDiagnosticSharesTheLookupLimitEvenWhenReadingConnectivityFails",
+      "stalePositiveReadCannotUndoMoreRecentNetworkLoss",
+      "finishCannotBeOverwrittenByDisposalOrPause",
+      "failureToWritePreservesPreviousBookmark",
+      "checkpointAndPauseWriteOffPlayerThreadAndAreVisibleImmediately",
+      "readsC52AndIgnoresTornOrMalformedRecords",
+      "multiplePlayersForSameFileOnlyNewestCanAdvancePosition",
+      "removedFilesAndProfilesStayRemovedWithQueuedWrites",
+      "rapidSeekBackWinsOverEarlierHighPositionAndLateCallbacks",
+      "missedSignalAndFailedReadDoNotSpendAnOfflineRetry",
+      "snapshotCannotCrashThePlayerOnTransientSystemFailure",
+      "deniedPermissionKeepsOriginalNoMonitorBehavior",
+      "failedCapabilitiesAreRecheckedOnCurrentRouteNotStaleWifi",
+      "unavailableInitialSnapshotDoesNotImmediatelyReopenWhileOffline",
+      "snapshotPropagatesCancellation",
+      "pauseDuringFailedNetworkReadCancelsTheRecheck"
+    ]
+  },
+  "skipped": [
+    "live test real extensionless debrid MP4 URL detects frame rate"
+  ]
+}
