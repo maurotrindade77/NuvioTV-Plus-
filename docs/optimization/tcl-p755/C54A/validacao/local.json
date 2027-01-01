@@ -1,0 +1,13 @@
+{
+  "C52DownloadsTest": 8,
+  "C53BookmarkTest": 7,
+  "C53TransferTest": 10,
+  "C54DownloadSourceTest": 5,
+  "C54DownloadsTest": 6,
+  "C54HomeTest": 4,
+  "C54HttpDownloadTest": 7,
+  "C54PlaybackTest": 5,
+  "C54RangeDownloadTest": 8,
+  "C54StreamTest": 5,
+  "ProfileDiagnosticsResetTest": 1
+}

@@ -1,0 +1,636 @@
+{
+  "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+  "tree": "ac4e55d4e50ee8747c090066cf0aa53f55f5c774",
+  "control": "e42a42419c8b2fc77e80ac632ba3d690e9a0b3f8",
+  "physical_validation": false,
+  "build_run": 53177078251,
+  "jvm": {
+    "Debug": {
+      "tests": 4521,
+      "passed": 4520,
+      "skipped": [
+        [
+          "FrameRateUtilsAfrTest",
+          "live test real extensionless debrid MP4 URL detects frame rate"
+        ]
+      ],
+      "failures": 0,
+      "errors": 0,
+      "xml_sha256": "4863630ae41e87ffc92a6d33c910eb46bb9a9d55ac2a340883eec7f5a204b077",
+      "directed": {
+        "C54DownloadsTest": [
+          "cancelBeforeFirstFlushCleansPartial",
+          "completedAndDeletedVideosLeaveContinueFilterAfterRefresh",
+          "meterDropsPausedTimeEvenWhenBothSamplesArePausable",
+          "pendingBytesStillCountAgainstFreeSpace",
+          "shortReadsNeverChangeOutputOnBlockBoundaries",
+          "sortingAndFilteringPreserveOriginalOrderAndAccount"
+        ],
+        "C54HttpDownloadTest": [
+          "aTextErrorReturnedAsASuccessfulSegmentCannotPublishAVideo",
+          "continuationReusesValidatorOnlyForTheVerifiedCdnUrl",
+          "initialHttpRequiresApprovalBeforeContactingServer",
+          "invalidMediaErrorAndRevocationNeverLeavePartialFile",
+          "staticPackageUsesTotalBytesAndEntryLengthForLocalProgress",
+          "unknownLengthAndExtensionlessRedirectUseActualSizeAndNoPrivateHeaders",
+          "unsizedMediaStillHonorsStorageReserve"
+        ],
+        "C54RangeDownloadTest": [
+          "cappedServerNeedsOnlyOneGetPerSliceAndNoProbe",
+          "completeSingleRangeNeedsNoValidatorOrFileExtension",
+          "continuationsMustBeContiguousAndBelongToSameResource",
+          "fullChunkedResponseWithUnknownLengthNeedsNoProbe",
+          "profileChangePreventsTheNextAutomaticRequest",
+          "rejectAmbiguousBoundsBeforeAskingForMore",
+          "requireExactBodyEvenWithoutContentLength",
+          "smallOrUnconfirmedSlicesNeverAmplifyRequests"
+        ],
+        "ProfileDiagnosticsResetTest": [
+          "onlyTheActiveProfileIsClearedIncludingLegacyRowsAndLateAttempts"
+        ],
+        "C54HomeTest": [
+          "loadedRowsReplaceAllWaitingIdentities",
+          "rowMotionAndSuffixChangesRefreshOnlyTheContainer",
+          "sameSourceKeepsSkeletonsAndTheirFocusIndexes",
+          "stableRowKeyAloneCannotShareAcrossProvidersOrCatalogs"
+        ],
+        "C54PlaybackTest": [
+          "addonTicksAvoidEmptyTrackRefreshAndNullSnapshots",
+          "lateRegistrationIsDiscoveredAndSnapshotsKeepTheirCadence",
+          "stoppedSessionLeavesNoStaleSubtitleEvenIfFlagAlreadyCleared",
+          "switchBackToAddonStopsServerAndClearsTracksOnce",
+          "switchingServersReplacesTracksWithoutLosingFinalSnapshot"
+        ],
+        "C54DownloadSourceTest": [
+          "confirmedSourceResolvesOnlyItsEpisodeAndDoesNotCarryAddonHeaders",
+          "directAndUnsupportedEntriesNeverInvokeTheProvider",
+          "initialSelectorAcceptsCustomTypesAndEpisodesButNotLiveOrSharedRoutes",
+          "providerCancellationIsPropagated",
+          "staleOwnerAndUnavailableProviderCannotStartATransfer"
+        ],
+        "C54StreamTest": [
+          "duplicateOccurrencesAreConsumedOnceAndInOrder",
+          "earlierAndInterleavedResultsKeepFocusAndUseFreshObjectsAcrossPages",
+          "exactMatchCannotBeStolenByAnEarlierReplacement",
+          "removalAndReinsertionDoNotRecycleRetiredIds",
+          "replacementsUseStableIdentityEvenWhenSomeRowsMove"
+        ]
+      },
+      "C54A": 20,
+      "control_passed": 4500,
+      "changed_http_policy_case": [
+        [
+          "C52DownloadsTest",
+          "acceptsOnlyDirectSignedOrPublicHttpsFiles"
+        ],
+        [
+          "C52DownloadsTest",
+          "recognizesHttpAndHttpsCandidatesWithoutTrustingTheSuffix"
+        ]
+      ],
+      "preserved_methods": 4499
+    },
+    "Release": {
+      "tests": 1151,
+      "passed": 1151,
+      "skipped": [],
+      "failures": 0,
+      "errors": 0,
+      "xml_sha256": "651523a363f491709cc63664eef1fd55bb31380a874878f24cf2e264935528e9",
+      "directed": {
+        "C54DownloadsTest": [
+          "cancelBeforeFirstFlushCleansPartial",
+          "completedAndDeletedVideosLeaveContinueFilterAfterRefresh",
+          "meterDropsPausedTimeEvenWhenBothSamplesArePausable",
+          "pendingBytesStillCountAgainstFreeSpace",
+          "shortReadsNeverChangeOutputOnBlockBoundaries",
+          "sortingAndFilteringPreserveOriginalOrderAndAccount"
+        ],
+        "C54HttpDownloadTest": [
+          "aTextErrorReturnedAsASuccessfulSegmentCannotPublishAVideo",
+          "continuationReusesValidatorOnlyForTheVerifiedCdnUrl",
+          "initialHttpRequiresApprovalBeforeContactingServer",
+          "invalidMediaErrorAndRevocationNeverLeavePartialFile",
+          "staticPackageUsesTotalBytesAndEntryLengthForLocalProgress",
+          "unknownLengthAndExtensionlessRedirectUseActualSizeAndNoPrivateHeaders",
+          "unsizedMediaStillHonorsStorageReserve"
+        ],
+        "C54RangeDownloadTest": [
+          "cappedServerNeedsOnlyOneGetPerSliceAndNoProbe",
+          "completeSingleRangeNeedsNoValidatorOrFileExtension",
+          "continuationsMustBeContiguousAndBelongToSameResource",
+          "fullChunkedResponseWithUnknownLengthNeedsNoProbe",
+          "profileChangePreventsTheNextAutomaticRequest",
+          "rejectAmbiguousBoundsBeforeAskingForMore",
+          "requireExactBodyEvenWithoutContentLength",
+          "smallOrUnconfirmedSlicesNeverAmplifyRequests"
+        ],
+        "ProfileDiagnosticsResetTest": [
+          "onlyTheActiveProfileIsClearedIncludingLegacyRowsAndLateAttempts"
+        ],
+        "C54HomeTest": [
+          "loadedRowsReplaceAllWaitingIdentities",
+          "rowMotionAndSuffixChangesRefreshOnlyTheContainer",
+          "sameSourceKeepsSkeletonsAndTheirFocusIndexes",
+          "stableRowKeyAloneCannotShareAcrossProvidersOrCatalogs"
+        ],
+        "C54PlaybackTest": [
+          "addonTicksAvoidEmptyTrackRefreshAndNullSnapshots",
+          "lateRegistrationIsDiscoveredAndSnapshotsKeepTheirCadence",
+          "stoppedSessionLeavesNoStaleSubtitleEvenIfFlagAlreadyCleared",
+          "switchBackToAddonStopsServerAndClearsTracksOnce",
+          "switchingServersReplacesTracksWithoutLosingFinalSnapshot"
+        ],
+        "C54DownloadSourceTest": [
+          "confirmedSourceResolvesOnlyItsEpisodeAndDoesNotCarryAddonHeaders",
+          "directAndUnsupportedEntriesNeverInvokeTheProvider",
+          "initialSelectorAcceptsCustomTypesAndEpisodesButNotLiveOrSharedRoutes",
+          "providerCancellationIsPropagated",
+          "staleOwnerAndUnavailableProviderCannotStartATransfer"
+        ],
+        "C54StreamTest": [
+          "duplicateOccurrencesAreConsumedOnceAndInOrder",
+          "earlierAndInterleavedResultsKeepFocusAndUseFreshObjectsAcrossPages",
+          "exactMatchCannotBeStolenByAnEarlierReplacement",
+          "removalAndReinsertionDoNotRecycleRetiredIds",
+          "replacementsUseStableIdentityEvenWhenSomeRowsMove"
+        ]
+      },
+      "C54A": 20,
+      "control_passed": 1131,
+      "changed_http_policy_case": [
+        [
+          "C52DownloadsTest",
+          "acceptsOnlyDirectSignedOrPublicHttpsFiles"
+        ],
+        [
+          "C52DownloadsTest",
+          "recognizesHttpAndHttpsCandidatesWithoutTrustingTheSuffix"
+        ]
+      ],
+      "preserved_methods": 1130
+    }
+  },
+  "android_run": 53177062969,
+  "android_revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+  "android_tree": "ac4e55d4e50ee8747c090066cf0aa53f55f5c774",
+  "android": {
+    "api": 36,
+    "abi": "x86_64",
+    "variant": "FullDebug",
+    "main_passed": 121,
+    "main": {
+      "suite": {
+        "tests": 113,
+        "passed": 113,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "e2539cd0db5e2cac5fe8223fd6c0b1059a1e615af58e7949d1288e351cac198d",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f"
+      },
+      "toggle-C": {
+        "tests": 1,
+        "passed": 1,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "0beb33b8438172fd3cd1647dadd176e8c215dec61e7e4c567a92c13cf636b897",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f"
+      },
+      "panel1080": {
+        "tests": 4,
+        "passed": 4,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "921486810e7e43d1e0f4ec14fe520e36c44127ec4b21e6b879710f73ac44658d",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f"
+      },
+      "panel720": {
+        "tests": 1,
+        "passed": 1,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "a5a73c497b721c0781b46fe13e8575686ea3f23d4285f76cb20a86937d530a37",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f"
+      },
+      "panel-large-1080": {
+        "tests": 1,
+        "passed": 1,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "d830d4696dc0a8d70e4cab93756d737bcaaee9480c2601d5615774eb049fb749",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f"
+      },
+      "panel-large-720": {
+        "tests": 1,
+        "passed": 1,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "a9dc427c38e03deb95457dc662736bc59128230849130f1a01ebb1a11780821f",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f"
+      }
+    },
+    "downloads": [
+      "failedLocalPlaybackRefreshesTheVisibleShelf",
+      "privateCopySurvivesReopenAndRendersWithOnlyLocalData",
+      "downloadControlsFilterAndSortWithoutChangingFiles",
+      "savedVideoCanRestartFromTheBeginningUsingTheRemote"
+    ],
+    "media_tests": [
+      "staticDashRendersAfterSourceShutdown",
+      "recognizesAudioOnlyPcmWithoutAFileSuffix",
+      "acceptsVideoWithoutExtensionAndRejectsItsHeaderAlone",
+      "hlsMasterChoosesHighestBandwidthAndRendersOffline",
+      "chunkedHttpVideoRendersAfterSourceShutdown",
+      "rejectsErrorResponsesAndPlaylistsAsStandaloneMedia",
+      "finiteHlsRendersAfterSourceShutdown",
+      "rejectsOngoingAndEncryptedPlaylistsAndRemovesPartialPackages"
+    ],
+    "additional": {
+      "panel-selector-720-standard": {
+        "tests": 6,
+        "passed": 6,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "605db6d4e9e6655aca093c6bb643c31cd30fae75f6636ba156dd24018ca2328c",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+        "png": 21
+      },
+      "panel-selector-720-large": {
+        "tests": 6,
+        "passed": 6,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "2aecfb238d924a53690d0be3f17f816f0c90035ea8bcf725e8c8081073d401fa",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+        "png": 21
+      },
+      "panel-selector-720-standard-rtl": {
+        "tests": 6,
+        "passed": 6,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "3d1272a40d275d4707ac9869db435e61f86557882e3ab6abb2702037a431f44c",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+        "png": 21
+      },
+      "panel-selector-720-large-rtl": {
+        "tests": 6,
+        "passed": 6,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "b4b4080813b6580d82b5bd5ca2bda651209537a2ed548c05d1c9c3a318ad10b4",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+        "png": 21
+      },
+      "panel-selector-1080-standard": {
+        "tests": 6,
+        "passed": 6,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "f7ec968790186b1e436760cd6b24957292ab3a4e2f3a8b3b3c4180eddd0f2006",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+        "png": 21
+      },
+      "panel-selector-1080-large": {
+        "tests": 6,
+        "passed": 6,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "97228931e24768678da099a6d4b9ed943339f732fc12672c35fad1a6fa967c5c",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+        "png": 21
+      },
+      "panel-selector-1080-standard-rtl": {
+        "tests": 6,
+        "passed": 6,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "b458e888c5b5b611a8992bfec1fd46b9fa33c7cb9077c1fdaf0cf675aea75fce",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+        "png": 21
+      },
+      "panel-selector-1080-large-rtl": {
+        "tests": 6,
+        "passed": 6,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "7a8d641f3840005eb5f314dace2504d2fba8517fcbda9066b1dfa47c41eca942",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f",
+        "png": 21
+      },
+      "navigation-A": {
+        "tests": 2,
+        "passed": 2,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "32cca8d4e6a91fabfe41e7a807f926b0ceab21d68c306adc57db40b2617dbf93",
+        "revision": "e42a42419c8b2fc77e80ac632ba3d690e9a0b3f8"
+      },
+      "navigation-C": {
+        "tests": 2,
+        "passed": 2,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "17188063d9def71e9bfc67d08dd65ee50046a3afd8114c0a0b4ea6e5179e00f5",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f"
+      },
+      "navigation-D": {
+        "tests": 2,
+        "passed": 2,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "753cc8098cb1d21ebdb4e008fe9bbff46a30113f6975fb23348ab2529e5b5d39",
+        "revision": "b3e2fb76cd5662d1f36f088ed7927a6461b13a9f"
+      },
+      "navigation-B": {
+        "tests": 2,
+        "passed": 2,
+        "skipped": [],
+        "failures": 0,
+        "errors": 0,
+        "xml_sha256": "b12760e956c4b80523998daf425512df4a7eb15a178b3cd61063f6f116ac6466",
+        "revision": "e42a42419c8b2fc77e80ac632ba3d690e9a0b3f8"
+      }
+    },
+    "range": [
+      {
+        "round": 1,
+        "version": "C54",
+        "elapsedMs": 6108,
+        "direct": "false",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 1,
+        "version": "C54",
+        "elapsedMs": 6114,
+        "direct": "true",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 2,
+        "version": "C54A",
+        "elapsedMs": 6107,
+        "direct": "false",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 2,
+        "version": "C54A",
+        "elapsedMs": 6114,
+        "direct": "true",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 3,
+        "version": "C54A",
+        "elapsedMs": 6107,
+        "direct": "false",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 3,
+        "version": "C54A",
+        "elapsedMs": 6114,
+        "direct": "true",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 4,
+        "version": "C54",
+        "elapsedMs": 6108,
+        "direct": "false",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 4,
+        "version": "C54",
+        "elapsedMs": 6114,
+        "direct": "true",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 5,
+        "version": "C54",
+        "elapsedMs": 6107,
+        "direct": "false",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 5,
+        "version": "C54",
+        "elapsedMs": 6112,
+        "direct": "true",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 6,
+        "version": "C54A",
+        "elapsedMs": 6108,
+        "direct": "false",
+        "bytes": 4096,
+        "requests": 2
+      },
+      {
+        "round": 6,
+        "version": "C54A",
+        "elapsedMs": 6114,
+        "direct": "true",
+        "bytes": 4096,
+        "requests": 2
+      }
+    ],
+    "vod": {
+      "C54": [
+        {
+          "version": "C54",
+          "scenario": "direct",
+          "errors": 0,
+          "origin": 152338,
+          "target": 142138,
+          "firstScheduledVideoUs": 142000000,
+          "play": 143078,
+          "elapsed_ms": 1364,
+          "http502": 0,
+          "saved": 142441,
+          "reopenedMs": 143669
+        },
+        {
+          "version": "C54",
+          "scenario": "transient",
+          "errors": 0,
+          "origin": 152297,
+          "target": 142138,
+          "firstScheduledVideoUs": 142000000,
+          "play": 143049,
+          "elapsed_ms": 1681,
+          "http502": 1,
+          "saved": 142092,
+          "reopenedMs": 143666
+        }
+      ],
+      "C54A": [
+        {
+          "version": "C54A",
+          "scenario": "direct",
+          "errors": 0,
+          "origin": 152341,
+          "target": 142138,
+          "firstScheduledVideoUs": 142000000,
+          "play": 143004,
+          "elapsed_ms": 1510,
+          "http502": 0,
+          "saved": 142223,
+          "reopenedMs": 143546
+        },
+        {
+          "version": "C54A",
+          "scenario": "transient",
+          "errors": 0,
+          "origin": 152416,
+          "target": 142138,
+          "firstScheduledVideoUs": 142000000,
+          "play": 143067,
+          "elapsed_ms": 1739,
+          "http502": 1,
+          "saved": 142059,
+          "reopenedMs": 143754
+        }
+      ],
+      "suite": [
+        {
+          "version": "C54A",
+          "scenario": "persistent",
+          "errors": 2,
+          "origin": 152303,
+          "target": 142138,
+          "pendingMs": 142000,
+          "video": 13,
+          "audio": 54,
+          "rebuilt": true,
+          "play": 143056,
+          "elapsed_ms": 23884,
+          "http502": 6,
+          "saved": 142000,
+          "reopenedMs": 143353
+        },
+        {
+          "version": "C54A",
+          "scenario": "direct",
+          "errors": 0,
+          "origin": 152309,
+          "target": 142138,
+          "firstScheduledVideoUs": 142000000,
+          "play": 143003,
+          "elapsed_ms": 1430,
+          "http502": 0,
+          "saved": 142295,
+          "reopenedMs": 143635
+        },
+        {
+          "version": "C54A",
+          "scenario": "transient",
+          "errors": 0,
+          "origin": 152317,
+          "target": 142138,
+          "firstScheduledVideoUs": 142000000,
+          "play": 143084,
+          "elapsed_ms": 1593,
+          "http502": 1,
+          "saved": 142225,
+          "reopenedMs": 143674
+        }
+      ]
+    },
+    "migrations": {
+      "upgrade-ASK-true": {
+        "readiness_ms": 7063,
+        "debug_sha256": {
+          "seed": "70fe30e3f9fec94549b8be3d09cb69967dc757aed910e2412d90783f7d39c92e",
+          "update": "ce3dadb7ebf504c6b29625478520ce8e51e55f44ab15c1ae82b0f926451957e5",
+          "reopen": "ce3dadb7ebf504c6b29625478520ce8e51e55f44ab15c1ae82b0f926451957e5",
+          "restart": "ce3dadb7ebf504c6b29625478520ce8e51e55f44ab15c1ae82b0f926451957e5"
+        },
+        "passed": true
+      },
+      "upgrade-ASK-false": {
+        "readiness_ms": 6967,
+        "debug_sha256": {
+          "seed": "065b5ece8da74033e00d44e059cac35db2e770fd5833c3417f9e2d23e76fb6a4",
+          "update": "2a7c18d1f8800f603fba8409ea7f57f2127c34e3ff6c9490cdd616b794369f6c",
+          "reopen": "2a7c18d1f8800f603fba8409ea7f57f2127c34e3ff6c9490cdd616b794369f6c",
+          "restart": "2a7c18d1f8800f603fba8409ea7f57f2127c34e3ff6c9490cdd616b794369f6c"
+        },
+        "passed": true
+      },
+      "upgrade-ALLOW-true": {
+        "readiness_ms": 6822,
+        "debug_sha256": {
+          "seed": "43899df7a8cfec37c41c309a4db29c5ddb9a072911b5da70ce7803b42be5d82c",
+          "update": "16c9c20f2d3c80d63834a8095a9797858d973511dfe3ae4a49acae0af8bf6a58",
+          "reopen": "16c9c20f2d3c80d63834a8095a9797858d973511dfe3ae4a49acae0af8bf6a58",
+          "restart": "16c9c20f2d3c80d63834a8095a9797858d973511dfe3ae4a49acae0af8bf6a58"
+        },
+        "passed": true
+      },
+      "upgrade-ALLOW-false": {
+        "readiness_ms": 6657,
+        "debug_sha256": {
+          "seed": "12e345c8958c14480ff562d3dfa435c30a754d8108db271404d7a6a6d3b46ba9",
+          "update": "09620e529b6e1b347532489c0ce8187147027e6eb95aea50a37d91fe77bc9de4",
+          "reopen": "09620e529b6e1b347532489c0ce8187147027e6eb95aea50a37d91fe77bc9de4",
+          "restart": "09620e529b6e1b347532489c0ce8187147027e6eb95aea50a37d91fe77bc9de4"
+        },
+        "passed": true
+      },
+      "upgrade-BLOCK-true": {
+        "readiness_ms": 6776,
+        "debug_sha256": {
+          "seed": "928c208564edae3dddcc135f4fb42d141cef068520553bc5ab495898542f242f",
+          "update": "c9901fc82e1905629d2d5d9946feabecdc530861019a955932c3e62a07fdc1c2",
+          "reopen": "c9901fc82e1905629d2d5d9946feabecdc530861019a955932c3e62a07fdc1c2",
+          "restart": "c9901fc82e1905629d2d5d9946feabecdc530861019a955932c3e62a07fdc1c2"
+        },
+        "passed": true
+      },
+      "upgrade-BLOCK-false": {
+        "readiness_ms": 6844,
+        "debug_sha256": {
+          "seed": "2fb65942c517af9eabf9230fd3b6886286bd0905d2fba98c581beaca5348048a",
+          "update": "6c2eae960fe46b828245e7dccf5d78771a586404e90cb0cafec5a96ddaf5e771",
+          "reopen": "6c2eae960fe46b828245e7dccf5d78771a586404e90cb0cafec5a96ddaf5e771",
+          "restart": "6c2eae960fe46b828245e7dccf5d78771a586404e90cb0cafec5a96ddaf5e771"
+        },
+        "passed": true
+      }
+    },
+    "media_index_sha256": "1416121975c4828c5ccde4356c122916bcf2a4da841d102dbac7544bddd5d84b"
+  }
+}
