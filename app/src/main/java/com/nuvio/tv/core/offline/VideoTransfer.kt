@@ -7,6 +7,7 @@ import com.nuvio.tv.core.network.bindMediaOrigin
 import com.nuvio.tv.core.network.followPlaybackRedirects
 import com.nuvio.tv.core.network.isHttpAuthorizationBlock
 import com.nuvio.tv.core.network.publicMediaHeaders
+import com.nuvio.tv.core.network.sameOrigin
 import com.nuvio.tv.core.network.withAppDns
 import com.nuvio.tv.domain.model.Stream
 import java.io.File
@@ -67,10 +68,11 @@ internal class VideoTransfer(
                 if (!chain.request().url.isHttps && !permit.authorizeHttp()) throw SaveFailure(SaveIssue.CONSENT)
                 chain.proceed(chain.request())
             }.build()
-        fun scoped(kind: String): OkHttpClient {
+        fun scoped(kind: String, origin: HttpUrl = url): OkHttpClient {
             val access = MediaHttpAccess(permit = permit, resource = kind)
+            val supplied = if (origin == url) headers else headers.filterKeys { it.trim().lowercase() in publicMediaHeaders }
             return base.newBuilder().followPlaybackRedirects(access)
-                .bindMediaOrigin(url, headers, httpAccess = access).build()
+                .bindMediaOrigin(origin, supplied, httpAccess = access).build()
         }
         var client = scoped("FILE")
         fun execute(request: Request): Response {
@@ -97,6 +99,11 @@ internal class VideoTransfer(
                 } else {
                     if (stream.declaredType?.lowercase() in setOf("live","tv","channel","iptv","radio") &&
                         response.body.contentLength() < 0) throw SaveFailure(SaveIssue.LIVE)
+                    // A continuation is sent directly to the verified final URL. Bind its
+                    // If-Range there without granting that CDN the source's credentials.
+                    // Any subsequent cross-origin redirect still strips the validator.
+                    val finalUrl = response.request.url
+                    if (!url.sameOrigin(finalUrl)) client = scoped("FILE", finalUrl)
                     DownloadInput(response, control, ::checkOwner, ::execute).use { input ->
                         store.save(title, input.total, input, ::checkOwner, progress, validate)
                     }

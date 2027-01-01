@@ -95,9 +95,7 @@ internal class OfflinePackage(
                 body.contentLength()
             }
             if (expected >= 0) room(expected)
-            val prefix = reply.peekBody(128).string().trimStart()
-            if (prefix.startsWith("<") || prefix.startsWith("{") || prefix.startsWith("#EXTM3U") ||
-                body.contentType()?.type == "image") invalidMedia()
+            if (body.contentType()?.type == "image" || !mediaPartPrefix(reply.peekBody(512).bytes())) invalidMedia()
             val input = body.byteStream()
             var size = 0L
             FileOutputStream(File(folder, name)).use { out ->
@@ -166,6 +164,8 @@ internal class OfflinePackage(
         if (!playlist.hasEndTag) liveMedia()
         if (playlist.protectionSchemes != null) protectedMedia()
         if (playlist.segments.isEmpty() || playlist.segments.size > 50_000) invalidMedia()
+        if (playlist.segments.any { it.drmInitData != null || it.fullSegmentEncryptionKeyUri != null })
+            protectedMedia()
         val init = mutableMapOf<Triple<String, Long, Long>, String>()
         fun copy(item: HlsMediaPlaylist.SegmentBase, map: Boolean): String {
             if (item.drmInitData != null || item.fullSegmentEncryptionKeyUri != null) protectedMedia()
@@ -203,4 +203,29 @@ internal class OfflinePackage(
         private val RANGE = Regex("""bytes (\d+)-(\d+)/(\d+)""", RegexOption.IGNORE_CASE)
         private val MEDIA_SUFFIXES = setOf("mp4","ts","m4s","m4a","m4v","aac","ac3","ec3","mp3","vtt","webvtt")
     }
+}
+
+// CDN errors can be status 200 with a video MIME type. Recognize the bytes,
+// independent of filename and MIME. The offline player still parses each track.
+private val isoBoxes = setOf("ftyp","styp","sidx","moof","moov","mdat","emsg","prft","free","skip","uuid")
+internal fun mediaPartPrefix(bytes: ByteArray): Boolean {
+    if (bytes.size < 4) return false
+    fun byte(i: Int) = bytes[i].toInt() and 255
+    if (bytes.size >= 8 && String(bytes,4,4,Charsets.US_ASCII) in isoBoxes) return true
+    // WebM initialization and clusters, ID3, AAC/MP3, AC-3 and AC-4.
+    if ((byte(0) == 0x1a && byte(1) == 0x45 && byte(2) == 0xdf && byte(3) == 0xa3) ||
+        (byte(0) == 0x1f && byte(1) == 0x43 && byte(2) == 0xb6 && byte(3) == 0x75) ||
+        (byte(0) == 0x49 && byte(1) == 0x44 && byte(2) == 0x33) ||
+        (byte(0) == 0xff && (byte(1) and 0xe0) == 0xe0) ||
+        (byte(0) == 0x0b && byte(1) == 0x77) ||
+        (byte(0) == 0xac && byte(1) in 0x40..0x41)) return true
+    // TS and M2TS may have a short prefix before the first sync byte.
+    for (offset in 0 until minOf(bytes.size, 188)) {
+        if (byte(offset) != 0x47) continue
+        for (stride in intArrayOf(188,192,204)) {
+            if (offset + stride < bytes.size && byte(offset + stride) == 0x47 &&
+                (offset + stride * 2 >= bytes.size || byte(offset + stride * 2) == 0x47)) return true
+        }
+    }
+    return bytes.toString(Charsets.UTF_8).trimStart('\uFEFF',' ','\t','\r','\n').startsWith("WEBVTT")
 }

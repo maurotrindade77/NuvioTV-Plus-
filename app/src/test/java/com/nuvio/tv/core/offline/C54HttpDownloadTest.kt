@@ -101,4 +101,44 @@ class C54HttpDownloadTest {
         assertTrue(store().remove(reopened))
         assertFalse(folder.root.walk().any { it.isFile })
     }
+
+    @Test fun continuationReusesValidatorOnlyForTheVerifiedCdnUrl() {
+        MockWebServer().use { entry -> MockWebServer().use { cdn ->
+            entry.enqueue(MockResponse().setResponseCode(307).setHeader("Location",cdn.url("/opaque")))
+            val split = 98_304
+            fun slice(start: Int, end: Int) = MockResponse().setResponseCode(206)
+                .setHeader("Content-Range","bytes $start-${end-1}/${body.size}")
+                .setHeader("ETag","\"asset\"")
+                .setBody(Buffer().write(body,start,end-start))
+            cdn.enqueue(slice(0,split))
+            cdn.enqueue(slice(split,body.size))
+            val raw = source(entry.url("/file").toString())
+            val item = runBlocking { transfer().download(store(),"test",raw,{true}) {_,_->} }
+            assertArrayEquals(body,item.file.readBytes())
+            assertEquals(1,entry.requestCount)
+            assertEquals(2,cdn.requestCount)
+            assertNull(cdn.takeRequest().getHeader("If-Range"))
+            val next = cdn.takeRequest()
+            assertEquals("bytes=$split-",next.getHeader("Range"))
+            assertEquals("\"asset\"",next.getHeader("If-Range"))
+            assertNull(next.getHeader("X-Provider"))
+            assertNull(next.getHeader("Authorization"))
+        } }
+    }
+
+    @Test fun aTextErrorReturnedAsASuccessfulSegmentCannotPublishAVideo() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type","video/mp2t").setBody("Access denied"))
+            val http = okhttp3.OkHttpClient()
+            val error = assertThrows(SaveFailure::class.java) {
+                store().saveAdaptive("video",{}) { tmp, room ->
+                    val pack = OfflinePackage(tmp, { http.newCall(it).execute() }, {}, room, {_,_->})
+                    val name = pack.part(server.url("/item.ts").toString(),0,-1,"ts")
+                    tmp.resolve("video.m3u8").also { it.writeText("#EXTM3U\n#EXTINF:8,\n$name\n#EXT-X-ENDLIST\n") }
+                }
+            }
+            assertEquals(SaveIssue.FORMAT,error.issue)
+            assertFalse(folder.root.walk().any { it.isFile || it.name.startsWith(".part-") })
+        }
+    }
 }
