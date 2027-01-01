@@ -11,7 +11,7 @@ import okhttp3.Response
 
 internal enum class TransferPhase { RUNNING, PAUSABLE, PAUSING, PAUSED, INTERRUPTED, RESUMING }
 
-/** One foreground download. Only an explicit OK on the TV may start a new request. */
+/** Only an explicit OK may resume a paused or interrupted foreground download. */
 internal class DownloadControl {
     private val phase = MutableStateFlow(TransferPhase.RUNNING)
     val state = phase.asStateFlow()
@@ -43,6 +43,55 @@ internal class DownloadControl {
     fun running() { phase.value = TransferPhase.RUNNING }
 }
 
+// A host may cap each response to an open-ended GET. Match the mobile transfer's
+// limits to avoid turning maliciously small ranges into an unbounded request loop.
+private const val MIN_NONFINAL_BYTES = 64L * 1024
+private const val MAX_RANGES = 4096
+private val byteRange = Regex("""bytes[ \t]+([0-9]+)-([0-9]+)/([0-9]+|\*)""", RegexOption.IGNORE_CASE)
+
+private fun invalidRange(): Nothing = throw SaveFailure(SaveIssue.CHANGED)
+
+private fun Response.strongTag() = headers.values("ETag").singleOrNull()?.takeIf { value ->
+    value.length in 3..512 && value.startsWith('"') && value.endsWith('"') &&
+        value.substring(1, value.lastIndex).all { it in '!'..'~' && it != '"' }
+}
+
+private data class DownloadSlice(val endExclusive: Long, val total: Long)
+
+private fun Response.slice(start: Long, knownTotal: Long? = null): DownloadSlice {
+    val lengths = headers.values("Content-Length")
+    val encodings = headers.values("Transfer-Encoding")
+    if (lengths.size > 1 || encodings.size > 1 ||
+        (encodings.isNotEmpty() && (lengths.isNotEmpty() || !encodings.single().equals("chunked", true))) ||
+        headers.values("Content-Encoding").any { !it.equals("identity", true) } ||
+        headers.values("Content-Type").size > 1
+    ) invalidRange()
+    val length = lengths.singleOrNull()?.let { raw ->
+        if (!raw.all { it in '0'..'9' }) invalidRange()
+        raw.toLongOrNull() ?: invalidRange()
+    } ?: body.contentLength()
+    if (length < -1L || (body.contentLength() >= 0 && body.contentLength() != length)) invalidRange()
+    if (code == 200 && start == 0L && header("Content-Range") == null) {
+        return DownloadSlice(length, length)
+    }
+    if (code != 206) invalidRange()
+    val type = header("Content-Type").orEmpty().substringBefore(';').trim().lowercase()
+    if (type.startsWith("multipart/") || type.startsWith("text/") || type.startsWith("image/") ||
+        "json" in type || "mpegurl" in type || "xml" in type
+    ) invalidRange()
+    val range = headers.values("Content-Range").singleOrNull()?.let { byteRange.matchEntire(it) }
+        ?.groupValues ?: invalidRange()
+    if (range[1].toLongOrNull() != start) invalidRange()
+    val last = range[2].toLongOrNull() ?: invalidRange()
+    // Only a previously measured size and a matching strong tag can resolve '*'.
+    val total = (if (range[3] == "*") knownTotal else range[3].toLongOrNull()) ?: invalidRange()
+    if (last < start || last >= total || (knownTotal != null && total != knownTotal)) invalidRange()
+    val bytes = last + 1 - start
+    if (length >= 0 && length != bytes) invalidRange()
+    if (last + 1 < total && (bytes < MIN_NONFINAL_BYTES || strongTag() == null)) invalidRange()
+    return DownloadSlice(last + 1, total)
+}
+
 // Keep the validator and URL in RAM for this transfer only. Never append data based
 // on a filename, a weak ETag, a timestamp, or an unverified 200 response.
 internal class DownloadInput(
@@ -53,11 +102,11 @@ internal class DownloadInput(
 ) : InputStream() {
     private var response = first
     private val url = first.request.url
-    private val total = first.body.contentLength()
-    private val tag = first.headers.values("ETag").singleOrNull()?.takeIf { value ->
-        value.length in 3..512 && value.startsWith('"') && value.endsWith('"') &&
-            value.substring(1, value.lastIndex).all { it in '!'..'~' && it != '"' } &&
-            first.header("Accept-Ranges")?.trim().equals("bytes",true)
+    private var slice = first.slice(0)
+    val total = slice.total
+    private var ranges = if (first.code == 206) 1 else 0
+    private val tag = first.strongTag()?.takeIf {
+        first.code == 206 || first.header("Accept-Ranges")?.trim().equals("bytes", true)
     }
     private var source = first.body.byteStream()
     private var received = 0L
@@ -69,7 +118,7 @@ internal class DownloadInput(
         return if (read(single,0,1) < 0) -1 else single[0].toInt() and 255
     }
 
-    private fun canContinue() = tag != null && remainingResumes > 0 && received >= 12 &&
+    private fun canContinue() = tag != null && remainingResumes > 0 && ranges < MAX_RANGES && received >= 12 &&
         received > lastResume && received < total
 
     override fun read(buffer: ByteArray, offset: Int, len: Int): Int {
@@ -86,11 +135,24 @@ internal class DownloadInput(
                 reopen()
                 continue
             }
-            if (bytes < 0 && canContinue()) {
-                reopen()
-                continue
+            if (bytes < 0) {
+                if (response.code == 206 && received != slice.endExclusive) invalidRange()
+                if (received == slice.endExclusive && received < total) {
+                    // The previous slice is complete, including EOF. This is the next
+                    // part of the same transfer, not a retry after a network failure.
+                    response.close()
+                    requestRange()
+                    continue
+                }
+                if (canContinue()) {
+                    reopen()
+                    continue
+                }
             }
-            if (bytes > 0) received += bytes
+            if (bytes > 0) {
+                if (slice.endExclusive >= 0 && bytes > slice.endExclusive - received) invalidRange()
+                received += bytes
+            }
             return bytes
         }
     }
@@ -101,21 +163,22 @@ internal class DownloadInput(
         control.awaitResume(checkOwner)
         remainingResumes--
         lastResume = received
+        requestRange()
+        control.running()
+    }
+
+    private fun requestRange() {
+        checkOwner()
+        if (ranges >= MAX_RANGES) invalidRange()
+        ranges++
         val request = Request.Builder().url(url)
             .header("Accept-Encoding","identity")
             .header("If-Range",checkNotNull(tag))
             .header("Range","bytes=$received-").build()
         response = open(request)
-        if (response.code != 206 || response.request.url != url ||
-            response.headers.values("ETag").singleOrNull() != tag ||
-            response.headers.values("Content-Range").singleOrNull() != "bytes $received-${total-1}/$total" ||
-            response.body.contentLength() != total-received ||
-            !response.header("Content-Encoding","identity").equals("identity",true) ||
-            response.body.contentType()?.type in setOf("image","text","audio")) {
-            throw SaveFailure(SaveIssue.CHANGED)
-        }
+        if (response.request.url != url || response.strongTag() != tag) invalidRange()
+        slice = response.slice(received, total)
         source = response.body.byteStream()
-        control.running()
     }
 
     override fun close() = response.close()

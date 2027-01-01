@@ -1417,6 +1417,15 @@ class StreamScreenViewModel @Inject constructor(
 
     fun abandonPendingUsenetPlayback() = pendingUsenetPlayback.release()
 
+    internal suspend fun resolveStreamForDownload(stream: Stream): Stream? {
+        val owner = profileManager.videoOwner()?.takeIf { it.profile == playbackProfileId } ?: return null
+        val generation = _uiState.value.sourceGeneration
+        return resolveDownloadSource(stream, season, episode, current = {
+            profileManager.videoOwner() == owner && _uiState.value.sourceGeneration == generation &&
+                partySource.value == null && sharedStream.value == null
+        }) { source, s, e -> directDebridResolver.resolveToPlayableStream(source, s, e) }
+    }
+
     suspend fun resolveStreamForPlayback(
         stream: Stream,
         saveLastLink: Boolean = true,

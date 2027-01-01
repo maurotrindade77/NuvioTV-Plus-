@@ -19,15 +19,19 @@ class C52DownloadsTest {
     private fun save(data: ByteArray = bytes, length: Long = bytes.size.toLong()) =
         local().save("../../Title",length,data.inputStream(),{},{_,_->})
 
-    @Test fun acceptsOnlyDirectSignedOrPublicHttpsFiles() {
+    @Test fun recognizesHttpAndHttpsCandidatesWithoutTrustingTheSuffix() {
         assertNotNull(video("https://media.invalid/file?expires=123").downloadAddress())
-        for (url in listOf("http://media.invalid/test","file:///test.mp4","https://a:b@media.invalid/test",
-            "https://media.invalid/video.M3U8?key=3","https://media.invalid/a.mpd","magnet:?v=1","https://media.invalid/a.ts")) {
+        for (url in listOf("http://media.invalid/test", "https://media.invalid/video.M3U8?key=3",
+            "https://media.invalid/a.mpd", "https://media.invalid/a.ts")) {
+            assertNotNull(video(url).downloadAddress())
+        }
+        for (url in listOf("file:///test.mp4", "https://a:b@media.invalid/test", "magnet:?v=1",
+            "https://media.invalid/input.torrent", "content://other/file.mp4")) {
             assertNull(video(url).downloadAddress())
         }
         val stream = video("https://media.invalid/movie.mp4")
         assertNull(stream.copy(behaviorHints = StreamBehaviorHints(null,null,null,null,clearKeys = "protected")).downloadAddress())
-        assertNull(stream.copy(declaredType = "HLS").downloadAddress())
+        assertNotNull(stream.copy(declaredType = "HLS").downloadAddress())
     }
     @Test fun storageNeverUsesTheTitleAsAPathAndResumeIsLocal() {
         val video = save()

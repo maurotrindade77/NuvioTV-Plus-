@@ -38,6 +38,10 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.core.offline.*
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.data.local.DeviceLocalPlayerPreferences
+import com.nuvio.tv.data.local.PlaybackHttpMode
+import com.nuvio.tv.data.local.PlaybackHttpPolicy
+import com.nuvio.tv.ui.screens.stream.needsDownloadResolve
 import com.nuvio.tv.domain.model.Stream
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -50,6 +54,7 @@ import kotlinx.coroutines.*
 @InstallIn(SingletonComponent::class)
 internal interface DownloadsEntryPoint {
     fun profiles(): ProfileManager
+    fun playerPreferences(): DeviceLocalPlayerPreferences
 }
 
 private val mint = Color(0xff78eed0)
@@ -60,11 +65,16 @@ private fun size(bytes: Long): String = if (bytes >= 1_000_000_000L)
 else String.format(Locale.getDefault(), "%.1f MB", bytes / 1e6)
 
 @Composable
-internal fun Downloads(profile: Int? = null, title: String = "", stream: Stream? = null, close: () -> Unit) {
+internal fun Downloads(
+    profile: Int? = null, title: String = "", stream: Stream? = null,
+    resolveDownload: (suspend (Stream) -> Stream?)? = null,
+    close: () -> Unit
+) {
     val app = LocalContext.current.applicationContext
-    val profiles = remember(app) {
-        EntryPointAccessors.fromApplication(app, DownloadsEntryPoint::class.java).profiles()
+    val entry = remember(app) {
+        EntryPointAccessors.fromApplication(app, DownloadsEntryPoint::class.java)
     }
+    val profiles = remember(entry) { entry.profiles() }
     val owner = remember { profiles.videoOwner() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val exit by rememberUpdatedState(close)
@@ -86,8 +96,18 @@ internal fun Downloads(profile: Int? = null, title: String = "", stream: Stream?
             }
         } else {
             val videos = remember(owner) { LocalVideos(app.noBackupFilesDir, owner) }
-            if (stream != null) SaveVideo(videos,title,stream,{ profiles.videoOwner() == owner },close)
-            else OfflineShelf(videos,close)
+            if (stream == null) OfflineShelf(videos,close)
+            else {
+                val mode = remember(entry) { entry.playerPreferences().playbackHttpMode.state }
+                val state by mode.collectAsState()
+                val policy = state.policy
+                if (policy == null) Sheet("Downloads") { Text("Lendo ajustes…", color = dim) }
+                else key(stream, policy) {
+                    SaveVideo(videos, title, stream, policy, resolveDownload, {
+                        profiles.videoOwner() == owner && mode.value.policy === policy
+                    }, close)
+                }
+            }
         }
     }
 }
@@ -111,15 +131,26 @@ private fun Action(label: String, click: () -> Unit) {
 }
 
 @Composable
-private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current: () -> Boolean, close: () -> Unit) {
+private fun SaveVideo(
+    store: LocalVideos, title: String, stream: Stream, policy: PlaybackHttpPolicy,
+    resolve: (suspend (Stream) -> Stream?)?, current: () -> Boolean, close: () -> Unit
+) {
     var transferring by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf(0L to 0L) }
     var speed by remember { mutableLongStateOf(0) }
-    val direct = remember(stream) { stream.downloadAddress() != null }
+    val address = remember(stream) { stream.downloadAddress() }
+    val resolveFirst = address == null && resolve != null && stream.needsDownloadResolve()
+    var httpRequired by remember { mutableStateOf(address?.isHttps == false) }
+    var httpConsent by remember { mutableStateOf(false) }
+    val ask = httpRequired && policy.mode == PlaybackHttpMode.ASK
+    val blocked = httpRequired && policy.mode == PlaybackHttpMode.BLOCK
     val context = LocalContext.current.applicationContext
     val free by produceState<Long?>(null) { value = withContext(Dispatchers.IO) { context.noBackupFilesDir.usableSpace } }
-    val transfer = remember { VideoTransfer() }
+    val transfer = remember(httpConsent) {
+        val approved = policy.mode == PlaybackHttpMode.ALLOW || (policy.mode == PlaybackHttpMode.ASK && httpConsent)
+        VideoTransfer(allowHttp = { approved && current() })
+    }
     val phase by transfer.control.state.collectAsState()
     DisposableEffect(transfer) { onDispose { transfer.cancel() } }
     if (transferring) {
@@ -132,7 +163,8 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
         LaunchedEffect(transfer) {
             try {
                 val meter = DownloadRate()
-                val video = transfer.download(store,title,stream,current) { bytes,total ->
+                val source = if (resolveFirst) resolve?.invoke(stream) ?: throw SaveFailure(SaveIssue.FORMAT) else stream
+                val video = transfer.download(store,title,source,current) { bytes,total ->
                     speed = meter.update(android.os.SystemClock.elapsedRealtime(), bytes, transfer.control.resumptions)
                     progress = bytes to total
                 }
@@ -140,7 +172,11 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: SaveFailure) {
-                result = failure.issue.message
+                if (failure.issue == SaveIssue.CONSENT) {
+                    httpRequired = true
+                    progress = 0L to 0L
+                    speed = 0
+                } else result = failure.issue.message
             } catch (_: Exception) {
                 result = SaveIssue.FAILED.message
             } finally { transferring = false }
@@ -149,15 +185,21 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
     Sheet("Baixar para esta TV") {
         Text(title, color = mint, fontSize = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         when {
-            !direct || result != null -> {
-                Text(result ?: SaveIssue.FORMAT.message, color = dim)
+            (address == null && !resolveFirst) || blocked || result != null -> {
+                val issue = when {
+                    blocked -> SaveIssue.BLOCKED
+                    !stream.behaviorHints?.clearKeys.isNullOrBlank() -> SaveIssue.PROTECTED
+                    else -> SaveIssue.FORMAT
+                }
+                Text(result ?: issue.message, color = dim)
                 Action("Fechar",close)
             }
             transferring -> {
                 val (bytes,total) = progress
                 val fraction = if (total > 0) (bytes.toDouble()/total).toFloat().coerceIn(0f,1f) else 0f
                 Text(if (total > 0) "${(fraction*100).toInt()}%  ·  ${size(bytes)} de ${size(total)}"
-                    else "Abrindo arquivo…", color = Color.White)
+                    else if (bytes > 0) "${size(bytes)} recebidos  ·  Tamanho total desconhecido"
+                    else "Abrindo fonte…", color = Color.White)
                 Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xff354556))) {
                     Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(mint))
                 }
@@ -172,7 +214,8 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
                         val remaining = if (seconds < 60) "menos de 1 min" else "cerca de ${(seconds + 30) / 60} min"
                         val perSecond = if (rate < 100_000) "${(rate / 1000).coerceAtLeast(1)} kB" else size(rate)
                         "$perSecond/s   ·   Faltam $remaining"
-                    } else "O tempo restante será estimado durante a transferência."
+                    } else if (rate > 0) "${size(rate)}/s  ·  Sem previsão de término"
+                    else "Estimando velocidade…"
                 }
                 Text(status, color = mint)
                 Text("Sair desta tela cancela o download e apaga a parte incompleta.", color = dim)
@@ -198,9 +241,13 @@ private fun SaveVideo(store: LocalVideos, title: String, stream: Stream, current
                 Text(stream.addonName.take(60) + (stream.behaviorHints?.videoSize?.takeIf { it > 0 }
                     ?.let { "  ·  " + size(it) } ?: ""), color = Color.White)
                 Text("Espaço livre  ·  " + (free?.let(::size) ?: "…") + "     Reserva  ·  1 GB", color = dim)
-                Text("Use fontes autorizadas. Somente o arquivo de vídeo e as faixas incorporadas serão salvos neste perfil. Mantenha esta tela aberta até terminar.", color = dim)
+                Text(if (ask) "Esta fonte usa HTTP sem criptografia. Permitir somente neste download? Mantenha a tela aberta."
+                    else "Use fontes autorizadas. Arquivos e transmissões gravadas compatíveis serão salvos neste perfil. Mantenha a tela aberta.", color = dim)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Action("Iniciar download") { transferring = true }
+                    Action(if (ask) "Permitir HTTP e baixar" else "Iniciar download") {
+                        if (ask) httpConsent = true
+                        transferring = true
+                    }
                     Button(onClick = close) { Text("Voltar") }
                 }
             }

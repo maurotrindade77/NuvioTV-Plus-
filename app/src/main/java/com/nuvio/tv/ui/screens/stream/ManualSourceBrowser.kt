@@ -220,6 +220,7 @@ internal fun ManualSourceBrowser(
     badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
     firstFocus: () -> Unit = {},
     downloadTitle: String? = null,
+    resolveDownload: (suspend (Stream) -> Stream?)? = null,
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
     val observer = LocalSourceObserver.current
@@ -227,10 +228,12 @@ internal fun ManualSourceBrowser(
     if (observer != null) DisposableEffect(observer) { onDispose { observer.disposed() } }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val focusManager = LocalFocusManager.current
-    var downloadMode by remember(profile,downloadTitle) { mutableStateOf(false) }
-    var download by remember(profile,downloadTitle) { mutableStateOf<Stream?>(null) }
+    var downloadMode by remember(profile,downloadTitle,generation) { mutableStateOf(false) }
+    var download by remember(profile,downloadTitle,generation) { mutableStateOf<Stream?>(null) }
     download?.let { source ->
-        com.nuvio.tv.ui.screens.downloads.Downloads(profile,downloadTitle.orEmpty(),source) { download = null }
+        com.nuvio.tv.ui.screens.downloads.Downloads(
+            profile, downloadTitle.orEmpty(), source, resolveDownload = resolveDownload
+        ) { download = null }
     }
     androidx.activity.compose.BackHandler(enabled = downloadMode) { downloadMode = false }
     val catalog = remember(profile) { ManualCatalog() }

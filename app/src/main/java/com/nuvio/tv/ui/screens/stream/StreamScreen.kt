@@ -491,7 +491,8 @@ fun StreamScreen(
                     resumeText = resumeText,
                     error = uiState.error,
                     generation = uiState.sourceGeneration,
-                    browser = uiState.takeIf { isManualVod(it.contentType,it.isEpisode,it.channelRoute) },
+                    browser = uiState.takeIf { it.useInitialSourceBrowser() },
+                    resolveDownload = viewModel::resolveStreamForDownload,
                     valid = { generation, stream ->
                         val now = viewModel.uiState.value
                         now.sourceGeneration == generation && now.allStreams.any { it === stream }
@@ -532,7 +533,7 @@ fun StreamScreen(
                     onStreamSelected = { stream, currentIndex ->
                         if (currentIndex >= 0) {
                             focusedStreamIndex = currentIndex
-                            val manual = isManualVod(uiState.contentType,uiState.isEpisode,uiState.channelRoute)
+                            val manual = uiState.useInitialSourceBrowser()
                             val streams = if (manual) uiState.allStreams else uiState.filteredStreams
                             fun keyFor(item: Stream, occurrence: Int = 0) =
                                 if (manual) item.manualKey(occurrence) else item.stableKey(occurrence)
@@ -845,6 +846,7 @@ internal fun RightStreamSection(
     modifier: Modifier = Modifier,
     generation: Long = 0L,
     browser: StreamScreenUiState? = null,
+    resolveDownload: (suspend (Stream) -> Stream?)? = null,
     valid: (Long,Stream) -> Boolean = { _,_ -> true }
 ) {
     if (browser != null) {
@@ -869,10 +871,8 @@ internal fun RightStreamSection(
                 ManualSourceBrowser(SourceSurface.INITIAL,browser.selectorProfile,all,browser.sourceGeneration,
                     sourceChips,browser.sourceProgress,isLoading,error,selectedAddonFilter,onAddonFilterSelected,
                     onClearFilters,if (error != null) onRetry else onRefresh,onStreamSelected,onExpandStreams,
-                    downloadTitle = if (partySource == null && browser.selectorProfile > 0 &&
-                        browser.contentType.lowercase() in setOf("movie","anime","series")) {
-                        browser.title + if (browser.isEpisode) " · T${browser.season} E${browser.episode}" else ""
-                    } else null,
+                    downloadTitle = browser.downloadTitle(inParty = partySource != null || sharedStream != null),
+                    resolveDownload = resolveDownload,
                     installationOrder = browser.sourceInstallations, restore=restore,restored=onRestoreFocusedStreamHandled,party={ partySource?.matches(it) == true },valid=valid,
                     showAddonLogo = showAddonLogo,
                     showFileSizeBadges = showFileSizeBadges,
