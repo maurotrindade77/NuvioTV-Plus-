@@ -1,0 +1,59 @@
+{
+  "Debug": {
+    "C53": 4480,
+    "C54": 4500,
+    "new": 20,
+    "newMethods": [
+      "addonTicksAvoidEmptyTrackRefreshAndNullSnapshots",
+      "switchingServersReplacesTracksWithoutLosingFinalSnapshot",
+      "stoppedSessionLeavesNoStaleSubtitleEvenIfFlagAlreadyCleared",
+      "lateRegistrationIsDiscoveredAndSnapshotsKeepTheirCadence",
+      "switchBackToAddonStopsServerAndClearsTracksOnce",
+      "cancelBeforeFirstFlushCleansPartial",
+      "shortReadsNeverChangeOutputOnBlockBoundaries",
+      "meterDropsPausedTimeEvenWhenBothSamplesArePausable",
+      "pendingBytesStillCountAgainstFreeSpace",
+      "sortingAndFilteringPreserveOriginalOrderAndAccount",
+      "completedAndDeletedVideosLeaveContinueFilterAfterRefresh",
+      "exactMatchCannotBeStolenByAnEarlierReplacement",
+      "earlierAndInterleavedResultsKeepFocusAndUseFreshObjectsAcrossPages",
+      "duplicateOccurrencesAreConsumedOnceAndInOrder",
+      "replacementsUseStableIdentityEvenWhenSomeRowsMove",
+      "removalAndReinsertionDoNotRecycleRetiredIds",
+      "stableRowKeyAloneCannotShareAcrossProvidersOrCatalogs",
+      "rowMotionAndSuffixChangesRefreshOnlyTheContainer",
+      "loadedRowsReplaceAllWaitingIdentities",
+      "sameSourceKeepsSkeletonsAndTheirFocusIndexes"
+    ]
+  },
+  "Release": {
+    "C53": 1111,
+    "C54": 1131,
+    "new": 20,
+    "newMethods": [
+      "addonTicksAvoidEmptyTrackRefreshAndNullSnapshots",
+      "switchingServersReplacesTracksWithoutLosingFinalSnapshot",
+      "stoppedSessionLeavesNoStaleSubtitleEvenIfFlagAlreadyCleared",
+      "lateRegistrationIsDiscoveredAndSnapshotsKeepTheirCadence",
+      "switchBackToAddonStopsServerAndClearsTracksOnce",
+      "cancelBeforeFirstFlushCleansPartial",
+      "shortReadsNeverChangeOutputOnBlockBoundaries",
+      "meterDropsPausedTimeEvenWhenBothSamplesArePausable",
+      "pendingBytesStillCountAgainstFreeSpace",
+      "sortingAndFilteringPreserveOriginalOrderAndAccount",
+      "completedAndDeletedVideosLeaveContinueFilterAfterRefresh",
+      "exactMatchCannotBeStolenByAnEarlierReplacement",
+      "earlierAndInterleavedResultsKeepFocusAndUseFreshObjectsAcrossPages",
+      "duplicateOccurrencesAreConsumedOnceAndInOrder",
+      "replacementsUseStableIdentityEvenWhenSomeRowsMove",
+      "removalAndReinsertionDoNotRecycleRetiredIds",
+      "stableRowKeyAloneCannotShareAcrossProvidersOrCatalogs",
+      "rowMotionAndSuffixChangesRefreshOnlyTheContainer",
+      "loadedRowsReplaceAllWaitingIdentities",
+      "sameSourceKeepsSkeletonsAndTheirFocusIndexes"
+    ]
+  },
+  "skipped": [
+    "live test real extensionless debrid MP4 URL detects frame rate"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "preserved": 111,
+  "candidate": 113,
+  "additional_methods": [
+    "downloadControlsFilterAndSortWithoutChangingFiles",
+    "failedLocalPlaybackRefreshesTheVisibleShelf"
+  ],
+  "extra_runs": {
+    "panel-selector-720-standard": {
+      "png": 21,
+      "tests": 6
+    },
+    "panel-selector-720-large": {
+      "png": 21,
+      "tests": 6
+    },
+    "panel-selector-720-standard-rtl": {
+      "png": 21,
+      "tests": 6
+    },
+    "panel-selector-720-large-rtl": {
+      "png": 21,
+      "tests": 6
+    },
+    "panel-selector-1080-standard": {
+      "png": 21,
+      "tests": 6
+    },
+    "panel-selector-1080-large": {
+      "png": 21,
+      "tests": 6
+    },
+    "panel-selector-1080-standard-rtl": {
+      "png": 21,
+      "tests": 6
+    },
+    "panel-selector-1080-large-rtl": {
+      "png": 21,
+      "tests": 6
+    },
+    "navigation-A": {
+      "tests": 2
+    },
+    "navigation-C": {
+      "tests": 2
+    },
+    "navigation-D": {
+      "tests": 2
+    },
+    "navigation-B": {
+      "tests": 2
+    }
+  }
+}

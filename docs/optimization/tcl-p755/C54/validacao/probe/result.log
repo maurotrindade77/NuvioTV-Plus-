@@ -1,0 +1,15 @@
+good ok
+forward ok
+unsafe MediaRedirectFailure
+short ProtocolException
+unknown SaveFailure
+half SaveFailure
+cancel CancellationException
+owner CancellationException
+gateway SaveFailure
+pause ok
+resume ok
+changed SaveFailure
+overlap SaveFailure
+whole SaveFailure
+stop CancellationException
